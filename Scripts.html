@@ -12,7 +12,7 @@ const ctrClass=v=>!Number.isFinite(v)?'neutral':v>=25?'ctr-blue':v>=10?'ctr-dark
 
 let charts={};
 let renderFilterCache = null;
-let sbuPeriodMode = "YTD";
+let sbuPeriodMode = "MTD";
 let dashboardOutsideClickBound = false;
 function opts(id,values){let el=$(id),old=el.value;el.innerHTML='<option value="ALL">Semua</option>'+values.map(v=>`<option value="${String(v).replaceAll('"','&quot;')}">${v}</option>`).join('');if([...el.options].some(o=>o.value===old))el.value=old;}
 function selectedMonths(){return [...document.querySelectorAll('#monthChecks input:checked')].map(x=>x.value).sort((a,b)=>months.indexOf(a)-months.indexOf(b));}
