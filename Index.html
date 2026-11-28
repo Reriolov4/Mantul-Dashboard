@@ -95,9 +95,9 @@ body.mantul-filters-open #mantulFilterDrawer{transform:translateX(0)}
  <div class="mantul-appbar-main">
   <div class="mantul-page-heading"><div class="mantul-page-title" id="mantulPageTitle">Sales Performance</div><div class="mantul-page-status" id="status">Menghubungkan ke database...</div></div>
   <div class="mantul-appbar-actions">
-   <div class="mantul-sales-switch" id="mantulSalesSwitch" role="group" aria-label="Jenis Sales Page 1"><button type="button" data-sales-mode="SO">SO</button><button type="button" class="active" data-sales-mode="SOO" aria-pressed="true">SOO</button></div>
+   <div class="mantul-sales-switch" id="mantulSalesSwitch" role="group" aria-label="Jenis Sales Page 1"><button type="button" class="active" data-sales-mode="SOO" aria-pressed="true">SOO</button><button type="button" data-sales-mode="SO" aria-pressed="false">SO</button></div>
    <button type="button" id="mantulFilterButton" class="mantul-filter-button" aria-label="Buka filter" title="Filter" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
-   <input accept=".xlsx,.xls" hidden id="fileInput" type="file"/>
+   <select id="sales" hidden aria-hidden="true" tabindex="-1"><option value="SOO" selected>SOO</option><option value="SO">SO</option></select><input accept=".xlsx,.xls" hidden id="fileInput" type="file"/>
   </div>
  </div>
 </header>
@@ -107,7 +107,7 @@ body.mantul-filters-open #mantulFilterDrawer{transform:translateX(0)}
   <button type="button" class="p1-nav active" aria-label="Sales Performance" title="Sales Performance" onclick="page1Show();mantulSetPageTitle('Sales Performance')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg><span>Sales</span></button>
   <button type="button" class="p2-nav" aria-label="Outlets Sales Force" title="Outlets | Sales Force" onclick="page2Show();mantulSetPageTitle('Outlets | Sales Force')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.4-3.3 2.5-5 6-5s5.6 1.7 6 5M17 5.5a3 3 0 0 1 0 5.8M17 15c2.4.3 3.7 1.9 4 4.5"/></svg><span>Sales Force</span></button>
   <button type="button" class="p3-nav" aria-label="Outlets" title="Outlets" onclick="page3Show();mantulSetPageTitle('Outlets')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-1.5-6h-15L3 10Z"/><path d="M5 10v10h14V10M9 20v-6h6v6M3 10c0 2 3 2.5 4 0 1 2.5 4 2 5 0 1 2 4 2.5 5 0 1 2 4 2 4 0"/></svg><span>Outlets</span></button>
-  <button type="button" class="p4-nav" aria-label="SKU KCH" title="SKU KCH" onclick="page4Show();mantulSetPageTitle('SKU KCH')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 4.5v9L12 21l-9-4.5v-9L12 3Z"/><path d="m3.5 7.7 8.5 4.5 8.5-4.5M12 12.2V21"/></svg><span>SKU</span></button>
+  <button type="button" class="p4-nav" aria-label="SKU KCH" title="SKU KCH" onclick="page4Show();mantulSetPageTitle('SKU KCH')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 6.5h12v10h-12z"/><path d="M14.5 10h4l3 3.2v3.3h-7z"/><path d="M5.5 18.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6ZM18.5 18.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z"/><path d="M14.5 13.2h7"/></svg><span>SKU</span></button>
  </div></div>
 </nav>
 <main class="wrap">
@@ -212,11 +212,31 @@ body.mantul-filters-open #mantulFilterDrawer{transform:translateX(0)}
  nav.addEventListener('click',()=>document.body.classList.contains('mantul-filters-open')?close():open());
  shade.addEventListener('click',close);drawer.querySelector('button').addEventListener('click',close);
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+ const mainView=document.querySelector('main.wrap');
+ if(mainView){
+  document.querySelectorAll('.page-switch button').forEach(b=>b.addEventListener('click',()=>{
+   mainView.classList.remove('mantul-page-enter');void mainView.offsetWidth;mainView.classList.add('mantul-page-enter');
+  }));
+ }
  document.querySelectorAll('.page-switch button').forEach(b=>b.addEventListener('click',()=>{
   close();document.body.classList.toggle('mantul-page-p1',b.classList.contains('p1-nav'));
  }));
  window.mantulCloseFilters=close;
  window.mantulSetPageTitle=function(label){$('mantulPageTitle').textContent=label;};
+ const salesSwitch=$('mantulSalesSwitch');
+ if(salesSwitch){
+  let startX=0,startY=0,pointerId=null;
+  salesSwitch.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;startX=e.clientX;startY=e.clientY;pointerId=e.pointerId;});
+  salesSwitch.addEventListener('pointerup',e=>{
+   if(pointerId!==e.pointerId)return;
+   const dx=e.clientX-startX,dy=e.clientY-startY;pointerId=null;
+   if(Math.abs(dx)<26||Math.abs(dx)<Math.abs(dy)*1.25)return;
+   const buttons=[...salesSwitch.querySelectorAll('[data-sales-mode]')],current=buttons.findIndex(b=>b.classList.contains('active'));
+   const next=dx<0?Math.min(buttons.length-1,current+1):Math.max(0,current-1);
+   if(next!==current)buttons[next].click();
+  });
+  salesSwitch.addEventListener('pointercancel',()=>{pointerId=null;});
+ }
  document.querySelectorAll('[data-sales-mode]').forEach(b=>b.addEventListener('click',()=>{
   const mode=b.getAttribute('data-sales-mode'),select=$('sales');if(!select||select.value===mode)return;
   select.value=mode;document.querySelectorAll('[data-sales-mode]').forEach(x=>{const on=x===b;x.classList.toggle('active',on);x.setAttribute('aria-pressed',on?'true':'false')});
