@@ -379,3 +379,12 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Accordion expansion now explicitly keeps each Brand's SKU child rows inside that Brand's own SBU group and immediately before that group's subtotal row. Expanding Brands in B7 therefore cannot move or overlap `TOTAL SBU B7` with `TOTAL SBU SAKA`; SAKA children similarly remain above `TOTAL SBU SAKA`.
 - Expanded table height remains fixed to the captured initial table viewport height, with internal scrolling. Grand Total keeps the same light-grey footer treatment/typography and sticky behavior.
 - Applied to both SO and SOO through their shared renderer. No business aggregation rules or other pages/data sources changed. Live Apps Script/browser verification is pending.
+
+
+## 28 Nov 2026 — ChatGPT-inspired light theme (UI-only)
+- Added a final CSS theme layer in `Styles.html` inspired by ChatGPT's light interface: neutral white/light-grey surfaces, dark readable typography, subtle borders, compact controls, and restrained green accent for active states.
+- Updated the page switch buttons to a softer segmented/pill treatment; filter triggers, dropdown menus, KPI cards, panels, tables, and loading overlays use the same visual language.
+- Mobile rules compact typography and spacing while preserving horizontal page navigation and the existing responsive content layout.
+- Explicit scope: visual CSS only. Existing page order, section order, labels, KPI and table contents, filter IDs/behavior, JavaScript, backend services, SO/SOO business rules, INDEX/FACT, and RAW_DATA_SALES remain unchanged.
+- Source commit: `2d8a76421056d8eeb543591d1ed668c6821ec714`.
+- Workflow/source push and live Apps Script/browser appearance still require verification. Do not perform Manage deployments; deployment remains the owner's responsibility.
