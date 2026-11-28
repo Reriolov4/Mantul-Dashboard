@@ -410,3 +410,5 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Commits: bb755523c78caac9940ebcd94a680e82f897af94 (app shell/nav/SO-SOO); 05f3246d33cb4f2958b83ffa5ab7b0d1df0fe3ac (MTD default); d36998ddeeafc15d60018a076426fd7a85be04bc (hide inline filters).
 - Must browser QA: verify filter drawer on all 4 pages; ensure drawer filter menus and dropdowns work; ensure page title updates and SO/SOO appbar toggle updates Page 1 only; confirm Page 1 filter no longer appears in content; confirm desktop rail and mobile bottom dock; confirm initial SOO and MTD states and SBU figures.
 - Source push only. Do not deploy Web App or touch Manage deployments. User performs Apps Script deployment after successful Actions run and browser review.
+- Final icon-only adjustment: removed visible text captions from all four navigation buttons (accessible aria-label/title retained); corrected SBU segmented-control active styling so MTD/YTD both highlight according to the selected state.
+- Additional commit: 76684d50e4100e50640694a84e287e1e2fe3f7b8.
