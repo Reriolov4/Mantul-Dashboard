@@ -388,3 +388,15 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Explicit scope: visual CSS only. Existing page order, section order, labels, KPI and table contents, filter IDs/behavior, JavaScript, backend services, SO/SOO business rules, INDEX/FACT, and RAW_DATA_SALES remain unchanged.
 - Source commit: `2d8a76421056d8eeb543591d1ed668c6821ec714`.
 - Workflow/source push and live Apps Script/browser appearance still require verification. Do not perform Manage deployments; deployment remains the owner's responsibility.
+
+## 28 Nov 2026 — ChatGPT-inspired responsive navigation and SBU period switch
+- User approved preserving all dashboard content/order while changing only presentation and interaction.
+- Added a responsive ChatGPT-inspired layout in Index.html: compact white header/banner remains; desktop navigation becomes a slim left rail; mobile navigation becomes a fixed bottom dock for thumb reach.
+- Added a filter button in the header and a slide-in filter drawer. The active page's existing filter DOM is moved into the drawer and restored to its original position on close; original filter controls/IDs and handlers are retained.
+- Added compact panel typography, neutral surfaces, subtle borders, green active state, and responsive two-column filter layout on mobile.
+- Page 1 SBU KPI cards now have one shared MTD/YTD segmented control. MTD uses the current MTD month (mtdMonth()); YTD uses the selected Page 1 period months. The switch changes the SBU card calculations when the existing render runs; Page 1 global filters, other KPIs, charts, matrices, and backend/data logic are unchanged.
+- Changed files: Styles.html, Index.html, Scripts.html. No service/backend, Page 2–4 business rules, P1_FACT, INDEX/FACT, or RAW_DATA_SALES changes.
+- Commits: facf09016c787454152e7f104e6107849b2eeb4f (style prep); 3bddd03d2f088adc2627660e9783f4af970137f7 (SBU mode); 473eecf6db4b59e8fcc9246592a9b929880b9010 (drawer and responsive navigation).
+- GitHub Actions run #442 (run ID 46154009807) triggered by the final commit; status was IN_PROGRESS at handoff creation. Confirm Push source to Apps Script succeeds before user-side deployment.
+- Browser QA still required: test filter drawer on Page 1–4; verify moving/restoring each filter card does not break dropdown menus or page switching; test mobile bottom dock and desktop left rail; verify SBU MTD/YTD values against monthly/YTD control totals. The switch currently calls the existing render() function, so other Page 1 visual components may re-render with unchanged filters/data.
+- Source push is not Web App deployment. User retains control of Apps Script Manage deployments; do not deploy or claim live update until user publishes and verifies.
