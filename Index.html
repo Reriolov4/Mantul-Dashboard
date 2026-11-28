@@ -16,6 +16,60 @@
 .page-switch-inner{max-width:1600px;margin:0 auto}
 @media(max-width:700px){.header-utilities{width:100%;justify-content:flex-start}.page-switch-inner{border-radius:18px}}
 </style>
+
+<style id="mantulChatLayout">
+:root{--mc-bg:#f7f7f8;--mc-panel:#fff;--mc-ink:#202123;--mc-muted:#6b7280;--mc-line:#e5e7eb;--mc-accent:#10a37f}
+body{background:var(--mc-bg);color:var(--mc-ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+header{padding:13px 3vw;background:#fff;color:var(--mc-ink);border-bottom:1px solid var(--mc-line);background-image:none!important}
+header .eyebrow,header .status{color:var(--mc-muted);opacity:1}
+header .title{font-size:20px;margin:3px 0;color:var(--mc-ink)}
+header .sub{color:var(--mc-muted);opacity:1}
+.page-switch{position:fixed!important;left:0;top:0;bottom:0;width:76px;z-index:1200;background:#f9f9f9!important;border-right:1px solid var(--mc-line);padding:12px 8px!important;align-items:flex-start!important}
+.page-switch-inner{width:100%;height:100%;display:flex;flex-direction:column;justify-content:flex-start;gap:16px;padding:8px 4px!important;border-radius:16px!important;box-shadow:none!important;background:transparent!important}
+.page-switch-mark{margin:0 auto 10px;background:#202123!important;border-radius:13px!important}
+.page-switch-buttons{width:100%;display:flex;flex-direction:column;gap:7px}
+.page-switch button{width:100%;min-height:48px;padding:8px 4px!important;border-radius:12px!important;font-size:10px!important;line-height:1.2;white-space:normal}
+.page-switch button.active{background:#e7f5f0!important;color:#087f5b!important;box-shadow:none!important}
+.wrap{margin-left:76px;max-width:none;padding:18px 3vw 42px}
+.mantul-filter-button{border:1px solid var(--mc-line);background:#fff;color:var(--mc-ink);border-radius:12px;padding:9px 14px;font-size:13px;font-weight:650;cursor:pointer}
+#mantulFilterShade{position:fixed;inset:0;background:#11182766;z-index:1990;display:none}
+#mantulFilterDrawer{position:fixed;z-index:1991;left:76px;top:0;bottom:0;width:min(390px,calc(100vw - 76px));background:#fff;border-right:1px solid var(--mc-line);box-shadow:12px 0 36px #00000018;transform:translateX(-110%);transition:transform .22s ease;overflow:auto;padding:22px 16px 30px}
+body.mantul-filters-open #mantulFilterShade{display:block}
+body.mantul-filters-open #mantulFilterDrawer{transform:translateX(0)}
+#mantulFilterDrawer .mantul-drawer-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;font-weight:750}
+#mantulFilterDrawer .mantul-drawer-close{border:0;background:#f3f4f6;border-radius:9px;padding:8px 12px;font-size:18px}
+#mantulFilterDrawer .filters,#mantulFilterDrawer .p2-filters,#mantulFilterDrawer .p3-filter-card,#mantulFilterDrawer .p4-filter-card{display:grid!important;grid-template-columns:1fr!important;gap:11px!important;margin:0!important;box-shadow:none!important}
+#mantulFilterDrawer label{font-size:10px!important;letter-spacing:.3px}
+#mantulFilterDrawer select,#mantulFilterDrawer .month-trigger,#mantulFilterDrawer .p2-trigger,#mantulFilterDrawer .p3-trigger,#mantulFilterDrawer .p4-trigger{min-height:43px!important;font-size:13px!important}
+.sbu-heading{align-items:center}
+.sbu-heading .hint{display:none}
+.sbu-period-switch{display:inline-flex;gap:3px;padding:3px;background:#f1f3f5;border-radius:999px;margin-left:auto}
+.sbu-period-switch button{border:0;border-radius:999px;padding:7px 15px;background:transparent;color:#60656d;font-size:11px;font-weight:750}
+.sbu-period-switch button.active{background:#fff;color:#087f5b;box-shadow:0 1px 4px #00000018}
+.sbu-cards{background:#fff;border:1px solid var(--mc-line);border-radius:16px;padding:10px;gap:10px}
+.sbu-card{box-shadow:none!important;border:1px solid var(--mc-line)!important;border-left:3px solid #10a37f!important}
+.kpi,.panel,.sbu-card{box-shadow:0 1px 3px #00000008!important;border-color:var(--mc-line)!important}
+select,.month-trigger,.p2-trigger,.p3-trigger,.p4-trigger{border-color:var(--mc-line)!important;border-radius:11px!important}
+@media(max-width:700px){
+ header{padding:10px 14px}
+ header .title{font-size:17px}
+ .wrap{margin-left:0;padding:12px 12px 104px}
+ .page-switch{left:10px;right:10px;top:auto;bottom:10px;width:auto;height:66px;padding:5px!important;border:1px solid #e5e7eb;border-radius:19px;background:#fff!important;box-shadow:0 8px 30px #00000018}
+ .page-switch-inner{height:100%;min-height:0;flex-direction:row;align-items:center;justify-content:center;gap:5px;padding:0!important}
+ .page-switch-mark{display:none}
+ .page-switch-buttons{flex-direction:row;justify-content:space-around;gap:3px}
+ .page-switch button{flex:1;min-height:48px;padding:6px 3px!important;font-size:9px!important;border-radius:12px!important}
+ #mantulFilterDrawer{left:0;width:min(88vw,360px);padding:18px 14px 30px}
+ #mantulFilterDrawer .filters,#mantulFilterDrawer .p2-filters,#mantulFilterDrawer .p3-filter-card,#mantulFilterDrawer .p4-filter-card{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .sbu-heading h3{font-size:14px}
+ .sbu-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:8px}
+ .sbu-card{padding:10px!important}
+ .sbu-actual{font-size:17px!important}
+ .sbu-stat b{font-size:11px!important}
+}
+@media(prefers-reduced-motion:reduce){#mantulFilterDrawer{transition:none}}
+</style>
+
 </head>
 <body>
 <div id="p1LoadingOverlay" aria-hidden="true" role="status" aria-live="polite"><div class="p1-loading-card"><span class="p1-loading-spinner" aria-hidden="true"></span><span id="p1LoadingText">Sedang memuat Sales Performance...</span></div></div>
@@ -31,7 +85,7 @@
 </style>
 
 
-<header><div class="head"><div><div class="eyebrow">COMMERCIAL PERFORMANCE • 2026 FOCUS</div><div class="title">Bismillahirohmanirohim,</div><div class="sub">Sales Performance Dashboard • Area Banda Aceh</div><div class="status" id="status">Menghubungkan ke database...</div></div><div class="header-utilities"><input accept=".xlsx,.xls" hidden="" id="fileInput" type="file"/></div></div></header>
+<header><div class="head"><div><div class="eyebrow">COMMERCIAL PERFORMANCE • 2026 FOCUS</div><div class="title">Bismillahirohmanirohim,</div><div class="sub">Sales Performance Dashboard • Area Banda Aceh</div><div class="status" id="status">Menghubungkan ke database...</div></div><div class="header-utilities"><button type="button" id="mantulFilterButton" class="mantul-filter-button" aria-expanded="false">☷ Filter</button><input accept=".xlsx,.xls" hidden="" id="fileInput" type="file"/></div></div></header>
 
 <nav class="page-switch" aria-label="Navigasi halaman">
   <div class="page-switch-inner">
@@ -64,7 +118,7 @@
 <section class="executive-top">
   <div class="performance-stack">
     <section class="sbu-section">
-      <div class="sbu-heading"><h3>Pencapaian per SBU</h3><span class="hint">Actual, % achievement, GRW vs LY, dan CTR pada periode terpilih</span></div>
+      <div class="sbu-heading"><h3>Pencapaian per SBU</h3><span class="hint">Actual, % achievement, GRW vs LY, dan CTR pada periode terpilih</span><div class="sbu-period-switch" id="sbuPeriodSwitch" role="group" aria-label="Periode KPI SBU"><button type="button" data-sbu-period="MTD">MTD</button><button type="button" class="active" data-sbu-period="YTD">YTD</button></div></div>
       <div class="sbu-cards" id="sbuCards"></div>
     </section>
     <section class="pf-section">
@@ -118,5 +172,51 @@
 <?!= include('Page2Scripts'); ?>
 <?!= include('Page3Scripts'); ?>
 <?!= include('Page4Scripts'); ?>
+
+<script id="mantulChatInteractions">
+(function(){
+ const $=id=>document.getElementById(id);
+ const nav=$('mantulFilterButton');
+ if(!nav)return;
+ const drawer=document.createElement('aside');drawer.id='mantulFilterDrawer';drawer.setAttribute('aria-label','Filter dashboard');
+ drawer.innerHTML='<div class="mantul-drawer-head"><span>Filter dashboard</span><button type="button" class="mantul-drawer-close" aria-label="Tutup filter">×</button></div>';
+ const shade=document.createElement('div');shade.id='mantulFilterShade';
+ document.body.append(shade,drawer);
+ let moved=null;
+ function activeFilter(){
+  const p2=$('page2View'),p3=$('p3View'),p4=$('p4View');
+  if(p2&&!p2.hidden)return $('page2View').querySelector('.p2-filters');
+  if(p3&&!p3.hidden)return $('p3View').querySelector('.p3-filter-card');
+  if(p4&&!p4.hidden)return $('p4View').querySelector('.p4-filter-card');
+  return document.querySelector('main.wrap > .filters');
+ }
+ function open(){
+  if(moved)return;
+  const el=activeFilter();if(!el)return;
+  moved={el,parent:el.parentNode,next:el.nextSibling};
+  drawer.appendChild(el);document.body.classList.add('mantul-filters-open');nav.setAttribute('aria-expanded','true');
+ }
+ function close(){
+  if(moved){moved.parent.insertBefore(moved.el,moved.next);moved=null;}
+  document.body.classList.remove('mantul-filters-open');nav.setAttribute('aria-expanded','false');
+ }
+ nav.addEventListener('click',()=>document.body.classList.contains('mantul-filters-open')?close():open());
+ shade.addEventListener('click',close);drawer.querySelector('button').addEventListener('click',close);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+ window.addEventListener('resize',()=>{if(window.innerWidth>700&&document.body.classList.contains('mantul-filters-open'))close()});
+ window.mantulCloseFilters=close;
+})();
+</script>
+
+
+<script id="mantulSbuSwitch">
+document.addEventListener('click',function(e){
+ const b=e.target.closest('[data-sbu-period]');if(!b)return;
+ const mode=b.getAttribute('data-sbu-period');if(!['MTD','YTD'].includes(mode))return;
+ if(typeof sbuPeriodMode!=='undefined')sbuPeriodMode=mode;
+ document.querySelectorAll('[data-sbu-period]').forEach(x=>{const on=x===b;x.classList.toggle('active',on);x.setAttribute('aria-pressed',on?'true':'false')});
+ if(typeof render==='function')render();
+});
+</script>
 </body>
 </html>
