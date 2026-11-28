@@ -81,11 +81,11 @@ body.mantul-filters-open #mantulFilterDrawer{transform:translateX(0)}
 /* Compact title bar: remove inherited banner height and reserve no hero space. */
 header.mantul-appbar{position:relative!important;top:auto!important;left:auto!important;right:auto!important;width:auto!important;min-height:0!important;height:auto!important;margin:0 0 0 76px!important;padding:0!important;z-index:1300!important;background:#fff!important}
 .mantul-appbar-main{min-height:58px!important;height:auto!important;padding:8px 18px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important}
-.mantul-page-heading{display:flex!important;align-items:center!important;gap:10px!important;min-width:0!important}
+.mantul-page-heading{display:flex!important;align-items:center!important;gap:10px!important;flex:0 1 auto!important;min-width:0!important}
 .mantul-page-title{font-size:19px!important;line-height:1.2!important;font-weight:700!important;white-space:nowrap!important}
-.mantul-title-filter-button{flex:0 0 36px!important;width:36px!important;height:36px!important;min-height:36px!important;border-radius:11px!important}
-.mantul-appbar-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;flex:1 1 auto!important;min-width:0!important}
-.mantul-sales-switch{margin-left:auto!important;touch-action:pan-y!important;user-select:none!important;-webkit-user-select:none!important}
+.mantul-title-filter-button{order:0!important;flex:0 0 36px!important;width:36px!important;height:36px!important;min-height:36px!important;border-radius:11px!important}
+.mantul-appbar-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;flex:1 1 0!important;width:100%!important;min-width:0!important}
+.mantul-sales-switch{margin-left:auto!important;margin-right:0!important;touch-action:pan-y!important;user-select:none!important;-webkit-user-select:none!important}
 .mantul-sales-switch,.sbu-period-switch{touch-action:pan-y!important;user-select:none!important;-webkit-user-select:none!important}
 .mantul-sales-switch button,.sbu-period-switch button{touch-action:pan-y!important}
 .wrap{margin-left:76px!important;padding:12px 26px 48px!important}
@@ -118,6 +118,24 @@ body.mantul-filters-open #mantulFilterShade{opacity:1!important;visibility:visib
 @media(prefers-reduced-motion:reduce){
  #mantulFilterDrawer,#mantulFilterShade,.mantul-sales-switch button,.sbu-period-switch button{transition:none!important}
 }
+
+/* SBU cards share one row on compact screens; never stack at the legacy 520px breakpoint. */
+.sbu-cards{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+.sbu-card{min-width:0!important;padding:12px!important}
+.sbu-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+@media(max-width:700px){
+ .mantul-appbar-main{width:100%!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important}
+ .mantul-page-heading{flex:0 1 auto!important;min-width:0!important;gap:7px!important}
+ .mantul-page-title{white-space:nowrap!important}
+ .mantul-appbar-actions{flex:1 1 auto!important;width:auto!important;min-width:0!important;display:flex!important;justify-content:flex-end!important}
+ .mantul-sales-switch{margin-left:auto!important;margin-right:0!important;flex:0 0 auto!important}
+ .sbu-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+ .sbu-card{padding:10px 9px!important}
+ .sbu-name{font-size:10px!important;line-height:1.25!important}
+ .sbu-actual{font-size:17px!important}
+ .sbu-stat small{font-size:9px!important}
+ .sbu-stat b{font-size:11px!important}
+}
 </style>
 </head>
 <body>
@@ -136,7 +154,7 @@ body.mantul-filters-open #mantulFilterShade{opacity:1!important;visibility:visib
 
 <header class="mantul-appbar">
  <div class="mantul-appbar-main">
-  <div class="mantul-page-heading"><div class="mantul-page-title" id="mantulPageTitle">Sales Performance</div><button type="button" id="mantulFilterButton" class="mantul-filter-button mantul-title-filter-button" aria-label="Buka filter" title="Filter" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg></button><div class="mantul-page-status" id="status">Menghubungkan ke database...</div></div>
+  <div class="mantul-page-heading"><button type="button" id="mantulFilterButton" class="mantul-filter-button mantul-title-filter-button" aria-label="Buka filter" title="Filter" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg></button><div class="mantul-page-title" id="mantulPageTitle">Sales Performance</div><div class="mantul-page-status" id="status">Menghubungkan ke database...</div></div>
   <div class="mantul-appbar-actions">
    <div class="mantul-sales-switch" id="mantulSalesSwitch" role="group" aria-label="Jenis Sales Page 1"><button type="button" class="active" data-sales-mode="SOO" aria-pressed="true">SOO</button><button type="button" data-sales-mode="SO" aria-pressed="false">SO</button></div>
    <select id="sales" hidden aria-hidden="true" tabindex="-1"><option value="SOO" selected>SOO</option><option value="SO">SO</option></select><input accept=".xlsx,.xls" hidden id="fileInput" type="file"/>
@@ -276,43 +294,43 @@ body.mantul-filters-open #mantulFilterShade{opacity:1!important;visibility:visib
  function bindSegmentSwipe(container,selector){
   if(!container||container.dataset.swipeBound==='1')return;
   container.dataset.swipeBound='1';
-  let startX=0,startY=0,tracking=false,preventClickUntil=0;
-  const change=(dx,dy)=>{
-   if(Math.abs(dx)<24||Math.abs(dx)<Math.abs(dy)*1.15)return false;
-   const buttons=[...container.querySelectorAll(selector)],current=buttons.findIndex(b=>b.classList.contains('active'));
-   if(current<0||buttons.length<2)return false;
+  let start=null,moved=false,suppressClickUntil=0;
+  const finish=(e)=>{
+   if(!start)return;
+   const dx=e.clientX-start.x,dy=e.clientY-start.y;
+   const isSwipe=Math.abs(dx)>=26&&Math.abs(dx)>Math.abs(dy)*1.2;
+   start=null;
+   if(!isSwipe)return;
+   const buttons=[...container.querySelectorAll(selector)];
+   const current=buttons.findIndex(b=>b.classList.contains('active'));
+   if(current<0||buttons.length<2)return;
    const next=dx<0?Math.min(buttons.length-1,current+1):Math.max(0,current-1);
-   if(next===current)return false;
-   buttons[next].click();return true;
+   if(next===current)return;
+   moved=true;suppressClickUntil=Date.now()+500;
+   buttons[next].click();
   };
-  container.addEventListener('touchstart',e=>{
-   if(!e.touches||e.touches.length!==1)return;
-   startX=e.touches[0].clientX;startY=e.touches[0].clientY;tracking=true;
-  },{passive:true});
-  container.addEventListener('touchmove',e=>{
-   if(!tracking||!e.touches||e.touches.length!==1)return;
-   const dx=e.touches[0].clientX-startX,dy=e.touches[0].clientY-startY;
-   if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.15)e.preventDefault();
-  },{passive:false});
-  container.addEventListener('touchend',e=>{
-   if(!tracking)return;tracking=false;
-   const t=e.changedTouches&&e.changedTouches[0];if(!t)return;
-   if(change(t.clientX-startX,t.clientY-startY)){preventClickUntil=Date.now()+450;}
-  },{passive:true});
-  container.addEventListener('touchcancel',()=>{tracking=false;},{passive:true});
-  container.addEventListener('click',e=>{
-   if(Date.now()<preventClickUntil){e.preventDefault();e.stopPropagation();preventClickUntil=0;}
-  },true);
-  let pointerStart=null;
   container.addEventListener('pointerdown',e=>{
-   if(e.pointerType!=='mouse'||e.button!==0)return;
-   pointerStart={x:e.clientX,y:e.clientY};
+   if(e.pointerType==='mouse'&&e.button!==0)return;
+   start={x:e.clientX,y:e.clientY,id:e.pointerId};
+   moved=false;
+   try{container.setPointerCapture(e.pointerId);}catch(_){}
+  });
+  container.addEventListener('pointermove',e=>{
+   if(!start||e.pointerId!==start.id)return;
+   const dx=e.clientX-start.x,dy=e.clientY-start.y;
+   if(Math.abs(dx)>9&&Math.abs(dx)>Math.abs(dy)*1.1)e.preventDefault();
   });
   container.addEventListener('pointerup',e=>{
-   if(!pointerStart)return;const p=pointerStart;pointerStart=null;
-   change(e.clientX-p.x,e.clientY-p.y);
+   if(!start||e.pointerId!==start.id)return;
+   finish(e);
   });
-  container.addEventListener('pointercancel',()=>{pointerStart=null;});
+  container.addEventListener('pointercancel',()=>{start=null;});
+  container.addEventListener('lostpointercapture',()=>{start=null;});
+  container.addEventListener('click',e=>{
+   if(Date.now()<suppressClickUntil&&e.detail!==0){
+    e.preventDefault();e.stopPropagation();suppressClickUntil=0;
+   }
+  },true);
  }
  bindSegmentSwipe($('mantulSalesSwitch'),'[data-sales-mode]');
  bindSegmentSwipe($('sbuPeriodSwitch'),'[data-sbu-period]');
