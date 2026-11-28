@@ -41,6 +41,10 @@ header.mantul-appbar{position:sticky!important;top:0!important;z-index:1100!impo
 .page-switch button span{display:block!important;font-size:8px!important;line-height:1}
 .page-switch button.active{background:#e7f5f0!important;color:#087f5b!important;box-shadow:none!important}
 .wrap{margin-left:76px!important;max-width:none!important;padding:16px 26px 48px!important}
+/* Page filters are hidden in the content flow and shown only inside the drawer. */
+main.wrap>.filters,#page2View>.p2-filters,#p3View>.p3-filter-card,#p4View>.p4-filter-card{display:none!important}
+.mantul-sales-switch{display:none}
+body.mantul-page-p1 .mantul-sales-switch{display:inline-flex}
 #mantulFilterShade{position:fixed;inset:0;background:#11182766;z-index:1990;display:none}
 #mantulFilterDrawer{position:fixed;z-index:1991;left:76px;top:0;bottom:0;width:min(340px,calc(100vw - 76px));background:#fff;border-right:1px solid var(--mc-line);box-shadow:12px 0 36px #00000018;transform:translateX(-110%);transition:transform .22s ease;overflow:auto;padding:20px 16px 30px}
 body.mantul-filters-open #mantulFilterShade{display:block}
@@ -185,6 +189,7 @@ body.mantul-filters-open #mantulFilterDrawer{transform:translateX(0)}
 <script id="mantulChatInteractions">
 (function(){
  const $=id=>document.getElementById(id),nav=$('mantulFilterButton');
+ document.body.classList.add('mantul-page-p1');
  const drawer=document.createElement('aside');drawer.id='mantulFilterDrawer';drawer.setAttribute('aria-label','Filter dashboard');
  drawer.innerHTML='<div class="mantul-drawer-head"><span>Filter halaman</span><button type="button" class="mantul-drawer-close" aria-label="Tutup filter">×</button></div>';
  const shade=document.createElement('div');shade.id='mantulFilterShade';document.body.append(shade,drawer);
@@ -208,7 +213,9 @@ body.mantul-filters-open #mantulFilterDrawer{transform:translateX(0)}
  nav.addEventListener('click',()=>document.body.classList.contains('mantul-filters-open')?close():open());
  shade.addEventListener('click',close);drawer.querySelector('button').addEventListener('click',close);
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
- document.querySelectorAll('.page-switch button').forEach(b=>b.addEventListener('click',close));
+ document.querySelectorAll('.page-switch button').forEach(b=>b.addEventListener('click',()=>{
+  close();document.body.classList.toggle('mantul-page-p1',b.classList.contains('p1-nav'));
+ }));
  window.mantulCloseFilters=close;
  window.mantulSetPageTitle=function(label){$('mantulPageTitle').textContent=label;};
  document.querySelectorAll('[data-sales-mode]').forEach(b=>b.addEventListener('click',()=>{
