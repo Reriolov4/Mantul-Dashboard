@@ -412,3 +412,14 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Source push only. Do not deploy Web App or touch Manage deployments. User performs Apps Script deployment after successful Actions run and browser review.
 - Final icon-only adjustment: removed visible text captions from all four navigation buttons (accessible aria-label/title retained); corrected SBU segmented-control active styling so MTD/YTD both highlight according to the selected state.
 - Additional commit: 76684d50e4100e50640694a84e287e1e2fe3f7b8.
+
+
+## 28 Nov 2026 — Page 1 load blocker + app-shell interaction repair
+- Root cause Page 1 appeared blank after the app-shell redesign: Scripts.html still depends on the hidden #sales select as the single source of the SO/SOO mode, but the redesign removed that select from Index.html. init() therefore stopped at $('sales').value='SOO' before the first render(); the server-side Page 1 reader was still configured to read P1_FACT.
+- Restored a hidden #sales select with SOO as the default option and SO as the alternate. This preserves all existing Page 1 filters, KPI, charts, and matrix calculations without changing P1_FACT or its business rules.
+- Reordered the visible mode control to SOO (left) | SO (right). Added horizontal pointer-swipe support in addition to tap/click; the active button continues to drive the same #sales value consumed by all Page 1 calculations and matrices.
+- Replaced Page 4's cube navigation glyph with a delivery box-truck icon.
+- Reduced the top content gap under the app bar; refined drawer shade/slide easing, page-switch icon feedback, and page-entry transition. Respects prefers-reduced-motion.
+- Files changed: Index.html, Styles.html. Page 1 data service, P1_FACT, RAW_DATA_SALES, formulas, and all Page 2–4 data logic were not changed.
+- Static repository checks confirm exactly one #sales select exists, SOO precedes SO, swipe handler and page transition are present, and the Page 4 truck icon is present.
+- Source push workflow is running for commit 33edf0524063b51447235ba8f662a05e6098f933. Browser/live Apps Script verification remains required after the owner publishes the existing deployment; no Manage deployments action was performed.
