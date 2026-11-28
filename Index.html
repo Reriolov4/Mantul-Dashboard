@@ -76,6 +76,43 @@ body.mantul-filters-open #mantulFilterDrawer{transform:translateX(0)}
 }
 @media(prefers-reduced-motion:reduce){#mantulFilterDrawer{transition:none}}
 </style>
+
+<style id="mantulFinalInteractionPolish">
+/* Keep the app title pinned to the top of the web-app viewport. */
+header.mantul-appbar{position:fixed!important;top:0!important;left:76px!important;right:0!important;width:auto!important;z-index:1300!important}
+.wrap{padding-top:76px!important}
+.mantul-appbar-main{min-height:58px!important}
+.sbu-heading{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;flex-wrap:nowrap!important;margin:0 0 9px!important}
+.sbu-heading h3{flex:1 1 auto;min-width:0}
+.sbu-period-switch{flex:0 0 auto;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+.mantul-sales-switch{touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+.sbu-period-switch button,.mantul-sales-switch button{transition:background-color .24s cubic-bezier(.2,.8,.2,1),color .2s ease,box-shadow .24s ease,transform .24s cubic-bezier(.2,.8,.2,1)!important}
+.sbu-period-switch button:active,.mantul-sales-switch button:active{transform:scale(.94)}
+.month-actions button,.p2-menu button,.p3-menu button,.p4-menu button,[data-p2-action]{
+ position:relative;cursor:pointer!important;
+ transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s cubic-bezier(.2,.8,.2,1)!important;
+ -webkit-tap-highlight-color:transparent;
+}
+.month-actions button:active,.p2-menu button:active,.p3-menu button:active,.p4-menu button:active,[data-p2-action]:active{
+ transform:scale(.96)!important;background:#dff4ec!important;border-color:#10a37f!important;color:#08785d!important;box-shadow:0 0 0 2px #10a37f20!important;
+}
+.month-actions button:focus-visible,.p2-menu button:focus-visible,.p3-menu button:focus-visible,.p4-menu button:focus-visible,[data-p2-action]:focus-visible{
+ outline:2px solid #10a37f!important;outline-offset:2px!important;
+}
+.month-actions button:hover,.p2-menu button:hover,.p3-menu button:hover,.p4-menu button:hover{background:#eaf7f2!important;border-color:#a7ddca!important;color:#08785d!important}
+@media(max-width:700px){
+ header.mantul-appbar{left:0!important;right:0!important}
+ .wrap{padding:68px 10px 92px!important}
+ .mantul-appbar-main{min-height:56px!important;padding:8px 12px!important}
+ .sbu-heading{gap:8px!important}
+ .sbu-heading h3{font-size:14px!important}
+ .sbu-period-switch{gap:2px!important;padding:3px!important}
+ .sbu-period-switch button{padding:7px 13px!important;font-size:11px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ .sbu-period-switch button,.mantul-sales-switch button,.month-actions button,.p2-menu button,.p3-menu button,.p4-menu button,[data-p2-action]{transition:none!important}
+}
+</style>
 </head>
 <body>
 <div id="p1LoadingOverlay" aria-hidden="true" role="status" aria-live="polite"><div class="p1-loading-card"><span class="p1-loading-spinner" aria-hidden="true"></span><span id="p1LoadingText">Sedang memuat Sales Performance...</span></div></div>
