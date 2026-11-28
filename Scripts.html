@@ -12,6 +12,7 @@ const ctrClass=v=>!Number.isFinite(v)?'neutral':v>=25?'ctr-blue':v>=10?'ctr-dark
 
 let charts={};
 let renderFilterCache = null;
+let sbuPeriodMode = "YTD";
 let dashboardOutsideClickBound = false;
 function opts(id,values){let el=$(id),old=el.value;el.innerHTML='<option value="ALL">Semua</option>'+values.map(v=>`<option value="${String(v).replaceAll('"','&quot;')}">${v}</option>`).join('');if([...el.options].some(o=>o.value===old))el.value=old;}
 function selectedMonths(){return [...document.querySelectorAll('#monthChecks input:checked')].map(x=>x.value).sort((a,b)=>months.indexOf(a)-months.indexOf(b));}
@@ -218,12 +219,14 @@ function renderProductFocus(title,field,focuses,periodMonths,typ){
 }
 function renderSbu(periodMonths,total){
  const y=Number($('year').value),typ=$('sales').value;
+ const sbuMonths=sbuPeriodMode==='MTD'?(mtdMonth()?[mtdMonth()]:periodMonths.slice(-1)):periodMonths;
+ const sbuTotal=sum(filtered(y,'ALL').filter(r=>sbuMonths.includes(r.m)));
  const sbus=['B7','SAKA'];
  const sbuHtml=sbus.map(u=>{
-  const actual=sum(filtered(y,'ALL',u,'u').filter(r=>periodMonths.includes(r.m)));
-  const target=targetTotal('u',u,typ,periodMonths);
-  const ly=sum(rows.filter(r=>r.y===y-1&&r.t===typ&&r.u===u&&periodMonths.includes(r.m)&&isSubdistSelected(r.d)&&isProductFilterSelected(r)&&isPicSelected(r.p)));
-  const ach=target?actual/target*100:null,growth=ly?(actual-ly)/Math.abs(ly)*100:null,contrib=total?actual/total*100:0;
+  const actual=sum(filtered(y,'ALL',u,'u').filter(r=>sbuMonths.includes(r.m)));
+  const target=targetTotal('u',u,typ,sbuMonths);
+  const ly=sum(rows.filter(r=>r.y===y-1&&r.t===typ&&r.u===u&&sbuMonths.includes(r.m)&&isSubdistSelected(r.d)&&isProductFilterSelected(r)&&isPicSelected(r.p)));
+  const ach=target?actual/target*100:null,growth=ly?(actual-ly)/Math.abs(ly)*100:null,contrib=sbuTotal?actual/sbuTotal*100:0;
   return `<div class="sbu-card"><div class="sbu-name">${u==='B7'?'BINTANG TOEDJOE':'SAKAFARMA'}</div><div class="sbu-actual">${fmt(actual)}</div><div class="sbu-stats"><div class="sbu-stat"><small>% ACH</small><b class="${achClass(ach)}">${ach===null?'N/A':ach.toFixed(1)+'%'}</b></div><div class="sbu-stat"><small>GRW vs LY</small><b class="${growth===null?'neutral':growth>=0?'positive':'negative'}">${pct(growth)}</b></div><div class="sbu-stat"><small>CTR</small><b class="${ctrClass(contrib)}">${contrib.toFixed(1)}%</b></div><div class="sbu-stat"><small>TARGET</small><b>${fmt(target)}</b></div></div></div>`;
  }).join('');
  $('sbuCards').innerHTML=sbuHtml;
