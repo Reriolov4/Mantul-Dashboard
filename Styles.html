@@ -1616,4 +1616,23 @@ th:first-child{background:#f7f7f7!important}
  td{padding:7px 8px!important}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+/* 28 Nov: refined app shell spacing, swipe target and motion */
+.wrap{padding-top:6px!important}
+@media(max-width:700px){.wrap{padding-top:6px!important}}
+.mantul-sales-switch{touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+.mantul-sales-switch:active{cursor:grabbing}
+.mantul-sales-switch button{transition:background-color .22s cubic-bezier(.2,.8,.2,1),color .22s ease,box-shadow .22s ease,transform .22s cubic-bezier(.2,.8,.2,1)!important}
+.mantul-sales-switch button:active{transform:scale(.94)}
+.page-switch button{transition:background-color .24s cubic-bezier(.2,.8,.2,1),color .24s ease,transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .24s ease!important}
+.page-switch button:active{transform:scale(.91)}
+.page-switch button.active{transform:scale(1.035)}
+.page-switch button svg{transition:transform .3s cubic-bezier(.2,.8,.2,1),stroke .2s ease}
+.page-switch button.active svg{transform:scale(1.08)}
+#mantulFilterShade{display:block!important;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .26s ease,visibility .26s ease}
+body.mantul-filters-open #mantulFilterShade{opacity:1;visibility:visible;pointer-events:auto}
+#mantulFilterDrawer{transition:transform .34s cubic-bezier(.22,.8,.24,1)!important;will-change:transform}
+.mantul-page-enter{animation:mantulPageEnter .32s cubic-bezier(.2,.75,.25,1) both}
+@keyframes mantulPageEnter{from{opacity:.72;transform:translate3d(0,8px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@media(prefers-reduced-motion:reduce){.mantul-page-enter{animation:none!important}.page-switch button,.page-switch button svg,.mantul-sales-switch button,#mantulFilterShade{transition:none!important}}
 </style>
