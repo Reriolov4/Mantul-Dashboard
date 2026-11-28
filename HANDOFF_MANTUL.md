@@ -432,3 +432,12 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Added clear pressed, hover, and keyboard-focus feedback to Page 1 and Page 2–4 filter action buttons (select all, clear/reset, apply); transitions respect reduced-motion preference.
 - No FACT/data service or business calculation changes in this patch.
 - Live phone verification is still required after the latest source workflow succeeds and the existing Apps Script deployment is updated.
+
+
+## 29 Nov 2026 — Corrective touch UX pass
+- Removed the fixed-position header override and the artificial 76px top padding. Header now participates in normal document flow; KPI content begins below it instead of sliding underneath.
+- Moved the filter toggle out of the appbar beside SOO/SO and into the persistent page sidebar/navigation. The same button remains visible and toggles between filter and X glyphs while the drawer is open/closed.
+- SOO | SO remains in the appbar, aligned to the far right.
+- Replaced the touch interaction implementation: native touchstart/touchmove/touchend listeners, horizontal gesture detection, and preventDefault for horizontal drags (passive:false). Vertical page scrolling remains native. Desktop mouse drag remains supported. Bound to SOO | SO and MTD | YTD.
+- Existing tap handlers remain available. Hidden #sales remains the source of truth for SO/SOO.
+- Live browser verification on a physical phone is still required; repository checks only confirm markup and listener wiring.
