@@ -423,3 +423,12 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Files changed: Index.html, Styles.html. Page 1 data service, P1_FACT, RAW_DATA_SALES, formulas, and all Page 2–4 data logic were not changed.
 - Static repository checks confirm exactly one #sales select exists, SOO precedes SO, swipe handler and page transition are present, and the Page 4 truck icon is present.
 - Source push workflow is running for commit 33edf0524063b51447235ba8f662a05e6098f933. Browser/live Apps Script verification remains required after the owner publishes the existing deployment; no Manage deployments action was performed.
+
+
+## 29 Nov 2026 — Mobile header, SBU switch and filter action polish
+- Pinned Sales Performance app bar to the top edge of the web-app viewport (desktop offset respects the left navigation rail; mobile spans full width) and reserved matching content offset so the first KPI section is not covered.
+- Removed the explanatory hint under Pencapaian per SBU and aligned MTD | YTD directly to the right of the section title.
+- Generalized the pointer-swipe handler and bound it to both SOO | SO and MTD | YTD segmented controls. Swipes are horizontal-only and taps remain supported.
+- Added clear pressed, hover, and keyboard-focus feedback to Page 1 and Page 2–4 filter action buttons (select all, clear/reset, apply); transitions respect reduced-motion preference.
+- No FACT/data service or business calculation changes in this patch.
+- Live phone verification is still required after the latest source workflow succeeds and the existing Apps Script deployment is updated.
