@@ -219,7 +219,7 @@ function renderProductFocus(title,field,focuses,periodMonths,typ){
 }
 function renderSbu(periodMonths,total){
  const y=Number($('year').value),typ=$('sales').value;
- const sbuMonths=sbuPeriodMode==='MTD'?(mtdMonth()?[mtdMonth()]:periodMonths.slice(-1)):periodMonths;
+ const sbuMonths=sbuPeriodMode==='MTD'?(mtdMonth()?[mtdMonth()]:[]):ytdMonths();
  const sbuTotal=sum(filtered(y,'ALL').filter(r=>sbuMonths.includes(r.m)));
  const sbus=['B7','SAKA'];
  const sbuHtml=sbus.map(u=>{
