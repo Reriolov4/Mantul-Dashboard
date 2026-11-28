@@ -38,7 +38,7 @@ header.mantul-appbar{position:sticky!important;top:0!important;z-index:1100!impo
 .page-switch-buttons{width:100%!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:12px!important}
 .page-switch button{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;width:54px!important;height:54px!important;min-height:54px!important;padding:7px 3px!important;border:0!important;border-radius:14px!important;background:transparent!important;color:#73777d!important;font-size:9px!important;font-weight:600!important}
 .page-switch button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.page-switch button span{display:block!important;font-size:8px!important;line-height:1}
+.page-switch button span{display:none!important}
 .page-switch button.active{background:#e7f5f0!important;color:#087f5b!important;box-shadow:none!important}
 .wrap{margin-left:76px!important;max-width:none!important;padding:16px 26px 48px!important}
 /* Page filters are hidden in the content flow and shown only inside the drawer. */
@@ -56,8 +56,7 @@ body.mantul-filters-open #mantulFilterDrawer{transform:translateX(0)}
 #mantulFilterDrawer label{font-size:10px!important}
 #mantulFilterDrawer select,#mantulFilterDrawer .month-trigger,#mantulFilterDrawer .p2-trigger,#mantulFilterDrawer .p3-trigger,#mantulFilterDrawer .p4-trigger{width:100%!important;min-height:40px!important;font-size:12px!important}
 #mantulFilterDrawer .month-menu,#mantulFilterDrawer .p2-menu,#mantulFilterDrawer .p3-menu,#mantulFilterDrawer .p4-menu{z-index:2000!important}
-.sbu-period-switch button[data-sbu-period="MTD"]{background:#fff;color:#087f5b;box-shadow:0 1px 4px #00000018}
-.sbu-period-switch button[data-sbu-period="YTD"]{background:transparent;color:#62676d;box-shadow:none}
+.sbu-period-switch button.active{background:#fff;color:#087f5b;box-shadow:0 1px 4px #00000018}
 @media(max-width:700px){
  .mantul-appbar-main{min-height:56px;padding:8px 12px;gap:8px}
  .mantul-page-heading{display:block}
@@ -71,7 +70,7 @@ body.mantul-filters-open #mantulFilterDrawer{transform:translateX(0)}
  .page-switch-buttons{height:100%!important;flex-direction:row!important;justify-content:space-around!important;gap:2px!important}
  .page-switch button{flex:1 1 0!important;width:auto!important;height:52px!important;min-height:52px!important;padding:5px 2px!important;border-radius:13px!important}
  .page-switch button svg{width:21px;height:21px}
- .page-switch button span{font-size:8px!important}
+ .page-switch button span{display:none!important}
  .wrap{margin-left:0!important;padding:12px 10px 92px!important}
  #mantulFilterDrawer{left:0;width:min(86vw,340px);padding:17px 14px 28px}
 }
