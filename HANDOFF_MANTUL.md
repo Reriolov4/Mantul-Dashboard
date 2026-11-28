@@ -441,3 +441,10 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Replaced the touch interaction implementation: native touchstart/touchmove/touchend listeners, horizontal gesture detection, and preventDefault for horizontal drags (passive:false). Vertical page scrolling remains native. Desktop mouse drag remains supported. Bound to SOO | SO and MTD | YTD.
 - Existing tap handlers remain available. Hidden #sales remains the source of truth for SO/SOO.
 - Live browser verification on a physical phone is still required; repository checks only confirm markup and listener wiring.
+
+
+## 29 Nov 2026 — Clarified header placement
+- Filter toggle belongs immediately beside the Sales Performance page label in the app header, not in the page navigation rail/dock.
+- SOO | SO remains at the far-right end of the same header row.
+- The inherited legacy banner CSS applied a large min-height to every header (195px desktop / 112px mobile). Explicitly reset min-height, height, padding, and margin on .mantul-appbar so the old banner reservation no longer creates blank space. No banner image is rendered in the current app header markup.
+- Existing filter drawer controller continues to target the same #mantulFilterButton ID after moving the button.
