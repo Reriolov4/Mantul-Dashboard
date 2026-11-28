@@ -448,3 +448,13 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - SOO | SO remains at the far-right end of the same header row.
 - The inherited legacy banner CSS applied a large min-height to every header (195px desktop / 112px mobile). Explicitly reset min-height, height, padding, and margin on .mantul-appbar so the old banner reservation no longer creates blank space. No banner image is rendered in the current app header markup.
 - Existing filter drawer controller continues to target the same #mantulFilterButton ID after moving the button.
+
+
+## 29 Nov 2026 — Header order, SBU side-by-side and pointer swipe
+- Filter toggle is first in the header row, immediately left of the Sales Performance label. It is not in the page navigation.
+- SOO | SO switch is aligned at the far right of the same header row via a full-width flexible actions region and auto left margin.
+- SBU cards explicitly retain a two-column grid on mobile, overriding the legacy <=520px one-column rule. Both SBU cards now render side-by-side; compact typography/padding preserve readability.
+- Replaced touch-only plus mouse-only handlers with unified Pointer Events for touch, pen and mouse. Horizontal drag is recognized by pointerdown/move/up, pointer capture keeps tracking, vertical page scroll remains available via touch-action:pan-y, and a real click is dispatched to the adjacent segment.
+- Bound the pointer swipe handler to both SOO | SO and MTD | YTD. Tap remains supported.
+- FACT, KPI formulas and SBU calculations are unchanged.
+- Physical Android testing is still required to verify the browser/device gesture behavior.
