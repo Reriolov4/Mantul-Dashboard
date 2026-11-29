@@ -62,7 +62,7 @@ document.addEventListener('input',e=>{
   const box=$(search.dataset.p1Search),q=String(search.value||'').trim().toLocaleLowerCase('id');
   box?.querySelectorAll('label').forEach(item=>{
    const match=!q||item.textContent.toLocaleLowerCase('id').includes(q);
-   item.style.display=match?'':'none';
+   if(match)item.style.removeProperty('display');else item.style.setProperty('display','none','important');
    if(q){const checkbox=item.querySelector('input[type="checkbox"]');if(checkbox)checkbox.checked=match;}
   });
   const labelRefresh={picChecks:updatePicLabel,subdistChecks:updateSubdistLabel,brandChecks:()=>updateProductFilterLabel('brand'),subbrandChecks:()=>updateProductFilterLabel('subbrand'),categoryChecks:()=>updateProductFilterLabel('category')};
