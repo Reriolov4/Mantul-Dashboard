@@ -544,3 +544,11 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Commit: 611f433 (main UI change), 5cd203f (shared drawer width token fix).
 - Static source checks performed for KPI heading, SOO/SO relocation, drawer close-button removal, toggle, desktop push and mobile overlay. Browser runtime and device rotation still require user deployment/testing; do not describe as fully tested until verified.
 - Test after workflow passes: desktop Page 1 heading + SOO/SO; switch SOO/SO and verify KPI changes; open drawer and ensure whole app shifts right, press Filter again to close; switch Page 2/3/4 and verify active filters still load; HP portrait/landscape ensure nav and trigger remain usable.
+
+
+## 29 Nov 2026 — Navigation v5: landscape icon-only and drawer push fix
+- User reported filter drawer did not open on tap/click and requested icon-only navigation in mobile landscape.
+- Root cause found in CSS layering: v4 had globally disabled the drawer shade and the <=900px overlay override applied to landscape too, while landscape navigation is a fixed right rail. This made the layout behavior inconsistent with the requested push interaction.
+- Updated Index.html only. Added explicit landscape rules: active and inactive labels are hidden; nav buttons remain fixed 46px icon targets; when drawer opens, dashboard content shifts right and contracts while the right-side icon rail stays in place; drawer width adapts to remaining width. Narrow mobile portrait remains slide-over overlay to protect dashboard readability. Desktop retains push layout with nav and main content shifted right.
+- Filter trigger remains the first button in .page-switch-inner and the same click handler toggles open/close. Drawer panel is moved/restored by existing logic; no close X. No KPI calculations, raw data, service functions, or Page 2/3/4 filter logic changed.
+- Commit: v5 UI patch recorded in Git history. Must validate on actual deployed Apps Script: tap filter, confirm drawer visible, tap same filter again to close; desktop push; landscape icon-only and content shift; portrait overlay; switch all pages and verify correct filter panel appears.
