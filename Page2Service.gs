@@ -685,19 +685,20 @@ function page2BuildDashboardData_(filters, sourceRows) {
   const trendLast=trendMonths[trendMonths.length-1]||'',trendIndex=PAGE2_MONTHS_.indexOf(trendLast);
   const priorMonth=trendIndex>=0?PAGE2_MONTHS_[(trendIndex+11)%12]:'';
   const prior3=trendIndex>=0?[1,2,3].map(n=>PAGE2_MONTHS_[(trendIndex-n+12)%12]):[];
+  const priorBucket=(m)=>PAGE2_MONTHS_.indexOf(m)>trendIndex?'lyMonthly':'monthly';
   const customerRows=Array.from(customerMap.values()).filter(r=>r.value!==0||r.lyValue!==0);
   customerRows.forEach(r=>{
-    const current=Number(r.monthly[trendLast]?.value)||0,previous=Number(r.monthly[priorMonth]?.value)||0;
-    const prior3Avg=prior3.reduce((a,m)=>a+(Number(r.monthly[m]?.value)||0),0)/3;
+    const current=Number(r.monthly[trendLast]?.value)||0,previous=Number(r[priorBucket(priorMonth)][priorMonth]?.value)||0;
+    const prior3Avg=prior3.reduce((a,m)=>a+(Number(r[priorBucket(m)][m]?.value)||0),0)/3;
     r.avgYtd=trendMonths.length?r.value/trendMonths.length:0;r.avgL3m=prior3Avg;
     r.grwLm=previous?(current-previous)/Math.abs(previous)*100:null;
     r.grwL3m=prior3Avg?(current-prior3Avg)/Math.abs(prior3Avg)*100:null;
     r.grwYtd=r.lyValue?(r.value-r.lyValue)/Math.abs(r.lyValue)*100:null;
   });
   const customerTotals={value:customerRows.reduce((a,r)=>a+r.value,0),lyValue:customerRows.reduce((a,r)=>a+r.lyValue,0)};
-  const customerMonthlyTotals={};trendMonths.forEach(m=>{customerMonthlyTotals[m]={value:0};});
-  customerRows.forEach(r=>trendMonths.forEach(m=>{customerMonthlyTotals[m].value+=Number(r.monthly[m]?.value)||0;}));
-  const customerTrend={months:trendMonths,totalRows:customerRows.length,totals:customerTotals,monthlyTotals:customerMonthlyTotals,
+  const customerMonthlyTotals={},customerLyMonthlyTotals={};trendMonths.forEach(m=>{customerMonthlyTotals[m]={value:0};});PAGE2_MONTHS_.forEach(m=>{customerLyMonthlyTotals[m]={value:0};});
+  customerRows.forEach(r=>{trendMonths.forEach(m=>{customerMonthlyTotals[m].value+=Number(r.monthly[m]?.value)||0;});PAGE2_MONTHS_.forEach(m=>{customerLyMonthlyTotals[m].value+=Number(r.lyMonthly[m]?.value)||0;});});
+  const customerTrend={months:trendMonths,totalRows:customerRows.length,totals:customerTotals,monthlyTotals:customerMonthlyTotals,lyMonthlyTotals:customerLyMonthlyTotals,
     customers:Array.from(allCustomerNames).sort((a,b)=>a.localeCompare(b,'id')),
     topValue:customerRows.slice().sort((a,b)=>b.value-a.value).slice(0,25).map(r=>({...r,ctr:customerTotals.value?r.value/customerTotals.value*100:0})),cartonReady:false};
 
