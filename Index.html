@@ -163,7 +163,11 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
  .page-switch-inner>#mantulFilterButton{flex:0 0 40px!important;width:40px!important;height:40px!important}
  .page-switch-buttons{width:100%!important;flex-direction:column!important;align-items:center!important;gap:7px!important}
  .page-switch button,.page-switch button.active{flex:0 0 42px!important;width:42px!important;min-width:42px!important;max-width:42px!important;height:42px!important;min-height:42px!important;padding:5px!important;justify-content:center!important}
- .page-switch button span,.page-switch button .mantul-sales-switch{display:none!important}
+ .page-switch button span{display:none!important}
+ .page-switch button.active{position:relative!important;z-index:8!important;flex:0 0 auto!important;width:176px!important;min-width:176px!important;max-width:176px!important;height:auto!important;min-height:48px!important;justify-content:flex-start!important;padding:7px 8px!important;background:#e7f5f0!important;color:#087f5b!important;box-shadow:0 3px 14px #00000018!important;transform:translateX(-126px)!important}
+ .page-switch button.active span{display:block!important;max-width:92px!important;white-space:normal!important;font-size:10px!important;line-height:1.1!important}
+ .page-switch button.p1-nav.active .mantul-sales-switch{display:inline-flex!important;flex-direction:column!important;margin-left:auto!important;padding:2px!important;gap:2px!important}
+ .page-switch .mantul-sales-switch button{min-width:31px!important;width:31px!important;height:22px!important;min-height:22px!important;padding:2px 4px!important;font-size:8px!important}
  .wrap{width:calc(100% - var(--mc-rail-w))!important}
 }
 @media(prefers-reduced-motion:reduce){.page-switch button,.page-switch-inner>#mantulFilterButton{transition:none!important}}
