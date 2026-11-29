@@ -909,18 +909,18 @@ async function captureMatrixPng(button){
   const oldText=button.innerHTML;
   button.disabled=true;button.setAttribute('aria-busy','true');
   try{
-    const sourceTables=Array.from(panel.querySelectorAll('.tablewrap table'));
+    const sourceTables=Array.from(panel.querySelectorAll('.tablewrap table,.p2-trend-wrap table'));
     const sourceWidth=Math.max(panel.scrollWidth,panel.getBoundingClientRect().width,...sourceTables.map(t=>t.scrollWidth||t.getBoundingClientRect().width));
     clone=panel.cloneNode(true);
-    clone.querySelectorAll('.matrix-actions').forEach(el=>el.remove());
+    clone.querySelectorAll('.matrix-actions,.p2-customer-trend-actions').forEach(el=>el.remove());
     clone.style.cssText += ';position:fixed!important;left:-20000px!important;top:0!important;width:'+Math.ceil(sourceWidth+40)+'px!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;z-index:-1!important;background:#fff!important;contain:none!important;';
-    const wraps=Array.from(clone.querySelectorAll('.tablewrap'));
+    const wraps=Array.from(clone.querySelectorAll('.tablewrap,.p2-trend-wrap'));
     wraps.forEach((wrap,i)=>{
-      const src=panel.querySelectorAll('.tablewrap')[i];
+      const src=panel.querySelectorAll('.tablewrap,.p2-trend-wrap')[i];
       const fullWidth=Math.max(src?src.scrollWidth:0,src?src.querySelector('table')?.scrollWidth||0:0,sourceWidth);
       wrap.style.cssText += ';display:block!important;position:static!important;width:'+Math.ceil(fullWidth)+'px!important;min-width:'+Math.ceil(fullWidth)+'px!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;contain:none!important;';
     });
-    const tables=Array.from(clone.querySelectorAll('.tablewrap table'));
+    const tables=Array.from(clone.querySelectorAll('.tablewrap table,.p2-trend-wrap table'));
     tables.forEach((table,i)=>{
       const src=sourceTables[i];
       const w=Math.max(src?src.scrollWidth:0,src?src.getBoundingClientRect().width:0,table.scrollWidth||0);
@@ -962,11 +962,10 @@ async function captureDashboardSummaryPng(button){
     clone.querySelectorAll('.panel.matrix,.section-title,.footer,#page2View,#p3View,#p4View,.filters,.p2-filters,.p3-filter-card,.p4-filter-card').forEach(el=>el.remove());
     clone.querySelectorAll('.month-menu').forEach(el=>el.remove());
     /* Preserve the selected filter labels and copy live Chart.js canvas pixels. */
-    const sourceCanvases=Array.from(source.querySelectorAll('canvas'));
     const cloneCanvases=Array.from(clone.querySelectorAll('canvas'));
-    sourceCanvases.forEach((src,i)=>{
-      const dst=cloneCanvases[i];
-      if(!dst)return;
+    cloneCanvases.forEach(dst=>{
+      const src=dst.id?source.querySelector('[id="'+dst.id+'"]'):null;
+      if(!src)return;
       dst.width=src.width;dst.height=src.height;
       try{dst.getContext('2d').drawImage(src,0,0);}catch(e){}
     });
