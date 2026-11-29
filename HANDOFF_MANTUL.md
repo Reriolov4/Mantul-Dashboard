@@ -638,3 +638,5 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Page 3 growth membandingkan YTD terhadap tahun sebelumnya pada bulan terpilih; GRW LM membandingkan bulan terakhir terpilih terhadap bulan sebelumnya; GRW L3M membandingkan bulan terakhir terhadap rerata 3 bulan sebelumnya. Nilai bulanan mengikuti pilihan VALUE/KARTON.
 - Scope dibatasi pada `Index.html`, `Scripts.html`, `Page2.html`, `Page2Scripts.html`, `Page3.html`, `Page3Scripts.html`, `Page3Service.gs`, dan handoff. Tidak mengubah RAW_DATA_SALES, P2_EVENT_INDEX, P34_EVENT_FACT builder, atau deployment.
 - Validasi runtime visual dan angka tetap perlu dilakukan setelah sinkronisasi/deployment; periksa khusus kecocokan mapping SBU B7/SAKA serta perbandingan GRW terhadap data LY.
+
+- Follow-up QA correction: Page 3 uses a hidden mode state for the SALESMAN/TIM DIRECT header switch (the redundant visible Jenis Sales dropdown is removed); the Page 1 Trend header wrapper is balanced so the title, B7/SFL switch, download, and screenshot share one aligned heading row.
