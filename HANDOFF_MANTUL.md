@@ -604,3 +604,11 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Covered Page 1 PIC, Subdist, Brand, Subbrand, Category; Page 2 date, PIC, Brand, Subbrand, Category; Page 3 PIC, Brand, Subbrand, Category, Customer, Subdist; Page 4 PIC and Category. Fields without a search input remain unchanged.
 - No filter predicates, KPI formulas, aggregation, source data, backend services, FACT/INDEX builders, or deployment settings changed.
 - Static verification confirms the four search handlers use substring matching and automatically set checkbox state for matches. Runtime validation still required in the deployed Web App: search "Komix" on each page where Brand exists, confirm all matching variants are visible and checked, press Terapkan, and verify the dashboard reflects only those matching brands; also test PIC, Subbrand, Category, Customer, Subdist, and Date search. GitHub Actions success only confirms source push; it does not deploy the Web App.
+
+
+## 29 Nov 2026 — Fix visual filtering of search results
+- Follow-up after user confirmed matching checkboxes were selected but the list still displayed every option.
+- Root cause: Page 3 and Page 4 used the HTML `hidden` property, but page CSS explicitly sets `.p3-checkitem` / `.p4-checkitem` to `display:flex`, overriding the browser's default `[hidden]` display behavior. Page 1 and Page 2 used inline display values without `!important`, which could also lose against stronger drawer/page CSS declarations.
+- Updated all four search handlers to hide nonmatching options using inline `display:none!important` via `style.setProperty`, and remove that inline property for matching options. This makes visible results follow the typed substring consistently while retaining the matching checkboxes as selected.
+- No selection/filter calculation logic, KPI formulas, data aggregation, backend, source data, or deployment settings changed.
+- Runtime test required after Web App deployment: type `Komix` in Brand on applicable pages; only Komix Adult, Komix Herbal, and Komix Kid (or the actual matching options available in that page's data) should remain visible and checked. Change/clear the query and verify list visibility updates as expected.
