@@ -201,7 +201,7 @@ function page3BuildData_(rows,filters,meta){
   const bucket=yy===year?x.monthly:x.lyMonthly;if(!bucket[m])bucket[m]={value:0,carton:0,active:false};if(yy===year)bucket[m].active=true;bucket[m].value+=Number(r[14])||0;bucket[m].carton+=Number(r[15])||0;
   if(yy===year&&monthSet.has(m)){x.total.value+=Number(r[14])||0;x.total.carton+=Number(r[15])||0;x.activeYtd=true;}else if(yy===year-1&&monthSet.has(m)){x.lyTotal.value+=Number(r[14])||0;x.lyTotal.carton+=Number(r[15])||0;}
  });
- const all=Array.from(map.values()),monthTotals={};months.forEach(m=>monthTotals[m]={value:0,carton:0,ao:0});
+ const all=Array.from(map.values()).filter(r=>r.activeYtd),monthTotals={};months.forEach(m=>monthTotals[m]={value:0,carton:0,ao:0});
  const totals={value:0,carton:0,ao:0};all.forEach(r=>{totals.value+=r.total.value;totals.carton+=r.total.carton;if(r.activeYtd)totals.ao++;months.forEach(m=>{const v=r.monthly[m]||{value:0,carton:0};monthTotals[m].value+=v.value;monthTotals[m].carton+=v.carton;if(v.active)monthTotals[m].ao++;});});
  const mv=o=>Number(o?.[metric])||0,mi=m=>PAGE3_MONTHS_.indexOf(m),currentMonth=months.length?months[months.length-1]:'',prevMonth=currentMonth?(mi(currentMonth)===0?'DEC':PAGE3_MONTHS_[mi(currentMonth)-1]):'',prevYear=currentMonth&&mi(currentMonth)===0?year-1:year;
  const prior=[];if(currentMonth)for(let j=1;j<=3;j++){let i=mi(currentMonth)-j,yy=year;while(i<0){i+=12;yy--;}prior.push({m:PAGE3_MONTHS_[i],y:yy});}
