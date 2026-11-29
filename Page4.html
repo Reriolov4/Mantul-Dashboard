@@ -62,6 +62,16 @@
 #mantulFilterDrawer .p4-filter.open>.p4-menu{display:block!important}
 #mantulFilterDrawer .p4-checklist{max-height:220px!important;overflow:auto!important;overscroll-behavior:contain!important}
 #p4View .p4-search,#mantulFilterDrawer .p4-search{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;height:33px!important;box-sizing:border-box!important;margin:0 0 8px!important;padding:0 9px!important;border:1px solid #dbe3ee!important;border-radius:8px!important;background:#fff!important;font:inherit!important;font-size:11px!important}
+
+/* Page 4 freeze panes: keep the header, first column, and Grand Total independent while scrolling. */
+#p4View .p4-scroll{position:relative!important;isolation:isolate!important;overflow:auto!important;max-height:min(72vh,760px)!important;overscroll-behavior:contain!important;scrollbar-gutter:stable!important}
+#p4View .p4-scroll thead th{position:sticky!important;top:0!important;z-index:30!important}
+#p4View .p4-scroll thead th:first-child{left:0!important;z-index:80!important}
+#p4View .p4-scroll tbody td:first-child{position:sticky!important;left:0!important;z-index:20!important;background:#fff!important}
+#p4View .p4-scroll tbody tr.p4-total td{position:sticky!important;bottom:0!important;z-index:40!important;background:#e9edf2!important;color:#263445!important}
+#p4View .p4-scroll tbody tr.p4-total td:first-child{left:0!important;z-index:70!important;background:#e9edf2!important}
+#p4View .p4-scroll.p4-expanded{overflow:auto!important;max-height:min(var(--p4-initial-height,440px),72vh)!important;height:min(var(--p4-initial-height,440px),72vh)!important}
+
 </style>
 <section id="p4View" hidden>
  <div class="p4-loading-overlay" aria-hidden="true"><div class="p4-loading-card"><span class="p4-loading-spinner" aria-hidden="true"></span><span id="p4LoadingText">Memuat data SKU...</span></div></div>
