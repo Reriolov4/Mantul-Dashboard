@@ -893,8 +893,15 @@ function screenshotScale(width,height){
   return Math.max(0.55,Math.min(2,maxSide/Math.max(width,1),maxSide/Math.max(height,1),Math.sqrt(maxPixels/Math.max(width*height,1))));
 }
 
+function downloadMatrixExcel(button){
+ const panel=button?.closest('.panel.matrix'),table=panel?.querySelector('.tablewrap table');
+ if(!table||typeof XLSX==='undefined'){alert('Tabel atau library Excel tidak tersedia.');return;}
+ const sheet=(panel.querySelector('h3')?.textContent||'Matrix').slice(0,31),wb=XLSX.utils.table_to_book(table,{sheet});
+ const name=(sheet||'matrix').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||'matrix';
+ XLSX.writeFile(wb,name+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
+}
 async function captureMatrixPng(button){
-  const panel=button&&button.closest('.panel.matrix');
+  const panel=button&&button.closest('.panel.matrix,.p2-customer-trend');
   let clone=null;
   if(!panel){alert('Kotak matrix tidak ditemukan.');return;}
   if(typeof html2canvas!=='function'){alert('Fitur screenshot belum termuat. Periksa koneksi internet lalu refresh dashboard.');return;}
@@ -951,7 +958,7 @@ async function captureDashboardSummaryPng(button){
   button.disabled=true;button.setAttribute('aria-busy','true');
   try{
     clone=source.cloneNode(true);
-    clone.querySelectorAll('.panel.matrix,.section-title,.footer,.lower').forEach(el=>el.remove());
+    clone.querySelectorAll('.panel.matrix,.section-title,.footer,#page2View,#p3View,#p4View,.filters,.p2-filters,.p3-filter-card,.p4-filter-card').forEach(el=>el.remove());
     clone.querySelectorAll('.month-menu').forEach(el=>el.remove());
     /* Preserve the selected filter labels and copy live Chart.js canvas pixels. */
     const sourceCanvases=Array.from(source.querySelectorAll('canvas'));
