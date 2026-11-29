@@ -2292,4 +2292,26 @@ main.wrap .panel.matrix table tbody tr:not(.grand-total):hover>td{background-col
 #page2View table tbody tr:not(.p2-customer-grand-total):hover>td{background-color:#eaf2ff!important;transition:background-color .12s ease}
 #p3View table tbody tr:not(.p3-total):hover>td{background-color:#eaf2ff!important;transition:background-color .12s ease}
 #p4View table tbody tr:not(.grand-total):hover>td{background-color:#eaf2ff!important;transition:background-color .12s ease}
+
+/* Page 1 final matrix sizing, horizontal scroll, and complete row hover. */
+#page1View .panel.matrix .tablewrap{
+ width:100%!important;max-width:100%!important;min-width:0!important;
+ overflow-x:auto!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+ scrollbar-gutter:stable!important;isolation:isolate!important;
+}
+#page1View .panel.matrix .tablewrap table{
+ width:max-content!important;min-width:100%!important;table-layout:fixed!important;
+}
+#page1View #bySubdistWrap table col:first-child,
+#page1View #trendSubdistWrap table col:first-child{width:220px!important}
+#page1View #bySubdistWrap table col:not(:first-child),
+#page1View #trendSubdistWrap table col:not(:first-child){width:78px!important}
+#page1View .panel.matrix .tablewrap tbody tr:not(.grand-total):hover>td,
+#page1View .panel.matrix .tablewrap tbody tr:not(.grand-total):hover>td:first-child{
+ background:#e2edff!important;color:inherit!important;
+}
+#page1View .panel.matrix .tablewrap tbody tr.grand-total:hover>td,
+#page1View .panel.matrix .tablewrap tbody tr.grand-total:hover>td:first-child{
+ background:#eceff1!important;
+}
 </style>
