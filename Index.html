@@ -173,6 +173,25 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
 @media(prefers-reduced-motion:reduce){.page-switch button,.page-switch-inner>#mantulFilterButton{transition:none!important}}
 
 /* Navigation v4: KPI heading owns SOO/SO; filter drawer uses desktop push layout. */
+/* Navigation v5: landscape icon-only; reliable push drawer except narrow portrait overlay. */
+@media(hover:none) and (pointer:coarse) and (orientation:landscape){
+ .page-switch button span,.page-switch button.active span{display:none!important;max-width:0!important;width:0!important;margin:0!important;opacity:0!important}
+ .page-switch button,.page-switch button.active{flex:0 0 46px!important;width:46px!important;min-width:46px!important;max-width:46px!important;justify-content:center!important;padding:7px!important;transform:none!important}
+ body.mantul-filters-open main.wrap{transform:translate3d(var(--mantul-drawer-width,300px),0,0)!important;width:calc(100% - var(--mc-rail-w) - var(--mantul-drawer-width,300px))!important;max-width:calc(100% - var(--mc-rail-w) - var(--mantul-drawer-width,300px))!important}
+ body.mantul-filters-open .page-switch{transform:none!important;width:var(--mc-rail-w)!important}
+ body.mantul-filters-open #mantulFilterDrawer{width:var(--mantul-drawer-width,300px)!important}
+}
+@media(max-width:900px) and (orientation:portrait){
+ :root{--mantul-drawer-width:min(330px,78vw)}
+ body.mantul-filters-open main.wrap,body.mantul-filters-open .page-switch{transform:none!important;width:auto!important;max-width:none!important}
+ body.mantul-filters-open #mantulFilterShade{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+ body.mantul-filters-open .page-switch{z-index:2301!important}
+ body.mantul-filters-open .page-switch-inner>#mantulFilterButton{position:relative!important;z-index:2302!important}
+ body.mantul-filters-open #mantulFilterDrawer{width:min(330px,78vw)!important}
+}
+#mantulFilterButton{cursor:pointer!important;touch-action:manipulation!important;pointer-events:auto!important}
+body.mantul-filters-open #mantulFilterButton{background:#e7f5f0!important;color:#087f5b!important;border-color:#a7ddca!important}
+
 :root{--mantul-drawer-width:min(350px,34vw)}
 .p1-kpi-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:2px 2px}
 .p1-kpi-heading h2{margin:0;font-size:18px;line-height:1.25;font-weight:750;letter-spacing:-.35px;color:var(--mc-ink)}
