@@ -668,3 +668,5 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Page 1 By Subdist table geometry was reconciled: 25 headers, 25 colgroup columns, 25 cells per data/Grand Total row, and a 25-column empty state after removing ACT MTD and adding Jan–Dec.
 
 - Final CSS base cleanup: legacy Page 1 table/th/td/Grand Total rules are now scoped to Page 1 matrix panels rather than applying globally. Header/banner rules target the app header; Page 1 card/filter layout rules target main.wrap or the filter drawer; Page 2, Page 3, and Page 4 freeze-pane rules remain scoped to their view roots.
+
+- Hotfix for Apps Script HTML parsing error: moved the large `mantulUnifiedResponsiveLayout` inline `<style>` block (48 KB) from `Index.html` into the shared `Styles.html` include. `Index.html` now references the responsive styles only through `include('Styles')`, avoiding a large second inline style block during `HtmlService` template evaluation. No data logic or deployment settings changed.
