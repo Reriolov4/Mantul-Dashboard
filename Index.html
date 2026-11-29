@@ -173,6 +173,7 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
 @media(prefers-reduced-motion:reduce){.page-switch button,.page-switch-inner>#mantulFilterButton{transition:none!important}}
 
 /* Navigation v4: KPI heading owns SOO/SO; filter drawer uses desktop push layout. */
+:root{--mantul-drawer-width:min(350px,34vw)}
 .p1-kpi-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:2px 2px}
 .p1-kpi-heading h2{margin:0;font-size:18px;line-height:1.25;font-weight:750;letter-spacing:-.35px;color:var(--mc-ink)}
 .p1-kpi-heading-actions{display:flex;align-items:center;justify-content:flex-end;min-width:0}
@@ -180,7 +181,7 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
 .page-switch .mantul-sales-switch{display:none!important}
 .page-switch button.p1-nav.active .mantul-sales-switch{display:none!important}
 #mantulFilterDrawer .mantul-drawer-head{justify-content:flex-start!important}
-#mantulFilterDrawer{--mantul-drawer-width:min(350px,34vw)}
+
 #mantulFilterShade{display:none!important;pointer-events:none!important}
 body.mantul-filters-open main.wrap,
 body.mantul-filters-open .page-switch{transform:translate3d(var(--mantul-drawer-width,350px),0,0)!important;transition:transform .28s cubic-bezier(.22,.8,.24,1)!important}
@@ -189,7 +190,7 @@ body.mantul-filters-open .page-switch{width:calc(100% - var(--mantul-drawer-widt
 body.mantul-filters-open #mantulFilterDrawer{width:var(--mantul-drawer-width)!important;transform:translate3d(0,0,0)!important}
 body.mantul-filters-open{overflow-x:hidden!important;overflow-y:auto!important}
 @media(max-width:900px){
- #mantulFilterDrawer{--mantul-drawer-width:min(330px,78vw)}
+ :root{--mantul-drawer-width:min(330px,78vw)}
  body.mantul-filters-open main.wrap,
  body.mantul-filters-open .page-switch{transform:none!important;width:auto!important;max-width:none!important}
  body.mantul-filters-open #mantulFilterShade{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
