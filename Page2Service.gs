@@ -1033,31 +1033,43 @@ function testPage2CustomerNameCounts() {
 function getPage2CustomerTrendCarton(filters){
   filters=filters||{};
   const year=Number(filters.year)||new Date().getFullYear();
-  const trendMonths=page2FilterList_(filters.trendMonths);
-  const months=trendMonths.length?trendMonths:PAGE2_MONTHS_.slice();
+  const trendMonths=page2FilterList_(filters.trendMonths),months=trendMonths.length?trendMonths:PAGE2_MONTHS_.slice();
+  const monthSet=new Set(months),lastMonth=months[months.length-1]||'',lastIndex=PAGE2_MONTHS_.indexOf(lastMonth);
   const pics=new Set(page2FilterList_(filters.pics)),subdists=new Set(page2FilterList_(filters.subdists));
   const brands=new Set(page2FilterList_(filters.brands)),subbrands=new Set(page2FilterList_(filters.subbrands));
   const categories=new Set(page2FilterList_(filters.categories)),dates=new Set(page2FilterList_(filters.dates));
+  const customers=new Set(page2FilterList_(filters.customers).map(page2Key_));
   const hasDates=dates.size>0,source=page34ReadEventIndex_(),map=new Map();
   source.rows.forEach(r=>{
-    if(Number(r[0])!==year||page2Key_(r[11])!=='SOO')return;
-    const month=page2Month_(r[1]);if(!months.includes(month))return;
+    const rowYear=Number(r[0]);if(rowYear!==year&&rowYear!==year-1)return;
+    if(page2Key_(r[11])!=='SOO')return;
+    const month=page2Month_(r[1]);if(!PAGE2_MONTHS_.includes(month))return;
     const day=page2Day_(r[2]);if(hasDates&&(!day||!dates.has(day)))return;
-    if(pics.size&&!pics.has(page2Key_(r[6])))return;
-    if(subdists.size&&!subdists.has(page2Key_(r[5])))return;
-    if(brands.size&&!brands.has(page2Key_(r[7])))return;
-    if(subbrands.size&&!subbrands.has(page2Key_(r[8])))return;
+    if(pics.size&&!pics.has(page2Key_(r[6])))return;if(subdists.size&&!subdists.has(page2Key_(r[5])))return;
+    if(brands.size&&!brands.has(page2Key_(r[7])))return;if(subbrands.size&&!subbrands.has(page2Key_(r[8])))return;
     if(categories.size&&!categories.has(page2Key_(r[9])))return;
     const name=page2Text_(r[4]),subdist=page2Text_(r[5]),code=page2Key_(r[3]);
     if(!name||!subdist||!code||code==='0'||code==='OTHERSB'||code==='#VALUE!')return;
+    if(customers.size&&!customers.has(page2Key_(name)))return;
     const key=page2ExactCompositeKey_([subdist,code]);let item=map.get(key);
-    if(!item){item={name:name,subdist:subdist,monthly:{},carton:0};map.set(key,item);}
-    if(!item.monthly[month])item.monthly[month]={carton:0};
-    const carton=Number(r[15])||0;item.monthly[month].carton+=carton;item.carton+=carton;
+    if(!item){item={name:name,subdist:subdist,monthly:{},lyMonthly:{},carton:0,lyCarton:0};map.set(key,item);}
+    const bucket=rowYear===year?item.monthly:item.lyMonthly;if(!bucket[month])bucket[month]={carton:0};
+    const carton=Number(r[15])||0;bucket[month].carton+=carton;
+    if(rowYear===year&&monthSet.has(month))item.carton+=carton;
+    if(rowYear===year-1&&monthSet.has(month))item.lyCarton+=carton;
   });
-  const rows=Array.from(map.values()),total=rows.reduce((a,r)=>a+r.carton,0),monthlyTotals={};
+  const rows=Array.from(map.values()).filter(r=>r.carton!==0||r.lyCarton!==0);
+  const prior3=lastIndex>=0?[1,2,3].map(n=>PAGE2_MONTHS_[(lastIndex-n+12)%12]):[];
+  rows.forEach(r=>{
+    const current=Number(r.monthly[lastMonth]?.carton)||0,prev=Number(r.monthly[lastIndex>=0?PAGE2_MONTHS_[(lastIndex+11)%12]:'']?.carton)||0;
+    const prior3Avg=prior3.reduce((a,m)=>a+(Number(r.monthly[m]?.carton)||0),0)/3;
+    r.avgYtd=months.length?r.carton/months.length:0;r.avgL3m=prior3Avg;
+    r.grwLm=prev?(current-prev)/Math.abs(prev)*100:null;r.grwL3m=prior3Avg?(current-prior3Avg)/Math.abs(prior3Avg)*100:null;
+    r.grwYtd=r.lyCarton?(r.carton-r.lyCarton)/Math.abs(r.lyCarton)*100:null;
+  });
+  const total=rows.reduce((a,r)=>a+r.carton,0),lyTotal=rows.reduce((a,r)=>a+r.lyCarton,0),monthlyTotals={};
   months.forEach(m=>{monthlyTotals[m]={carton:0};});
   rows.forEach(r=>months.forEach(m=>{monthlyTotals[m].carton+=Number(r.monthly[m]?.carton)||0;}));
-  return {months:months,cartonTotalRows:rows.length,cartonTotals:{carton:total},cartonMonthlyTotals:monthlyTotals,
+  return {months:months,cartonTotalRows:rows.length,cartonTotals:{carton:total,lyCarton:lyTotal},cartonMonthlyTotals:monthlyTotals,
     topCarton:rows.sort((a,b)=>b.carton-a.carton).slice(0,25).map(r=>({...r,ctr:total?r.carton/total*100:0}))};
 }
