@@ -201,8 +201,9 @@ function renderMatrix(dim,bodyId,periodMonths,grand){
    return makeRow(k,parent,'subdist-total-row',k,null)+children;
   }).join('');
   const gt=metricsFor(null,null,ytd,grand),gq=mtdMetrics(null,null,data);
+  const grandActual=sum(rows.filter(r=>r.y===y&&r.t===typ&&ytd.includes(r.m)&&isSubdistSelected(r.d)&&isProductFilterSelected(r)&&isPicSelected(r.p)));
   const totalMonths=months.map(month=>'<td data-month="'+month+'"><b>'+fmt(sum(rows.filter(r=>r.y===y&&r.t===typ&&r.m===month&&isSubdistSelected(r.d)&&isProductFilterSelected(r)&&isPicSelected(r))))+'</b></td>').join('');
-  const totalRow=`<tr class="grand-total"><td><b>GRAND TOTAL</b></td>${totalMonths}<td><b>${fmt(gq.target)}</b></td><td class="${achClass(gq.ach)}"><b>${gq.ach===null?'N/A':gq.ach.toFixed(1)+'%'}</b></td><td><b>${fmt(gt.actual)}</b></td><td><b>${fmt(gt.target)}</b></td><td class="${achClass(gt.ach)}"><b>${gt.ach===null?'N/A':gt.ach.toFixed(1)+'%'}</b></td><td class="${cls(gt.ly)}"><b>${pct(gt.ly)}</b></td><td class="${cls(gt.lm)}"><b>${pct(gt.lm)}</b></td><td class="${cls(gt.last3)}"><b>${pct(gt.last3)}</b></td><td class="${ctrClass(100)}"><b>100.0%</b></td><td><b>${fmt(gt.avg)}</b></td><td><b>${fmt(gq.be)}</b></td><td class="${achClass(gq.beVsTarget)}"><b>${gq.beVsTarget===null?'N/A':gq.beVsTarget.toFixed(1)+'%'}</b></td></tr>`;
+  const totalRow=`<tr class="grand-total"><td><b>GRAND TOTAL</b></td>${totalMonths}<td><b>${fmt(gq.target)}</b></td><td class="${achClass(gq.ach)}"><b>${gq.ach===null?'N/A':gq.ach.toFixed(1)+'%'}</b></td><td><b>${fmt(grandActual)}</b></td><td><b>${fmt(gt.target)}</b></td><td class="${achClass(gt.ach)}"><b>${gt.ach===null?'N/A':gt.ach.toFixed(1)+'%'}</b></td><td class="${cls(gt.ly)}"><b>${pct(gt.ly)}</b></td><td class="${cls(gt.lm)}"><b>${pct(gt.lm)}</b></td><td class="${cls(gt.last3)}"><b>${pct(gt.last3)}</b></td><td class="${ctrClass(100)}"><b>100.0%</b></td><td><b>${fmt(gt.avg)}</b></td><td><b>${fmt(gq.be)}</b></td><td class="${achClass(gq.beVsTarget)}"><b>${gq.beVsTarget===null?'N/A':gq.beVsTarget.toFixed(1)+'%'}</b></td></tr>`;
   $(bodyId).innerHTML=(rowsHtml||'<tr><td colspan="25">Tidak ada data</td></tr>')+totalRow;
   return;
  }
