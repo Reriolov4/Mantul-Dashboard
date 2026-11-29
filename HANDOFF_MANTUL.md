@@ -658,3 +658,5 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Page 2/3 freeze-pane CSS is scoped to their own view roots. Page 1 matrix CSS is scoped to Page 1 matrix panels. No broad unscoped table rules were added.
 - Files changed in this follow-up: Index.html, Scripts.html, Page2.html, Page2Scripts.html, Page2Service.gs, Page3.html, Page3Scripts.html, Page3Service.gs, and this handoff.
 - No changes to RAW_DATA_SALES, P2_EVENT_INDEX, P34_EVENT_FACT builders, incremental refresh, or deployment settings. GitHub Actions clasp push sync is separate from the owner-managed Web App deployment. Static inspection has been performed; real browser validation and numeric reconciliation are still required after deployment.
+
+- CSS leakage audit follow-up: narrowed the ChatGPT-light theme's table, Grand Total, semantic status colors, matrix icon, filter control, and Page 1 card rules to their intended roots. Shared app-shell rules (body, navigation, drawer) remain shared; Page 2/3 table rules are isolated under #page2View/#p3View. This prevents generic table/th/td/Grand Total rules from restyling unrelated page tables.
