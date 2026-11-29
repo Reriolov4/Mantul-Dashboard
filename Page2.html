@@ -150,6 +150,15 @@
 #mantulFilterDrawer .p2-filter.open>.p2-menu{display:block!important}
 #mantulFilterDrawer .p2-checklist{max-height:220px!important;overflow:auto!important;overscroll-behavior:contain!important}
 #mantulFilterDrawer .p2-search{width:100%!important;max-width:100%!important;box-sizing:border-box!important}
+
+/* Page 2 Customer Trend two-axis sticky stack, scoped to this table only. */
+#page2View .p2-customer-trend .p2-trend-wrap{position:relative!important;isolation:isolate!important;overflow:auto!important;overscroll-behavior:contain!important;scrollbar-gutter:stable!important}
+#page2View .p2-customer-trend .p2-trend-table thead th{position:sticky!important;top:0!important;z-index:30!important}
+#page2View .p2-customer-trend .p2-trend-table thead th:first-child{left:0!important;z-index:60!important}
+#page2View .p2-customer-trend .p2-trend-table tbody td:first-child{position:sticky!important;left:0!important;z-index:20!important;background:#fff!important}
+#page2View .p2-customer-trend .p2-trend-table tbody tr.p2-customer-grand-total td{position:sticky!important;bottom:0!important;z-index:40!important}
+#page2View .p2-customer-trend .p2-trend-table tbody tr.p2-customer-grand-total td:first-child{left:0!important;z-index:70!important}
+
 </style>
 
 <style id="p2-customer-trend-style">
