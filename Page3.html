@@ -55,6 +55,15 @@
 #p3View .p3-growth-positive{color:#16866a;font-weight:700}#p3View .p3-growth-negative{color:#d04444;font-weight:700}
 @media(max-width:1100px){#p3View .p3-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){#p3View .p3-filter-card{grid-template-columns:repeat(2,minmax(0,1fr))}#p3View .p3-filter-subdist{grid-column:1/-1}#p3View .p3-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#p3View .p3-table-head{align-items:flex-start;flex-direction:column}#p3View .p3-head-controls{width:100%;justify-content:space-between}}
+
+/* Page 3 freeze-pane stack: sticky header, first column, and Grand Total. */
+#p3View .p3-scroll{position:relative!important;isolation:isolate!important;overflow:auto!important;overscroll-behavior:contain!important;scrollbar-gutter:stable!important}
+#p3View .p3-scroll thead th{position:sticky!important;top:0!important;z-index:30!important;background:#f1f3f5!important;color:#3f4853!important}
+#p3View .p3-scroll thead th:first-child{left:0!important;z-index:60!important}
+#p3View .p3-scroll tbody td:first-child{position:sticky!important;left:0!important;z-index:20!important;background:#fff!important}
+#p3View .p3-scroll tbody tr.p3-total td{position:sticky!important;bottom:0!important;z-index:40!important;background:#eceff1!important;color:#30343b!important;border-top:1px solid #cfd4da!important}
+#p3View .p3-scroll tbody tr.p3-total td:first-child{left:0!important;z-index:70!important;background:#eceff1!important}
+
 </style>
 <section id="p3View" hidden>
  <input type="hidden" id="p3SalesMode" value="SOO">
