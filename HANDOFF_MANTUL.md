@@ -458,3 +458,11 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Bound the pointer swipe handler to both SOO | SO and MTD | YTD. Tap remains supported.
 - FACT, KPI formulas and SBU calculations are unchanged.
 - Physical Android testing is still required to verify the browser/device gesture behavior.
+
+
+## 29 Nov 2026 — Sticky header, drawer toggle relocation and explicit swipe directions
+- Header is sticky at top of viewport during scroll, retaining its normal document-flow height so it does not cover KPI content.
+- Filter button is the same DOM button: on open it moves from immediately left of Sales Performance into the drawer header and changes to X; on close it returns to the header as the filter icon. No extra close button remains.
+- Swipe uses native touchstart/touchmove/touchend listeners with horizontal-only preventDefault (passive:false). Direction is explicitly mapped per request: swipe left selects the left/first option (SOO or MTD); swipe right selects the right/second option (SO or YTD). Tap is retained. Mouse drag is supported for desktop.
+- SBU card container #sbuCards is explicitly forced to a two-column grid, including mobile widths.
+- FACT retrieval and KPI calculation logic are unchanged. Android browser verification remains necessary.
