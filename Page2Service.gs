@@ -1062,17 +1062,17 @@ function getPage2CustomerTrendCarton(filters){
     if(rowYear===year-1&&monthSet.has(month))item.lyCarton+=carton;
   });
   const rows=Array.from(map.values()).filter(r=>r.carton!==0||r.lyCarton!==0);
-  const prior3=lastIndex>=0?[1,2,3].map(n=>PAGE2_MONTHS_[(lastIndex-n+12)%12]):[];
+  const prior3=lastIndex>=0?[1,2,3].map(n=>PAGE2_MONTHS_[(lastIndex-n+12)%12]):[],priorBucket=m=>PAGE2_MONTHS_.indexOf(m)>lastIndex?'lyMonthly':'monthly';
   rows.forEach(r=>{
-    const current=Number(r.monthly[lastMonth]?.carton)||0,prev=Number(r.monthly[lastIndex>=0?PAGE2_MONTHS_[(lastIndex+11)%12]:'']?.carton)||0;
-    const prior3Avg=prior3.reduce((a,m)=>a+(Number(r.monthly[m]?.carton)||0),0)/3;
+    const current=Number(r.monthly[lastMonth]?.carton)||0,prev=Number(r[priorBucket(lastIndex>=0?PAGE2_MONTHS_[(lastIndex+11)%12]:'')][lastIndex>=0?PAGE2_MONTHS_[(lastIndex+11)%12]:'']?.carton)||0;
+    const prior3Avg=prior3.reduce((a,m)=>a+(Number(r[priorBucket(m)][m]?.carton)||0),0)/3;
     r.avgYtd=months.length?r.carton/months.length:0;r.avgL3m=prior3Avg;
     r.grwLm=prev?(current-prev)/Math.abs(prev)*100:null;r.grwL3m=prior3Avg?(current-prior3Avg)/Math.abs(prior3Avg)*100:null;
     r.grwYtd=r.lyCarton?(r.carton-r.lyCarton)/Math.abs(r.lyCarton)*100:null;
   });
-  const total=rows.reduce((a,r)=>a+r.carton,0),lyTotal=rows.reduce((a,r)=>a+r.lyCarton,0),monthlyTotals={};
-  months.forEach(m=>{monthlyTotals[m]={carton:0};});
-  rows.forEach(r=>months.forEach(m=>{monthlyTotals[m].carton+=Number(r.monthly[m]?.carton)||0;}));
-  return {months:months,cartonTotalRows:rows.length,cartonTotals:{carton:total,lyCarton:lyTotal},cartonMonthlyTotals:monthlyTotals,
+  const total=rows.reduce((a,r)=>a+r.carton,0),lyTotal=rows.reduce((a,r)=>a+r.lyCarton,0),monthlyTotals={},lyMonthlyTotals={};
+  months.forEach(m=>{monthlyTotals[m]={carton:0};});PAGE2_MONTHS_.forEach(m=>{lyMonthlyTotals[m]={carton:0};});
+  rows.forEach(r=>{months.forEach(m=>{monthlyTotals[m].carton+=Number(r.monthly[m]?.carton)||0;});PAGE2_MONTHS_.forEach(m=>{lyMonthlyTotals[m].carton+=Number(r.lyMonthly[m]?.carton)||0;});});
+  return {months:months,cartonTotalRows:rows.length,cartonTotals:{carton:total,lyCarton:lyTotal},cartonMonthlyTotals:monthlyTotals,cartonLyMonthlyTotals:lyMonthlyTotals,
     topCarton:rows.sort((a,b)=>b.carton-a.carton).slice(0,25).map(r=>({...r,ctr:total?r.carton/total*100:0}))};
 }
