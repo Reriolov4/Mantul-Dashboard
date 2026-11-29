@@ -672,3 +672,33 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Hotfix for Apps Script HTML parsing error: moved the large `mantulUnifiedResponsiveLayout` inline `<style>` block (48 KB) from `Index.html` into the shared `Styles.html` include. `Index.html` now references the responsive styles only through `include('Styles')`, avoiding a large second inline style block during `HtmlService` template evaluation. No data logic or deployment settings changed.
 
 - Critical HTML hotfix: repaired four malformed Page 1 matrix action groups in `Index.html` (By Subdist, By Category, By Subbrand, By Brand). Each had a duplicated `<button>` opening tag and an orphaned screenshot-button attribute string after the download button. Rebuilt each as two valid sibling button elements. Static checks confirm no nested/duplicated button openings or orphaned screenshot-button attributes in Index.html, Page2.html, Page3.html, or Page4.html.
+
+## 2026-11-30 — Audit follow-up and staged corrections
+
+User approved the audit findings and asked to execute fixes in the agreed order. This pass records the following source changes on `perf/page2-single-pass`:
+
+### Stage 1 — KPI, Grand Total, and matrix interaction
+- Page 1 By Subdist Grand Total Actual YTD is now calculated directly from the filtered current-year rows and selected YTD months, rather than relying on the generic metric helper's returned `actual` field. This targets the reported blank Grand Total value.
+- Added consistent row-hover highlighting to Page 1 matrix panels and Page 2, Page 3, and Page 4 table rows. Grand Total rows retain their own background.
+- Page 1 KPI ACH already uses the established `achClass` thresholds; GRW KPI uses positive/negative/neutral classes. Existing screenshot controls were left intact; browser-level screenshot verification is still pending.
+
+### Stage 2 — Page 3
+- KPI strip is now a seven-column desktop grid for AO, Total Value, AVG YTD, AVG L3M, GRW LM, GRW L3M, and GRW YTD. Responsive layouts collapse to four columns and then two columns.
+- SUBDIST pills were moved out of the KPI container and placed directly above the customer matrix, balanced as eight columns on desktop and four on smaller screens.
+- GRW KPI and table/Grand Total growth cells now receive positive, negative, or neutral classes. CTR cells and Grand Total CTR use the contribution color bands.
+- Page 3 service now interprets selected months cumulatively: selecting a later month displays January through that month. Returned table rows and page-size default are now 25.
+- Team mode continues to classify from the source `TEAM` field: SALESMAN contains `SALESMAN`; TIM DIRECT contains `MOTORIS` or `CANVASER`. The exact live total (including the user's ~Rp216m expectation) still requires reconciliation against the active P34 event data in the browser/Sheet.
+
+### Stage 3 — Page 2
+- Customer selection was removed from the Trend Customer matrix heading and added to the existing Page 2 filter collection/drawer. It uses the same Semua, Reset, Terapkan, and search interaction pattern as other filters.
+- Customer search changes only the draft checklist; the table does not update until Terapkan is clicked.
+- Customer option list is built from the full customer population and remains available after applying a subset.
+- Page 2 Trend Customer now includes ACT YTD, AVG YTD, AVG L3M, GRW LM, GRW L3M, GRW YTD, and CTR, with Grand Total calculations and contribution/growth colors.
+- VALUE aggregation now retains prior-year monthly values for YTD comparison and previous-month/three-month comparisons. CARTON aggregation applies the same calculations from P34_EVENT_FACT, including year-boundary comparisons.
+- The table still ranks the top 25 from the current filtered outlet population; Grand Total and CTR denominator are calculated from that full population, not just the 25 displayed rows.
+
+### Static validation and limitations
+- JavaScript syntax checks passed for `Scripts.html`, `Page2Scripts.html`, and `Page3Scripts.html`; Apps Script syntax checks passed for `Page2Service.gs` and `Page3Service.gs`.
+- Static checks confirm Page 3 25-row limit, cumulative month range, SUBDIST placement, Page 2 customer drawer wiring, added metrics, and no duplicated nested button openings in the four page HTML files.
+- No RAW_DATA_SALES, P2_EVENT_INDEX, P34_EVENT_FACT builder, or deployment configuration was changed.
+- No browser automation or live spreadsheet calculation was available during this pass. Confirm the ~Rp216m TIM DIRECT total, screenshot output, scroll/freeze panes, and live Grand Total figures after Apps Script sync. Do not treat static checks as live-data validation.
