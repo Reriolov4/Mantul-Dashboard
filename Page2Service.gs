@@ -1040,6 +1040,6 @@ function getPage2CustomerTrendCarton(filters){
   const rows=Array.from(map.values()),total=rows.reduce((a,r)=>a+r.carton,0),monthlyTotals={};
   months.forEach(m=>{monthlyTotals[m]={carton:0};});
   rows.forEach(r=>months.forEach(m=>{monthlyTotals[m].carton+=Number(r.monthly[m]?.carton)||0;}));
-  return {months:months,totalRows:rows.length,cartonTotals:{carton:total},cartonMonthlyTotals:monthlyTotals,
+  return {months:months,cartonTotalRows:rows.length,cartonTotals:{carton:total},cartonMonthlyTotals:monthlyTotals,
     topCarton:rows.sort((a,b)=>b.carton-a.carton).slice(0,25).map(r=>({...r,ctr:total?r.carton/total*100:0}))};
 }
