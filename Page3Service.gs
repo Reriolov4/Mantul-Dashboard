@@ -187,30 +187,38 @@ function page3BuildMeta_(rows){
 function page3BuildData_(rows,filters,meta){
  filters=filters||{};const mode=page34Mode_(filters.mode),year=Number(filters.year)||Number((meta.years||[]).slice(-1)[0])||new Date().getFullYear();
  const available=(meta.monthsByYear||{})[String(year)]||[],requested=(Array.isArray(filters.months)?filters.months:[]).map(page2Month_).filter(m=>PAGE3_MONTHS_.includes(m));
- const months=requested.length?PAGE3_MONTHS_.filter(m=>requested.includes(m)):available.slice(),monthSet=new Set(months);
+ const months=requested.length?PAGE3_MONTHS_.filter(m=>requested.includes(m)):available.slice(),monthSet=new Set(months),metric=String(filters.metric||'value').toLowerCase()==='carton'?'carton':'value';
  const subdistSet=new Set(page2FilterList_(filters.subdists).map(page2Key_)),subbrandSet=new Set(page2FilterList_(filters.subbrands).map(page2Key_)),picSet=new Set(page2FilterList_(filters.pics).map(page2Key_)),brandSet=new Set(page2FilterList_(filters.brands).map(page2Key_)),categorySet=new Set(page2FilterList_(filters.categories).map(page2Key_)),customerSet=new Set(page2FilterList_(filters.customers).map(page2Key_)),dateSet=new Set(page2FilterList_(filters.dates).map(v=>String(v).padStart(2,'0')));
- const metric='value',map=new Map();let matchedSourceRows=0;
+ const map=new Map();let matchedSourceRows=0;
  (rows||[]).forEach(r=>{
-  const type=page2Key_(r[11]);if(mode==='SOO'&&type!=='SOO')return;
-  if(Number(r[0])!==year)return;
-  const m=page2Month_(r[1]),sd=page34Entity_(r,mode),sb=page2Text_(r[8]),customer=page2Text_(r[4]);
-  if(!monthSet.has(m)||!sd||!customer)return;const dateKey=page2Date_(r[0],r[1],r[2]),day=dateKey?dateKey.slice(8,10):'';if(dateSet.size&&!dateSet.has(day))return;if(subdistSet.size&&!subdistSet.has(page2Key_(sd)))return;
-  if(subbrandSet.size&&!subbrandSet.has(page2Key_(sb)))return;if(picSet.size&&!picSet.has(page2Key_(r[6])))return;if(brandSet.size&&!brandSet.has(page2Key_(r[7])))return;if(categorySet.size&&!categorySet.has(page2Key_(r[9])))return;if(customerSet.size&&!customerSet.has(page2Key_(customer)))return;
+  const yy=Number(r[0]),type=page2Key_(r[11]);if(yy!==year&&yy!==year-1)return;if(mode==='SOO'&&type!=='SOO')return;
+  const m=page2Month_(r[1]),sd=page34Entity_(r,mode),customer=page2Text_(r[4]);
+  if(!monthSet.has(m)||!sd||!customer)return;const dateKey=page2Date_(r[0],r[1],r[2]),day=dateKey?dateKey.slice(8,10):'';
+  if(dateSet.size&&!dateSet.has(day))return;if(subdistSet.size&&!subdistSet.has(page2Key_(sd)))return;
+  if(subbrandSet.size&&!subbrandSet.has(page2Key_(r[8])))return;if(picSet.size&&!picSet.has(page2Key_(r[6])))return;if(brandSet.size&&!brandSet.has(page2Key_(r[7])))return;if(categorySet.size&&!categorySet.has(page2Key_(r[9])))return;if(customerSet.size&&!customerSet.has(page2Key_(customer)))return;
   matchedSourceRows+=Number(r[18])||1;const key=page2ExactCompositeKey_([sd,customer]);let x=map.get(key);
-  if(!x){x={customerName:customer,subdist:sd,monthly:{},total:{value:0,carton:0}};map.set(key,x);}
-  if(!x.monthly[m])x.monthly[m]={value:0,carton:0};x.monthly[m].value+=Number(r[14])||0;x.monthly[m].carton+=Number(r[15])||0;x.total.value+=Number(r[14])||0;x.total.carton+=Number(r[15])||0;
+  if(!x){x={customerName:customer,subdist:sd,monthly:{},lyMonthly:{},total:{value:0,carton:0},lyTotal:{value:0,carton:0}};map.set(key,x);}
+  const bucket=yy===year?x.monthly:x.lyMonthly;if(!bucket[m])bucket[m]={value:0,carton:0};bucket[m].value+=Number(r[14])||0;bucket[m].carton+=Number(r[15])||0;
+  if(yy===year){x.total.value+=Number(r[14])||0;x.total.carton+=Number(r[15])||0;}else{x.lyTotal.value+=Number(r[14])||0;x.lyTotal.carton+=Number(r[15])||0;}
  });
- const all=Array.from(map.values()).sort((a,b)=>(b.total[metric]-a.total[metric])||a.customerName.localeCompare(b.customerName,'id'));
- const monthTotals={};months.forEach(m=>monthTotals[m]={value:0,carton:0});const totals={value:0,carton:0};
- all.forEach(r=>{totals.value+=r.total.value;totals.carton+=r.total.carton;months.forEach(m=>{monthTotals[m].value+=r.monthly[m]?.value||0;monthTotals[m].carton+=r.monthly[m]?.carton||0;});});
- const page=Math.max(1,Number(filters.page)||1),pageSize=Math.max(10,Math.min(100,Number(filters.pageSize)||50)),start=(page-1)*pageSize;
- return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'Semua',label:'SUBDIST',year:year,months:months,metric:metric,rows:all.slice(start,start+pageSize),totalRows:all.length,page:page,pageSize:pageSize,totals:totals,monthTotals:monthTotals,matchedSourceRows:matchedSourceRows,source:'P34_EVENT_FACT'};
+ const all=Array.from(map.values()),monthTotals={};months.forEach(m=>monthTotals[m]={value:0,carton:0,ao:0});
+ const totals={value:0,carton:0,ao:0};all.forEach(r=>{totals.value+=r.total.value;totals.carton+=r.total.carton;if(r.total.value||r.total.carton)totals.ao++;months.forEach(m=>{const v=r.monthly[m]||{value:0,carton:0};monthTotals[m].value+=v.value;monthTotals[m].carton+=v.carton;if(v.value||v.carton)monthTotals[m].ao++;});});
+ const mv=o=>Number(o?.[metric])||0,mi=m=>PAGE3_MONTHS_.indexOf(m),currentMonth=months.length?months[months.length-1]:'',prevMonth=currentMonth?(mi(currentMonth)===0?'DEC':PAGE3_MONTHS_[mi(currentMonth)-1]):'',prevYear=currentMonth&&mi(currentMonth)===0?year-1:year;
+ const prior=[];if(currentMonth)for(let j=1;j<=3;j++){let i=mi(currentMonth)-j,yy=year;while(i<0){i+=12;yy--;}prior.push({m:PAGE3_MONTHS_[i],y:yy});}
+ const sumMonth=(m,yy)=>all.reduce((a,r)=>a+mv(yy===year?r.monthly[m]:r.lyMonthly[m]),0);
+ const lyTotal=all.reduce((a,r)=>a+mv(r.lyTotal),0),curTotal=totals[metric],curMonthTotal=sumMonth(currentMonth,year),prevTotal=sumMonth(prevMonth,prevYear),prior3Total=prior.reduce((a,p)=>a+sumMonth(p.m,p.y),0);
+ all.forEach(r=>{const current=mv(r.total),ly=mv(r.lyTotal),cm=mv(r.monthly[currentMonth]),pm=mv(prevYear===year?r.monthly[prevMonth]:r.lyMonthly[prevMonth]),p3=prior.reduce((a,p)=>a+(p.y===year?mv(r.monthly[p.m]):mv(r.lyMonthly[p.m])),0)/3;
+  r.actYtd=current;r.avgYtd=months.length?current/months.length:0;r.grwYtd=ly?(current-ly)/Math.abs(ly)*100:null;r.grwLm=pm?(cm-pm)/Math.abs(pm)*100:null;r.grwL3m=p3?(cm-p3)/Math.abs(p3)*100:null;r.ctr=curTotal?current/curTotal*100:0;r.avgL3m=p3;
+ });
+ const summary={avgYtd:months.length?curTotal/months.length:0,avgL3m:prior3Total/3,grwLm:prevTotal?(curMonthTotal-prevTotal)/Math.abs(prevTotal)*100:null,grwL3m:prior3Total?(curMonthTotal-prior3Total/3)/Math.abs(prior3Total/3)*100:null,grwYtd:lyTotal?(curTotal-lyTotal)/Math.abs(lyTotal)*100:null};
+ all.sort((a,b)=>(mv(b.total)-mv(a.total))||a.customerName.localeCompare(b.customerName,'id'));
+ return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'Semua',label:'SUBDIST',year:year,months:months,metric:metric,rows:all.slice(0,30),totalRows:all.length,page:1,pageSize:30,totals:totals,monthTotals:monthTotals,summary:summary,matchedSourceRows:matchedSourceRows,source:'P34_EVENT_FACT'};
 }
 function getPage3InitialPayload(mode){
  const started=Date.now(),readStarted=Date.now(),src=page34ReadEventIndex_(),readMs=Date.now()-readStarted;
  const metaStarted=Date.now(),meta=page3BuildMeta_(src.rows),metaMs=Date.now()-metaStarted;
  const selectedMode=page34Mode_(mode),year=meta.years.includes('2026')?'2026':meta.years[meta.years.length-1],months=meta.monthsByYear[year]||[];
- const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,{mode:selectedMode,year:year,months:months,page:1,pageSize:50,metric:'value'},meta),aggregateMs=Date.now()-aggregateStarted;
+ const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,{mode:selectedMode,year:year,months:months,page:1,pageSize:30,metric:'value'},meta),aggregateMs=Date.now()-aggregateStarted;
  return {meta:meta,data:data,diagnostics:{source:src.sheet.getName(),sourceRows:src.rows.length,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started}};
 }
 function getPage3OutletData(filters){
