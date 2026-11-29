@@ -937,7 +937,7 @@ async function captureMatrixPng(button){
     const scale=screenshotScale(width,height);
     const canvas=await html2canvas(clone,{scale,backgroundColor:'#ffffff',useCORS:true,logging:false,width,height,windowWidth:Math.max(document.documentElement.clientWidth,width),windowHeight:Math.max(document.documentElement.clientHeight,height),scrollX:0,scrollY:0});
     clone.remove();clone=null;
-    const heading=panel.querySelector('h3')?.textContent||'Matrix';
+    const heading=panel.querySelector('h3,h2')?.textContent||'Matrix';
     const safeName=heading.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
     const stamp=new Date().toISOString().slice(0,10);
     await downloadCanvasAsPng(canvas,(safeName||'matrix')+'_'+stamp+'.png');
