@@ -224,7 +224,9 @@ function p2RenderCustomerTrend(){
  const total=Number(totals?.[metric])||0;
  const lastMonth=months[months.length-1]||'',lastIndex=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(lastMonth),priorMonth=lastIndex>=0?['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][(lastIndex+11)%12]:'';
  const prior3=lastIndex>=0?[1,2,3].map(n=>['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][(lastIndex-n+12)%12]):[];
- const curMonthTotal=Number(monthlyTotals?.[lastMonth]?.[metric])||0,prevMonthTotal=Number(monthlyTotals?.[priorMonth]?.[metric])||0,prior3Avg=prior3.reduce((a,m)=>a+(Number(monthlyTotals?.[m]?.[metric])||0),0)/3;
+ const lyMonthlyTotals=metric==='carton'?trend.cartonLyMonthlyTotals:trend.lyMonthlyTotals;
+ const priorMetric=m=>['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(m)>lastIndex?Number(lyMonthlyTotals?.[m]?.[metric])||0:Number(monthlyTotals?.[m]?.[metric])||0;
+ const curMonthTotal=Number(monthlyTotals?.[lastMonth]?.[metric])||0,prevMonthTotal=priorMetric(priorMonth),prior3Avg=prior3.reduce((a,m)=>a+priorMetric(m),0)/3;
  const totalGrwLm=prevMonthTotal?(curMonthTotal-prevMonthTotal)/Math.abs(prevMonthTotal)*100:null,totalGrwL3m=prior3Avg?(curMonthTotal-prior3Avg)/Math.abs(prior3Avg)*100:null;
  const lyTotal=Number(totals?.lyValue||totals?.lyCarton)||0,totalGrwYtd=lyTotal?(total-lyTotal)/Math.abs(lyTotal)*100:null;
  table.querySelector('thead').innerHTML='<tr><th>CUSTOMER NAME</th><th>SUBDIST</th>'+months.map(m=>'<th>'+p2Esc(m)+'</th>').join('')+'<th>ACT YTD</th><th>AVG YTD</th><th>AVG L3M</th><th>GRW LM</th><th>GRW L3M</th><th>GRW YTD</th><th>CTR</th></tr>';
