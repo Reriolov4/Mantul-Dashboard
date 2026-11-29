@@ -661,7 +661,7 @@ function page2BuildDashboardData_(filters, sourceRows) {
 
   const composition = dimension => groupResult(dimension, CHART_CY, CHART_LY);
 
-  // Customer trend is aggregated across every eligible outlet before Top-25 presentation.
+  // VALUE trend uses the validated Page 2 fact; CARTON is loaded on demand from P34_EVENT_FACT.
   const customerMap=new Map();
   all.forEach(r=>{
     if(!matches(r)||Number(r[0])!==year)return;
@@ -670,17 +670,16 @@ function page2BuildDashboardData_(filters, sourceRows) {
     const name=page2Text_(r[5]),subdist=page2Text_(r[8]),code=page2Key_(r[13]);
     if(!name||!subdist||!code||code==='0'||code==='OTHERSB'||code==='#VALUE!')return;
     const key=page2ExactCompositeKey_([subdist,code]);let item=customerMap.get(key);
-    if(!item){item={name:name,subdist:subdist,monthly:{},value:0,carton:0};customerMap.set(key,item);}
-    if(!item.monthly[month])item.monthly[month]={value:0,carton:0};
-    item.monthly[month].value+=Number(r[14])||0;item.monthly[month].carton+=Number(r[15])||0;
-    item.value+=Number(r[14])||0;item.carton+=Number(r[15])||0;
+    if(!item){item={name:name,subdist:subdist,monthly:{},value:0};customerMap.set(key,item);}
+    if(!item.monthly[month])item.monthly[month]={value:0};
+    item.monthly[month].value+=Number(r[14])||0;item.value+=Number(r[14])||0;
   });
   const customerRows=Array.from(customerMap.values());
-  const customerTotals=customerRows.reduce((t,r)=>{t.value+=r.value;t.carton+=r.carton;return t;},{value:0,carton:0});
-  const customerMonthlyTotals={};trendMonths.forEach(m=>{customerMonthlyTotals[m]={value:0,carton:0};});customerRows.forEach(r=>trendMonths.forEach(m=>{customerMonthlyTotals[m].value+=Number(r.monthly[m]?.value)||0;customerMonthlyTotals[m].carton+=Number(r.monthly[m]?.carton)||0;}));
+  const customerTotals={value:customerRows.reduce((a,r)=>a+r.value,0)};
+  const customerMonthlyTotals={};trendMonths.forEach(m=>{customerMonthlyTotals[m]={value:0};});
+  customerRows.forEach(r=>trendMonths.forEach(m=>{customerMonthlyTotals[m].value+=Number(r.monthly[m]?.value)||0;}));
   const customerTrend={months:trendMonths,totalRows:customerRows.length,totals:customerTotals,monthlyTotals:customerMonthlyTotals,
-    topValue:customerRows.slice().sort((a,b)=>b.value-a.value).slice(0,25).map(r=>({...r,ctr:customerTotals.value?r.value/customerTotals.value*100:0})),
-    topCarton:customerRows.slice().sort((a,b)=>b.carton-a.carton).slice(0,25).map(r=>({...r,ctr:customerTotals.carton?r.carton/customerTotals.carton*100:0}))};
+    topValue:customerRows.slice().sort((a,b)=>b.value-a.value).slice(0,25).map(r=>({...r,ctr:customerTotals.value?r.value/customerTotals.value*100:0})),cartonReady:false};
 
   return {
     kpi:{
@@ -1006,4 +1005,41 @@ function testPage2CustomerNameCounts() {
   };
   Logger.log('PAGE2_CUSTOMER_NAME_COUNTS\\n' + JSON.stringify(output, null, 2));
   return output;
+}
+
+
+/**
+ * Page 2 CARTON customer trend is loaded only when requested. P2_OUTLET_FACT
+ * intentionally has no CARTON field, so use the validated P34 event fact adapter.
+ */
+function getPage2CustomerTrendCarton(filters){
+  filters=filters||{};
+  const year=Number(filters.year)||new Date().getFullYear();
+  const trendMonths=page2FilterList_(filters.trendMonths);
+  const months=trendMonths.length?trendMonths:PAGE2_MONTHS_.slice();
+  const pics=new Set(page2FilterList_(filters.pics)),subdists=new Set(page2FilterList_(filters.subdists));
+  const brands=new Set(page2FilterList_(filters.brands)),subbrands=new Set(page2FilterList_(filters.subbrands));
+  const categories=new Set(page2FilterList_(filters.categories)),dates=new Set(page2FilterList_(filters.dates));
+  const hasDates=dates.size>0,source=page34ReadEventIndex_(),map=new Map();
+  source.rows.forEach(r=>{
+    if(Number(r[0])!==year||page2Key_(r[11])!=='SOO')return;
+    const month=page2Month_(r[1]);if(!months.includes(month))return;
+    const day=page2Day_(r[2]);if(hasDates&&(!day||!dates.has(day)))return;
+    if(pics.size&&!pics.has(page2Key_(r[6])))return;
+    if(subdists.size&&!subdists.has(page2Key_(r[5])))return;
+    if(brands.size&&!brands.has(page2Key_(r[7])))return;
+    if(subbrands.size&&!subbrands.has(page2Key_(r[8])))return;
+    if(categories.size&&!categories.has(page2Key_(r[9])))return;
+    const name=page2Text_(r[4]),subdist=page2Text_(r[5]),code=page2Key_(r[3]);
+    if(!name||!subdist||!code||code==='0'||code==='OTHERSB'||code==='#VALUE!')return;
+    const key=page2ExactCompositeKey_([subdist,code]);let item=map.get(key);
+    if(!item){item={name:name,subdist:subdist,monthly:{},carton:0};map.set(key,item);}
+    if(!item.monthly[month])item.monthly[month]={carton:0};
+    const carton=Number(r[15])||0;item.monthly[month].carton+=carton;item.carton+=carton;
+  });
+  const rows=Array.from(map.values()),total=rows.reduce((a,r)=>a+r.carton,0),monthlyTotals={};
+  months.forEach(m=>{monthlyTotals[m]={carton:0};});
+  rows.forEach(r=>months.forEach(m=>{monthlyTotals[m].carton+=Number(r.monthly[m]?.carton)||0;}));
+  return {months:months,totalRows:rows.length,cartonTotals:{carton:total},cartonMonthlyTotals:monthlyTotals,
+    topCarton:rows.sort((a,b)=>b.carton-a.carton).slice(0,25).map(r=>({...r,ctr:total?r.carton/total*100:0}))};
 }
