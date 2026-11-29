@@ -642,3 +642,5 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Follow-up QA correction: Page 3 uses a hidden mode state for the SALESMAN/TIM DIRECT header switch (the redundant visible Jenis Sales dropdown is removed); the Page 1 Trend header wrapper is balanced so the title, B7/SFL switch, download, and screenshot share one aligned heading row.
 
 - AO validation refinement: AO dihitung dari outlet unik yang memiliki transaksi pada periode bulan terpilih (bukan jumlah baris/EC dan bukan bergantung pada nilai rupiah/karton yang non-zero). Data bulan pembanding di luar pilihan bulan tetap dibaca untuk menghitung GRW LM/L3M, tetapi tidak ikut total YTD atau AO periode terpilih.
+
+- Table QA styling: seluruh matrix Page 1 memakai header abu terang, gridline tipis, hover lembut, angka rata kanan, kolom label sticky, grand total abu netral, dan scroll horizontal terisolasi agar kolom tidak saling menimpa. Page 3 hanya menampilkan outlet aktif pada periode terpilih; AO tidak memasukkan akun yang hanya memiliki transaksi LY.
