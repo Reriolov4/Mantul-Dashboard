@@ -2286,4 +2286,10 @@ main.wrap .panel.matrix .matrix-icon-btn svg,#p1DashboardScreenshot svg{width:17
 #page2View .p2-metric-positive,#p3View .p3-metric-positive{background:#dcfce7!important;color:#166534!important;font-weight:750}
 #page2View .p2-metric-negative,#p3View .p3-metric-negative{background:#fee2e2!important;color:#991b1b!important;font-weight:750}
 #page2View .p2-metric-neutral,#p3View .p3-metric-neutral{background:#f1f5f9!important;color:#475569!important}
+
+/* Final matrix hover coverage: all Page 1 panels and all page-specific matrix tables. */
+main.wrap .panel.matrix table tbody tr:not(.grand-total):hover>td{background-color:#eaf2ff!important;transition:background-color .12s ease}
+#page2View table tbody tr:not(.p2-customer-grand-total):hover>td{background-color:#eaf2ff!important;transition:background-color .12s ease}
+#p3View table tbody tr:not(.p3-total):hover>td{background-color:#eaf2ff!important;transition:background-color .12s ease}
+#p4View table tbody tr:not(.grand-total):hover>td{background-color:#eaf2ff!important;transition:background-color .12s ease}
 </style>
