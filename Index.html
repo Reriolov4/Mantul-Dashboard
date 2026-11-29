@@ -224,6 +224,49 @@ body.mantul-filters-open{overflow-x:hidden!important;overflow-y:auto!important}
  .p1-kpi-heading-actions .mantul-sales-switch{padding:2px!important;gap:2px!important}
  .p1-kpi-heading-actions .mantul-sales-switch button{padding:6px 12px!important;font-size:10px!important}
 }
+
+/* Navigation v6: exclude Filter from page navigation events; final responsive drawer rules. */
+#mantulFilterDrawer{z-index:2400!important}
+#mantulFilterShade{z-index:2399!important}
+@media(min-width:901px){
+ body.mantul-filters-open main.wrap,
+ body.mantul-filters-open .page-switch{
+  transform:translate3d(var(--mantul-drawer-width,350px),0,0)!important;
+  transition:transform .28s cubic-bezier(.22,.8,.24,1)!important;
+ }
+ body.mantul-filters-open main.wrap{
+  width:calc(100% - var(--mantul-drawer-width,350px))!important;
+  max-width:calc(100% - var(--mantul-drawer-width,350px))!important;
+ }
+ body.mantul-filters-open .page-switch{
+  width:calc(100% - var(--mantul-drawer-width,350px))!important;
+ }
+ body.mantul-filters-open #mantulFilterShade{display:none!important;pointer-events:none!important}
+}
+@media(max-width:900px) and (orientation:landscape){
+ :root{--mantul-drawer-width:min(300px,42vw)}
+ body.mantul-filters-open main.wrap{
+  transform:translate3d(var(--mantul-drawer-width),0,0)!important;
+  width:calc(100% - var(--mc-rail-w) - var(--mantul-drawer-width))!important;
+  max-width:calc(100% - var(--mc-rail-w) - var(--mantul-drawer-width))!important;
+  transition:transform .28s cubic-bezier(.22,.8,.24,1)!important;
+ }
+ body.mantul-filters-open .page-switch{transform:none!important;width:var(--mc-rail-w)!important}
+ body.mantul-filters-open #mantulFilterDrawer{width:var(--mantul-drawer-width)!important;transform:translate3d(0,0,0)!important}
+ body.mantul-filters-open #mantulFilterShade{display:none!important;pointer-events:none!important}
+}
+@media(max-width:900px) and (orientation:portrait){
+ :root{--mantul-drawer-width:min(330px,78vw)}
+ body.mantul-filters-open main.wrap,body.mantul-filters-open .page-switch{
+  transform:none!important;width:auto!important;max-width:none!important
+ }
+ body.mantul-filters-open #mantulFilterShade{
+  display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important
+ }
+ body.mantul-filters-open .page-switch{z-index:2402!important}
+ body.mantul-filters-open .page-switch-inner>#mantulFilterButton{position:relative!important;z-index:2403!important}
+ body.mantul-filters-open #mantulFilterDrawer{width:var(--mantul-drawer-width)!important;transform:translate3d(0,0,0)!important}
+}
 </style>
 
 
@@ -389,11 +432,11 @@ body.mantul-filters-open{overflow-x:hidden!important;overflow-y:auto!important}
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
  const mainView=document.querySelector('main.wrap');
  if(mainView){
-  document.querySelectorAll('.page-switch button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.page-switch button:not(#mantulFilterButton)').forEach(b=>b.addEventListener('click',()=>{
    mainView.classList.remove('mantul-page-enter');void mainView.offsetWidth;mainView.classList.add('mantul-page-enter');
   }));
  }
- document.querySelectorAll('.page-switch button').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('.page-switch button:not(#mantulFilterButton)').forEach(b=>b.addEventListener('click',()=>{
   close();document.body.classList.toggle('mantul-page-p1',b.classList.contains('p1-nav'));
  }));
  window.mantulCloseFilters=close;
