@@ -45,8 +45,8 @@ header.mantul-appbar{position:sticky!important;top:0!important;z-index:1100!impo
 main.wrap>.filters,#page2View>.p2-filters,#p3View>.p3-filter-card,#p4View>.p4-filter-card{display:none!important}
 .mantul-sales-switch{display:none}
 body.mantul-page-p1 .mantul-sales-switch{display:inline-flex}
-#mantulFilterShade{position:fixed;inset:0;background:#11182766;z-index:1990;display:none}
-#mantulFilterDrawer{position:fixed;z-index:1991;left:76px;top:0;bottom:0;width:min(340px,calc(100vw - 76px));background:#fff;border-right:1px solid var(--mc-line);box-shadow:12px 0 36px #00000018;transform:translateX(-110%);transition:transform .22s ease;overflow:auto;padding:20px 16px 30px}
+#mantulFilterShade{position:fixed;inset:0;background:#11182766;z-index:2200;display:none}
+#mantulFilterDrawer{position:fixed;z-index:2201;left:76px;top:0;bottom:0;width:min(340px,calc(100vw - 76px));background:#fff;border-right:1px solid var(--mc-line);box-shadow:12px 0 36px #00000018;transform:translateX(-110%);transition:transform .22s ease;overflow:auto;padding:20px 16px 30px}
 body.mantul-filters-open #mantulFilterShade{display:block}
 body.mantul-filters-open #mantulFilterDrawer{transform:translateX(0)}
 #mantulFilterDrawer .mantul-drawer-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;font-size:15px;font-weight:750}
@@ -146,54 +146,55 @@ body.mantul-filters-open #mantulFilterShade{opacity:1!important;visibility:visib
 #mantulSalesSwitch button,#sbuPeriodSwitch button{touch-action:pan-y!important}
 #sbuCards{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
 @media(max-width:700px){
- header.mantul-appbar{position:sticky!important;top:0!important;z-index:2100!important}
+ header.mantul-appbar{position:sticky!important;top:0!important;z-index:1100!important}
  #mantulFilterDrawer .mantul-drawer-head #mantulFilterButton{flex:0 0 36px!important;width:36px!important;height:36px!important}
  #sbuCards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
 }
 </style>
 
 <style id="mantulLandscapeLayoutFix">
-/* Landscape phones: keep the page rail, app bar and filter drawer in separate lanes. */
+/* Landscape: reserve one navigation rail and one app-bar row; overlays never compete with either. */
 @media (orientation:landscape) and (max-height:600px){
- html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important}
- body{min-width:0!important}
+ html,body{width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:hidden!important}
+ body{--mantul-rail-width:64px;--mantul-appbar-height:52px}
  header.mantul-appbar{
-  position:sticky!important;top:0!important;left:64px!important;
-  width:calc(100% - 64px)!important;margin:0!important;
-  z-index:2101!important;box-sizing:border-box!important
+  position:sticky!important;top:0!important;left:auto!important;right:auto!important;
+  width:calc(100% - var(--mantul-rail-width))!important;
+  margin:0 0 0 var(--mantul-rail-width)!important;
+  min-height:var(--mantul-appbar-height)!important;height:var(--mantul-appbar-height)!important;
+  box-sizing:border-box!important;z-index:1100!important
  }
  .mantul-appbar-main{
-  width:100%!important;min-height:52px!important;height:52px!important;
+  width:100%!important;min-height:var(--mantul-appbar-height)!important;height:100%!important;
   box-sizing:border-box!important;padding:5px 12px!important;gap:8px!important
  }
  .mantul-page-heading{flex:0 1 auto!important;min-width:0!important;gap:7px!important}
  .mantul-page-title{font-size:16px!important;line-height:1.15!important}
  .mantul-page-status{display:none!important}
- .mantul-appbar-actions{
-  display:flex!important;flex:1 1 auto!important;width:auto!important;
-  min-width:0!important;justify-content:flex-end!important
- }
+ .mantul-appbar-actions{display:flex!important;flex:1 1 auto!important;width:auto!important;min-width:0!important;justify-content:flex-end!important}
  .mantul-sales-switch{display:inline-flex!important;flex:0 0 auto!important;margin:0 0 0 auto!important}
  .mantul-sales-switch button{padding:6px 13px!important;font-size:10px!important}
  .mantul-title-filter-button{flex:0 0 32px!important;width:32px!important;height:32px!important;min-height:32px!important}
  .page-switch{
   position:fixed!important;left:0!important;right:auto!important;top:0!important;bottom:0!important;
-  width:64px!important;height:auto!important;margin:0!important;padding:6px 4px!important;
-  border-radius:0!important;z-index:2102!important;box-sizing:border-box!important
+  width:var(--mantul-rail-width)!important;height:auto!important;margin:0!important;padding:6px 4px!important;
+  border-radius:0!important;box-sizing:border-box!important;z-index:1201!important
  }
  .page-switch-inner{width:100%!important;height:100%!important;min-height:0!important;padding:0!important}
  .page-switch-buttons{height:100%!important;flex-direction:column!important;justify-content:center!important;gap:8px!important}
  .page-switch button{width:54px!important;height:48px!important;min-height:48px!important;flex:0 0 48px!important}
  .wrap{
-  width:calc(100% - 64px)!important;max-width:none!important;
-  margin:0 0 0 64px!important;padding:10px 14px 24px!important;
-  box-sizing:border-box!important;overflow-x:hidden!important
+  width:calc(100% - var(--mantul-rail-width))!important;max-width:none!important;
+  margin:0 0 0 var(--mantul-rail-width)!important;padding:10px 14px 24px!important;
+  box-sizing:border-box!important;overflow-x:hidden!important;min-width:0!important
  }
- #mantulFilterShade{inset:52px 0 0 64px!important;z-index:2090!important}
+ /* Shade and drawer cover the content and app bar, while the rail remains a stable reference. */
+ #mantulFilterShade{inset:0!important;z-index:2200!important}
  #mantulFilterDrawer{
-  left:64px!important;top:52px!important;bottom:0!important;
-  width:min(300px,calc(100vw - 64px))!important;max-height:calc(100dvh - 52px)!important;
-  padding:12px 12px 18px!important;z-index:2100!important;box-sizing:border-box!important
+  left:var(--mantul-rail-width)!important;top:0!important;bottom:0!important;
+  width:min(320px,calc(100vw - var(--mantul-rail-width)))!important;
+  max-height:100dvh!important;padding:12px 12px 18px!important;
+  z-index:2201!important;box-sizing:border-box!important
  }
  #mantulFilterDrawer .mantul-drawer-head{margin-bottom:10px!important}
  #mantulFilterDrawer .filters,#mantulFilterDrawer .p2-filters,
@@ -202,6 +203,15 @@ body.mantul-filters-open #mantulFilterShade{opacity:1!important;visibility:visib
  }
  #mantulFilterDrawer .mantul-drawer-head #mantulFilterButton{width:32px!important;height:32px!important;min-height:32px!important;flex-basis:32px!important}
  #sbuCards{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media (orientation:landscape) and (max-height:600px) and (max-width:700px){
+ .mantul-appbar-main{padding-left:9px!important;padding-right:9px!important}
+ .mantul-page-title{font-size:14px!important}
+ .mantul-sales-switch button{padding:6px 10px!important}
+ .wrap{padding-left:10px!important;padding-right:10px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ #mantulFilterDrawer,#mantulFilterShade{transition:none!important;scroll-behavior:auto!important}
 }
 </style>
 
