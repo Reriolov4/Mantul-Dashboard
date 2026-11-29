@@ -662,23 +662,41 @@ function page2BuildDashboardData_(filters, sourceRows) {
   const composition = dimension => groupResult(dimension, CHART_CY, CHART_LY);
 
   // VALUE trend uses the validated Page 2 fact; CARTON is loaded on demand from P34_EVENT_FACT.
+  const selectedCustomers=new Set(page2FilterList_(filters.customers).map(page2Key_));
   const customerMap=new Map();
   all.forEach(r=>{
-    if(!matches(r)||Number(r[0])!==year)return;
-    const month=page2Month_(r[1]);if(!trendMonthSet.has(month))return;
+    if(!matches(r))return;
+    const rowYear=Number(r[0]);if(rowYear!==year&&rowYear!==year-1)return;
+    const month=page2Month_(r[1]);if(!PAGE2_MONTHS_.includes(month))return;
     const day=page2Day_(r[2]);if(hasDateFilter&&(!day||!selectedDates.has(day)))return;
     const name=page2Text_(r[5]),subdist=page2Text_(r[8]),code=page2Key_(r[13]);
     if(!name||!subdist||!code||code==='0'||code==='OTHERSB'||code==='#VALUE!')return;
+    if(selectedCustomers.size&&!selectedCustomers.has(page2Key_(name)))return;
     const key=page2ExactCompositeKey_([subdist,code]);let item=customerMap.get(key);
-    if(!item){item={name:name,subdist:subdist,monthly:{},value:0};customerMap.set(key,item);}
-    if(!item.monthly[month])item.monthly[month]={value:0};
-    item.monthly[month].value+=Number(r[14])||0;item.value+=Number(r[14])||0;
+    if(!item){item={name:name,subdist:subdist,monthly:{},lyMonthly:{},value:0,lyValue:0};customerMap.set(key,item);}
+    const bucket=rowYear===year?item.monthly:item.lyMonthly;
+    if(!bucket[month])bucket[month]={value:0};
+    bucket[month].value+=Number(r[14])||0;
+    if(rowYear===year&&trendMonthSet.has(month))item.value+=Number(r[14])||0;
+    if(rowYear===year-1&&trendMonthSet.has(month))item.lyValue+=Number(r[14])||0;
   });
-  const customerRows=Array.from(customerMap.values());
-  const customerTotals={value:customerRows.reduce((a,r)=>a+r.value,0)};
+  const trendLast=trendMonths[trendMonths.length-1]||'',trendIndex=PAGE2_MONTHS_.indexOf(trendLast);
+  const priorMonth=trendIndex>=0?PAGE2_MONTHS_[(trendIndex+11)%12]:'';
+  const prior3=trendIndex>=0?[1,2,3].map(n=>PAGE2_MONTHS_[(trendIndex-n+12)%12]):[];
+  const customerRows=Array.from(customerMap.values()).filter(r=>r.value!==0||r.lyValue!==0);
+  customerRows.forEach(r=>{
+    const current=Number(r.monthly[trendLast]?.value)||0,previous=Number(r.monthly[priorMonth]?.value)||0;
+    const prior3Avg=prior3.reduce((a,m)=>a+(Number(r.monthly[m]?.value)||0),0)/3;
+    r.avgYtd=trendMonths.length?r.value/trendMonths.length:0;r.avgL3m=prior3Avg;
+    r.grwLm=previous?(current-previous)/Math.abs(previous)*100:null;
+    r.grwL3m=prior3Avg?(current-prior3Avg)/Math.abs(prior3Avg)*100:null;
+    r.grwYtd=r.lyValue?(r.value-r.lyValue)/Math.abs(r.lyValue)*100:null;
+  });
+  const customerTotals={value:customerRows.reduce((a,r)=>a+r.value,0),lyValue:customerRows.reduce((a,r)=>a+r.lyValue,0)};
   const customerMonthlyTotals={};trendMonths.forEach(m=>{customerMonthlyTotals[m]={value:0};});
   customerRows.forEach(r=>trendMonths.forEach(m=>{customerMonthlyTotals[m].value+=Number(r.monthly[m]?.value)||0;}));
   const customerTrend={months:trendMonths,totalRows:customerRows.length,totals:customerTotals,monthlyTotals:customerMonthlyTotals,
+    customers:Array.from(new Set(customerRows.map(r=>r.name))).sort((a,b)=>a.localeCompare(b,'id')),
     topValue:customerRows.slice().sort((a,b)=>b.value-a.value).slice(0,25).map(r=>({...r,ctr:customerTotals.value?r.value/customerTotals.value*100:0})),cartonReady:false};
 
   return {
