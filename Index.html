@@ -433,6 +433,42 @@ body.mantul-filters-open{overflow-x:hidden!important;overflow-y:auto!important}
  }
 }
 
+
+/* Filter drawer refinement: search fields fill the actual drawer width on every page/orientation. */
+#mantulFilterDrawer .p1-filter-search,
+#mantulFilterDrawer .p2-search,
+#mantulFilterDrawer .p3-search,
+#mantulFilterDrawer .p4-search{
+ display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;
+ box-sizing:border-box!important;margin:0 0 8px!important;
+}
+/* Disable scroll anchoring so expanding menus/checking items cannot pull the drawer to a new position. */
+#mantulFilterDrawer,
+#mantulFilterDrawer *{
+ overflow-anchor:none!important;
+}
+#mantulFilterDrawer{
+ scroll-behavior:auto!important;
+}
+/* SOO/SO and MTD/YTD controls share one slightly larger, consistent hit target. */
+.p1-kpi-heading-actions .mantul-sales-switch,
+.sbu-period-switch{
+ gap:4px!important;padding:4px!important;
+}
+.p1-kpi-heading-actions .mantul-sales-switch button,
+.sbu-period-switch button{
+ min-width:44px!important;min-height:34px!important;
+ padding:8px 16px!important;font-size:12px!important;line-height:1.1!important;
+ font-weight:750!important;
+}
+@media(max-width:700px){
+ .p1-kpi-heading-actions .mantul-sales-switch button,
+ .sbu-period-switch button{
+  min-width:44px!important;min-height:34px!important;
+  padding:8px 14px!important;font-size:12px!important;
+ }
+}
+
 </style>
 
 
@@ -567,6 +603,17 @@ body.mantul-filters-open{overflow-x:hidden!important;overflow-y:auto!important}
  drawer.innerHTML='<div class="mantul-drawer-head"><span>Filter halaman</span></div>';
  const shade=document.createElement('div');shade.id='mantulFilterShade';document.body.append(shade,drawer);
  let moved=null;
+ /* Keep the drawer's own scroll position stable when filters/search controls receive taps or change. */
+ let drawerScrollSnapshot=null;
+ drawer.addEventListener('pointerdown',e=>{
+  if(e.target.closest('button,input,select,label,[role="button"],a'))drawerScrollSnapshot=drawer.scrollTop;
+ },true);
+ function restoreDrawerScroll(){
+  const saved=drawerScrollSnapshot===null?drawer.scrollTop:drawerScrollSnapshot;
+  requestAnimationFrame(()=>{if(document.body.classList.contains('mantul-filters-open'))drawer.scrollTop=saved;});
+ }
+ drawer.addEventListener('click',restoreDrawerScroll,true);
+ drawer.addEventListener('change',restoreDrawerScroll,true);
  function activeFilter(){
   const p2=$('page2View'),p3=$('p3View'),p4=$('p4View');
   if(p2&&!p2.hidden)return p2.querySelector('.p2-filters');
