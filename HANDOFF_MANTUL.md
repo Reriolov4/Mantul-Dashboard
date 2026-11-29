@@ -710,3 +710,21 @@ A second source-level audit found Page 3 customer-row CTR had no contribution co
 - Grand Total CTR uses the blue 100% contribution class.
 Verified Page 3 KPI summary calculations in `Page3Service.gs` are explicitly VALUE-based (`valueOf`, `totals.value`, `curTotal=totals.value`), independent of the VALUE/KARTON table metric toggle. The row-level ACT YTD and month columns remain metric-switch dependent as intended for the matrix.
 Outstanding validation: reconcile TIM DIRECT actual sales and customer population to source TEAM values; validate deployed Page 3 row counts/filters; browser-test screenshot controls and scroll/frozen columns; verify all Page 1 KPI cards render their proper classes, not just that helper functions exist. Page 2 Grand Total CTR is already explicitly styled as 100% blue, while row CTR uses the contribution threshold helper.
+
+## 2026-11-30 — Page 1 focused correction
+
+User clarified the remaining Page 1 requirements. Changes made:
+
+1. Dashboard screenshot: `captureDashboardSummaryPng()` now removes the `.section-title` element from the cloned screenshot. This excludes the "SALES PERFORMANCE" strip and the selected month labels (Jan–Nov 2026) from the screenshot while preserving KPI, SBU performance, Product Focus, trend chart, and three donut charts.
+2. KPI percentage colors: Page 1 `% ACHIEVEMENT` and `% ACH MTD` already receive `achClass` in render logic; SBU achievement and CTR already receive `achClass` / `ctrClass`. Added explicit Page 1 KPI/SBU CSS color rules for each existing level:
+   - ACH: >=110 blue; >=95 dark green; >=85 light green; >=75 orange; below 75 red.
+   - CTR: >=25 blue; >=10 dark green; >=5 light green; >=3 orange; below 3 red.
+   - GRW retains positive/negative/neutral green/red/neutral logic.
+3. By Subdist Grand Total: changed Actual YTD aggregate to sum the already-filtered current-year dataset (`data`) across selected YTD months, rather than re-filtering the raw `rows` collection separately. Monthly Grand Total values continue to sum the filtered source rows by year/type/month and active filters.
+4. Matrix row hover: strengthened Page 1 hover selectors so every data cell, including the sticky first column, receives the same highlight. Grand Total retains its own fixed neutral background.
+5. Monthly table sizing: Page 1 matrix wrappers are explicitly constrained to panel width with horizontal and vertical scrolling; tables use fixed layout and the existing column widths, keeping Jan–Dec columns consistent and allowing horizontal scroll.
+
+Files changed in this pass: `Scripts.html`, `Styles.html`, `HANDOFF_MANTUL.md`.
+No data processing/index builders, spreadsheet tabs, Page 2–4 business logic, or deployment settings were changed.
+
+Validation note: static source inspection only. Confirm Grand Total values against live filtered totals and test horizontal scrolling, sticky columns, hover, and screenshot in the deployed browser. Screenshot exclusion and CSS are source changes; no live browser screenshot was captured in this pass.
