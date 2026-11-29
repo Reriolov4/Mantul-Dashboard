@@ -666,7 +666,7 @@ function page2BuildDashboardData_(filters, sourceRows) {
   all.forEach(r=>{
     if(!matches(r)||Number(r[0])!==year)return;
     const month=page2Month_(r[1]);if(!trendMonthSet.has(month))return;
-    const day=page2Day_(r[2]);if(hasDateFilter&&day&&!selectedDates.has(day))return;
+    const day=page2Day_(r[2]);if(hasDateFilter&&(!day||!selectedDates.has(day)))return;
     const name=page2Text_(r[5]),subdist=page2Text_(r[8]),code=page2Key_(r[13]);
     if(!name||!subdist||!code||code==='0'||code==='OTHERSB'||code==='#VALUE!')return;
     const key=page2ExactCompositeKey_([subdist,code]);let item=customerMap.get(key);
@@ -677,7 +677,8 @@ function page2BuildDashboardData_(filters, sourceRows) {
   });
   const customerRows=Array.from(customerMap.values());
   const customerTotals=customerRows.reduce((t,r)=>{t.value+=r.value;t.carton+=r.carton;return t;},{value:0,carton:0});
-  const customerTrend={months:trendMonths,totalRows:customerRows.length,totals:customerTotals,
+  const customerMonthlyTotals={};trendMonths.forEach(m=>{customerMonthlyTotals[m]={value:0,carton:0};});customerRows.forEach(r=>trendMonths.forEach(m=>{customerMonthlyTotals[m].value+=Number(r.monthly[m]?.value)||0;customerMonthlyTotals[m].carton+=Number(r.monthly[m]?.carton)||0;}));
+  const customerTrend={months:trendMonths,totalRows:customerRows.length,totals:customerTotals,monthlyTotals:customerMonthlyTotals,
     topValue:customerRows.slice().sort((a,b)=>b.value-a.value).slice(0,25).map(r=>({...r,ctr:customerTotals.value?r.value/customerTotals.value*100:0})),
     topCarton:customerRows.slice().sort((a,b)=>b.carton-a.carton).slice(0,25).map(r=>({...r,ctr:customerTotals.carton?r.carton/customerTotals.carton*100:0}))};
 
@@ -794,7 +795,7 @@ function getPage2DashboardData(filters) {
   const sh = page2Source_();
   const safeFilters = filters || {};
   const version = page2SourceVersion_(sh);
-  const key = page2CacheKey_('p2data_schema3', JSON.stringify(safeFilters), version);
+  const key = page2CacheKey_('p2data_schema4', JSON.stringify(safeFilters), version);
   const cache = CacheService.getScriptCache();
   const cached = cache.get(key) || page2CacheGetChunked_(cache, key);
   if (cached) {
@@ -861,8 +862,8 @@ function getPage2InitialPayload() {
   const totalStarted = Date.now();
   const sh = page2Source_();
   const version = page2SourceVersion_(sh);
-  const metaKey = page2CacheKey_('p2meta_schema3', 'initial', version);
-  const dataKey = page2CacheKey_('p2initial_schema3', 'initial', version);
+  const metaKey = page2CacheKey_('p2meta_schema4', 'initial', version);
+  const dataKey = page2CacheKey_('p2initial_schema4', 'initial', version);
   const cache = CacheService.getScriptCache();
   const cachedMeta = page2CacheGetChunked_(cache, metaKey);
   const cachedData = cache.get(dataKey) || page2CacheGetChunked_(cache, dataKey);
