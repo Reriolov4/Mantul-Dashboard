@@ -128,6 +128,45 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
  .wrap{width:calc(100% - var(--mc-rail-w))!important}
  header.mantul-appbar{width:calc(100% - var(--mc-rail-w))!important}
 }
+
+/* Navigation v3: permanent Filter trigger + active page title and Page 1 SOO/SO switch. */
+.mantul-appbar{display:none!important}
+.page-switch{position:sticky!important;top:0!important;z-index:1200!important}
+.page-switch-inner{justify-content:flex-start!important;gap:9px!important}
+.page-switch-inner>#mantulFilterButton{order:0;position:relative!important;z-index:5!important;display:grid!important;flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px!important;margin:0!important;pointer-events:auto!important}
+.page-switch-buttons{order:1;flex:1 1 auto!important;min-width:0!important}
+.page-switch button.active{flex:0 0 auto!important;width:auto!important;min-width:184px!important;max-width:340px!important;justify-content:flex-start!important}
+.page-switch button.active span{max-width:160px!important;opacity:1!important;margin-left:10px!important}
+.page-switch button .mantul-sales-switch{display:none!important}
+.page-switch button.p1-nav.active .mantul-sales-switch{display:inline-flex!important;flex:0 0 auto!important;margin-left:auto!important;padding:2px!important;gap:2px!important;background:#d5eee5!important;border-radius:999px!important}
+.page-switch .mantul-sales-switch button{flex:0 0 auto!important;width:auto!important;min-width:34px!important;height:27px!important;min-height:27px!important;padding:4px 7px!important;border:0!important;border-radius:999px!important;background:transparent!important;color:#477365!important;font-size:9px!important;font-weight:800!important;box-shadow:none!important}
+.page-switch .mantul-sales-switch button.active{background:#fff!important;color:#087f5b!important}
+#mantulFilterDrawer .mantul-drawer-head{justify-content:space-between!important}
+#mantulDrawerCloseButton{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border:1px solid var(--mc-line);border-radius:10px;background:#f7f7f8;color:#087f5b;font-size:20px;cursor:pointer}
+@media(hover:none) and (pointer:coarse) and (orientation:portrait){
+ .page-switch{position:fixed!important;left:8px!important;right:8px!important;top:auto!important;bottom:max(7px,env(safe-area-inset-bottom))!important;width:auto!important;height:62px!important;min-height:62px!important;padding:4px 6px!important;border:1px solid var(--mc-line)!important;border-radius:16px!important;box-shadow:0 5px 22px #00000012!important;background:#fff!important}
+ .page-switch-inner{gap:4px!important;padding:0!important;overflow-x:auto!important;scrollbar-width:none!important}
+ .page-switch-inner>#mantulFilterButton{flex-basis:38px!important;width:38px!important;height:42px!important;min-height:42px!important}
+ .page-switch-buttons{gap:3px!important;overflow:visible!important}
+ .page-switch button,.page-switch button.active{flex:0 0 42px!important;width:42px!important;min-width:42px!important;height:44px!important;min-height:44px!important;padding:5px!important;justify-content:center!important}
+ .page-switch button span{display:none!important}
+ .page-switch button.p1-nav.active{flex:0 0 196px!important;width:196px!important;min-width:196px!important;max-width:196px!important;justify-content:flex-start!important;padding:5px 8px!important}
+ .page-switch button.p1-nav.active span{display:block!important;max-width:92px!important;margin-left:7px!important;font-size:10px!important;white-space:normal!important;line-height:1.1!important}
+ .page-switch button.active:not(.p1-nav){flex:0 0 150px!important;width:150px!important;min-width:150px!important;max-width:150px!important;justify-content:flex-start!important;padding:5px 9px!important}
+ .page-switch button.active:not(.p1-nav) span{display:block!important;max-width:105px!important;font-size:11px!important}
+ .page-switch .mantul-sales-switch button{min-width:29px!important;height:25px!important;min-height:25px!important;padding:3px 5px!important;font-size:8px!important}
+ .wrap{padding-bottom:max(105px,calc(92px + env(safe-area-inset-bottom)))!important}
+}
+@media(hover:none) and (pointer:coarse) and (orientation:landscape){
+ .page-switch{position:fixed!important;left:auto!important;right:0!important;top:0!important;bottom:0!important;width:var(--mc-rail-w)!important;height:100dvh!important;min-height:100dvh!important;padding:7px 4px!important;flex-direction:column!important;border-left:1px solid var(--mc-line)!important}
+ .page-switch-inner{height:100%!important;flex-direction:column!important;justify-content:center!important;gap:8px!important}
+ .page-switch-inner>#mantulFilterButton{flex:0 0 40px!important;width:40px!important;height:40px!important}
+ .page-switch-buttons{width:100%!important;flex-direction:column!important;align-items:center!important;gap:7px!important}
+ .page-switch button,.page-switch button.active{flex:0 0 42px!important;width:42px!important;min-width:42px!important;max-width:42px!important;height:42px!important;min-height:42px!important;padding:5px!important;justify-content:center!important}
+ .page-switch button span,.page-switch button .mantul-sales-switch{display:none!important}
+ .wrap{width:calc(100% - var(--mc-rail-w))!important}
+}
+@media(prefers-reduced-motion:reduce){.page-switch button,.page-switch-inner>#mantulFilterButton{transition:none!important}}
 </style>
 
 
@@ -158,7 +197,7 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
 
 <header class="mantul-appbar">
  <div class="mantul-appbar-main">
-  <div class="mantul-page-heading"><button type="button" id="mantulFilterButton" class="mantul-filter-button mantul-title-filter-button" aria-label="Buka filter" title="Filter" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg></button><div class="mantul-page-title" id="mantulPageTitle">Sales Performance</div><div class="mantul-page-status" id="status">Menghubungkan ke database...</div></div>
+  <div class="mantul-page-heading"><div class="mantul-page-title" id="mantulPageTitle">Sales Performance</div><div class="mantul-page-status" id="status">Menghubungkan ke database...</div></div>
   <div class="mantul-appbar-actions">
    <div class="mantul-sales-switch" id="mantulSalesSwitch" role="group" aria-label="Jenis Sales Page 1"><button type="button" class="active" data-sales-mode="SOO" aria-pressed="true">SOO</button><button type="button" data-sales-mode="SO" aria-pressed="false">SO</button></div>
    <select id="sales" hidden aria-hidden="true" tabindex="-1"><option value="SOO" selected>SOO</option><option value="SO">SO</option></select><input accept=".xlsx,.xls" hidden id="fileInput" type="file"/>
@@ -167,9 +206,9 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
 </header>
 
 <nav class="page-switch" aria-label="Navigasi halaman">
- <div class="page-switch-inner"><div class="page-switch-buttons">
+ <div class="page-switch-inner"><button type="button" id="mantulFilterButton" class="mantul-filter-button" aria-label="Buka filter" title="Filter" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg></button><div class="page-switch-buttons">
   <button type="button" class="p1-nav active" aria-label="Sales Performance" title="Sales Performance" onclick="page1Show();mantulSetPageTitle('Sales Performance')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg><span>Sales Performance</span></button>
-  <button type="button" class="p2-nav" aria-label="Outlets Sales Force" title="Outlets | Sales Force" onclick="page2Show();mantulSetPageTitle('Outlets | Sales Force')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.4-3.3 2.5-5 6-5s5.6 1.7 6 5M17 5.5a3 3 0 0 1 0 5.8M17 15c2.4.3 3.7 1.9 4 4.5"/></svg><span>Outlets | Sales Force</span></button>
+  <button type="button" class="p2-nav" aria-label="Outlets Sales Force" title="Outlets | Sales Force" onclick="page2Show();mantulSetPageTitle('Sales Force')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.4-3.3 2.5-5 6-5s5.6 1.7 6 5M17 5.5a3 3 0 0 1 0 5.8M17 15c2.4.3 3.7 1.9 4 4.5"/></svg><span>Sales Force</span></button>
   <button type="button" class="p3-nav" aria-label="Outlets" title="Outlets" onclick="page3Show();mantulSetPageTitle('Outlets')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-1.5-6h-15L3 10Z"/><path d="M5 10v10h14V10M9 20v-6h6v6M3 10c0 2 3 2.5 4 0 1 2.5 4 2 5 0 1 2 4 2.5 5 0 1 2 4 2 4 0"/></svg><span>Outlets</span></button>
   <button type="button" class="p4-nav" aria-label="SKU KCH" title="SKU KCH" onclick="page4Show();mantulSetPageTitle('SKU KCH')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 6.5h12v10h-12z"/><path d="M14.5 10h4l3 3.2v3.3h-7z"/><path d="M5.5 18.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6ZM18.5 18.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z"/><path d="M14.5 13.2h7"/></svg><span>SKU KCH</span></button>
  </div></div>
@@ -252,15 +291,15 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
 <script id="mantulChatInteractions">
 (function(){
  const $=id=>document.getElementById(id),nav=$('mantulFilterButton');
- const pageNavInner=document.querySelector('.page-switch-inner');
- const pageNavButtons=document.querySelector('.page-switch-buttons');
- if(pageNavInner&&pageNavButtons&&nav.parentElement!==pageNavInner)pageNavInner.insertBefore(nav,pageNavButtons);
-
+ if(!nav){console.error('[Mantul] Filter trigger not found');return;}
+ const p1Nav=document.querySelector('.page-switch .p1-nav');
+ const salesSwitch=$('mantulSalesSwitch');
+ if(p1Nav&&salesSwitch&&!p1Nav.contains(salesSwitch)){const label=p1Nav.querySelector('span');if(label)label.after(salesSwitch);else p1Nav.appendChild(salesSwitch);}
  document.body.classList.add('mantul-page-p1');
  const drawer=document.createElement('aside');drawer.id='mantulFilterDrawer';drawer.setAttribute('aria-label','Filter dashboard');
- drawer.innerHTML='<div class="mantul-drawer-head"><span>Filter halaman</span></div>';
+ drawer.innerHTML='<div class="mantul-drawer-head"><span>Filter halaman</span><button type="button" id="mantulDrawerCloseButton" aria-label="Tutup filter">×</button></div>';
  const shade=document.createElement('div');shade.id='mantulFilterShade';document.body.append(shade,drawer);
- let moved=null,filterButtonHome=null;
+ let moved=null;
  function activeFilter(){
   const p2=$('page2View'),p3=$('p3View'),p4=$('p4View');
   if(p2&&!p2.hidden)return p2.querySelector('.p2-filters');
@@ -278,19 +317,17 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
   nav.classList.toggle('is-in-drawer',isOpen);
  }
  function open(){
-  if(moved)return;const el=activeFilter();if(!el)return;
+  if(moved)return;const el=activeFilter();if(!el){console.warn('[Mantul] Filter panel for active page not found');return;}
   moved={el,parent:el.parentNode,next:el.nextSibling};
-  filterButtonHome={parent:nav.parentNode,next:nav.nextSibling};
-  drawer.querySelector('.mantul-drawer-head').appendChild(nav);
   drawer.appendChild(el);
   document.body.classList.add('mantul-filters-open');syncFilterButton(true);
  }
  function close(){
   if(moved){moved.parent.insertBefore(moved.el,moved.next);moved=null;}
-  if(filterButtonHome){filterButtonHome.parent.insertBefore(nav,filterButtonHome.next);filterButtonHome=null;}
   document.body.classList.remove('mantul-filters-open');syncFilterButton(false);
  }
- nav.addEventListener('click',()=>document.body.classList.contains('mantul-filters-open')?close():open());
+ nav.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();document.body.classList.contains('mantul-filters-open')?close():open();});
+ drawer.querySelector('#mantulDrawerCloseButton').addEventListener('click',close);
  shade.addEventListener('click',close);
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
  const mainView=document.querySelector('main.wrap');
@@ -303,7 +340,7 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
   close();document.body.classList.toggle('mantul-page-p1',b.classList.contains('p1-nav'));
  }));
  window.mantulCloseFilters=close;
- window.mantulSetPageTitle=function(label){$('mantulPageTitle').textContent=label;};
+ window.mantulSetPageTitle=function(label){document.title=(label||'Mantul')+' | Mantul Dashboard';};
  function bindSegmentSwipe(container,selector){
   if(!container||container.dataset.swipeBound==='1')return;
   container.dataset.swipeBound='1';
