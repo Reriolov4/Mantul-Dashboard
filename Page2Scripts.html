@@ -211,7 +211,7 @@ function p2RenderCustomerTrend(){
  const trend=p2Data?.customerTrend;if(!trend)return;
  const metric=p2CustomerTrendMetric,table=p2$('p2CustomerTrendTable');if(!table)return;
  if(metric==='carton'&&!p2CustomerTrendCartonLoaded){
-  const body=table.querySelector('tbody');if(body)body.innerHTML='<tr><td colspan="18">Menghitung karton dari P34_EVENT_FACT...</td></tr>';
+  const body=table.querySelector('tbody');if(body)body.innerHTML='<tr><td colspan="'+((trend.months||[]).length+4)+'">Menghitung karton dari P34_EVENT_FACT...</td></tr>';
   p2LoadCustomerTrendCarton();return;
  }
  const rows=metric==='carton'?(trend.topCarton||[]):(trend.topValue||[]),months=trend.months||[];
