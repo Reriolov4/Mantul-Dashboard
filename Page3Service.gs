@@ -198,7 +198,7 @@ function page3BuildData_(rows,filters,meta){
   if(subbrandSet.size&&!subbrandSet.has(page2Key_(r[8])))return;if(picSet.size&&!picSet.has(page2Key_(r[6])))return;if(brandSet.size&&!brandSet.has(page2Key_(r[7])))return;if(categorySet.size&&!categorySet.has(page2Key_(r[9])))return;if(customerSet.size&&!customerSet.has(page2Key_(customer)))return;
   if(monthSet.has(m))matchedSourceRows+=Number(r[18])||1;const key=page2ExactCompositeKey_([sd,customer]);let x=map.get(key);
   if(!x){x={customerName:customer,subdist:sd,monthly:{},lyMonthly:{},total:{value:0,carton:0},lyTotal:{value:0,carton:0},activeYtd:false};map.set(key,x);}
-  const bucket=yy===year?x.monthly:x.lyMonthly;if(!bucket[m])bucket[m]={value:0,carton:0};bucket[m].value+=Number(r[14])||0;bucket[m].carton+=Number(r[15])||0;
+  const bucket=yy===year?x.monthly:x.lyMonthly;if(!bucket[m])bucket[m]={value:0,carton:0,active:false};if(yy===year)bucket[m].active=true;bucket[m].value+=Number(r[14])||0;bucket[m].carton+=Number(r[15])||0;
   if(yy===year&&monthSet.has(m)){x.total.value+=Number(r[14])||0;x.total.carton+=Number(r[15])||0;x.activeYtd=true;}else if(yy===year-1&&monthSet.has(m)){x.lyTotal.value+=Number(r[14])||0;x.lyTotal.carton+=Number(r[15])||0;}
  });
  const all=Array.from(map.values()),monthTotals={};months.forEach(m=>monthTotals[m]={value:0,carton:0,ao:0});
