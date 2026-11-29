@@ -5,7 +5,7 @@
  * Definisi:
  * - AO = distinct KODE CUSTOMER valid pada periode; baris tanpa kode (termasuk OTHERS) tidak dihitung sebagai outlet.
  * - EC = distinct tanggal + identitas outlet + SUBDIST.
- * - Customer picker memfilter KPI, trend, dan komposisi secara konsisten.
+ * - Customer Trend menampilkan Top 25; CTR dan total memakai seluruh outlet yang lolos filter.
  */
 const PAGE2_MONTHS_ = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 
