@@ -205,6 +205,33 @@ function page2DrawCharts(){p2RenderErrors=[];const d=p2Data,metric=p2MetricValue
  p2SafeRender_('grafik harian',()=>p2Chart('p2DailyChart','line',{labels:daily.map(x=>x.day),datasets:[{label:String(d.kpi.ly)+' • LY',data:daily.map(x=>Number(x[lyKey])||0),tension:.25,fill:false,borderColor:'#a5afbd',backgroundColor:'#a5afbd',pointRadius:2},{label:String(d.kpi.year)+' • CY',data:daily.map(x=>Number(x[metric])||0),tension:.25,fill:false,borderColor:'#2563eb',backgroundColor:'#2563eb',pointRadius:2}]},{plugins:{p2ValueLabels:{enabled:true}},scales:{x:{grid:{display:false},ticks:{font:{size:9},autoSkip:false,callback:(v,i)=>String(i+1).padStart(2,'0')}},y:{beginAtZero:true,grid:{display:false},ticks:{font:{size:9}}}}}));
  p2SafeRender_('label insight',page2RenderChartInsights);p2SafeRender_('donut Subdist',()=>p2RenderDonut('subdist','p2SubdistChart','p2SubdistLegend'));p2SafeRender_('donut Team',()=>p2RenderDonut('team','p2TeamChart','p2TeamLegend'));p2SafeRender_('donut Subbrand',()=>p2RenderDonut('subbrand','p2SubbrandChart','p2SubbrandLegend'));
 }
+let p2CustomerTrendMetric='value';
+function p2RenderCustomerTrend(){
+ const trend=p2Data?.customerTrend;if(!trend)return;
+ const metric=p2CustomerTrendMetric,rows=metric==='carton'?(trend.topCarton||[]):(trend.topValue||[]),months=trend.months||[];
+ const fmt=v=>p2FmtMetric(v,metric),table=p2$('p2CustomerTrendTable');if(!table)return;
+ table.querySelector('thead').innerHTML='<tr><th>CUSTOMER NAME</th><th>SUBDIST</th>'+months.map(m=>'<th>'+p2Esc(m)+'</th>').join('')+'<th>ACT YTD</th><th>CTR</th></tr>';
+ const total=Number(trend.totals?.[metric])||0;
+ table.querySelector('tbody').innerHTML=rows.map(r=>'<tr data-customer-name="'+p2Esc(r.name)+'"><td title="'+p2Esc(r.name)+'">'+p2Esc(r.name)+'</td><td>'+p2Esc(r.subdist)+'</td>'+months.map(m=>'<td>'+fmt(r.monthly?.[m]?.[metric])+'</td>').join('')+'<td><b>'+fmt(r[metric])+'</b></td><td>'+Number(r.ctr||0).toFixed(1)+'%</td></tr>').join('')+
+  '<tr class="p2-customer-grand-total"><td>GRAND TOTAL • SELURUH OUTLET</td><td></td>'+months.map(m=>'<td>'+fmt(rows.reduce((a,r)=>a+(Number(r.monthly?.[m]?.[metric])||0),0))+'</td>').join('')+'<td>'+fmt(total)+'</td><td>100%</td></tr>';
+ p2$('p2CustomerTrendInfo').textContent='Menampilkan '+rows.length+' outlet teratas dari '+p2Fmt(trend.totalRows)+' outlet aktif • CTR dihitung terhadap seluruh outlet: '+fmt(total);
+ document.querySelectorAll('#p2CustomerTrendMetric [data-customer-metric]').forEach(b=>{const on=b.dataset.customerMetric===metric;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
+ p2ApplyCustomerSearch();
+}
+function p2ApplyCustomerSearch(){
+ const q=String(p2$('p2CustomerSearch')?.value||'').trim().toLocaleLowerCase('id');
+ p2$('p2CustomerTrendTable')?.querySelectorAll('tbody tr:not(.p2-customer-grand-total)').forEach(row=>{row.hidden=!!q&&!String(row.dataset.customerName||'').toLocaleLowerCase('id').includes(q);});
+}
+function p2ExportCustomerTrend(){
+ const trend=p2Data?.customerTrend;if(!trend||typeof XLSX==='undefined'){alert('Data atau library Excel belum tersedia.');return;}
+ const metric=p2CustomerTrendMetric,rows=metric==='carton'?trend.topCarton:trend.topValue,months=trend.months||[];
+ const data=[['Customer','Subdist',...months,'ACT YTD','CTR'],...rows.map(r=>[r.name,r.subdist,...months.map(m=>Number(r.monthly?.[m]?.[metric])||0),Number(r[metric])||0,Number(r.ctr)||0])];
+ const ws=XLSX.utils.aoa_to_sheet(data),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Top 25 Customer');
+ XLSX.writeFile(wb,'trend_customer_top25_'+metric+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
+}
+document.addEventListener('click',e=>{const b=e.target.closest('#p2CustomerTrendMetric [data-customer-metric]');if(!b)return;p2CustomerTrendMetric=b.dataset.customerMetric;p2RenderCustomerTrend();});
+document.addEventListener('input',e=>{if(e.target?.id==='p2CustomerSearch')p2ApplyCustomerSearch();});
+
 function page2SetMetric(metric){p2MetricValue=metric;document.querySelectorAll('#p2MetricSwitch button').forEach(b=>{const active=b.dataset.metric===metric;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});if(p2Data)page2DrawCharts();}
 document.addEventListener('click',e=>{const metricButton=e.target.closest('#p2MetricSwitch button[data-metric]');if(metricButton)page2SetMetric(metricButton.dataset.metric);});
 
