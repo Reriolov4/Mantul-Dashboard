@@ -375,6 +375,64 @@ body.mantul-filters-open{overflow-x:hidden!important;overflow-y:auto!important}
  body.mantul-filters-open #mantulFilterShade{display:none!important;pointer-events:none!important}
 }
 
+
+/* Filter action bar v8: same compact pattern on every page. */
+#mantulFilterDrawer .month-actions{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#mantulFilterDrawer .month-actions.month-actions-single-row,
+#mantulFilterDrawer .p2-menu-actions.p2-month-actions,
+#mantulFilterDrawer .p3-menu-actions.p3-month-actions{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+#mantulFilterDrawer .p2-menu-actions,
+#mantulFilterDrawer .p3-menu-actions,
+#mantulFilterDrawer .p4-menu-actions{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+#mantulFilterDrawer .p4-menu-actions:has([data-action="year-apply"]){grid-template-columns:1fr!important}
+#mantulFilterDrawer .month-actions button.is-selected,
+#mantulFilterDrawer .p2-menu-actions button.is-selected,
+#mantulFilterDrawer .p3-menu-actions button.is-selected,
+#mantulFilterDrawer .p4-menu-actions button.is-selected,
+#mantulFilterDrawer .month-actions button:active,
+#mantulFilterDrawer .p2-menu-actions button:active,
+#mantulFilterDrawer .p3-menu-actions button:active,
+#mantulFilterDrawer .p4-menu-actions button:active{
+ background:#dff3eb!important;border-color:#10a37f!important;color:#087f5b!important;
+ box-shadow:inset 0 0 0 1px #10a37f!important;
+}
+#mantulFilterDrawer .month-actions button[style*="background:#2563eb"],
+#mantulFilterDrawer .month-actions button[style*="background: #2563eb"],
+#mantulFilterDrawer .p2-menu-actions .p2-apply-menu,
+#mantulFilterDrawer .p3-menu-actions .p3-menu-apply,
+#mantulFilterDrawer .p4-menu-actions .p4-menu-apply{
+ background:#10a37f!important;border-color:#10a37f!important;color:#fff!important;
+}
+#mantulFilterDrawer .month-actions button[style*="background:#2563eb"].is-selected,
+#mantulFilterDrawer .p2-menu-actions .p2-apply-menu.is-selected,
+#mantulFilterDrawer .p3-menu-actions .p3-menu-apply.is-selected,
+#mantulFilterDrawer .p4-menu-actions .p4-menu-apply.is-selected{
+ background:#087f5b!important;border-color:#087f5b!important;color:#fff!important;
+}
+@media(max-width:900px) and (orientation:portrait){
+ #mantulFilterShade{position:fixed!important;inset:0!important;z-index:3000!important}
+ #mantulFilterDrawer{
+  position:fixed!important;inset:0!important;left:0!important;right:0!important;top:0!important;bottom:0!important;
+  width:100vw!important;max-width:100vw!important;height:100dvh!important;max-height:100dvh!important;
+  margin:0!important;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))!important;
+  border:0!important;border-radius:0!important;z-index:3001!important;
+  overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+  transform:translate3d(-105%,0,0)!important;
+ }
+ body.mantul-filters-open #mantulFilterDrawer{transform:translate3d(0,0,0)!important}
+ body.mantul-filters-open #mantulFilterShade{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+ body.mantul-filters-open main.wrap,
+ body.mantul-filters-open .page-switch{
+  transform:none!important;width:auto!important;max-width:none!important;margin-left:0!important;margin-right:0!important;
+ }
+ body.mantul-filters-open .page-switch{z-index:1100!important}
+ body.mantul-filters-open .page-switch-inner,
+ body.mantul-filters-open .page-switch-buttons{z-index:1100!important}
+ #mantulFilterDrawer .mantul-drawer-head{
+  top:0!important;margin:-16px -16px 14px!important;padding:max(12px,env(safe-area-inset-top)) 16px 12px!important;
+ }
+}
+
 </style>
 
 
@@ -547,6 +605,13 @@ body.mantul-filters-open{overflow-x:hidden!important;overflow-y:auto!important}
  document.querySelectorAll('.page-switch button:not(#mantulFilterButton)').forEach(b=>b.addEventListener('click',()=>{
   close();document.body.classList.toggle('mantul-page-p1',b.classList.contains('p1-nav'));
  }));
+ document.addEventListener('click',e=>{
+  const action=e.target.closest('#mantulFilterDrawer .month-actions button,#mantulFilterDrawer .p2-menu-actions button,#mantulFilterDrawer .p3-menu-actions button,#mantulFilterDrawer .p4-menu-actions button');
+  if(!action)return;
+  const group=action.parentElement;
+  group.querySelectorAll('button').forEach(b=>{b.classList.remove('is-selected');b.setAttribute('aria-pressed','false');});
+  action.classList.add('is-selected');action.setAttribute('aria-pressed','true');
+ });
  window.mantulCloseFilters=close;
  window.mantulSetPageTitle=function(label){document.title=(label||'Mantul')+' | Mantul Dashboard';};
  function bindSegmentSwipe(container,selector){
