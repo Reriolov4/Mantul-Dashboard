@@ -959,7 +959,7 @@ async function captureDashboardSummaryPng(button){
   button.disabled=true;button.setAttribute('aria-busy','true');
   try{
     clone=source.cloneNode(true);
-    clone.querySelectorAll('.panel.matrix,.section-title,.footer,#page2View,#p3View,#p4View,.filters,.p2-filters,.p3-filter-card,.p4-filter-card,#p1KpiHeadingActions').forEach(el=>el.remove());
+    clone.querySelectorAll('.panel.matrix,.footer,#page2View,#p3View,#p4View,.filters,.p2-filters,.p3-filter-card,.p4-filter-card,#p1KpiHeadingActions').forEach(el=>el.remove());
     clone.querySelectorAll('.month-menu').forEach(el=>el.remove());
     /* Preserve the selected filter labels and copy live Chart.js canvas pixels. */
     const sourceCanvases=Array.from(source.querySelectorAll('canvas')).filter(src=>!src.closest('#page2View,#p3View,#p4View,.panel.matrix'));
