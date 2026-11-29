@@ -1518,11 +1518,11 @@ header .head{min-height:128px!important}
 }
 html,body{background:#f7f7f8!important;color:#202123!important}
 body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif!important;font-size:13px;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-header{background:#fff!important;color:#202123!important;border-bottom:1px solid #ececec!important;box-shadow:none!important}
-header .eyebrow{color:#737373!important;letter-spacing:1.35px}
-header .title{color:#202123!important;font-size:clamp(20px,2vw,26px)!important;font-weight:700!important;letter-spacing:-.45px}
-header .sub{color:#6b7280!important;opacity:1!important}
-header .status{color:#6b7280!important}
+header.mantul-appbar{background:#fff!important;color:#202123!important;border-bottom:1px solid #ececec!important;box-shadow:none!important}
+header.mantul-appbar .eyebrow{color:#737373!important;letter-spacing:1.35px}
+header.mantul-appbar .title{color:#202123!important;font-size:clamp(20px,2vw,26px)!important;font-weight:700!important;letter-spacing:-.45px}
+header.mantul-appbar .sub{color:#6b7280!important;opacity:1!important}
+header.mantul-appbar .status{color:#6b7280!important}
 .page-switch{background:#f7f7f8!important;padding:9px 3vw!important}
 .page-switch-inner{background:#fff!important;border:1px solid #e5e5e5!important;border-radius:15px!important;box-shadow:0 1px 2px rgba(0,0,0,.035)!important;min-height:54px!important}
 .page-switch-mark{background:#202123!important;color:#fff!important;border-radius:11px!important;width:32px!important;height:32px!important;flex-basis:32px!important;font-size:16px!important}
@@ -1531,60 +1531,60 @@ header .status{color:#6b7280!important}
 .page-switch button:hover{background:#f2f2f2!important;color:#202123!important}
 .page-switch button.active{background:#e8f5f1!important;color:#08785d!important;box-shadow:none!important}
 .wrap{padding-top:14px!important}
-.filters,.panel,.kpi,.sbu-card,.pf-card,.p3-filter-card,.p4-filter-card{
+main.wrap .filters,main.wrap .panel,main.wrap .kpi,main.wrap .sbu-card,main.wrap .pf-card,#p3View .p3-filter-card,#p4View .p4-filter-card{
  background:#fff!important;border:1px solid #e5e5e5!important;
  border-radius:13px!important;box-shadow:0 1px 2px rgba(0,0,0,.025)!important
 }
-.filters{padding:13px!important;gap:10px!important}
-label,.klabel{color:#737373!important;font-size:10px!important;font-weight:650!important;letter-spacing:.25px}
-select,.month-trigger,.p2-trigger,.p3-trigger,.p4-trigger,
+main.wrap .filters{padding:13px!important;gap:10px!important}
+main.wrap label,main.wrap .klabel,#mantulFilterDrawer label,#page2View label,#p3View label,#p4View label{color:#737373!important;font-size:10px!important;font-weight:650!important;letter-spacing:.25px}
+main.wrap select,#mantulFilterDrawer select,#page2View select,#p3View select,#p4View select,#mantulFilterDrawer .month-trigger,#mantulFilterDrawer .p2-trigger,#mantulFilterDrawer .p3-trigger,#mantulFilterDrawer .p4-trigger,
 input:not([type=checkbox]):not([type=radio]),textarea{
  border:1px solid #dedede!important;border-radius:9px!important;
  background:#fff!important;color:#202123!important;
  font-family:inherit!important;font-size:12px!important;min-height:36px
 }
-select:focus,.month-trigger:focus,.p2-trigger:focus,.p3-trigger:focus,.p4-trigger:focus,
+main.wrap select:focus,#mantulFilterDrawer .month-trigger:focus,#mantulFilterDrawer .p2-trigger:focus,#mantulFilterDrawer .p3-trigger:focus,#mantulFilterDrawer .p4-trigger:focus,
 input:focus,textarea:focus{outline:none!important;border-color:#10a37f!important;box-shadow:0 0 0 2px rgba(16,163,127,.12)!important}
 button{font-family:inherit}
-.month-trigger,.p2-trigger,.p3-trigger,.p4-trigger{font-weight:550!important;text-align:left}
-.month-menu,.p2-menu,.p3-menu,.p4-menu,.p2-customer-menu{
+ #mantulFilterDrawer .month-trigger,#mantulFilterDrawer .p2-trigger,#mantulFilterDrawer .p3-trigger,#mantulFilterDrawer .p4-trigger{font-weight:550!important;text-align:left}
+#mantulFilterDrawer .month-menu,#mantulFilterDrawer .p2-menu,#mantulFilterDrawer .p3-menu,#mantulFilterDrawer .p4-menu{ 
  background:#fff!important;border:1px solid #e5e5e5!important;border-radius:12px!important;
  box-shadow:0 12px 32px rgba(0,0,0,.10)!important
 }
-.month-actions button,.p2-menu button,.p3-menu button,.p4-menu button{
+#mantulFilterDrawer .month-actions button,#mantulFilterDrawer .p2-menu button,#mantulFilterDrawer .p3-menu button,#mantulFilterDrawer .p4-menu button{
  border-radius:8px!important;font-size:11px!important
 }
-.month-actions button:hover,.p2-menu button:hover,.p3-menu button:hover,.p4-menu button:hover{background:#f3f4f4!important}
-.month-checks label,.p2-checklist label,.p3-checkitem,.p4-checkitem{font-size:11px!important;color:#404040!important}
-.kpi{padding:13px 14px!important;border-left:0!important}
-.kpi:not(.kpi-mtd),.kpi-mtd{border-top:2px solid #10a37f!important}
-.kpi-mtd .klabel{color:#737373!important}
-.kvalue{font-size:clamp(18px,2vw,23px)!important;font-weight:700!important;letter-spacing:-.35px!important;color:#202123!important}
-.hint,.desc{color:#777!important;font-size:10.5px!important}
-.panel{padding:14px!important}
-.panel h3,.sbu-heading h3{font-size:13px!important;font-weight:650!important;color:#292929!important}
-.sbu-card,.pf-card{border-left:0!important;padding:12px 13px!important}
-.sbu-name{color:#08785d!important}
-.sbu-actual{font-size:18px!important}
-button:not(.page-switch button):not(.matrix-icon-btn):not(.screenshot-btn):not(.excel-export){
+#mantulFilterDrawer .month-actions button:hover,#mantulFilterDrawer .p2-menu button:hover,#mantulFilterDrawer .p3-menu button:hover,#mantulFilterDrawer .p4-menu button:hover{background:#f3f4f4!important}
+#mantulFilterDrawer .month-checks label,#mantulFilterDrawer .p2-checklist label,#mantulFilterDrawer .p3-checkitem,#mantulFilterDrawer .p4-checkitem{font-size:11px!important;color:#404040!important}
+main.wrap .kpi{padding:13px 14px!important;border-left:0!important}
+main.wrap .kpi:not(.kpi-mtd),main.wrap .kpi-mtd{border-top:2px solid #10a37f!important}
+main.wrap .kpi-mtd .klabel{color:#737373!important}
+main.wrap .kvalue{font-size:clamp(18px,2vw,23px)!important;font-weight:700!important;letter-spacing:-.35px!important;color:#202123!important}
+main.wrap .hint,main.wrap .desc,#page2View .desc,#p3View .desc,#p4View .desc{color:#777!important;font-size:10.5px!important}
+main.wrap .panel{padding:14px!important}
+main.wrap .panel h3,main.wrap .sbu-heading h3{font-size:13px!important;font-weight:650!important;color:#292929!important}
+main.wrap .sbu-card,main.wrap .pf-card{border-left:0!important;padding:12px 13px!important}
+main.wrap .sbu-name{color:#08785d!important}
+main.wrap .sbu-actual{font-size:18px!important}
+main.wrap button:not(.page-switch button):not(.matrix-icon-btn):not(.screenshot-btn):not(.excel-export),#page2View button:not(.matrix-icon-btn):not(.screenshot-btn):not(.excel-export),#p3View button:not(.matrix-icon-btn):not(.screenshot-btn):not(.excel-export),#p4View button:not(.matrix-icon-btn):not(.screenshot-btn):not(.excel-export),#mantulFilterDrawer button:not(.matrix-icon-btn):not(.screenshot-btn):not(.excel-export){
  transition:background-color .14s ease,border-color .14s ease,color .14s ease
 }
 .month-actions button[style*="background:#2563eb"],
 button[style*="background:#2563eb"]{
  background:#10a37f!important;border-color:#10a37f!important;color:#fff!important
 }
-.matrix-icon-btn{border:1px solid #e5e5e5!important;background:#fff!important;color:#555!important;border-radius:8px!important}
-.matrix-icon-btn:hover{background:#f3f4f4!important}
-table{font-size:10.5px!important;color:#303030}
-th{background:#f7f7f7!important;color:#666!important;border-bottom:1px solid #e5e5e5!important;font-size:9.5px!important;font-weight:650!important}
-td{border-bottom:1px solid #eeeeee!important;padding:8px 9px!important}
-tbody tr:hover{background:#f8faf9!important}
-th:first-child{background:#f7f7f7!important}
-.grand-total td{background:#f0f0f0!important;color:#292929!important;border-top:1px solid #d9d9d9!important}
-.positive{color:#16866a!important}.negative{color:#d04444!important}
-.pill{background:#e8f5f1!important;color:#08785d!important;border-radius:7px!important}
-.section-title{font-size:14px!important;font-weight:700!important;color:#303030!important}
-.footer{color:#999!important}
+main.wrap .panel.matrix .matrix-icon-btn,#page2View .p2-customer-trend .matrix-icon-btn{border:1px solid #e5e5e5!important;background:#fff!important;color:#555!important;border-radius:8px!important}
+main.wrap .panel.matrix .matrix-icon-btn:hover,#page2View .p2-customer-trend .matrix-icon-btn:hover{background:#f3f4f4!important}
+main.wrap .panel.matrix table{font-size:10.5px!important;color:#303030}
+main.wrap .panel.matrix table th{background:#f7f7f7!important;color:#666!important;border-bottom:1px solid #e5e5e5!important;font-size:9.5px!important;font-weight:650!important}
+main.wrap .panel.matrix table td{border-bottom:1px solid #eeeeee!important;padding:8px 9px!important}
+main.wrap .panel.matrix table tbody tr:hover{background:#f8faf9!important}
+main.wrap .panel.matrix table th:first-child{background:#f7f7f7!important}
+main.wrap .panel.matrix table .grand-total td{background:#f0f0f0!important;color:#292929!important;border-top:1px solid #d9d9d9!important}
+main.wrap .positive{color:#16866a!important}main.wrap .negative{color:#d04444!important}
+main.wrap .pill{background:#e8f5f1!important;color:#08785d!important;border-radius:7px!important}
+main.wrap .section-title{font-size:14px!important;font-weight:700!important;color:#303030!important}
+main.wrap .footer{color:#999!important}
 #p1LoadingOverlay .p1-loading-card,#page2View .p2-loading-card,
 #p3View .p3-loading-card,#p4View .p4-loading-card{
  color:#303030!important;border-color:#e5e5e5!important;box-shadow:0 12px 32px rgba(0,0,0,.10)!important
@@ -1595,7 +1595,7 @@ th:first-child{background:#f7f7f7!important}
 }
 @media(max-width:760px){
  body{font-size:12px!important}
- header{padding-left:16px!important;padding-right:16px!important}
+ header.mantul-appbar{padding-left:16px!important;padding-right:16px!important}
  header .title{font-size:20px!important}
  header .sub{font-size:11px!important}
  .page-switch{padding:7px 10px!important}
@@ -1603,17 +1603,17 @@ th:first-child{background:#f7f7f7!important}
  .page-switch-buttons{flex-wrap:nowrap!important;min-width:max-content}
  .page-switch button{font-size:10.5px!important;padding:8px 10px!important}
  .wrap{padding:10px 10px 28px!important}
- .filters{padding:10px!important;gap:8px!important}
- .kpis{gap:7px!important;margin:10px 0!important}
- .kpi{padding:10px!important;border-radius:10px!important}
- .klabel{font-size:9px!important}
- .kvalue{font-size:17px!important;margin:6px 0 2px!important}
- .hint,.desc{font-size:9.5px!important}
- .panel{padding:11px!important;border-radius:11px!important}
- .panel h3{font-size:12px!important}
- table{font-size:10px!important}
- th{font-size:9px!important}
- td{padding:7px 8px!important}
+ main.wrap .filters{padding:10px!important;gap:8px!important}
+ main.wrap .kpis{gap:7px!important;margin:10px 0!important}
+ main.wrap .kpi{padding:10px!important;border-radius:10px!important}
+ main.wrap .klabel{font-size:9px!important}
+ main.wrap .kvalue{font-size:17px!important;margin:6px 0 2px!important}
+ main.wrap .hint,main.wrap .desc,#page2View .desc,#p3View .desc,#p4View .desc{font-size:9.5px!important}
+ main.wrap .panel{padding:11px!important;border-radius:11px!important}
+ main.wrap .panel h3{font-size:12px!important}
+ main.wrap .panel.matrix table{font-size:10px!important}
+ main.wrap .panel.matrix table th{font-size:9px!important}
+ main.wrap .panel.matrix table td{padding:7px 8px!important}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 
