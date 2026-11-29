@@ -221,7 +221,7 @@ function p2RenderCustomerTrend(){
  table.querySelector('thead').innerHTML='<tr><th>CUSTOMER NAME</th><th>SUBDIST</th>'+months.map(m=>'<th>'+p2Esc(m)+'</th>').join('')+'<th>ACT YTD</th><th>CTR</th></tr>';
  table.querySelector('tbody').innerHTML=rows.map(r=>'<tr data-customer-name="'+p2Esc(r.name)+'"><td title="'+p2Esc(r.name)+'">'+p2Esc(r.name)+'</td><td>'+p2Esc(r.subdist)+'</td>'+months.map(m=>'<td>'+fmt(r.monthly?.[m]?.[metric])+'</td>').join('')+'<td><b>'+fmt(r[metric])+'</b></td><td>'+Number(r.ctr||0).toFixed(1)+'%</td></tr>').join('')+
   '<tr class="p2-customer-grand-total"><td>GRAND TOTAL • SELURUH OUTLET</td><td></td>'+months.map(m=>'<td>'+fmt(monthlyTotals?.[m]?.[metric])+'</td>').join('')+'<td>'+fmt(total)+'</td><td>100%</td></tr>';
- p2$('p2CustomerTrendInfo').textContent='Menampilkan '+rows.length+' outlet teratas dari '+p2Fmt(trend.totalRows)+' outlet aktif • CTR dihitung terhadap seluruh outlet: '+fmt(total);
+ p2$('p2CustomerTrendInfo').textContent='Menampilkan '+rows.length+' outlet teratas dari '+p2Fmt(metric==='carton'?(trend.cartonTotalRows??trend.totalRows):trend.totalRows)+' outlet aktif • CTR dihitung terhadap seluruh outlet: '+fmt(total);
  document.querySelectorAll('#p2CustomerTrendMetric [data-customer-metric]').forEach(b=>{const on=b.dataset.customerMetric===metric;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
  p2ApplyCustomerSearch();
 }
