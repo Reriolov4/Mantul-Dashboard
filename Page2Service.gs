@@ -663,6 +663,7 @@ function page2BuildDashboardData_(filters, sourceRows) {
 
   // VALUE trend uses the validated Page 2 fact; CARTON is loaded on demand from P34_EVENT_FACT.
   const selectedCustomers=new Set(page2FilterList_(filters.customers).map(page2Key_));
+  const allCustomerNames=new Set();
   const customerMap=new Map();
   all.forEach(r=>{
     if(!matches(r))return;
@@ -671,6 +672,7 @@ function page2BuildDashboardData_(filters, sourceRows) {
     const day=page2Day_(r[2]);if(hasDateFilter&&(!day||!selectedDates.has(day)))return;
     const name=page2Text_(r[5]),subdist=page2Text_(r[8]),code=page2Key_(r[13]);
     if(!name||!subdist||!code||code==='0'||code==='OTHERSB'||code==='#VALUE!')return;
+    allCustomerNames.add(name);
     if(selectedCustomers.size&&!selectedCustomers.has(page2Key_(name)))return;
     const key=page2ExactCompositeKey_([subdist,code]);let item=customerMap.get(key);
     if(!item){item={name:name,subdist:subdist,monthly:{},lyMonthly:{},value:0,lyValue:0};customerMap.set(key,item);}
@@ -696,7 +698,7 @@ function page2BuildDashboardData_(filters, sourceRows) {
   const customerMonthlyTotals={};trendMonths.forEach(m=>{customerMonthlyTotals[m]={value:0};});
   customerRows.forEach(r=>trendMonths.forEach(m=>{customerMonthlyTotals[m].value+=Number(r.monthly[m]?.value)||0;}));
   const customerTrend={months:trendMonths,totalRows:customerRows.length,totals:customerTotals,monthlyTotals:customerMonthlyTotals,
-    customers:Array.from(new Set(customerRows.map(r=>r.name))).sort((a,b)=>a.localeCompare(b,'id')),
+    customers:Array.from(allCustomerNames).sort((a,b)=>a.localeCompare(b,'id')),
     topValue:customerRows.slice().sort((a,b)=>b.value-a.value).slice(0,25).map(r=>({...r,ctr:customerTotals.value?r.value/customerTotals.value*100:0})),cartonReady:false};
 
   return {
