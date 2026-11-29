@@ -39,10 +39,26 @@
 #mantulFilterDrawer .p3-filter.open>.p3-menu{display:block!important}
 #mantulFilterDrawer .p3-checklist{max-height:220px!important;overflow:auto!important;overscroll-behavior:contain!important}
 #p3View .p3-search,#mantulFilterDrawer .p3-search{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;height:33px!important;box-sizing:border-box!important;margin:0 0 8px!important;padding:0 9px!important;border:1px solid #dbe3ee!important;border-radius:8px!important;background:#fff!important;font:inherit!important;font-size:11px!important}
+
+#p3View .p3-filter-card{grid-template-columns:repeat(4,minmax(0,1fr))}
+#p3View .p3-filter-subdist{grid-column:span 2}
+#p3View .p3-subdist-pills{display:flex;flex-wrap:wrap;gap:5px}
+#p3View .p3-subdist-pills button,#p3View .p3-segment button{border:1px solid #e5e5e5;background:#fff;color:#555;border-radius:8px;padding:7px 9px;font-size:10px;font-weight:650;cursor:pointer}
+#p3View .p3-subdist-pills button.active,#p3View .p3-segment button.active{background:#e8f5f1;border-color:#b8e3d5;color:#08785d}
+#p3View .p3-kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+#p3View .p3-kpis>div{min-width:0;border:1px solid #e5e5e5;border-radius:11px;background:#fff;padding:10px 11px}
+#p3View .p3-kpis b{font-size:clamp(13px,1.2vw,18px);overflow-wrap:anywhere}
+#p3View .p3-head-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#p3View .p3-segment{display:inline-flex;gap:3px;padding:3px;background:#f1f3f5;border-radius:10px}
+#p3View .p3-table-meta{padding:0 14px 8px;text-align:right;font-size:10px;color:#777}
+#p3View .p3-pagination{justify-content:flex-start}
+#p3View .p3-growth-positive{color:#16866a;font-weight:700}#p3View .p3-growth-negative{color:#d04444;font-weight:700}
+@media(max-width:1100px){#p3View .p3-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){#p3View .p3-filter-card{grid-template-columns:repeat(2,minmax(0,1fr))}#p3View .p3-filter-subdist{grid-column:1/-1}#p3View .p3-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#p3View .p3-table-head{align-items:flex-start;flex-direction:column}#p3View .p3-head-controls{width:100%;justify-content:space-between}}
 </style>
 <section id="p3View" hidden>
+ <input type="hidden" id="p3SalesMode" value="SOO">
  <div class="p3-loading-overlay" aria-hidden="true"><div class="p3-loading-card"><span class="p3-loading-spinner" aria-hidden="true"></span><span id="p3LoadingText">Memuat data outlet...</span></div></div>
- <div class="p3-head"><h1>OUTLETS</h1><p>Monitoring customer dan tren bulanan dengan struktur filter mengikuti Sales Performance Page 2.</p></div>
  <div class="p3-filter-card">
   <div class="p3-filter"><label>JENIS SALES</label><select id="p3SalesMode"><option value="SOO">SOO</option><option value="SO">SO (Semua Jenis Sales)</option></select></div>
   <div class="p3-filter"><label>TAHUN ANALISIS</label><select id="p3Year"></select></div>
@@ -53,9 +69,9 @@
   <div class="p3-filter" id="p3SubbrandsFilter"><label>SUBBRAND</label><button class="p3-trigger" id="p3SubbrandsTrigger" type="button">Semua Subbrand</button><div class="p3-menu"><div class="p3-menu-actions"><button data-action="all" data-target="p3Subbrands">Semua</button><button data-action="reset" data-target="p3Subbrands">Reset</button><button class="p3-menu-apply" data-action="apply">Terapkan</button></div><input type="search" class="p3-search" autocomplete="off" data-search="p3Subbrands" placeholder="Cari Subbrand..."><div id="p3Subbrands" class="p3-checklist"></div></div></div>
   <div class="p3-filter" id="p3CategoriesFilter"><label>CATEGORY</label><button class="p3-trigger" id="p3CategoriesTrigger" type="button">Semua Category</button><div class="p3-menu"><div class="p3-menu-actions"><button data-action="all" data-target="p3Categories">Semua</button><button data-action="reset" data-target="p3Categories">Reset</button><button class="p3-menu-apply" data-action="apply">Terapkan</button></div><input type="search" class="p3-search" autocomplete="off" data-search="p3Categories" placeholder="Cari Category..."><div id="p3Categories" class="p3-checklist"></div></div></div>
   <div class="p3-filter" id="p3CustomersFilter"><label>CUSTOMER</label><button class="p3-trigger" id="p3CustomersTrigger" type="button">Semua Customer</button><div class="p3-menu"><div class="p3-menu-actions"><button data-action="all" data-target="p3Customers">Semua</button><button data-action="reset" data-target="p3Customers">Reset</button><button class="p3-menu-apply" data-action="apply">Terapkan</button></div><input type="search" class="p3-search" autocomplete="off" data-search="p3Customers" placeholder="Cari Customer..."><div id="p3Customers" class="p3-checklist"></div></div></div>
-  <div class="p3-filter" id="p3SubdistsFilter"><label>SUBDIST</label><button class="p3-trigger" id="p3SubdistsTrigger" type="button">Semua SUBDIST</button><div class="p3-menu"><div class="p3-menu-actions"><button data-action="all" data-target="p3Subdists">Semua</button><button data-action="reset" data-target="p3Subdists">Reset</button><button class="p3-menu-apply" data-action="apply">Terapkan</button></div><input type="search" class="p3-search" autocomplete="off" data-search="p3Subdists" placeholder="Cari SUBDIST..."><div id="p3Subdists" class="p3-checklist"></div></div></div>
+  <div class="p3-filter p3-filter-subdist"><label>SUBDIST</label><div id="p3SubdistPills" class="p3-subdist-pills"><button type="button" class="active" data-subdist="SEMUA">SEMUA</button><button type="button" data-subdist="EPM BAC">EPM BAC</button><button type="button" data-subdist="EPM LSE">EPM LSE</button><button type="button" data-subdist="GMP BAC">GMP BAC</button><button type="button" data-subdist="GMP LSE">GMP LSE</button><button type="button" data-subdist="GMP LGS">GMP LGS</button><button type="button" data-subdist="DB MBO">DB MBO</button><button type="button" data-subdist="DB BAC">DB BAC</button></div></div>
  </div>
  <div id="p3Status" class="p3-status" aria-live="polite">Menyiapkan data outlet...</div>
- <div class="p3-summary"><div><small>JUMLAH CUSTOMER</small><b id="p3OutletCount">—</b></div><div><small>TOTAL VALUE</small><b id="p3TotalValue">—</b></div><div><small>TOTAL KARTON</small><b id="p3TotalCarton">—</b></div></div>
- <div class="p3-table"><div class="p3-table-head"><h2>TREND CUSTOMER BULANAN</h2><span id="p3TableInfo">—</span></div><div class="p3-scroll"><table id="p3TrendTable"><thead></thead><tbody></tbody></table></div><div class="p3-pagination"><span id="p3PageInfo">—</span><div><button type="button" id="p3Prev">Sebelumnya</button> <button type="button" id="p3Next">Berikutnya</button></div></div></div>
+ <div class="p3-summary p3-kpis"><div><small>JUMLAH CUSTOMER YTD (AO)</small><b id="p3OutletCount">—</b></div><div><small>TOTAL VALUE YTD</small><b id="p3TotalValue">—</b></div><div><small>AVG YTD</small><b id="p3AvgYtd">—</b></div><div><small>AVG L3M</small><b id="p3AvgL3m">—</b></div><div><small>GRW LM</small><b id="p3GrwLm">—</b></div><div><small>GRW L3M</small><b id="p3GrwL3m">—</b></div><div><small>GRW YTD</small><b id="p3GrwYtd">—</b></div></div>
+ <div class="p3-table"><div class="p3-table-head"><h2>TREND CUSTOMER BULANAN</h2><div class="p3-head-controls"><div id="p3MetricSwitch" class="p3-segment"><button type="button" class="active" data-metric="value">VALUE</button><button type="button" data-metric="carton">KARTON</button></div><div id="p3ModeSwitch" class="p3-segment"><button type="button" class="active" data-mode="SOO">SALESMAN</button><button type="button" data-mode="SO">TIM DIRECT</button></div></div></div><div class="p3-table-meta"><span id="p3TableInfo">—</span></div><div class="p3-scroll"><table id="p3TrendTable"><thead></thead><tbody></tbody></table></div><div class="p3-pagination"><span id="p3PageInfo">—</span></div></div>
 </section>
