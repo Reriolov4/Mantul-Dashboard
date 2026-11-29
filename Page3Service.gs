@@ -193,16 +193,16 @@ function page3BuildData_(rows,filters,meta){
  (rows||[]).forEach(r=>{
   const yy=Number(r[0]),type=page2Key_(r[11]);if(yy!==year&&yy!==year-1)return;if(mode==='SOO'&&type!=='SOO')return;
   const m=page2Month_(r[1]),sd=page34Entity_(r,mode),customer=page2Text_(r[4]);
-  if(!monthSet.has(m)||!sd||!customer)return;const dateKey=page2Date_(r[0],r[1],r[2]),day=dateKey?dateKey.slice(8,10):'';
+  if(!PAGE3_MONTHS_.includes(m)||!sd||!customer)return;const dateKey=page2Date_(r[0],r[1],r[2]),day=dateKey?dateKey.slice(8,10):'';
   if(dateSet.size&&!dateSet.has(day))return;if(subdistSet.size&&!subdistSet.has(page2Key_(sd)))return;
   if(subbrandSet.size&&!subbrandSet.has(page2Key_(r[8])))return;if(picSet.size&&!picSet.has(page2Key_(r[6])))return;if(brandSet.size&&!brandSet.has(page2Key_(r[7])))return;if(categorySet.size&&!categorySet.has(page2Key_(r[9])))return;if(customerSet.size&&!customerSet.has(page2Key_(customer)))return;
-  matchedSourceRows+=Number(r[18])||1;const key=page2ExactCompositeKey_([sd,customer]);let x=map.get(key);
-  if(!x){x={customerName:customer,subdist:sd,monthly:{},lyMonthly:{},total:{value:0,carton:0},lyTotal:{value:0,carton:0}};map.set(key,x);}
+  if(monthSet.has(m))matchedSourceRows+=Number(r[18])||1;const key=page2ExactCompositeKey_([sd,customer]);let x=map.get(key);
+  if(!x){x={customerName:customer,subdist:sd,monthly:{},lyMonthly:{},total:{value:0,carton:0},lyTotal:{value:0,carton:0},activeYtd:false};map.set(key,x);}
   const bucket=yy===year?x.monthly:x.lyMonthly;if(!bucket[m])bucket[m]={value:0,carton:0};bucket[m].value+=Number(r[14])||0;bucket[m].carton+=Number(r[15])||0;
-  if(yy===year){x.total.value+=Number(r[14])||0;x.total.carton+=Number(r[15])||0;}else{x.lyTotal.value+=Number(r[14])||0;x.lyTotal.carton+=Number(r[15])||0;}
+  if(yy===year&&monthSet.has(m)){x.total.value+=Number(r[14])||0;x.total.carton+=Number(r[15])||0;x.activeYtd=true;}else if(yy===year-1&&monthSet.has(m)){x.lyTotal.value+=Number(r[14])||0;x.lyTotal.carton+=Number(r[15])||0;}
  });
  const all=Array.from(map.values()),monthTotals={};months.forEach(m=>monthTotals[m]={value:0,carton:0,ao:0});
- const totals={value:0,carton:0,ao:0};all.forEach(r=>{totals.value+=r.total.value;totals.carton+=r.total.carton;if(r.total.value||r.total.carton)totals.ao++;months.forEach(m=>{const v=r.monthly[m]||{value:0,carton:0};monthTotals[m].value+=v.value;monthTotals[m].carton+=v.carton;if(v.value||v.carton)monthTotals[m].ao++;});});
+ const totals={value:0,carton:0,ao:0};all.forEach(r=>{totals.value+=r.total.value;totals.carton+=r.total.carton;if(r.activeYtd)totals.ao++;months.forEach(m=>{const v=r.monthly[m]||{value:0,carton:0};monthTotals[m].value+=v.value;monthTotals[m].carton+=v.carton;if(v.active)monthTotals[m].ao++;});});
  const mv=o=>Number(o?.[metric])||0,mi=m=>PAGE3_MONTHS_.indexOf(m),currentMonth=months.length?months[months.length-1]:'',prevMonth=currentMonth?(mi(currentMonth)===0?'DEC':PAGE3_MONTHS_[mi(currentMonth)-1]):'',prevYear=currentMonth&&mi(currentMonth)===0?year-1:year;
  const prior=[];if(currentMonth)for(let j=1;j<=3;j++){let i=mi(currentMonth)-j,yy=year;while(i<0){i+=12;yy--;}prior.push({m:PAGE3_MONTHS_[i],y:yy});}
  const sumMonth=(m,yy)=>all.reduce((a,r)=>a+mv(yy===year?r.monthly[m]:r.lyMonthly[m]),0);
