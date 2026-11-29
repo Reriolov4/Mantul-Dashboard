@@ -187,7 +187,7 @@ function page3BuildMeta_(rows){
 function page3BuildData_(rows,filters,meta){
  filters=filters||{};const mode=page34Mode_(filters.mode),year=Number(filters.year)||Number((meta.years||[]).slice(-1)[0])||new Date().getFullYear();
  const available=(meta.monthsByYear||{})[String(year)]||[],requested=(Array.isArray(filters.months)?filters.months:[]).map(page2Month_).filter(m=>PAGE3_MONTHS_.includes(m));
- const months=requested.length?PAGE3_MONTHS_.filter(m=>requested.includes(m)):available.slice(),monthSet=new Set(months),metric=String(filters.metric||'value').toLowerCase()==='carton'?'carton':'value';
+ const selectedLast=requested.length?Math.max(...requested.map(m=>PAGE3_MONTHS_.indexOf(m))):-1;const months=requested.length?PAGE3_MONTHS_.slice(0,selectedLast+1):available.slice(),monthSet=new Set(months),metric=String(filters.metric||'value').toLowerCase()==='carton'?'carton':'value';
  const subdistSet=new Set(page2FilterList_(filters.subdists).map(page2Key_)),subbrandSet=new Set(page2FilterList_(filters.subbrands).map(page2Key_)),picSet=new Set(page2FilterList_(filters.pics).map(page2Key_)),brandSet=new Set(page2FilterList_(filters.brands).map(page2Key_)),categorySet=new Set(page2FilterList_(filters.categories).map(page2Key_)),customerSet=new Set(page2FilterList_(filters.customers).map(page2Key_)),dateSet=new Set(page2FilterList_(filters.dates).map(v=>String(v).padStart(2,'0')));
  const map=new Map();let matchedSourceRows=0;
  (rows||[]).forEach(r=>{
@@ -214,13 +214,13 @@ function page3BuildData_(rows,filters,meta){
  });
  const summary={avgYtd:months.length?curTotal/months.length:0,avgL3m:prior3Total/3,grwLm:prevTotal?(curMonthTotal-prevTotal)/Math.abs(prevTotal)*100:null,grwL3m:prior3Total?(curMonthTotal-prior3Total/3)/Math.abs(prior3Total/3)*100:null,grwYtd:lyTotal?(curTotal-lyTotal)/Math.abs(lyTotal)*100:null};
  all.sort((a,b)=>(mv(b.total)-mv(a.total))||a.customerName.localeCompare(b.customerName,'id'));
- return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'Semua',label:'SUBDIST',year:year,months:months,metric:metric,rows:all.slice(0,30),totalRows:all.length,page:1,pageSize:30,totals:totals,monthTotals:monthTotals,summary:summary,matchedSourceRows:matchedSourceRows,source:'P34_EVENT_FACT'};
+ return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'Semua',label:'SUBDIST',year:year,months:months,metric:metric,rows:all.slice(0,25),totalRows:all.length,page:1,pageSize:25,totals:totals,monthTotals:monthTotals,summary:summary,matchedSourceRows:matchedSourceRows,source:'P34_EVENT_FACT'};
 }
 function getPage3InitialPayload(mode){
  const started=Date.now(),readStarted=Date.now(),src=page34ReadEventIndex_(),readMs=Date.now()-readStarted;
  const metaStarted=Date.now(),meta=page3BuildMeta_(src.rows),metaMs=Date.now()-metaStarted;
  const selectedMode=page34Mode_(mode),year=meta.years.includes('2026')?'2026':meta.years[meta.years.length-1],months=meta.monthsByYear[year]||[];
- const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,{mode:selectedMode,year:year,months:months,page:1,pageSize:30,metric:'value'},meta),aggregateMs=Date.now()-aggregateStarted;
+ const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,{mode:selectedMode,year:year,months:months,page:1,pageSize:25,metric:'value'},meta),aggregateMs=Date.now()-aggregateStarted;
  return {meta:meta,data:data,diagnostics:{source:src.sheet.getName(),sourceRows:src.rows.length,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started}};
 }
 function getPage3OutletData(filters){
