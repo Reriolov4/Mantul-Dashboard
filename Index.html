@@ -101,6 +101,33 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
 @media(prefers-reduced-motion:reduce){
  .page-switch button,.page-switch button span,#mantulFilterDrawer,#mantulFilterShade{transition:none!important}
 }
+
+/* Navigation v2: standalone filter control followed by active-page accordion. */
+.page-switch-inner{justify-content:flex-start!important}
+.page-switch-buttons{flex:0 0 auto!important}
+.page-switch-inner>.mantul-filter-button{order:0!important;flex:0 0 42px!important;width:42px!important;height:42px!important;min-height:42px!important;margin:0 9px 0 0!important}
+.page-switch-inner>.page-switch-buttons{order:1!important}
+.page-switch-inner>.mantul-filter-button.is-in-drawer{display:none!important}
+.page-switch button.active{flex-basis:184px!important;width:184px!important}
+@media(hover:none) and (pointer:coarse) and (orientation:portrait){
+ .page-switch{left:10px!important;right:10px!important;bottom:max(10px,env(safe-area-inset-bottom))!important;top:auto!important;width:auto!important;height:62px!important;min-height:62px!important;padding:4px 7px!important;display:flex!important;align-items:center!important;justify-content:center!important}
+ .page-switch-inner{width:100%!important;height:100%!important;justify-content:space-between!important;gap:3px!important}
+ .page-switch-inner>.mantul-filter-button{flex:0 0 42px!important;width:42px!important;height:42px!important;margin:0 2px!important}
+ .page-switch-buttons{flex:1 1 auto!important;width:auto!important;min-width:0!important;justify-content:space-around!important;gap:2px!important}
+ .page-switch button,.page-switch button.active{flex:1 1 0!important;width:auto!important;min-width:0!important;height:48px!important;min-height:48px!important;padding:5px 2px!important}
+ .page-switch button span{display:none!important}
+ .wrap{padding-bottom:max(100px,calc(82px + env(safe-area-inset-bottom)))!important}
+}
+@media(hover:none) and (pointer:coarse) and (orientation:landscape){
+ .page-switch{left:auto!important;right:0!important;top:0!important;bottom:0!important;width:var(--mc-rail-w)!important;height:100dvh!important;min-height:100dvh!important;padding:7px 4px!important;flex-direction:column!important}
+ .page-switch-inner{height:100%!important;flex-direction:column!important;justify-content:center!important;gap:9px!important}
+ .page-switch-inner>.mantul-filter-button{flex:0 0 42px!important;width:42px!important;height:42px!important;margin:0!important}
+ .page-switch-buttons{width:100%!important;height:auto!important;flex-direction:column!important;align-items:center!important;gap:7px!important}
+ .page-switch button,.page-switch button.active{flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px!important;padding:6px!important}
+ .page-switch button span{display:none!important}
+ .wrap{width:calc(100% - var(--mc-rail-w))!important}
+ header.mantul-appbar{width:calc(100% - var(--mc-rail-w))!important}
+}
 </style>
 
 
@@ -225,6 +252,10 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
 <script id="mantulChatInteractions">
 (function(){
  const $=id=>document.getElementById(id),nav=$('mantulFilterButton');
+ const pageNavInner=document.querySelector('.page-switch-inner');
+ const pageNavButtons=document.querySelector('.page-switch-buttons');
+ if(pageNavInner&&pageNavButtons&&nav.parentElement!==pageNavInner)pageNavInner.insertBefore(nav,pageNavButtons);
+
  document.body.classList.add('mantul-page-p1');
  const drawer=document.createElement('aside');drawer.id='mantulFilterDrawer';drawer.setAttribute('aria-label','Filter dashboard');
  drawer.innerHTML='<div class="mantul-drawer-head"><span>Filter halaman</span></div>';
