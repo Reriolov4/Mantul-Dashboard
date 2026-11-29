@@ -11,7 +11,7 @@
   <?!= include('Styles'); ?>
 <style id="mantulUnifiedResponsiveLayout">
 :root{--mc-bg:#f7f7f8;--mc-panel:#fff;--mc-ink:#202123;--mc-muted:#73777d;--mc-line:#e5e7eb;--mc-green:#10a37f;--mc-nav-h:58px;--mc-rail-w:62px}
-html,body{width:100%;max-width:100%;min-width:0;background:var(--mc-bg)!important;color:var(--mc-ink)!important;overflow-x:hidden}
+html,body{width:100%;max-width:100%;min-width:0;background:var(--mc-bg)!important;color:var(--mc-ink)!important;overflow-x:clip!important}html{overflow-y:scroll!important;scrollbar-gutter:stable!important}body{overflow-y:visible!important}
 header.mantul-appbar{position:sticky!important;top:0!important;left:auto!important;right:auto!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;z-index:1100!important;background:#fff!important;border:0!important;border-bottom:1px solid var(--mc-line)!important;box-shadow:0 1px 5px #00000008!important;box-sizing:border-box!important}
 .mantul-appbar-main{width:100%;min-height:var(--mc-nav-h);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 24px;box-sizing:border-box}
 .mantul-page-heading{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto}
@@ -131,7 +131,8 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
 
 /* Navigation v3: permanent Filter trigger + active page title and Page 1 SOO/SO switch. */
 .mantul-appbar{display:none!important}
-.page-switch{position:sticky!important;top:0!important;z-index:1200!important}
+/* Desktop navigation stays attached to the viewport; clip horizontal overflow without creating a sticky-breaking scroll container. */
+.page-switch{position:sticky!important;top:0!important;z-index:1200!important;align-self:flex-start!important}
 .page-switch-inner{justify-content:flex-start!important;gap:9px!important}
 .page-switch-inner>#mantulFilterButton{order:0;position:relative!important;z-index:5!important;display:grid!important;flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px!important;margin:0!important;pointer-events:auto!important}
 .page-switch-buttons{order:1;flex:1 1 auto!important;min-width:0!important}
