@@ -490,3 +490,11 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Standardized Page 2 multi-select menus into one compact row: Semua / Reset / Terapkan; month menu uses Semua / Reset / YTD / Terapkan. Existing action IDs and handlers remain unchanged; only labels/layout changed.
 - No calculations, filter predicates, KPI definitions, backend services, FACT/INDEX sheets, RAW_DATA_SALES, or deployment configuration changed.
 - After source push and owner-managed Web App deployment, verify portrait/landscape rail placement, drawer animation, Page 1 month/PIC/SUBDIST/brand filters, and Page 2 year/month/date/PIC/SUBDIST/brand/subbrand/category/customer selection, select-all/reset/YTD/apply behavior.
+
+
+## 29 Nov 2026 — Desktop accordion navigation refinement
+- Based on the annotated landscape/desktop screenshot, selected design: on desktop the active page navigation item expands horizontally to show icon + full page label; the other three remain compact icon-only controls. The rail itself stays 76px wide and the active pill overlays into the content margin rather than pushing/reflowing dashboard charts. This preserves dashboard width and provides clear active-page context.
+- Full labels: Sales Performance; Outlets | Sales Force; Outlets; SKU KCH. Existing page navigation buttons, onclick handlers, page functions, body state, and active class behavior are preserved.
+- Animation is limited to width/label reveal and respects prefers-reduced-motion. Mobile portrait/landscape layouts are excluded from this desktop-only styling.
+- This is CSS/label presentation only; no calculations, filters, data services, RAW_DATA_SALES, or database build logic changed.
+- Verification required: confirm active class follows all four page transitions; selected item expands and the other three collapse; long label fits; keyboard focus visible; mobile layouts remain unchanged. Run existing GitHub Actions source push and inspect all workflow steps. A successful source push is not equivalent to browser/Apps Script runtime tests.
