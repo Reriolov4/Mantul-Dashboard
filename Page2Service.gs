@@ -661,6 +661,25 @@ function page2BuildDashboardData_(filters, sourceRows) {
 
   const composition = dimension => groupResult(dimension, CHART_CY, CHART_LY);
 
+  // Customer trend is aggregated across every eligible outlet before Top-25 presentation.
+  const customerMap=new Map();
+  all.forEach(r=>{
+    if(!matches(r)||Number(r[0])!==year)return;
+    const month=page2Month_(r[1]);if(!trendMonthSet.has(month))return;
+    const day=page2Day_(r[2]);if(hasDateFilter&&day&&!selectedDates.has(day))return;
+    const name=page2Text_(r[5]),subdist=page2Text_(r[8]),code=page2Key_(r[13]);
+    if(!name||!subdist||!code||code==='0'||code==='OTHERSB'||code==='#VALUE!')return;
+    const key=page2ExactCompositeKey_([subdist,code]);let item=customerMap.get(key);
+    if(!item){item={name:name,subdist:subdist,monthly:{},value:0,carton:0};customerMap.set(key,item);}
+    if(!item.monthly[month])item.monthly[month]={value:0,carton:0};
+    item.monthly[month].value+=Number(r[14])||0;item.monthly[month].carton+=Number(r[15])||0;
+    item.value+=Number(r[14])||0;item.carton+=Number(r[15])||0;
+  });
+  const customerRows=Array.from(customerMap.values());
+  const customerTotals=customerRows.reduce((t,r)=>{t.value+=r.value;t.carton+=r.carton;return t;},{value:0,carton:0});
+  const customerTrend={months:trendMonths,totalRows:customerRows.length,totals:customerTotals,
+    topValue:customerRows.slice().sort((a,b)=>b.value-a.value).slice(0,25).map(r=>({...r,ctr:customerTotals.value?r.value/customerTotals.value*100:0})),
+    topCarton:customerRows.slice().sort((a,b)=>b.carton-a.carton).slice(0,25).map(r=>({...r,ctr:customerTotals.carton?r.carton/customerTotals.carton*100:0}))};
 
   return {
     kpi:{
@@ -682,6 +701,7 @@ function page2BuildDashboardData_(filters, sourceRows) {
     },
     sbu:{b7:groupSbu('B7'),saka:groupSbu('SAKA')},
     byTeam:groupResult('team',CY,LY),
+    customerTrend:customerTrend,
     updatedAt:PropertiesService.getScriptProperties().getProperty('PAGE2_RAW_UPDATED') || 'Live dari Google Sheets'
   };
 }
