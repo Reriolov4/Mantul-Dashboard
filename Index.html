@@ -284,6 +284,47 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
  #mantulFilterDrawer .mantul-drawer-head{top:0!important}
 }
 </style>
+
+<style id="mantulDesktopAccordionNavigation">
+/* Desktop navigation: only the active destination expands to icon + full label. */
+@media (min-width:901px) and (min-height:601px){
+ .page-switch{overflow:visible!important}
+ .page-switch-inner,.page-switch-buttons{overflow:visible!important}
+ .page-switch-buttons{align-items:center!important}
+ .page-switch button{
+  position:relative!important;z-index:1!important;
+  flex-direction:row!important;justify-content:flex-start!important;
+  gap:0!important;overflow:hidden!important;white-space:nowrap!important;
+  transition:width .2s ease,background-color .18s ease,color .18s ease,
+             padding .2s ease,box-shadow .18s ease!important;
+  will-change:width
+ }
+ .page-switch button svg{flex:0 0 21px!important}
+ .page-switch button span{
+  display:block!important;max-width:0!important;opacity:0!important;
+  overflow:hidden!important;margin-left:0!important;
+  transition:max-width .2s ease,opacity .16s ease,margin-left .2s ease!important;
+  font-size:12px!important;font-weight:650!important;letter-spacing:.05px!important
+ }
+ .page-switch button.active{
+  z-index:3!important;width:174px!important;justify-content:flex-start!important;
+  padding-left:16px!important;padding-right:14px!important;
+  background:#e7f5f0!important;color:#087f5b!important;
+  box-shadow:0 4px 14px #087f5b18!important
+ }
+ .page-switch button.active span{
+  max-width:125px!important;opacity:1!important;margin-left:12px!important
+ }
+ .page-switch button:not(.active):hover{
+  z-index:2!important;background:#eceeef!important;color:#202123!important
+ }
+ .page-switch button:focus-visible{outline:2px solid #10a37f!important;outline-offset:2px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ .page-switch button,.page-switch button span{transition:none!important}
+}
+</style>
+
 </head>
 <body>
 <div id="p1LoadingOverlay" aria-hidden="true" role="status" aria-live="polite"><div class="p1-loading-card"><span class="p1-loading-spinner" aria-hidden="true"></span><span id="p1LoadingText">Sedang memuat Sales Performance...</span></div></div>
@@ -311,10 +352,10 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
 
 <nav class="page-switch" aria-label="Navigasi halaman">
  <div class="page-switch-inner"><div class="page-switch-buttons">
-  <button type="button" class="p1-nav active" aria-label="Sales Performance" title="Sales Performance" onclick="page1Show();mantulSetPageTitle('Sales Performance')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg><span>Sales</span></button>
-  <button type="button" class="p2-nav" aria-label="Outlets Sales Force" title="Outlets | Sales Force" onclick="page2Show();mantulSetPageTitle('Outlets | Sales Force')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.4-3.3 2.5-5 6-5s5.6 1.7 6 5M17 5.5a3 3 0 0 1 0 5.8M17 15c2.4.3 3.7 1.9 4 4.5"/></svg><span>Sales Force</span></button>
+  <button type="button" class="p1-nav active" aria-label="Sales Performance" title="Sales Performance" onclick="page1Show();mantulSetPageTitle('Sales Performance')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg><span>Sales Performance</span></button>
+  <button type="button" class="p2-nav" aria-label="Outlets Sales Force" title="Outlets | Sales Force" onclick="page2Show();mantulSetPageTitle('Outlets | Sales Force')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.4-3.3 2.5-5 6-5s5.6 1.7 6 5M17 5.5a3 3 0 0 1 0 5.8M17 15c2.4.3 3.7 1.9 4 4.5"/></svg><span>Outlets | Sales Force</span></button>
   <button type="button" class="p3-nav" aria-label="Outlets" title="Outlets" onclick="page3Show();mantulSetPageTitle('Outlets')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-1.5-6h-15L3 10Z"/><path d="M5 10v10h14V10M9 20v-6h6v6M3 10c0 2 3 2.5 4 0 1 2.5 4 2 5 0 1 2 4 2.5 5 0 1 2 4 2 4 0"/></svg><span>Outlets</span></button>
-  <button type="button" class="p4-nav" aria-label="SKU KCH" title="SKU KCH" onclick="page4Show();mantulSetPageTitle('SKU KCH')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 6.5h12v10h-12z"/><path d="M14.5 10h4l3 3.2v3.3h-7z"/><path d="M5.5 18.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6ZM18.5 18.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z"/><path d="M14.5 13.2h7"/></svg><span>SKU</span></button>
+  <button type="button" class="p4-nav" aria-label="SKU KCH" title="SKU KCH" onclick="page4Show();mantulSetPageTitle('SKU KCH')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 6.5h12v10h-12z"/><path d="M14.5 10h4l3 3.2v3.3h-7z"/><path d="M5.5 18.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6ZM18.5 18.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z"/><path d="M14.5 13.2h7"/></svg><span>SKU KCH</span></button>
  </div></div>
 </nav>
 <main class="wrap">
