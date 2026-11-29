@@ -525,25 +525,25 @@ main.wrap .monthly-matrix table { border-collapse:separate !important; border-sp
 /* Phone: single-column cards/charts, compact filters and KPI tiles. */
 @media (max-width:600px) {
   .wrap { padding:12px 12px 28px !important; }
-  header { padding:18px 16px !important; }
-  .head { align-items:flex-start !important; }
-  .title { font-size:21px !important; }
-  .filters { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:8px !important; padding:11px !important; }
-  .filters > div { min-width:0; }
-  .kpis { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:8px !important; }
-  .kpi { padding:11px !important; }
-  .kvalue { font-size:19px !important; }
-  .performance-stack .sbu-cards,
-  .performance-stack .pf-cards,
-  .donut-row { grid-template-columns:minmax(0,1fr) !important; }
-  .performance-stack .sbu-card,
-  .performance-stack .pf-card { min-height:0 !important; }
-  .executive-top .trend-panel { min-height:320px !important; }
-  .executive-top .trend-panel .chartbox { min-height:250px !important; }
-  .donut-row .donut-panel { height:340px !important; min-height:340px !important; }
-  .donut-row .donut-panel .chartbox { height:270px !important; min-height:270px !important; }
-  .panel { padding:12px !important; }
-  .section-title { font-size:15px !important; }
+  header.mantul-appbar { padding:18px 16px !important; }
+  header.mantul-appbar .head { align-items:flex-start !important; }
+  header.mantul-appbar .title { font-size:21px !important; }
+  main.wrap .filters { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:8px !important; padding:11px !important; }
+  main.wrap .filters > div { min-width:0; }
+  main.wrap .kpis { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:8px !important; }
+  main.wrap .kpi { padding:11px !important; }
+  main.wrap .kvalue { font-size:19px !important; }
+  main.wrap main.wrap .performance-stack .sbu-cards,
+  main.wrap main.wrap .performance-stack .pf-cards,
+  main.wrap .donut-row { grid-template-columns:minmax(0,1fr) !important; }
+  main.wrap .performance-stack .sbu-card,
+  main.wrap .performance-stack .pf-card { min-height:0 !important; }
+  main.wrap .executive-top .trend-panel { min-height:320px !important; }
+  main.wrap .executive-top .trend-panel .chartbox { min-height:250px !important; }
+  main.wrap .donut-row .donut-panel { height:340px !important; min-height:340px !important; }
+  main.wrap .donut-row .donut-panel .chartbox { height:270px !important; min-height:270px !important; }
+  main.wrap .panel { padding:12px !important; }
+  main.wrap .section-title { font-size:15px !important; }
 }
 
 
@@ -1117,7 +1117,7 @@ main.wrap .panel.matrix .matrix-icon-btn:disabled,#page2View .p2-customer-trend 
     min-width: max-content !important;
     max-width: none !important;
   }
-  .main-wrap main.wrap .panel.matrix:not(.monthly-matrix) table th:first-child,
+  main.wrap .panel.matrix:not(.monthly-matrix) table th:first-child,
   main.wrap .panel.matrix:not(.monthly-matrix) table td:first-child {
     white-space: normal !important;
     overflow-wrap: anywhere !important;
