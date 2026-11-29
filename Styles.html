@@ -1710,4 +1710,562 @@ body.mantul-filters-open #mantulFilterShade{opacity:1;visibility:visible;pointer
 .mantul-page-enter{animation:mantulPageEnter .32s cubic-bezier(.2,.75,.25,1) both}
 @keyframes mantulPageEnter{from{opacity:.72;transform:translate3d(0,8px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
 @media(prefers-reduced-motion:reduce){.mantul-page-enter{animation:none!important}.page-switch button,.page-switch button svg,.mantul-sales-switch button,#mantulFilterShade{transition:none!important}}
+
+/* Unified responsive layout rules moved out of the Index template to keep HtmlService template parsing stable. */
+
+:root{--mc-bg:#f7f7f8;--mc-panel:#fff;--mc-ink:#202123;--mc-muted:#73777d;--mc-line:#e5e7eb;--mc-green:#10a37f;--mc-nav-h:58px;--mc-rail-w:62px}
+html,body{width:100%;max-width:100%;min-width:0;background:var(--mc-bg)!important;color:var(--mc-ink)!important;overflow-x:clip!important}html{overflow-y:scroll!important;scrollbar-gutter:stable!important}body{overflow-y:visible!important}
+header.mantul-appbar{position:sticky!important;top:0!important;left:auto!important;right:auto!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;z-index:1100!important;background:#fff!important;border:0!important;border-bottom:1px solid var(--mc-line)!important;box-shadow:0 1px 5px #00000008!important;box-sizing:border-box!important}
+.mantul-appbar-main{width:100%;min-height:var(--mc-nav-h);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 24px;box-sizing:border-box}
+.mantul-page-heading{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto}
+.mantul-page-title{font-size:18px;line-height:1.2;font-weight:700;letter-spacing:-.3px;white-space:nowrap}
+.mantul-page-status{font-size:10px;color:#92969b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mantul-appbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.mantul-sales-switch,.sbu-period-switch{display:inline-flex;gap:3px;padding:3px;background:#f1f3f5;border-radius:999px}
+.mantul-sales-switch button,.sbu-period-switch button{border:0;border-radius:999px;padding:7px 14px;background:transparent;color:#62676d;font-size:11px;font-weight:750;cursor:pointer}
+.mantul-sales-switch button.active,.sbu-period-switch button.active{background:#fff;color:#087f5b;box-shadow:0 1px 4px #00000018}
+.mantul-filter-button{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;min-height:38px;padding:0;border:1px solid var(--mc-line);border-radius:11px;background:#fff;color:#34383d;cursor:pointer;touch-action:manipulation}
+.mantul-filter-button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mantul-filter-button[aria-expanded=true]{background:#e7f5f0;color:#087f5d;border-color:#a7ddca}
+.page-switch{position:sticky!important;top:var(--mc-nav-h)!important;left:auto!important;right:auto!important;bottom:auto!important;width:100%!important;height:58px!important;min-height:58px!important;margin:0!important;padding:5px 24px!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;z-index:1050!important;background:#fff!important;border:0!important;border-bottom:1px solid var(--mc-line)!important;border-radius:0!important;box-shadow:none!important;box-sizing:border-box!important;overflow:visible!important}
+.page-switch-inner{width:100%!important;max-width:1600px!important;height:100%!important;min-height:0!important;margin:0 auto!important;padding:0!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+.page-switch-buttons{width:auto!important;height:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:7px!important;flex-wrap:nowrap!important}
+.page-switch button{position:relative!important;z-index:1!important;display:flex!important;flex:0 0 46px!important;align-items:center!important;justify-content:center!important;gap:0!important;width:46px!important;height:44px!important;min-height:44px!important;padding:7px!important;overflow:hidden!important;border:0!important;border-radius:12px!important;background:transparent!important;color:#73777d!important;font-size:12px!important;font-weight:650!important;white-space:nowrap!important;box-shadow:none!important;transition:width .2s ease,flex-basis .2s ease,background-color .18s ease,color .18s ease,padding .2s ease!important}
+.page-switch button svg{display:block!important;width:21px!important;height:21px!important;flex:0 0 21px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+.page-switch button span{display:block!important;max-width:0!important;margin-left:0!important;overflow:hidden!important;opacity:0!important;transition:max-width .2s ease,opacity .16s ease,margin-left .2s ease!important}
+.page-switch button.active{z-index:3!important;flex-basis:184px!important;width:184px!important;justify-content:flex-start!important;padding:7px 13px!important;background:#e7f5f0!important;color:#087f5b!important;box-shadow:none!important}
+.page-switch button.active span{max-width:145px!important;margin-left:11px!important;opacity:1!important}
+.page-switch button:not(.active):hover{background:#f0f1f2!important;color:#202123!important}
+.page-switch button:focus-visible{outline:2px solid var(--mc-green)!important;outline-offset:2px!important}
+.wrap{width:100%!important;max-width:1600px!important;margin:0 auto!important;padding:16px 24px 44px!important;box-sizing:border-box!important}
+main.wrap>.filters,#page2View>.p2-filters,#p3View>.p3-filter-card,#p4View>.p4-filter-card{display:none!important}
+.mantul-sales-switch{display:none!important}
+body.mantul-page-p1 .mantul-sales-switch{display:inline-flex!important}
+#mantulFilterShade{position:fixed!important;inset:0!important;z-index:2200!important;display:none;background:#11182766!important;opacity:0;transition:opacity .2s ease}
+#mantulFilterDrawer{position:fixed!important;z-index:2201!important;left:0!important;right:auto!important;top:0!important;bottom:0!important;width:min(360px,calc(100vw - 24px))!important;max-width:100vw!important;height:100dvh!important;max-height:100dvh!important;margin:0!important;padding:16px 16px max(24px,env(safe-area-inset-bottom))!important;box-sizing:border-box!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;background:#fff!important;border-right:1px solid var(--mc-line)!important;box-shadow:12px 0 36px #00000018!important;transform:translate3d(-105%,0,0)!important;transition:transform .24s cubic-bezier(.22,.8,.24,1)!important;will-change:transform}
+body.mantul-filters-open #mantulFilterShade{display:block!important;opacity:1}
+body.mantul-filters-open #mantulFilterDrawer{transform:translate3d(0,0,0)!important}
+body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!important}
+#mantulFilterDrawer .mantul-drawer-head{position:sticky!important;top:-16px!important;z-index:30!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;margin:-16px 0 14px!important;padding:12px 0!important;background:#fff!important;border-bottom:1px solid #f0f0f0!important;font-size:15px!important;font-weight:750!important}
+#mantulFilterDrawer .mantul-drawer-head #mantulFilterButton{position:static!important;display:inline-grid!important;flex:0 0 38px!important;width:38px!important;height:38px!important;min-height:38px!important;margin:0!important}
+#mantulFilterDrawer .filters,#mantulFilterDrawer .p2-filters,#mantulFilterDrawer .p3-filter-card,#mantulFilterDrawer .p4-filter-card{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:11px!important;width:100%!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}
+#mantulFilterDrawer .filters>*,#mantulFilterDrawer .p2-filters>*,#mantulFilterDrawer .p3-filter-card>*,#mantulFilterDrawer .p4-filter-card>*{width:100%!important;min-width:0!important;max-width:100%!important}
+#mantulFilterDrawer label{display:block!important;margin:0 0 6px!important;color:#73777d!important;font-size:10px!important;font-weight:700!important;letter-spacing:.2px!important}
+#mantulFilterDrawer select,#mantulFilterDrawer .month-trigger,#mantulFilterDrawer .p2-trigger,#mantulFilterDrawer .p3-trigger,#mantulFilterDrawer .p4-trigger{width:100%!important;min-height:40px!important;height:40px!important;padding:0 11px!important;border:1px solid var(--mc-line)!important;border-radius:10px!important;background:#fff!important;color:#202123!important;font-family:inherit!important;font-size:12px!important;box-sizing:border-box!important}
+#mantulFilterDrawer .month-menu,#mantulFilterDrawer .p2-menu,#mantulFilterDrawer .p3-menu,#mantulFilterDrawer .p4-menu{z-index:40!important;max-width:100%!important;max-height:min(48vh,340px)!important;overflow:auto!important;overscroll-behavior:contain!important}
+#mantulFilterDrawer .month-actions{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;margin:0 0 8px!important}
+#mantulFilterDrawer .month-actions button,#mantulFilterDrawer .p2-menu-actions button,#mantulFilterDrawer .p3-menu-actions button,#mantulFilterDrawer .p4-menu-actions button{min-width:0!important;min-height:32px!important;height:32px!important;padding:5px 4px!important;border:1px solid #e5e7eb!important;border-radius:8px!important;background:#f7f7f8!important;color:#34383d!important;font-family:inherit!important;font-size:10px!important;font-weight:650!important;line-height:1.1!important;white-space:nowrap!important;cursor:pointer!important}
+#mantulFilterDrawer .p2-menu-actions{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important;margin:0 0 8px!important}
+#mantulFilterDrawer .p2-menu-actions.p2-month-actions{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+#mantulFilterDrawer .month-actions button[style*="background:#2563eb"],#mantulFilterDrawer .p2-menu-actions .p2-apply-menu,#mantulFilterDrawer .p3-menu-actions .p3-menu-apply,#mantulFilterDrawer .p4-menu-actions .p4-menu-apply{background:var(--mc-green)!important;border-color:var(--mc-green)!important;color:#fff!important}
+#mantulFilterDrawer .month-actions button:focus-visible,#mantulFilterDrawer .p2-menu-actions button:focus-visible,#mantulFilterDrawer .p3-menu-actions button:focus-visible,#mantulFilterDrawer .p4-menu-actions button:focus-visible{outline:2px solid var(--mc-green)!important;outline-offset:2px!important}
+#mantulFilterDrawer .mantul-drawer-head #mantulFilterButton svg{stroke:currentColor!important;fill:none!important}
+#sbuCards{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+.sbu-heading{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;flex-wrap:nowrap!important;margin:0 0 9px!important}
+.sbu-heading h3{flex:1 1 auto!important;min-width:0!important}
+.sbu-period-switch{flex:0 0 auto!important}
+@media(hover:hover) and (pointer:fine) and (min-width:701px){
+ .page-switch{padding-left:24px!important;padding-right:24px!important}
+}
+@media(hover:none) and (pointer:coarse){
+ header.mantul-appbar{width:100%!important;margin:0!important}
+ .mantul-appbar-main{min-height:54px!important;padding:7px 12px!important;gap:8px!important}
+ .mantul-page-heading{gap:8px!important}
+ .mantul-page-title{font-size:15px!important}
+ .mantul-page-status{display:none!important}
+ .mantul-appbar-actions{flex:0 0 auto!important;width:auto!important}
+ .mantul-filter-button{flex-basis:36px!important;width:36px!important;height:36px!important;min-height:36px!important}
+ .page-switch{position:fixed!important;z-index:1201!important}
+ .page-switch button.active{flex-basis:46px!important;width:46px!important;padding:7px!important}
+ .page-switch button span{display:none!important}
+ .wrap{max-width:none!important;padding:12px 12px 28px!important}
+ #mantulFilterDrawer{width:min(360px,calc(100vw - 18px))!important}
+}
+@media(hover:none) and (pointer:coarse) and (orientation:portrait){
+ .page-switch{left:10px!important;right:10px!important;top:auto!important;bottom:max(10px,env(safe-area-inset-bottom))!important;width:auto!important;height:62px!important;min-height:62px!important;padding:4px!important;border:1px solid var(--mc-line)!important;border-radius:19px!important;background:#fff!important;box-shadow:0 8px 28px #00000018!important}
+ .page-switch-inner,.page-switch-buttons{width:100%!important;height:100%!important}
+ .page-switch-inner{justify-content:space-around!important}
+ .page-switch-buttons{justify-content:space-around!important;gap:2px!important}
+ .page-switch button{flex:1 1 0!important;width:auto!important;height:52px!important;min-height:52px!important;padding:5px 2px!important}
+ .wrap{padding-bottom:max(100px,calc(82px + env(safe-area-inset-bottom)))!important}
+}
+@media(hover:none) and (pointer:coarse) and (orientation:landscape){
+ body{--mc-rail-w:60px}
+ .page-switch{left:auto!important;right:0!important;top:0!important;bottom:0!important;width:var(--mc-rail-w)!important;height:100dvh!important;min-height:100dvh!important;padding:6px 4px!important;border:0!important;border-left:1px solid var(--mc-line)!important;border-radius:0!important;background:#fff!important;box-shadow:none!important;flex-direction:column!important}
+ .page-switch-inner,.page-switch-buttons{width:100%!important;height:100%!important}
+ .page-switch-inner{justify-content:center!important}
+ .page-switch-buttons{flex-direction:column!important;justify-content:center!important;align-items:center!important;gap:7px!important}
+ .page-switch button,.page-switch button.active{flex:0 0 46px!important;width:46px!important;height:46px!important;min-height:46px!important;padding:7px!important}
+ .wrap{width:calc(100% - var(--mc-rail-w))!important;max-width:none!important;margin:0!important;padding:10px 12px 22px!important}
+ header.mantul-appbar{width:calc(100% - var(--mc-rail-w))!important;margin:0!important}
+ .mantul-appbar-main{width:100%!important;padding:5px 10px!important}
+ #mantulFilterDrawer{width:min(340px,calc(100vw - var(--mc-rail-w) - 8px))!important}
+}
+@media(prefers-reduced-motion:reduce){
+ .page-switch button,.page-switch button span,#mantulFilterDrawer,#mantulFilterShade{transition:none!important}
+}
+
+/* Navigation v2: standalone filter control followed by active-page accordion. */
+.page-switch-inner{justify-content:flex-start!important}
+.page-switch-buttons{flex:0 0 auto!important}
+.page-switch-inner>.mantul-filter-button{order:0!important;flex:0 0 42px!important;width:42px!important;height:42px!important;min-height:42px!important;margin:0 9px 0 0!important}
+.page-switch-inner>.page-switch-buttons{order:1!important}
+.page-switch-inner>.mantul-filter-button.is-in-drawer{display:none!important}
+.page-switch button.active{flex-basis:184px!important;width:184px!important}
+@media(hover:none) and (pointer:coarse) and (orientation:portrait){
+ .page-switch{left:10px!important;right:10px!important;bottom:max(10px,env(safe-area-inset-bottom))!important;top:auto!important;width:auto!important;height:62px!important;min-height:62px!important;padding:4px 7px!important;display:flex!important;align-items:center!important;justify-content:center!important}
+ .page-switch-inner{width:100%!important;height:100%!important;justify-content:space-between!important;gap:3px!important}
+ .page-switch-inner>.mantul-filter-button{flex:0 0 42px!important;width:42px!important;height:42px!important;margin:0 2px!important}
+ .page-switch-buttons{flex:1 1 auto!important;width:auto!important;min-width:0!important;justify-content:space-around!important;gap:2px!important}
+ .page-switch button,.page-switch button.active{flex:1 1 0!important;width:auto!important;min-width:0!important;height:48px!important;min-height:48px!important;padding:5px 2px!important}
+ .page-switch button span{display:none!important}
+ .wrap{padding-bottom:max(100px,calc(82px + env(safe-area-inset-bottom)))!important}
+}
+@media(hover:none) and (pointer:coarse) and (orientation:landscape){
+ .page-switch{left:auto!important;right:0!important;top:0!important;bottom:0!important;width:var(--mc-rail-w)!important;height:100dvh!important;min-height:100dvh!important;padding:7px 4px!important;flex-direction:column!important}
+ .page-switch-inner{height:100%!important;flex-direction:column!important;justify-content:center!important;gap:9px!important}
+ .page-switch-inner>.mantul-filter-button{flex:0 0 42px!important;width:42px!important;height:42px!important;margin:0!important}
+ .page-switch-buttons{width:100%!important;height:auto!important;flex-direction:column!important;align-items:center!important;gap:7px!important}
+ .page-switch button,.page-switch button.active{flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px!important;padding:6px!important}
+ .page-switch button span{display:none!important}
+ .wrap{width:calc(100% - var(--mc-rail-w))!important}
+ header.mantul-appbar{width:calc(100% - var(--mc-rail-w))!important}
+}
+
+/* Navigation v3: permanent Filter trigger + active page title and Page 1 SOO/SO switch. */
+.mantul-appbar{display:none!important}
+/* Desktop navigation stays attached to the viewport; clip horizontal overflow without creating a sticky-breaking scroll container. */
+.page-switch{position:sticky!important;top:0!important;z-index:1200!important;align-self:flex-start!important}
+.page-switch-inner{justify-content:flex-start!important;gap:9px!important}
+.page-switch-inner>#mantulFilterButton{order:0;position:relative!important;z-index:5!important;display:grid!important;flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px!important;margin:0!important;pointer-events:auto!important}
+.page-switch-buttons{order:1;flex:1 1 auto!important;min-width:0!important}
+.page-switch button.active{flex:0 0 auto!important;width:auto!important;min-width:184px!important;max-width:340px!important;justify-content:flex-start!important}
+.page-switch button.active span{max-width:160px!important;opacity:1!important;margin-left:10px!important}
+.page-switch button .mantul-sales-switch{display:none!important}
+.page-switch button.p1-nav.active .mantul-sales-switch{display:inline-flex!important;flex:0 0 auto!important;margin-left:auto!important;padding:2px!important;gap:2px!important;background:#d5eee5!important;border-radius:999px!important}
+.page-switch .mantul-sales-switch button{flex:0 0 auto!important;width:auto!important;min-width:34px!important;height:27px!important;min-height:27px!important;padding:4px 7px!important;border:0!important;border-radius:999px!important;background:transparent!important;color:#477365!important;font-size:9px!important;font-weight:800!important;box-shadow:none!important}
+.page-switch .mantul-sales-switch button.active{background:#fff!important;color:#087f5b!important}
+#mantulFilterDrawer .mantul-drawer-head{justify-content:space-between!important}
+#mantulDrawerCloseButton{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border:1px solid var(--mc-line);border-radius:10px;background:#f7f7f8;color:#087f5b;font-size:20px;cursor:pointer}
+@media(hover:none) and (pointer:coarse) and (orientation:portrait){
+ .page-switch{position:fixed!important;left:8px!important;right:8px!important;top:auto!important;bottom:max(7px,env(safe-area-inset-bottom))!important;width:auto!important;height:62px!important;min-height:62px!important;padding:4px 6px!important;border:1px solid var(--mc-line)!important;border-radius:16px!important;box-shadow:0 5px 22px #00000012!important;background:#fff!important}
+ .page-switch-inner{gap:4px!important;padding:0!important;overflow-x:auto!important;scrollbar-width:none!important}
+ .page-switch-inner>#mantulFilterButton{flex-basis:38px!important;width:38px!important;height:42px!important;min-height:42px!important}
+ .page-switch-buttons{gap:3px!important;overflow:visible!important}
+ .page-switch button,.page-switch button.active{flex:0 0 42px!important;width:42px!important;min-width:42px!important;height:44px!important;min-height:44px!important;padding:5px!important;justify-content:center!important}
+ .page-switch button span{display:none!important}
+ .page-switch button.p1-nav.active{flex:0 0 196px!important;width:196px!important;min-width:196px!important;max-width:196px!important;justify-content:flex-start!important;padding:5px 8px!important}
+ .page-switch button.p1-nav.active span{display:block!important;max-width:92px!important;margin-left:7px!important;font-size:10px!important;white-space:normal!important;line-height:1.1!important}
+ .page-switch button.active:not(.p1-nav){flex:0 0 150px!important;width:150px!important;min-width:150px!important;max-width:150px!important;justify-content:flex-start!important;padding:5px 9px!important}
+ .page-switch button.active:not(.p1-nav) span{display:block!important;max-width:105px!important;font-size:11px!important}
+ .page-switch .mantul-sales-switch button{min-width:29px!important;height:25px!important;min-height:25px!important;padding:3px 5px!important;font-size:8px!important}
+ .wrap{padding-bottom:max(105px,calc(92px + env(safe-area-inset-bottom)))!important}
+}
+@media(hover:none) and (pointer:coarse) and (orientation:landscape){
+ .page-switch{position:fixed!important;left:auto!important;right:0!important;top:0!important;bottom:0!important;width:var(--mc-rail-w)!important;height:100dvh!important;min-height:100dvh!important;padding:7px 4px!important;flex-direction:column!important;border-left:1px solid var(--mc-line)!important}
+ .page-switch-inner{height:100%!important;flex-direction:column!important;justify-content:center!important;gap:8px!important}
+ .page-switch-inner>#mantulFilterButton{flex:0 0 40px!important;width:40px!important;height:40px!important}
+ .page-switch-buttons{width:100%!important;flex-direction:column!important;align-items:center!important;gap:7px!important}
+ .page-switch button,.page-switch button.active{flex:0 0 42px!important;width:42px!important;min-width:42px!important;max-width:42px!important;height:42px!important;min-height:42px!important;padding:5px!important;justify-content:center!important}
+ .page-switch button span{display:none!important}
+ .page-switch button.active{position:relative!important;z-index:8!important;flex:0 0 auto!important;width:176px!important;min-width:176px!important;max-width:176px!important;height:auto!important;min-height:48px!important;justify-content:flex-start!important;padding:7px 8px!important;background:#e7f5f0!important;color:#087f5b!important;box-shadow:0 3px 14px #00000018!important;transform:translateX(-126px)!important}
+ .page-switch button.active span{display:block!important;max-width:92px!important;white-space:normal!important;font-size:10px!important;line-height:1.1!important}
+ .page-switch button.p1-nav.active .mantul-sales-switch{display:inline-flex!important;flex-direction:column!important;margin-left:auto!important;padding:2px!important;gap:2px!important}
+ .page-switch .mantul-sales-switch button{min-width:31px!important;width:31px!important;height:22px!important;min-height:22px!important;padding:2px 4px!important;font-size:8px!important}
+ .wrap{width:calc(100% - var(--mc-rail-w))!important}
+}
+@media(prefers-reduced-motion:reduce){.page-switch button,.page-switch-inner>#mantulFilterButton{transition:none!important}}
+
+/* Navigation v4: KPI heading owns SOO/SO; filter drawer uses desktop push layout. */
+/* Navigation v5: landscape icon-only; reliable push drawer except narrow portrait overlay. */
+@media(hover:none) and (pointer:coarse) and (orientation:landscape){
+ .page-switch button span,.page-switch button.active span{display:none!important;max-width:0!important;width:0!important;margin:0!important;opacity:0!important}
+ .page-switch button,.page-switch button.active{flex:0 0 46px!important;width:46px!important;min-width:46px!important;max-width:46px!important;justify-content:center!important;padding:7px!important;transform:none!important}
+ body.mantul-filters-open main.wrap{transform:translate3d(var(--mantul-drawer-width,300px),0,0)!important;width:calc(100% - var(--mc-rail-w) - var(--mantul-drawer-width,300px))!important;max-width:calc(100% - var(--mc-rail-w) - var(--mantul-drawer-width,300px))!important}
+ body.mantul-filters-open .page-switch{transform:none!important;width:var(--mc-rail-w)!important}
+ body.mantul-filters-open #mantulFilterDrawer{width:var(--mantul-drawer-width,300px)!important}
+}
+@media(max-width:900px) and (orientation:portrait){
+ :root{--mantul-drawer-width:min(330px,78vw)}
+ body.mantul-filters-open main.wrap,body.mantul-filters-open .page-switch{transform:none!important;width:auto!important;max-width:none!important}
+ body.mantul-filters-open #mantulFilterShade{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+ body.mantul-filters-open .page-switch{z-index:2301!important}
+ body.mantul-filters-open .page-switch-inner>#mantulFilterButton{position:relative!important;z-index:2302!important}
+ body.mantul-filters-open #mantulFilterDrawer{width:min(330px,78vw)!important}
+}
+#mantulFilterButton{cursor:pointer!important;touch-action:manipulation!important;pointer-events:auto!important}
+body.mantul-filters-open #mantulFilterButton{background:#e7f5f0!important;color:#087f5b!important;border-color:#a7ddca!important}
+
+:root{--mantul-drawer-width:min(350px,34vw)}
+.p1-kpi-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:2px 2px}
+.p1-kpi-heading h2{margin:0;font-size:18px;line-height:1.25;font-weight:750;letter-spacing:-.35px;color:var(--mc-ink)}
+.p1-kpi-heading-actions{display:flex;align-items:center;justify-content:flex-end;min-width:0}
+.p1-kpi-heading-actions .mantul-sales-switch{display:inline-flex!important}
+.page-switch .mantul-sales-switch{display:none!important}
+.page-switch button.p1-nav.active .mantul-sales-switch{display:none!important}
+#mantulFilterDrawer .mantul-drawer-head{justify-content:flex-start!important}
+
+#mantulFilterShade{display:none!important;pointer-events:none!important}
+body.mantul-filters-open main.wrap,
+body.mantul-filters-open .page-switch{transform:translate3d(var(--mantul-drawer-width,350px),0,0)!important;transition:transform .28s cubic-bezier(.22,.8,.24,1)!important}
+body.mantul-filters-open main.wrap{width:calc(100% - var(--mantul-drawer-width,350px))!important;max-width:calc(100% - var(--mantul-drawer-width,350px))!important}
+body.mantul-filters-open .page-switch{width:calc(100% - var(--mantul-drawer-width,350px))!important}
+body.mantul-filters-open #mantulFilterDrawer{width:var(--mantul-drawer-width)!important;transform:translate3d(0,0,0)!important}
+body.mantul-filters-open{overflow-x:hidden!important;overflow-y:auto!important}
+@media(max-width:900px){
+ :root{--mantul-drawer-width:min(330px,78vw)}
+ body.mantul-filters-open main.wrap,
+ body.mantul-filters-open .page-switch{transform:none!important;width:auto!important;max-width:none!important}
+ body.mantul-filters-open #mantulFilterShade{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+ body.mantul-filters-open .page-switch{z-index:2301!important}
+ body.mantul-filters-open .page-switch-inner>#mantulFilterButton{position:relative!important;z-index:2302!important}
+ body.mantul-filters-open #mantulFilterDrawer{width:min(330px,78vw)!important}
+ body.mantul-filters-open{overflow:hidden!important}
+}
+@media(max-width:700px){
+ .p1-kpi-heading{margin:0 0 10px;padding:0 2px}
+ .p1-kpi-heading h2{font-size:16px}
+ .p1-kpi-heading-actions .mantul-sales-switch{padding:2px!important;gap:2px!important}
+ .p1-kpi-heading-actions .mantul-sales-switch button{padding:6px 12px!important;font-size:10px!important}
+}
+
+/* Navigation v6: exclude Filter from page navigation events; final responsive drawer rules. */
+#mantulFilterDrawer{z-index:2400!important}
+#mantulFilterShade{z-index:2399!important}
+@media(min-width:901px){
+ body.mantul-filters-open main.wrap,
+ body.mantul-filters-open .page-switch{
+  transform:translate3d(var(--mantul-drawer-width,350px),0,0)!important;
+  transition:transform .28s cubic-bezier(.22,.8,.24,1)!important;
+ }
+ body.mantul-filters-open main.wrap{
+  width:calc(100% - var(--mantul-drawer-width,350px))!important;
+  max-width:calc(100% - var(--mantul-drawer-width,350px))!important;
+ }
+ body.mantul-filters-open .page-switch{
+  width:calc(100% - var(--mantul-drawer-width,350px))!important;
+ }
+ body.mantul-filters-open #mantulFilterShade{display:none!important;pointer-events:none!important}
+}
+@media(max-width:900px) and (orientation:landscape){
+ :root{--mantul-drawer-width:min(300px,42vw)}
+ body.mantul-filters-open main.wrap{
+  transform:translate3d(var(--mantul-drawer-width),0,0)!important;
+  width:calc(100% - var(--mc-rail-w) - var(--mantul-drawer-width))!important;
+  max-width:calc(100% - var(--mc-rail-w) - var(--mantul-drawer-width))!important;
+  transition:transform .28s cubic-bezier(.22,.8,.24,1)!important;
+ }
+ body.mantul-filters-open .page-switch{transform:none!important;width:var(--mc-rail-w)!important}
+ body.mantul-filters-open #mantulFilterDrawer{width:var(--mantul-drawer-width)!important;transform:translate3d(0,0,0)!important}
+ body.mantul-filters-open #mantulFilterShade{display:none!important;pointer-events:none!important}
+}
+@media(max-width:900px) and (orientation:portrait){
+ :root{--mantul-drawer-width:min(330px,78vw)}
+ body.mantul-filters-open main.wrap,body.mantul-filters-open .page-switch{
+  transform:none!important;width:auto!important;max-width:none!important
+ }
+ body.mantul-filters-open #mantulFilterShade{
+  display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important
+ }
+ body.mantul-filters-open .page-switch{z-index:2402!important}
+ body.mantul-filters-open .page-switch-inner>#mantulFilterButton{position:relative!important;z-index:2403!important}
+ body.mantul-filters-open #mantulFilterDrawer{width:var(--mantul-drawer-width)!important;transform:translate3d(0,0,0)!important}
+}
+
+/* Filter polish v7: visible checked states + collision-safe drawer geometry. */
+#mantulFilterDrawer{
+ box-sizing:border-box!important;
+ height:100dvh!important;max-height:100dvh!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;
+ isolation:isolate!important;
+}
+#mantulFilterDrawer .month-menu,
+#mantulFilterDrawer .p2-menu,
+#mantulFilterDrawer .p3-menu,
+#mantulFilterDrawer .p4-menu{
+ position:static!important;inset:auto!important;
+ display:none!important;float:none!important;
+ width:100%!important;max-width:100%!important;
+ margin:7px 0 0!important;
+ box-sizing:border-box!important;
+ box-shadow:none!important;
+ border:1px solid #e5e7eb!important;
+ border-radius:10px!important;
+ background:#fff!important;
+}
+#mantulFilterDrawer .month-filter.open>.month-menu,
+#mantulFilterDrawer .p2-filter.open>.p2-menu,
+#mantulFilterDrawer .p3-filter.open>.p3-menu,
+#mantulFilterDrawer .p4-filter.open>.p4-menu{display:block!important}
+#mantulFilterDrawer .month-checks label,
+#mantulFilterDrawer .p2-checkitem,
+#mantulFilterDrawer .p3-checkitem,
+#mantulFilterDrawer .p4-checkitem{
+ min-height:34px!important;
+ display:flex!important;align-items:center!important;gap:8px!important;
+ padding:7px 9px!important;margin:0!important;
+ border:1px solid #e5e7eb!important;border-radius:8px!important;
+ background:#fff!important;color:#454b52!important;
+ transition:background-color .14s ease,border-color .14s ease,color .14s ease!important;
+}
+#mantulFilterDrawer .month-checks label:has(input:checked),
+#mantulFilterDrawer .p2-checkitem:has(input:checked),
+#mantulFilterDrawer .p3-checkitem:has(input:checked),
+#mantulFilterDrawer .p4-checkitem:has(input:checked){
+ background:#e8f5f0!important;
+ border-color:#9bd7c1!important;
+ color:#087f5b!important;
+ font-weight:700!important;
+}
+#mantulFilterDrawer .month-checks input,
+#mantulFilterDrawer .p2-checkitem input,
+#mantulFilterDrawer .p3-checkitem input,
+#mantulFilterDrawer .p4-checkitem input{
+ accent-color:#10a37f!important;flex:0 0 auto!important;
+}
+#mantulFilterDrawer .month-checks label:focus-within,
+#mantulFilterDrawer .p2-checkitem:focus-within,
+#mantulFilterDrawer .p3-checkitem:focus-within,
+#mantulFilterDrawer .p4-checkitem:focus-within{
+ outline:2px solid #10a37f!important;outline-offset:1px!important;
+}
+#mantulFilterDrawer .month-checks,
+#mantulFilterDrawer .p2-checklist,
+#mantulFilterDrawer .p3-checklist,
+#mantulFilterDrawer .p4-checklist{
+ gap:6px!important;min-width:0!important;
+}
+#mantulFilterShade{
+ position:fixed!important;inset:0!important;
+ background:rgba(17,24,39,.42)!important;
+}
+@media(min-width:901px){
+ :root{--mantul-drawer-width:min(350px,34vw)}
+ #mantulFilterDrawer{width:var(--mantul-drawer-width)!important;left:0!important;right:auto!important}
+ body.mantul-filters-open main.wrap{
+  box-sizing:border-box!important;
+  width:calc(100% - var(--mantul-drawer-width))!important;
+  max-width:calc(100% - var(--mantul-drawer-width))!important;
+  margin-left:0!important;margin-right:0!important;
+  transform:translate3d(var(--mantul-drawer-width),0,0)!important;
+ }
+ body.mantul-filters-open .page-switch{
+  box-sizing:border-box!important;width:calc(100% - var(--mantul-drawer-width))!important;
+  transform:translate3d(var(--mantul-drawer-width),0,0)!important;
+ }
+ body.mantul-filters-open #mantulFilterShade{display:none!important;pointer-events:none!important}
+}
+@media(max-width:900px) and (orientation:portrait){
+ :root{--mantul-drawer-width:min(360px,calc(100vw - 56px))}
+ #mantulFilterDrawer{width:var(--mantul-drawer-width)!important;max-width:var(--mantul-drawer-width)!important}
+ body.mantul-filters-open main.wrap,body.mantul-filters-open .page-switch{
+  transform:none!important;width:auto!important;max-width:none!important;
+ }
+ body.mantul-filters-open #mantulFilterShade{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+ body.mantul-filters-open .page-switch{z-index:2402!important}
+ body.mantul-filters-open .page-switch-inner>#mantulFilterButton{z-index:2403!important}
+}
+@media(max-width:900px) and (orientation:landscape){
+ :root{--mantul-drawer-width:min(300px,42vw)}
+ #mantulFilterDrawer{width:var(--mantul-drawer-width)!important}
+ body.mantul-filters-open main.wrap{
+  box-sizing:border-box!important;width:calc(100% - var(--mc-rail-w) - var(--mantul-drawer-width))!important;
+  max-width:calc(100% - var(--mc-rail-w) - var(--mantul-drawer-width))!important;
+  margin-left:0!important;margin-right:0!important;
+  transform:translate3d(var(--mantul-drawer-width),0,0)!important;
+ }
+ body.mantul-filters-open .page-switch{transform:none!important;width:var(--mc-rail-w)!important}
+ body.mantul-filters-open #mantulFilterShade{display:none!important;pointer-events:none!important}
+}
+
+
+/* Filter action bar v8: same compact pattern on every page. */
+#mantulFilterDrawer .month-actions{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#mantulFilterDrawer .month-actions.month-actions-single-row,
+#mantulFilterDrawer .p2-menu-actions.p2-month-actions,
+#mantulFilterDrawer .p3-menu-actions.p3-month-actions{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+#mantulFilterDrawer .p2-menu-actions,
+#mantulFilterDrawer .p3-menu-actions,
+#mantulFilterDrawer .p4-menu-actions{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+#mantulFilterDrawer .p4-menu-actions:has([data-action="year-apply"]){grid-template-columns:1fr!important}
+#mantulFilterDrawer .month-actions button.is-selected,
+#mantulFilterDrawer .p2-menu-actions button.is-selected,
+#mantulFilterDrawer .p3-menu-actions button.is-selected,
+#mantulFilterDrawer .p4-menu-actions button.is-selected,
+#mantulFilterDrawer .month-actions button:active,
+#mantulFilterDrawer .p2-menu-actions button:active,
+#mantulFilterDrawer .p3-menu-actions button:active,
+#mantulFilterDrawer .p4-menu-actions button:active{
+ background:#dff3eb!important;border-color:#10a37f!important;color:#087f5b!important;
+ box-shadow:inset 0 0 0 1px #10a37f!important;
+}
+#mantulFilterDrawer .month-actions button[style*="background:#2563eb"],
+#mantulFilterDrawer .month-actions button[style*="background: #2563eb"],
+#mantulFilterDrawer .p2-menu-actions .p2-apply-menu,
+#mantulFilterDrawer .p3-menu-actions .p3-menu-apply,
+#mantulFilterDrawer .p4-menu-actions .p4-menu-apply{
+ background:#10a37f!important;border-color:#10a37f!important;color:#fff!important;
+}
+#mantulFilterDrawer .month-actions button[style*="background:#2563eb"].is-selected,
+#mantulFilterDrawer .p2-menu-actions .p2-apply-menu.is-selected,
+#mantulFilterDrawer .p3-menu-actions .p3-menu-apply.is-selected,
+#mantulFilterDrawer .p4-menu-actions .p4-menu-apply.is-selected{
+ background:#087f5b!important;border-color:#087f5b!important;color:#fff!important;
+}
+@media(max-width:900px) and (orientation:portrait){
+ #mantulFilterShade{position:fixed!important;inset:0!important;z-index:3000!important}
+ #mantulFilterDrawer{
+  position:fixed!important;inset:0!important;left:0!important;right:0!important;top:0!important;bottom:0!important;
+  width:100vw!important;max-width:100vw!important;height:100dvh!important;max-height:100dvh!important;
+  margin:0!important;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))!important;
+  border:0!important;border-radius:0!important;z-index:3001!important;
+  overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+  transform:translate3d(-105%,0,0)!important;
+ }
+ body.mantul-filters-open #mantulFilterDrawer{transform:translate3d(0,0,0)!important}
+ body.mantul-filters-open #mantulFilterShade{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+ body.mantul-filters-open main.wrap,
+ body.mantul-filters-open .page-switch{
+  transform:none!important;width:auto!important;max-width:none!important;margin-left:0!important;margin-right:0!important;
+ }
+ body.mantul-filters-open .page-switch{z-index:1100!important}
+ body.mantul-filters-open .page-switch-inner,
+ body.mantul-filters-open .page-switch-buttons{z-index:1100!important}
+ #mantulFilterDrawer .mantul-drawer-head{
+  top:0!important;margin:-16px -16px 14px!important;padding:max(12px,env(safe-area-inset-top)) 16px 12px!important;
+ }
+}
+
+
+/* Filter drawer refinement: search fields fill the actual drawer width on every page/orientation. */
+#mantulFilterDrawer .p1-filter-search,
+#mantulFilterDrawer .p2-search,
+#mantulFilterDrawer .p3-search,
+#mantulFilterDrawer .p4-search{
+ display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;
+ box-sizing:border-box!important;margin:0 0 8px!important;
+}
+/* Disable scroll anchoring so expanding menus/checking items cannot pull the drawer to a new position. */
+#mantulFilterDrawer,
+#mantulFilterDrawer *{
+ overflow-anchor:none!important;
+}
+#mantulFilterDrawer{
+ scroll-behavior:auto!important;
+}
+/* SOO/SO and MTD/YTD controls share one slightly larger, consistent hit target. */
+.p1-kpi-heading-actions .mantul-sales-switch,
+.sbu-period-switch{
+ gap:4px!important;padding:4px!important;
+}
+.p1-kpi-heading-actions .mantul-sales-switch button,
+.sbu-period-switch button{
+ min-width:44px!important;min-height:34px!important;
+ padding:8px 16px!important;font-size:12px!important;line-height:1.1!important;
+ font-weight:750!important;
+}
+@media(max-width:700px){
+ .p1-kpi-heading-actions .mantul-sales-switch button,
+ .sbu-period-switch button{
+  min-width:44px!important;min-height:34px!important;
+  padding:8px 14px!important;font-size:12px!important;
+ }
+}
+
+
+/* Final drawer behavior: fixed overlay on desktop, tablet and mobile.
+   Keep the page and navigation stationary behind the shade. */
+#mantulFilterShade{
+ position:fixed!important;inset:0!important;z-index:3000!important;
+ display:none!important;visibility:visible!important;opacity:0!important;
+ background:#11182766!important;pointer-events:none!important;
+}
+#mantulFilterDrawer{
+ position:fixed!important;left:0!important;right:auto!important;top:0!important;bottom:0!important;
+ z-index:3001!important;width:min(360px,calc(100vw - 24px))!important;max-width:100vw!important;
+ height:100dvh!important;max-height:100dvh!important;margin:0!important;
+ overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+ transform:translate3d(-105%,0,0)!important;
+}
+body.mantul-filters-open #mantulFilterShade{
+ display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;
+}
+body.mantul-filters-open #mantulFilterDrawer{transform:translate3d(0,0,0)!important}
+body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!important}
+body.mantul-filters-open main.wrap,
+body.mantul-filters-open .page-switch,
+body.mantul-filters-open header.mantul-appbar{
+ transform:none!important;left:auto!important;margin-left:0!important;
+ width:auto!important;max-width:none!important;
+}
+body.mantul-filters-open .page-switch{z-index:1201!important}
+#mantulFilterDrawer,#mantulFilterDrawer *{overflow-anchor:none!important}
+#mantulFilterDrawer{scroll-behavior:auto!important}
+@media(max-width:900px) and (orientation:portrait){
+ #mantulFilterShade{z-index:3000!important}
+ #mantulFilterDrawer{
+  inset:0!important;left:0!important;right:0!important;top:0!important;bottom:0!important;
+  width:100vw!important;max-width:100vw!important;height:100dvh!important;max-height:100dvh!important;
+  padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))!important;
+  border:0!important;border-radius:0!important;
+  transform:translate3d(-105%,0,0)!important;
+ }
+ body.mantul-filters-open #mantulFilterDrawer{transform:translate3d(0,0,0)!important}
+}
+@media(max-width:900px) and (orientation:landscape){
+ :root{--mantul-drawer-width:min(300px,calc(100vw - var(--mc-rail-w) - 8px))}
+ #mantulFilterDrawer{width:var(--mantul-drawer-width)!important}
+}
+@media(min-width:901px){
+ #mantulFilterDrawer{width:min(360px,86vw)!important}
+}
+
+
+#panelBySubdist .p1-matrix-heading,#panelTrendSubdist .p1-matrix-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+#panelBySubdist .p1-matrix-heading>div:first-child,#panelTrendSubdist .p1-matrix-heading>div:first-child{min-width:0}
+#panelBySubdist .p1-matrix-heading h3,#panelTrendSubdist .p1-matrix-heading h3{margin:0}
+#panelBySubdist .p1-matrix-heading .desc,#panelTrendSubdist .p1-matrix-heading .desc{margin-top:4px}
+#panelTrendSubdist .p1-trend-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:0 0 auto}
+#panelTrendSubdist .p1-trend-actions .matrix-actions{display:flex;align-items:center;gap:5px;margin:0}
+#panelTrendSubdist .p1-trend-switch{flex:0 0 auto}
+@media(max-width:600px){#panelTrendSubdist .p1-matrix-heading,#panelBySubdist .p1-matrix-heading{align-items:flex-start}#panelTrendSubdist .p1-trend-actions{gap:4px}#panelTrendSubdist .p1-trend-switch button{padding:6px 9px}}
+
+/* 29 Nov: harmonized Page 1 matrix tables with compact ChatGPT-light table system. */
+main.wrap .panel.matrix .tablewrap{max-width:100%;overflow:auto;overscroll-behavior:contain;border:1px solid #e9e9e9;border-radius:10px;background:#fff}
+main.wrap .panel.matrix .tablewrap table{border-collapse:separate!important;border-spacing:0!important;width:max-content!important;min-width:100%!important;white-space:nowrap!important;font-size:10.5px!important;color:#303030!important}
+main.wrap .panel.matrix .tablewrap th{position:sticky!important;top:0!important;z-index:25!important;background:#f7f7f8!important;color:#626262!important;border-bottom:1px solid #e5e5e5!important;padding:9px 10px!important;font-size:9.5px!important;font-weight:650!important;text-align:right!important;vertical-align:middle!important}
+main.wrap .panel.matrix .tablewrap td{padding:8px 10px!important;border-bottom:1px solid #ededed!important;text-align:right!important;vertical-align:middle!important;line-height:1.35!important}
+main.wrap .panel.matrix .tablewrap th:first-child,main.wrap .panel.matrix .tablewrap td:first-child{position:sticky!important;left:0!important;z-index:30!important;min-width:205px!important;max-width:260px!important;text-align:left!important;background:#fff!important;box-shadow:2px 0 5px rgba(0,0,0,.045)!important}
+main.wrap .panel.matrix .tablewrap thead th:first-child{z-index:40!important;background:#f7f7f8!important}
+main.wrap .panel.matrix .tablewrap tbody tr:hover td{background:#f8faf9!important}
+main.wrap .panel.matrix .tablewrap tbody tr:hover td:first-child{background:#f8faf9!important}
+main.wrap .panel.matrix .tablewrap tbody tr.grand-total td{background:#f0f0f0!important;color:#292929!important;font-weight:750!important;border-top:1px solid #d9d9d9!important}
+main.wrap .panel.matrix .tablewrap tbody tr.grand-total td:first-child{background:#f0f0f0!important;z-index:35!important}
+main.wrap .panel.matrix .tablewrap .subdist-sbu-row td:first-child{padding-left:24px!important;color:#6b7280!important}
+@media(max-width:700px){main.wrap .panel.matrix .tablewrap table{font-size:10px!important}main.wrap .panel.matrix .tablewrap th,main.wrap .panel.matrix .tablewrap td{padding:7px 8px!important}}
+
+/* Page 1 matrix action controls and robust freeze-pane stack. */
+main.wrap .panel.matrix{position:relative!important}
+main.wrap .panel.matrix .tablewrap{position:relative!important;isolation:isolate!important;overflow:auto!important;max-height:min(72vh,760px)!important;overscroll-behavior:contain!important;scrollbar-gutter:stable!important}
+main.wrap .panel.matrix .tablewrap thead th{position:sticky!important;top:0!important;z-index:30!important;background:#f7f7f8!important;background-clip:padding-box!important}
+main.wrap .panel.matrix .tablewrap thead th:first-child{left:0!important;z-index:80!important}
+main.wrap .panel.matrix .tablewrap tbody td:first-child{position:sticky!important;left:0!important;z-index:20!important;background:#fff!important;background-clip:padding-box!important}
+main.wrap .panel.matrix .tablewrap tbody tr.grand-total td{position:sticky!important;bottom:0!important;z-index:40!important;background:#eceff1!important;color:#30343b!important;font-weight:800!important;border-top:1px solid #cfd4da!important;background-clip:padding-box!important}
+main.wrap .panel.matrix .tablewrap tbody tr.grand-total td:first-child{left:0!important;z-index:70!important;background:#eceff1!important}
+main.wrap .panel.matrix .tablewrap tbody tr.grand-total td.positive,main.wrap .panel.matrix .tablewrap tbody tr.grand-total td.ach-darkgreen,main.wrap .panel.matrix .tablewrap tbody tr.grand-total td.ctr-darkgreen{color:#16866a!important}
+main.wrap .panel.matrix .tablewrap tbody tr.grand-total td.negative,main.wrap .panel.matrix .tablewrap tbody tr.grand-total td.ach-red,main.wrap .panel.matrix .tablewrap tbody tr.grand-total td.ctr-red{color:#dc2626!important}
+main.wrap .panel.matrix .tablewrap tbody tr.grand-total td.ach-blue,main.wrap .panel.matrix .tablewrap tbody tr.grand-total td.ctr-blue{color:#2563eb!important}
+main.wrap .panel.matrix .tablewrap tbody tr.grand-total td.ach-lightgreen,main.wrap .panel.matrix .tablewrap tbody tr.grand-total td.ctr-lightgreen{color:#65a30d!important}
+main.wrap .panel.matrix .tablewrap tbody tr.grand-total td.ach-orange,main.wrap .panel.matrix .tablewrap tbody tr.grand-total td.ctr-orange{color:#d97706!important}
+main.wrap .panel.matrix:not(#panelBySubdist):not(#panelTrendSubdist)>.matrix-actions{position:absolute!important;top:13px!important;right:14px!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:5px!important;margin:0!important}
+main.wrap .panel.matrix:not(#panelBySubdist):not(#panelTrendSubdist)>h3{padding-right:92px!important;min-height:28px!important}
+main.wrap .panel.matrix .matrix-actions{gap:5px!important}
+main.wrap .panel.matrix .matrix-icon-btn,#p1DashboardScreenshot{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;padding:7px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;border:1px solid #e5e7eb!important;border-radius:9px!important;background:#fff!important;color:#555!important}
+main.wrap .panel.matrix .matrix-icon-btn svg,#p1DashboardScreenshot svg{width:17px!important;height:17px!important}
+#p1KpiHeadingActions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:7px!important}
+#p1DashboardScreenshot{flex:0 0 34px!important}
+#panelBySubdist [data-month]{white-space:nowrap}
+
+
 </style>
