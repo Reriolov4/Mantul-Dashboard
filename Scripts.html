@@ -13,6 +13,7 @@ const ctrClass=v=>!Number.isFinite(v)?'neutral':v>=25?'ctr-blue':v>=10?'ctr-dark
 let charts={};
 let renderFilterCache = null;
 let sbuPeriodMode = "MTD";
+let trendSbuMode = "B7";
 let dashboardOutsideClickBound = false;
 function opts(id,values){let el=$(id),old=el.value;el.innerHTML='<option value="ALL">Semua</option>'+values.map(v=>`<option value="${String(v).replaceAll('"','&quot;')}">${v}</option>`).join('');if([...el.options].some(o=>o.value===old))el.value=old;}
 function selectedMonths(){return [...document.querySelectorAll('#monthChecks input:checked')].map(x=>x.value).sort((a,b)=>months.indexOf(a)-months.indexOf(b));}
@@ -277,8 +278,10 @@ function renderMonthlyMatrices(){
  const selected=selectedMonths(),lastVisible=selected.length?Math.max(...selected.map(m=>months.indexOf(m))):months.length-1;
  const data=rows.filter(r=>r.y===y&&r.t===typ&&isSubdistSelected(r.d)&&isProductFilterSelected(r)&&isPicSelected(r.p));
  const total=selectedMonths().reduce((a,m)=>a+monthlyValue(data,m),0);
- const subd=[...new Set([...data.map(r=>r.d),...targetRows.filter(r=>isSubdistSelected(r.d)&&isProductFilterSelected(r)&&isPicSelected(r.p)).map(r=>r.d)].filter(Boolean))].sort();
- let html=subd.map(d=>monthlyRow(d,data,'d',d,total)).join('');html+=monthlyRow('GRAND TOTAL',data,null,null,total,'grand-total');$('matrixMonthlySubdist').innerHTML=html||'<tr><td colspan="22">Tidak ada data</td></tr>';
+ const trendData=data.filter(r=>r.u===(trendSbuMode==='B7'?'B7':'SAKA'));
+ const trendTotal=selectedMonths().reduce((a,m)=>a+monthlyValue(trendData,m),0);
+ const subd=[...new Set([...trendData.map(r=>r.d),...targetRows.filter(r=>r.u===(trendSbuMode==='B7'?'B7':'SAKA')&&isSubdistSelected(r.d)&&isProductFilterSelected(r)&&isPicSelected(r.p)).map(r=>r.d)].filter(Boolean))].sort();
+ let html=subd.map(d=>monthlyRow(d,trendData,'d',d,trendTotal)).join('');html+=monthlyRow('GRAND TOTAL',trendData,null,null,trendTotal,'grand-total');$('matrixMonthlySubdist').innerHTML=html||'<tr><td colspan="22">Tidak ada data</td></tr>';
  const cats=[...new Set(data.map(r=>r.c).filter(Boolean))].sort();let out='';
  cats.forEach(c=>{const cd=data.filter(r=>r.c===c);out+=monthlyRow(c, data,'c',c,total,'category-row');const hiddenDetailBrands=new Set(['MIXADIN','WAISAN','FEMMY','H2','H2 OMEGA-3','CEREBROVIT','D3 1000 KAPLET']);
   const brands=[...new Set(cd.map(r=>r.b).filter(Boolean))].sort();
@@ -654,6 +657,7 @@ attachUploadHandler();
 loadDashboardData();
 
 
+document.addEventListener('click',e=>{const b=e.target.closest('#trendSubdistSwitch [data-sbu]');if(!b)return;trendSbuMode=b.dataset.sbu;document.querySelectorAll('#trendSubdistSwitch [data-sbu]').forEach(x=>x.classList.toggle('active',x===b));renderMonthlyMatrices();});
 </script>
 <script>
 
@@ -679,8 +683,8 @@ function exportTrendExcel(kind){
  if(typeof XLSX==='undefined'){alert('Library Excel belum tersedia.');return;}
  const typ=$('sales').value;
  const filterOk=r=>isSubdistSelected(r.d)&&isProductFilterSelected(r)&&isPicSelected(r.p);
- const salesRows=rows.filter(r=>(r.y===2025||r.y===2026)&&r.t===typ&&filterOk(r));
- const targetData=targetRows.filter(r=>(r.u==='B7'||r.u==='SAKA')&&filterOk(r));
+ const salesRows=rows.filter(r=>(r.y===2025||r.y===2026)&&r.t===typ&&filterOk(r)&&(kind!=='subdist'||r.u===(trendSbuMode==='B7'?'B7':'SAKA')));
+ const targetData=targetRows.filter(r=>(r.u==='B7'||r.u==='SAKA')&&filterOk(r)&&(kind!=='subdist'||r.u===(trendSbuMode==='B7'?'B7':'SAKA')));
  const monthNames=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
  const keyOf=(r,dim)=>String(r[dim]||'(Kosong)');
  const amount=(arr,year,month)=>arr.filter(r=>r.y===year&&r.m===month).reduce((a,r)=>a+n(r.v),0);
