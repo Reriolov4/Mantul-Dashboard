@@ -325,6 +325,41 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
 }
 </style>
 
+<style id="mantulDesktopTopAccordionNavigation">
+/* Desktop clarification: keep page navigation in a horizontal row at the top. */
+@media (min-width:901px) and (min-height:601px){
+ header.mantul-appbar .mantul-appbar-main{padding-left:26px!important}
+ .page-switch{
+  position:sticky!important;left:auto!important;right:auto!important;top:62px!important;bottom:auto!important;
+  width:100%!important;height:58px!important;margin:0!important;padding:5px 26px!important;
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  background:#fff!important;border:0!important;border-bottom:1px solid var(--mc-line)!important;
+  z-index:1050!important;box-sizing:border-box!important
+ }
+ .page-switch-inner{width:100%!important;max-width:1600px!important;height:100%!important;margin:0 auto!important;
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;padding:0!important}
+ .page-switch-buttons{width:auto!important;height:100%!important;display:flex!important;flex-direction:row!important;
+  align-items:center!important;justify-content:flex-start!important;gap:7px!important}
+ .page-switch button{width:48px!important;height:44px!important;min-height:44px!important;flex:0 0 48px!important;
+  padding:7px!important;display:flex!important;flex-direction:row!important;align-items:center!important;
+  justify-content:center!important;gap:0!important;overflow:hidden!important;border:0!important;border-radius:12px!important;
+  background:transparent!important;color:#73777d!important;white-space:nowrap!important;
+  transition:width .2s ease,flex-basis .2s ease,background-color .18s ease,color .18s ease,padding .2s ease!important}
+ .page-switch button svg{width:21px!important;height:21px!important;flex:0 0 21px!important}
+ .page-switch button span{display:block!important;max-width:0!important;opacity:0!important;overflow:hidden!important;
+  margin-left:0!important;font-size:12px!important;font-weight:650!important;transition:max-width .2s ease,opacity .16s ease,margin-left .2s ease!important}
+ .page-switch button.active{width:184px!important;flex:0 0 184px!important;justify-content:flex-start!important;
+  padding:7px 13px!important;background:#e7f5f0!important;color:#087f5b!important;box-shadow:none!important}
+ .page-switch button.active span{max-width:145px!important;opacity:1!important;margin-left:11px!important}
+ .page-switch button:not(.active):hover{background:#eceeef!important;color:#202123!important}
+ .page-switch button:focus-visible{outline:2px solid #10a37f!important;outline-offset:2px!important}
+ main.wrap{margin-left:0!important;padding-left:26px!important;padding-right:26px!important}
+ #mantulFilterDrawer{left:0!important;width:min(360px,calc(100vw - 24px))!important}
+}
+@media(prefers-reduced-motion:reduce){
+ .page-switch button,.page-switch button span{transition:none!important}
+}
+</style>
 </head>
 <body>
 <div id="p1LoadingOverlay" aria-hidden="true" role="status" aria-live="polite"><div class="p1-loading-card"><span class="p1-loading-spinner" aria-hidden="true"></span><span id="p1LoadingText">Sedang memuat Sales Performance...</span></div></div>
