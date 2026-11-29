@@ -33,6 +33,6 @@ document.addEventListener('click',e=>{
  if(!e.target.closest('#p3View .p3-filter,#mantulFilterDrawer .p3-filter'))root.querySelectorAll('.p3-filter.open').forEach(x=>x.classList.remove('open'));
 });
 document.addEventListener('change',e=>{if(e.target.closest('#p3View .p3-checklist,#mantulFilterDrawer .p3-checklist'))p3Ids.forEach(p3UpdateTrigger);if(e.target.id==='p3Year'){p3Fill('p3Months',(p3Meta?.monthsByYear||{})[p3$('p3Year').value]||[]);p3UpdateTrigger('p3Months');p3SetDateDefaults();p3UpdateTrigger('p3Dates')}else if(e.target.closest('#p3Months')){p3SetDateDefaults();p3UpdateTrigger('p3Dates')}})
-document.addEventListener('input',e=>{const id=e.target.dataset.search;if(id&&p3$(id)){const q=e.target.value.toLowerCase();p3$(id).querySelectorAll('.p3-checkitem').forEach(x=>x.hidden=!!q&&!x.textContent.toLowerCase().includes(q))}})
+document.addEventListener('input',e=>{const id=e.target.dataset.search;if(id&&p3$(id)){const q=String(e.target.value||'').trim().toLocaleLowerCase('id');p3$(id).querySelectorAll('.p3-checkitem').forEach(x=>{const match=!q||x.textContent.toLocaleLowerCase('id').includes(q);x.hidden=!match;if(q){const cb=x.querySelector('input[type="checkbox"]');if(cb)cb.checked=match;}});if(q)p3Ids.forEach(p3UpdateTrigger)}})
 p3$('p3SalesMode')?.addEventListener('change',()=>page3Apply(1));p3$('p3Year')?.addEventListener('change',()=>page3Apply(1));
 </script>
