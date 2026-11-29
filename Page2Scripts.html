@@ -125,7 +125,7 @@ function page2Apply(){
  google.script.run.withSuccessHandler(d=>{
   // Abaikan hasil request lama jika pengguna sudah menerapkan filter baru.
   if(requestId!==p2RequestSeq)return;
-  p2Data=d;
+  p2CustomerTrendCartonRequest++;p2CustomerTrendCartonLoaded=false;p2CustomerTrendCartonLoading=false;p2Data=d;
   p2NeedsRender=false;
   try { page2Render(); } catch(err) { console.error('Page 2 render error:',err); p2$('p2Status').textContent='Kesalahan render Page 2: '+(err.message||String(err)); }
   if(view)view.removeAttribute('aria-busy');
@@ -233,7 +233,7 @@ function p2LoadCustomerTrendCarton(){
  google.script.run.withSuccessHandler(result=>{
   if(request!==p2CustomerTrendCartonRequest)return;
   p2CustomerTrendCartonLoading=false;
-  if(!result||!Array.isArray(result.topCarton))throw new Error('Server tidak mengirim data Top 25 karton.');
+  if(!result||!Array.isArray(result.topCarton)){p2$('p2CustomerTrendInfo').textContent='Server tidak mengirim data Top 25 karton.';return;}
   Object.assign(p2Data.customerTrend,result,{cartonReady:true});p2CustomerTrendCartonLoaded=true;p2RenderCustomerTrend();
  }).withFailureHandler(err=>{
   if(request!==p2CustomerTrendCartonRequest)return;
