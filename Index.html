@@ -171,6 +171,39 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
  .wrap{width:calc(100% - var(--mc-rail-w))!important}
 }
 @media(prefers-reduced-motion:reduce){.page-switch button,.page-switch-inner>#mantulFilterButton{transition:none!important}}
+
+/* Navigation v4: KPI heading owns SOO/SO; filter drawer uses desktop push layout. */
+.p1-kpi-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:2px 2px}
+.p1-kpi-heading h2{margin:0;font-size:18px;line-height:1.25;font-weight:750;letter-spacing:-.35px;color:var(--mc-ink)}
+.p1-kpi-heading-actions{display:flex;align-items:center;justify-content:flex-end;min-width:0}
+.p1-kpi-heading-actions .mantul-sales-switch{display:inline-flex!important}
+.page-switch .mantul-sales-switch{display:none!important}
+.page-switch button.p1-nav.active .mantul-sales-switch{display:none!important}
+#mantulFilterDrawer .mantul-drawer-head{justify-content:flex-start!important}
+#mantulFilterDrawer{--mantul-drawer-width:min(350px,34vw)}
+#mantulFilterShade{display:none!important;pointer-events:none!important}
+body.mantul-filters-open main.wrap,
+body.mantul-filters-open .page-switch{transform:translate3d(var(--mantul-drawer-width,350px),0,0)!important;transition:transform .28s cubic-bezier(.22,.8,.24,1)!important}
+body.mantul-filters-open main.wrap{width:calc(100% - var(--mantul-drawer-width,350px))!important;max-width:calc(100% - var(--mantul-drawer-width,350px))!important}
+body.mantul-filters-open .page-switch{width:calc(100% - var(--mantul-drawer-width,350px))!important}
+body.mantul-filters-open #mantulFilterDrawer{width:var(--mantul-drawer-width)!important;transform:translate3d(0,0,0)!important}
+body.mantul-filters-open{overflow-x:hidden!important;overflow-y:auto!important}
+@media(max-width:900px){
+ #mantulFilterDrawer{--mantul-drawer-width:min(330px,78vw)}
+ body.mantul-filters-open main.wrap,
+ body.mantul-filters-open .page-switch{transform:none!important;width:auto!important;max-width:none!important}
+ body.mantul-filters-open #mantulFilterShade{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+ body.mantul-filters-open .page-switch{z-index:2301!important}
+ body.mantul-filters-open .page-switch-inner>#mantulFilterButton{position:relative!important;z-index:2302!important}
+ body.mantul-filters-open #mantulFilterDrawer{width:min(330px,78vw)!important}
+ body.mantul-filters-open{overflow:hidden!important}
+}
+@media(max-width:700px){
+ .p1-kpi-heading{margin:0 0 10px;padding:0 2px}
+ .p1-kpi-heading h2{font-size:16px}
+ .p1-kpi-heading-actions .mantul-sales-switch{padding:2px!important;gap:2px!important}
+ .p1-kpi-heading-actions .mantul-sales-switch button{padding:6px 12px!important;font-size:10px!important}
+}
 </style>
 
 
@@ -224,6 +257,7 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
 <div class="month-filter product-filter" id="subbrandFilter"><label>SUBBRAND</label><button class="month-trigger" id="subbrandTrigger" type="button" aria-expanded="false">Semua Subbrand</button><div class="month-menu"><div class="month-actions"><button id="selectAllSubbrands" type="button">Pilih Semua</button><button id="clearSubbrands" type="button">Reset</button><button id="applySubbrands" type="button" style="background:#2563eb;color:#fff;border-color:#2563eb;width:100%">Terapkan Pilihan</button></div><input class="p1-filter-search" type="search" data-p1-search="subbrandChecks" placeholder="Cari Subbrand..." autocomplete="off"><div class="month-checks" id="subbrandChecks"></div></div></div>
 <div class="month-filter product-filter" id="categoryFilter"><label>CATEGORY</label><button class="month-trigger" id="categoryTrigger" type="button" aria-expanded="false">Semua Category</button><div class="month-menu"><div class="month-actions"><button id="selectAllCategories" type="button">Pilih Semua</button><button id="clearCategories" type="button">Reset</button><button id="applyCategories" type="button" style="background:#2563eb;color:#fff;border-color:#2563eb;width:100%">Terapkan Pilihan</button></div><input class="p1-filter-search" type="search" data-p1-search="categoryChecks" placeholder="Cari Category..." autocomplete="off"><div class="month-checks" id="categoryChecks"></div></div></div>
 </section>
+<div class="p1-kpi-heading"><h2>Sales Performance</h2><div class="p1-kpi-heading-actions" id="p1KpiHeadingActions"></div></div>
 <section class="kpis">
 <div class="kpi"><div class="klabel">ACTUAL SALES</div><div class="kvalue" id="total">-</div><div class="hint" id="period">Periode terpilih</div></div>
 <div class="kpi"><div class="klabel">TARGET</div><div class="kvalue" id="targetKpi">-</div><div class="hint">Target periode terpilih</div></div>
@@ -296,12 +330,12 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
 (function(){
  const $=id=>document.getElementById(id),nav=$('mantulFilterButton');
  if(!nav){console.error('[Mantul] Filter trigger not found');return;}
- const p1Nav=document.querySelector('.page-switch .p1-nav');
  const salesSwitch=$('mantulSalesSwitch');
- if(p1Nav&&salesSwitch&&!p1Nav.contains(salesSwitch)){const label=p1Nav.querySelector('span');if(label)label.after(salesSwitch);else p1Nav.appendChild(salesSwitch);}
+ const p1HeadingActions=$('p1KpiHeadingActions');
+ if(p1HeadingActions&&salesSwitch&&!p1HeadingActions.contains(salesSwitch))p1HeadingActions.appendChild(salesSwitch);
  document.body.classList.add('mantul-page-p1');
  const drawer=document.createElement('aside');drawer.id='mantulFilterDrawer';drawer.setAttribute('aria-label','Filter dashboard');
- drawer.innerHTML='<div class="mantul-drawer-head"><span>Filter halaman</span><button type="button" id="mantulDrawerCloseButton" aria-label="Tutup filter">×</button></div>';
+ drawer.innerHTML='<div class="mantul-drawer-head"><span>Filter halaman</span></div>';
  const shade=document.createElement('div');shade.id='mantulFilterShade';document.body.append(shade,drawer);
  let moved=null;
  function activeFilter(){
@@ -331,7 +365,6 @@ body.mantul-filters-open{overflow:hidden!important;overscroll-behavior:none!impo
   document.body.classList.remove('mantul-filters-open');syncFilterButton(false);
  }
  nav.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();document.body.classList.contains('mantul-filters-open')?close():open();});
- drawer.querySelector('#mantulDrawerCloseButton').addEventListener('click',close);
  shade.addEventListener('click',close);
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
  const mainView=document.querySelector('main.wrap');
