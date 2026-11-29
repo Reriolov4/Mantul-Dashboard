@@ -20,9 +20,9 @@ function page3Reset(){if(!p3Meta)return;p3$('p3SalesMode').value='SOO';p3$('p3Ye
 function page3Show(){mantulShowPage_('p3View');if(!p3Meta)page3Init()}
 document.addEventListener('click',e=>{
  const root=p3$('p3View');if(!root)return;
- const trigger=e.target.closest('#p3View .p3-trigger');
- if(trigger){const f=trigger.closest('.p3-filter'),was=f.classList.contains('open');root.querySelectorAll('.p3-filter.open').forEach(x=>x.classList.remove('open'));if(!was)f.classList.add('open');return;}
- const action=e.target.closest('#p3View .p3-menu-actions [data-action]');
+ const trigger=e.target.closest('#p3View .p3-trigger,#mantulFilterDrawer .p3-trigger');
+ if(trigger){const f=trigger.closest('.p3-filter'),was=f.classList.contains('open');document.querySelectorAll('#p3View .p3-filter.open,#mantulFilterDrawer .p3-filter.open').forEach(x=>x.classList.remove('open'));if(!was)f.classList.add('open');return;}
+ const action=e.target.closest('#p3View .p3-menu-actions [data-action],#mantulFilterDrawer .p3-menu-actions [data-action]');
  if(action){e.preventDefault();e.stopPropagation();const f=action.closest('.p3-filter'),a=action.dataset.action;
   if(a==='all'||a==='reset'){p3$(action.dataset.target)?.querySelectorAll('input[type="checkbox"]').forEach(x=>x.checked=a==='all');p3Ids.forEach(p3UpdateTrigger);return;}
   if(a==='ytd'){p3SetYtdMonths();return;}
@@ -30,9 +30,9 @@ document.addEventListener('click',e=>{
  }
  if(e.target.closest('#p3View #p3Prev')&&!p3$('p3Prev').disabled){page3Apply(Math.max(1,(p3Data?.page||1)-1));return;}
  if(e.target.closest('#p3View #p3Next')&&!p3$('p3Next').disabled){page3Apply((p3Data?.page||1)+1);return;}
- if(!e.target.closest('#p3View .p3-filter'))root.querySelectorAll('.p3-filter.open').forEach(x=>x.classList.remove('open'));
+ if(!e.target.closest('#p3View .p3-filter,#mantulFilterDrawer .p3-filter'))root.querySelectorAll('.p3-filter.open').forEach(x=>x.classList.remove('open'));
 });
-document.addEventListener('change',e=>{if(e.target.closest('#p3View .p3-checklist'))p3Ids.forEach(p3UpdateTrigger);if(e.target.id==='p3Year'){p3Fill('p3Months',(p3Meta?.monthsByYear||{})[p3$('p3Year').value]||[]);p3UpdateTrigger('p3Months');p3SetDateDefaults();p3UpdateTrigger('p3Dates')}else if(e.target.closest('#p3Months')){p3SetDateDefaults();p3UpdateTrigger('p3Dates')}})
+document.addEventListener('change',e=>{if(e.target.closest('#p3View .p3-checklist,#mantulFilterDrawer .p3-checklist'))p3Ids.forEach(p3UpdateTrigger);if(e.target.id==='p3Year'){p3Fill('p3Months',(p3Meta?.monthsByYear||{})[p3$('p3Year').value]||[]);p3UpdateTrigger('p3Months');p3SetDateDefaults();p3UpdateTrigger('p3Dates')}else if(e.target.closest('#p3Months')){p3SetDateDefaults();p3UpdateTrigger('p3Dates')}})
 document.addEventListener('input',e=>{const id=e.target.dataset.search;if(id&&p3$(id)){const q=e.target.value.toLowerCase();p3$(id).querySelectorAll('.p3-checkitem').forEach(x=>x.hidden=!!q&&!x.textContent.toLowerCase().includes(q))}})
 p3$('p3SalesMode')?.addEventListener('change',()=>page3Apply(1));p3$('p3Year')?.addEventListener('change',()=>page3Apply(1));
 </script>
