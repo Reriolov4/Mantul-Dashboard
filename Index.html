@@ -79,7 +79,7 @@ body.mantul-filters-open #mantulFilterDrawer{transform:translateX(0)}
 
 <style id="mantulFinalInteractionPolish">
 /* Compact title bar: remove inherited banner height and reserve no hero space. */
-header.mantul-appbar{position:relative!important;top:auto!important;left:auto!important;right:auto!important;width:auto!important;min-height:0!important;height:auto!important;margin:0 0 0 76px!important;padding:0!important;z-index:1300!important;background:#fff!important}
+header.mantul-appbar{position:sticky!important;top:0!important;left:auto!important;right:auto!important;width:auto!important;min-height:0!important;height:auto!important;margin:0 0 0 76px!important;padding:0!important;z-index:2100!important;background:#fff!important;box-shadow:0 2px 10px #0000000a!important}
 .mantul-appbar-main{min-height:58px!important;height:auto!important;padding:8px 18px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important}
 .mantul-page-heading{display:flex!important;align-items:center!important;gap:10px!important;flex:0 1 auto!important;min-width:0!important}
 .mantul-page-title{font-size:19px!important;line-height:1.2!important;font-weight:700!important;white-space:nowrap!important}
@@ -97,7 +97,7 @@ header.mantul-appbar{position:relative!important;top:auto!important;left:auto!im
 #mantulFilterShade{display:block!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .24s ease,visibility .24s ease!important}
 body.mantul-filters-open #mantulFilterShade{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
 @media(max-width:700px){
- header.mantul-appbar{margin:0!important;width:100%!important}
+ header.mantul-appbar{position:sticky!important;top:0!important;margin:0!important;width:100%!important}
  .mantul-appbar-main{min-height:54px!important;padding:7px 10px!important;gap:8px!important}
  .mantul-page-heading{display:flex!important;align-items:center!important;gap:7px!important}
  .mantul-page-title{font-size:16px!important;line-height:1.2!important}
@@ -135,6 +135,20 @@ body.mantul-filters-open #mantulFilterShade{opacity:1!important;visibility:visib
  .sbu-actual{font-size:17px!important}
  .sbu-stat small{font-size:9px!important}
  .sbu-stat b{font-size:11px!important}
+}
+</style>
+<style id="mantulStickyDrawerAndTouch">
+.mantul-drawer-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important}
+#mantulFilterDrawer .mantul-drawer-head #mantulFilterButton{position:static!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 38px!important;width:38px!important;height:38px!important;min-height:38px!important;margin:0!important;border:1px solid var(--mc-line)!important;border-radius:10px!important;background:#f3f4f6!important;color:#374151!important}
+#mantulFilterDrawer .mantul-drawer-head #mantulFilterButton svg{width:19px!important;height:19px!important;stroke:currentColor!important;fill:none!important;stroke-width:1.8!important}
+#mantulFilterButton{touch-action:pan-y!important}
+#mantulSalesSwitch,#sbuPeriodSwitch{touch-action:pan-y!important;user-select:none!important;-webkit-user-select:none!important}
+#mantulSalesSwitch button,#sbuPeriodSwitch button{touch-action:pan-y!important}
+#sbuCards{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+@media(max-width:700px){
+ header.mantul-appbar{position:sticky!important;top:0!important;z-index:2100!important}
+ #mantulFilterDrawer .mantul-drawer-head #mantulFilterButton{flex:0 0 36px!important;width:36px!important;height:36px!important}
+ #sbuCards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
 }
 </style>
 </head>
@@ -250,9 +264,9 @@ body.mantul-filters-open #mantulFilterShade{opacity:1!important;visibility:visib
  const $=id=>document.getElementById(id),nav=$('mantulFilterButton');
  document.body.classList.add('mantul-page-p1');
  const drawer=document.createElement('aside');drawer.id='mantulFilterDrawer';drawer.setAttribute('aria-label','Filter dashboard');
- drawer.innerHTML='<div class="mantul-drawer-head"><span>Filter halaman</span><button type="button" class="mantul-drawer-close" aria-label="Tutup filter">×</button></div>';
+ drawer.innerHTML='<div class="mantul-drawer-head"><span>Filter halaman</span></div>';
  const shade=document.createElement('div');shade.id='mantulFilterShade';document.body.append(shade,drawer);
- let moved=null;
+ let moved=null,filterButtonHome=null;
  function activeFilter(){
   const p2=$('page2View'),p3=$('p3View'),p4=$('p4View');
   if(p2&&!p2.hidden)return p2.querySelector('.p2-filters');
@@ -267,18 +281,23 @@ body.mantul-filters-open #mantulFilterShade{opacity:1!important;visibility:visib
   nav.setAttribute('aria-label',isOpen?'Tutup filter':'Buka filter');
   nav.title=isOpen?'Tutup filter':'Filter';
   nav.innerHTML=isOpen?closeIcon:filterIcon;
+  nav.classList.toggle('is-in-drawer',isOpen);
  }
  function open(){
   if(moved)return;const el=activeFilter();if(!el)return;
-  moved={el,parent:el.parentNode,next:el.nextSibling};drawer.appendChild(el);
+  moved={el,parent:el.parentNode,next:el.nextSibling};
+  filterButtonHome={parent:nav.parentNode,next:nav.nextSibling};
+  drawer.querySelector('.mantul-drawer-head').appendChild(nav);
+  drawer.appendChild(el);
   document.body.classList.add('mantul-filters-open');syncFilterButton(true);
  }
  function close(){
   if(moved){moved.parent.insertBefore(moved.el,moved.next);moved=null;}
+  if(filterButtonHome){filterButtonHome.parent.insertBefore(nav,filterButtonHome.next);filterButtonHome=null;}
   document.body.classList.remove('mantul-filters-open');syncFilterButton(false);
  }
  nav.addEventListener('click',()=>document.body.classList.contains('mantul-filters-open')?close():open());
- shade.addEventListener('click',close);drawer.querySelector('button').addEventListener('click',close);
+ shade.addEventListener('click',close);
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
  const mainView=document.querySelector('main.wrap');
  if(mainView){
@@ -294,43 +313,38 @@ body.mantul-filters-open #mantulFilterShade{opacity:1!important;visibility:visib
  function bindSegmentSwipe(container,selector){
   if(!container||container.dataset.swipeBound==='1')return;
   container.dataset.swipeBound='1';
-  let start=null,moved=false,suppressClickUntil=0;
-  const finish=(e)=>{
-   if(!start)return;
-   const dx=e.clientX-start.x,dy=e.clientY-start.y;
-   const isSwipe=Math.abs(dx)>=26&&Math.abs(dx)>Math.abs(dy)*1.2;
-   start=null;
-   if(!isSwipe)return;
+  let startX=0,startY=0,tracking=false,ignoreClickUntil=0;
+  const selectSide=(dx)=>{
    const buttons=[...container.querySelectorAll(selector)];
-   const current=buttons.findIndex(b=>b.classList.contains('active'));
-   if(current<0||buttons.length<2)return;
-   const next=dx<0?Math.min(buttons.length-1,current+1):Math.max(0,current-1);
-   if(next===current)return;
-   moved=true;suppressClickUntil=Date.now()+500;
-   buttons[next].click();
+   if(buttons.length!==2)return;
+   /* Requested direction: swipe left selects left option; swipe right selects right option. */
+   const target=dx<0?buttons[0]:buttons[1];
+   if(!target.classList.contains('active'))target.click();
   };
-  container.addEventListener('pointerdown',e=>{
-   if(e.pointerType==='mouse'&&e.button!==0)return;
-   start={x:e.clientX,y:e.clientY,id:e.pointerId};
-   moved=false;
-   try{container.setPointerCapture(e.pointerId);}catch(_){}
+  container.addEventListener('touchstart',e=>{
+   if(e.touches.length!==1)return;
+   startX=e.touches[0].clientX;startY=e.touches[0].clientY;tracking=true;
+  },{passive:true});
+  container.addEventListener('touchmove',e=>{
+   if(!tracking||e.touches.length!==1)return;
+   const dx=e.touches[0].clientX-startX,dy=e.touches[0].clientY-startY;
+   if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.15)e.preventDefault();
+  },{passive:false});
+  container.addEventListener('touchend',e=>{
+   if(!tracking)return;tracking=false;
+   const t=e.changedTouches&&e.changedTouches[0];if(!t)return;
+   const dx=t.clientX-startX,dy=t.clientY-startY;
+   if(Math.abs(dx)<22||Math.abs(dx)<Math.abs(dy)*1.15)return;
+   selectSide(dx);ignoreClickUntil=Date.now()+350;
+  },{passive:true});
+  container.addEventListener('touchcancel',()=>{tracking=false;},{passive:true});
+  /* Mouse drag support for desktop testing. */
+  let mouseX=null,mouseY=null;
+  container.addEventListener('mousedown',e=>{if(e.button===0){mouseX=e.clientX;mouseY=e.clientY;}});
+  container.addEventListener('mouseup',e=>{
+   if(mouseX===null)return;const dx=e.clientX-mouseX,dy=e.clientY-mouseY;mouseX=mouseY=null;
+   if(Math.abs(dx)>=22&&Math.abs(dx)>Math.abs(dy)*1.15)selectSide(dx);
   });
-  container.addEventListener('pointermove',e=>{
-   if(!start||e.pointerId!==start.id)return;
-   const dx=e.clientX-start.x,dy=e.clientY-start.y;
-   if(Math.abs(dx)>9&&Math.abs(dx)>Math.abs(dy)*1.1)e.preventDefault();
-  });
-  container.addEventListener('pointerup',e=>{
-   if(!start||e.pointerId!==start.id)return;
-   finish(e);
-  });
-  container.addEventListener('pointercancel',()=>{start=null;});
-  container.addEventListener('lostpointercapture',()=>{start=null;});
-  container.addEventListener('click',e=>{
-   if(Date.now()<suppressClickUntil&&e.detail!==0){
-    e.preventDefault();e.stopPropagation();suppressClickUntil=0;
-   }
-  },true);
  }
  bindSegmentSwipe($('mantulSalesSwitch'),'[data-sales-mode]');
  bindSegmentSwipe($('sbuPeriodSwitch'),'[data-sbu-period]');
