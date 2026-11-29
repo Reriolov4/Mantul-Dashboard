@@ -498,3 +498,10 @@ Push source ke Apps Script bukan berarti Web App live otomatis memakai versi bar
 - Animation is limited to width/label reveal and respects prefers-reduced-motion. Mobile portrait/landscape layouts are excluded from this desktop-only styling.
 - This is CSS/label presentation only; no calculations, filters, data services, RAW_DATA_SALES, or database build logic changed.
 - Verification required: confirm active class follows all four page transitions; selected item expands and the other three collapse; long label fits; keyboard focus visible; mobile layouts remain unchanged. Run existing GitHub Actions source push and inspect all workflow steps. A successful source push is not equivalent to browser/Apps Script runtime tests.
+
+
+## 29 Nov 2026 — Corrected desktop navigation placement per owner clarification
+- Owner clarified desktop page icons must remain in a horizontal navigation row at the top of the dashboard, not a vertical left rail. Only the active page expands to show its label; inactive pages remain icon-only.
+- Added desktop-only top horizontal accordion navigation beneath the sticky app bar. Restored full-width main content (no 76px left reservation), and aligned filter drawer to the left viewport edge. Mobile portrait/landscape rules remain separately scoped and unchanged.
+- Existing four page buttons, SVG icons, onclick handlers, active classes, and page title updates are unchanged. Presentation CSS only.
+- Verify desktop: each of the four active states in turn, row remains at top, only active label visible, content spans full width; verify mobile portrait and landscape unaffected.
