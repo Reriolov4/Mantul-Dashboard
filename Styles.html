@@ -1538,14 +1538,14 @@ main.wrap .filters,main.wrap .panel,main.wrap .kpi,main.wrap .sbu-card,main.wrap
 main.wrap .filters{padding:13px!important;gap:10px!important}
 main.wrap label,main.wrap .klabel,#mantulFilterDrawer label,#page2View label,#p3View label,#p4View label{color:#737373!important;font-size:10px!important;font-weight:650!important;letter-spacing:.25px}
 main.wrap select,#mantulFilterDrawer select,#page2View select,#p3View select,#p4View select,#mantulFilterDrawer .month-trigger,#mantulFilterDrawer .p2-trigger,#mantulFilterDrawer .p3-trigger,#mantulFilterDrawer .p4-trigger,
-input:not([type=checkbox]):not([type=radio]),textarea{
+main.wrap input:not([type=checkbox]):not([type=radio]),main.wrap textarea,#mantulFilterDrawer input:not([type=checkbox]):not([type=radio]),#mantulFilterDrawer textarea,#page2View input:not([type=checkbox]):not([type=radio]),#page2View textarea,#p3View input:not([type=checkbox]):not([type=radio]),#p3View textarea,#p4View input:not([type=checkbox]):not([type=radio]),#p4View textarea{
  border:1px solid #dedede!important;border-radius:9px!important;
  background:#fff!important;color:#202123!important;
  font-family:inherit!important;font-size:12px!important;min-height:36px
 }
 main.wrap select:focus,#mantulFilterDrawer .month-trigger:focus,#mantulFilterDrawer .p2-trigger:focus,#mantulFilterDrawer .p3-trigger:focus,#mantulFilterDrawer .p4-trigger:focus,
-input:focus,textarea:focus{outline:none!important;border-color:#10a37f!important;box-shadow:0 0 0 2px rgba(16,163,127,.12)!important}
-button{font-family:inherit}
+main.wrap input:focus,main.wrap textarea:focus,#mantulFilterDrawer input:focus,#mantulFilterDrawer textarea:focus,#page2View input:focus,#page2View textarea:focus,#p3View input:focus,#p3View textarea:focus,#p4View input:focus,#p4View textarea:focus{outline:none!important;border-color:#10a37f!important;box-shadow:0 0 0 2px rgba(16,163,127,.12)!important}
+main.wrap button,#page2View button,#p3View button,#p4View button,#mantulFilterDrawer button,.page-switch button{font-family:inherit}
  #mantulFilterDrawer .month-trigger,#mantulFilterDrawer .p2-trigger,#mantulFilterDrawer .p3-trigger,#mantulFilterDrawer .p4-trigger{font-weight:550!important;text-align:left}
 #mantulFilterDrawer .month-menu,#mantulFilterDrawer .p2-menu,#mantulFilterDrawer .p3-menu,#mantulFilterDrawer .p4-menu{ 
  background:#fff!important;border:1px solid #e5e5e5!important;border-radius:12px!important;
@@ -1596,8 +1596,8 @@ main.wrap .footer{color:#999!important}
 @media(max-width:760px){
  body{font-size:12px!important}
  header.mantul-appbar{padding-left:16px!important;padding-right:16px!important}
- header .title{font-size:20px!important}
- header .sub{font-size:11px!important}
+ header.mantul-appbar .title{font-size:20px!important}
+ header.mantul-appbar .sub{font-size:11px!important}
  .page-switch{padding:7px 10px!important}
  .page-switch-inner{gap:8px!important;padding:7px 8px!important;border-radius:12px!important;overflow-x:auto!important}
  .page-switch-buttons{flex-wrap:nowrap!important;min-width:max-content}
