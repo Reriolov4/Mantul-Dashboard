@@ -107,7 +107,7 @@ document.addEventListener('input',e=>{
  const query=String(search.value||'').trim().toLocaleLowerCase('id');
  target?.querySelectorAll('.p2-checkitem').forEach(item=>{
   const match=!query||item.textContent.toLocaleLowerCase('id').includes(query);
-  item.style.display=match?'':'none';
+  if(match)item.style.removeProperty('display');else item.style.setProperty('display','none','important');
   if(query){const checkbox=item.querySelector('input[type="checkbox"]');if(checkbox)checkbox.checked=match;}
  });
  if(query)p2UpdateTriggers();
