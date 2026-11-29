@@ -2268,4 +2268,22 @@ main.wrap .panel.matrix .matrix-icon-btn svg,#p1DashboardScreenshot svg{width:17
 #panelBySubdist [data-month]{white-space:nowrap}
 
 
+
+/* Shared matrix hover: highlight the complete row without disturbing frozen panes. */
+#page1View .matrix-panel table tbody tr:hover>td,
+#page1View .panel.matrix table tbody tr:hover>td,
+#page2View .p2-trend-table tbody tr:not(.p2-customer-grand-total):hover>td,
+#p3View #p3TrendTable tbody tr:not(.p3-total):hover>td,
+#p4View .p4-table-wrap table tbody tr:not(.grand-total):hover>td,
+#p4View .p4-scroll table tbody tr:not(.grand-total):hover>td{
+ background-color:#eaf2ff!important;
+ transition:background-color .12s ease;
+}
+#page1View .matrix-panel table tbody tr.grand-total:hover>td,
+#page1View .panel.matrix table tbody tr.grand-total:hover>td,
+#page2View .p2-trend-table tbody tr.p2-customer-grand-total:hover>td,
+#p3View #p3TrendTable tbody tr.p3-total:hover>td{background-color:#fff1cc!important}
+#page2View .p2-metric-positive,#p3View .p3-metric-positive{background:#dcfce7!important;color:#166534!important;font-weight:750}
+#page2View .p2-metric-negative,#p3View .p3-metric-negative{background:#fee2e2!important;color:#991b1b!important;font-weight:750}
+#page2View .p2-metric-neutral,#p3View .p3-metric-neutral{background:#f1f5f9!important;color:#475569!important}
 </style>
