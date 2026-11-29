@@ -218,6 +218,7 @@ function p2RenderCustomerTrend(){
   p2LoadCustomerTrendCarton();return;
  }
  const rows=metric==='carton'?(trend.topCarton||[]):(trend.topValue||[]),months=trend.months||[];
+ const customerBox=p2$('p2Customers');if(customerBox&&Array.isArray(trend.customers)){const count=customerBox.querySelectorAll('input[type="checkbox"]').length;p2Fill('p2Customers',trend.customers,count===0);p2UpdateTriggers();}
  const fmt=v=>p2FmtMetric(v,metric),totals=metric==='carton'?trend.cartonTotals:trend.totals;
  const monthlyTotals=metric==='carton'?trend.cartonMonthlyTotals:trend.monthlyTotals;
  const total=Number(totals?.[metric])||0;
