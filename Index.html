@@ -151,6 +151,60 @@ body.mantul-filters-open #mantulFilterShade{opacity:1!important;visibility:visib
  #sbuCards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
 }
 </style>
+
+<style id="mantulLandscapeLayoutFix">
+/* Landscape phones: keep the page rail, app bar and filter drawer in separate lanes. */
+@media (orientation:landscape) and (max-height:600px){
+ html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important}
+ body{min-width:0!important}
+ header.mantul-appbar{
+  position:sticky!important;top:0!important;left:64px!important;
+  width:calc(100% - 64px)!important;margin:0!important;
+  z-index:2101!important;box-sizing:border-box!important
+ }
+ .mantul-appbar-main{
+  width:100%!important;min-height:52px!important;height:52px!important;
+  box-sizing:border-box!important;padding:5px 12px!important;gap:8px!important
+ }
+ .mantul-page-heading{flex:0 1 auto!important;min-width:0!important;gap:7px!important}
+ .mantul-page-title{font-size:16px!important;line-height:1.15!important}
+ .mantul-page-status{display:none!important}
+ .mantul-appbar-actions{
+  display:flex!important;flex:1 1 auto!important;width:auto!important;
+  min-width:0!important;justify-content:flex-end!important
+ }
+ .mantul-sales-switch{display:inline-flex!important;flex:0 0 auto!important;margin:0 0 0 auto!important}
+ .mantul-sales-switch button{padding:6px 13px!important;font-size:10px!important}
+ .mantul-title-filter-button{flex:0 0 32px!important;width:32px!important;height:32px!important;min-height:32px!important}
+ .page-switch{
+  position:fixed!important;left:0!important;right:auto!important;top:0!important;bottom:0!important;
+  width:64px!important;height:auto!important;margin:0!important;padding:6px 4px!important;
+  border-radius:0!important;z-index:2102!important;box-sizing:border-box!important
+ }
+ .page-switch-inner{width:100%!important;height:100%!important;min-height:0!important;padding:0!important}
+ .page-switch-buttons{height:100%!important;flex-direction:column!important;justify-content:center!important;gap:8px!important}
+ .page-switch button{width:54px!important;height:48px!important;min-height:48px!important;flex:0 0 48px!important}
+ .wrap{
+  width:calc(100% - 64px)!important;max-width:none!important;
+  margin:0 0 0 64px!important;padding:10px 14px 24px!important;
+  box-sizing:border-box!important;overflow-x:hidden!important
+ }
+ #mantulFilterShade{inset:52px 0 0 64px!important;z-index:2090!important}
+ #mantulFilterDrawer{
+  left:64px!important;top:52px!important;bottom:0!important;
+  width:min(300px,calc(100vw - 64px))!important;max-height:calc(100dvh - 52px)!important;
+  padding:12px 12px 18px!important;z-index:2100!important;box-sizing:border-box!important
+ }
+ #mantulFilterDrawer .mantul-drawer-head{margin-bottom:10px!important}
+ #mantulFilterDrawer .filters,#mantulFilterDrawer .p2-filters,
+ #mantulFilterDrawer .p3-filter-card,#mantulFilterDrawer .p4-filter-card{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important
+ }
+ #mantulFilterDrawer .mantul-drawer-head #mantulFilterButton{width:32px!important;height:32px!important;min-height:32px!important;flex-basis:32px!important}
+ #sbuCards{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+</style>
+
 </head>
 <body>
 <div id="p1LoadingOverlay" aria-hidden="true" role="status" aria-live="polite"><div class="p1-loading-card"><span class="p1-loading-spinner" aria-hidden="true"></span><span id="p1LoadingText">Sedang memuat Sales Performance...</span></div></div>
