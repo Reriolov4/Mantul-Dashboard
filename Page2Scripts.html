@@ -106,8 +106,11 @@ document.addEventListener('input',e=>{
  const target=p2$(search.dataset.p2Search);
  const query=String(search.value||'').trim().toLocaleLowerCase('id');
  target?.querySelectorAll('.p2-checkitem').forEach(item=>{
-  item.style.display=!query||item.textContent.toLocaleLowerCase('id').includes(query)?'':'none';
+  const match=!query||item.textContent.toLocaleLowerCase('id').includes(query);
+  item.style.display=match?'':'none';
+  if(query){const checkbox=item.querySelector('input[type="checkbox"]');if(checkbox)checkbox.checked=match;}
  });
+ if(query)p2UpdateTriggers();
 });
 function page2Apply(){
  if(!p2Meta)return;
