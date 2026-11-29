@@ -702,3 +702,11 @@ User approved the audit findings and asked to execute fixes in the agreed order.
 - Static checks confirm Page 3 25-row limit, cumulative month range, SUBDIST placement, Page 2 customer drawer wiring, added metrics, and no duplicated nested button openings in the four page HTML files.
 - No RAW_DATA_SALES, P2_EVENT_INDEX, P34_EVENT_FACT builder, or deployment configuration was changed.
 - No browser automation or live spreadsheet calculation was available during this pass. Confirm the ~Rp216m TIM DIRECT total, screenshot output, scroll/freeze panes, and live Grand Total figures after Apps Script sync. Do not treat static checks as live-data validation.
+
+## 2026-11-30 — Audit correction after user reported incomplete application
+A second source-level audit found Page 3 customer-row CTR had no contribution color class, and the Page 3 Grand Total GRW YTD / GRW LM / GRW L3M cells were plain text with no positive/negative/neutral classes. Corrected `Page3Scripts.html`:
+- Customer CTR cells now use the existing contribution thresholds (`cc`).
+- Grand Total growth cells now use the existing growth class helper (`gc`).
+- Grand Total CTR uses the blue 100% contribution class.
+Verified Page 3 KPI summary calculations in `Page3Service.gs` are explicitly VALUE-based (`valueOf`, `totals.value`, `curTotal=totals.value`), independent of the VALUE/KARTON table metric toggle. The row-level ACT YTD and month columns remain metric-switch dependent as intended for the matrix.
+Outstanding validation: reconcile TIM DIRECT actual sales and customer population to source TEAM values; validate deployed Page 3 row counts/filters; browser-test screenshot controls and scroll/frozen columns; verify all Page 1 KPI cards render their proper classes, not just that helper functions exist. Page 2 Grand Total CTR is already explicitly styled as 100% blue, while row CTR uses the contribution threshold helper.
