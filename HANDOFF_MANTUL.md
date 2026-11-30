@@ -1064,3 +1064,60 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Follow-up safety guard: `beginMonthlyDataImport()` and `finishMonthlyDataImport()` now reject an upload while a bootstrap checkpoint exists or any INDEX/P2/P34 status is `BUILDING`. This prevents the source sheet from changing while a resumable build is reading it.
 
 - Follow-up cleanup Page 4: removed unused `entity` attributes from the SKU metadata map and the unused `SUB_DIST` array from the Page 4 read projection (the SO pivot intentionally groups by `SUBDIST` and leaves `SUB_DIST` unfiltered). Removed mathematically redundant CTR tie-break expressions from Brand/SKU sorting; ordering remains value descending, then name. JavaScript parse checks still pass.
+
+
+## 30 Nov 2026 — Audit lanjutan Page 4 dan kesiapan update RAW_DATA_SALES
+
+### Scope yang dikunci
+- Page 1, Page 2, Page 3, Filter Drawer, navigasi, dan aturan tampilan yang sudah disetujui tetap dikunci. Audit ini tidak mengubah file atau business logic halaman tersebut.
+- Fokus audit: Page 4, jalur upload/refresh RAW_DATA_SALES, serta dependensi INDEX/FACT yang menyuplai Page 4.
+- Tidak ada deployment/publish Web App yang dilakukan.
+
+### Hasil audit Page 4
+- Jalur data terverifikasi secara statis: `RAW_DATA_SALES A:Y → P2_EVENT_INDEX → P34_EVENT_FACT (jika COMPLETE/valid) atau fallback P2_EVENT_INDEX → Page4Service.gs → master SKU`.
+- SOO hanya mengambil `SALES_TYPE=SOO`, dikelompokkan memakai `SUBDIST`, dan dibatasi pada tujuh entitas resmi.
+- SO mengambil semua `SALES_TYPE`, dikelompokkan memakai `SUBDIST`, dan dibatasi pada EPM BAC serta EPM LSE. Jangan mengubahnya menjadi grouping `SUB_DIST`.
+- Filter aktif Page 4: Tahun, Tanggal, PIC, Category, serta tab SUBDIST terpisah untuk tabel SO dan SOO.
+- AVG 3M/6M dihitung dari VAL dengan denominator tetap 3/6; CTR adalah kontribusi VAL terhadap total tabel. GRW vs LY/LM/L3M, Stock, DOI, BDP, DOI Akhir, dan Saran PO masih placeholder, bukan angka nol.
+- Master SKU mendukung header `SKU` dan fallback `PRODUCT_DESC`; bila keduanya ada, `SKU` diprioritaskan.
+- Endpoint Apply gabungan membaca sumber dan membangun metadata sekali untuk kedua tabel. Endpoint satu tabel tetap digunakan saat tab SUBDIST berubah.
+- Page 4 menolak indeks yang tidak sinkron dengan RAW; ketika P34 fact belum valid, adapter dapat memakai P2_EVENT_INDEX yang sudah tervalidasi.
+- Koreksi kecil: metadata label SO kini konsisten memakai `SUBDIST`; callback error tab memeriksa sequence agar respons request lama tidak menimpa status request terbaru.
+
+### Temuan penting pada jalur RAW_DATA_SALES
+1. **Importer baru Daily/Monthly/Stock belum tersedia di source saat ini.** Upload UI yang ada masih mengharuskan workbook terstandardisasi dengan sheet `P1_FACT` dan `RAW_DATA_SALES`, header persis sesuai kontrak, lalu mengganti satu periode YYYY-MM secara keseluruhan. Belum ada Drive folder watcher, source-specific header mapping untuk format EPM/GMP/DB, preview/approval, registry file yang sudah diproses, archive file asli, atau importer Stock.
+2. **Aturan sumber provisional/final belum diimplementasikan.** Kontrak bisnis yang perlu dibangun: EPM Daily bersifat provisional; EPM Monthly bersifat final dan menggantikan EPM Daily untuk subdist-periode yang sama (termasuk retur/penyesuaian), bukan dijumlahkan. GMP dan DB menggunakan satu sumber Daily. Penggantian harus dipartisi per subdist-periode, bukan hanya satu bulan global.
+3. **Penggantian periode RAW saat ini menyisakan baris kosong.** `monthlyImportClearPeriodValues_()` mengosongkan A:Y untuk mempertahankan helper Z+; data pengganti kemudian ditambahkan setelah baris YEAR terakhir. `buildMantulReadIndex()` saat ini menyalin rentang fisik sampai baris YEAR terakhir tanpa membuang baris kosong di tengah. Adapter P34 juga memetakan baris kosong tersebut; saat agregasi, baris kosong dapat menjadi satu grup fact kosong dan ikut hitungan SOURCE ROWS/diagnostik. Nilai penjualan tetap tersaring dari tabel Page 4 karena tidak memiliki entitas/SKU, tetapi row count dan source diagnostics dapat terpengaruh.
+4. **Jangan mengatasi baris kosong dengan deleteRows atau compaction A:Y secara gegabah.** RAW memiliki helper di luar A:Y (termasuk formula Z:AC menurut pemeriksaan sebelumnya). Sebelum mengubah strategi penataan ulang, periksa pola formula/helper aktual agar relasi baris dan hasil helper tidak rusak. Solusi harus mempertahankan helper sekaligus menghasilkan read model yang hanya menghitung transaksi valid.
+5. **Label SO masih menyebut “Non111”, tetapi filter belum diterapkan.** `P34_EVENT_FACT` 19 kolom tidak menyimpan `KODE SALUR`; Page 4 saat ini tidak dapat membedakan kode salur 111 dari lainnya. Jangan mengklaim Non111 sudah diterapkan. Bila definisinya `KODE SALUR <> 111`, tambahkan field tersebut ke read model dan builder secara terkontrol setelah kontrak filter dipastikan.
+6. **Stock belum menjadi sumber Page 4.** Kolom Stock/DOI/BDP/DOI Akhir/Saran PO belum dihitung dari file Stock. Kebutuhan file Stock, tanggal snapshot, grain SKU/subdist, dan aturan konversi unit harus dipetakan sebelum rumus dibuat.
+
+### Keputusan cleanup
+- Tidak ada duplikasi nama fungsi top-level pada enam file backend yang diperiksa.
+- Tidak ada ID HTML ganda di Page4.html.
+- Fungsi Page 4 yang terlihat masih memiliki pemanggil: initial payload, combined Apply, single-table tab Apply, cache invalidation, renderer, accordion, serta audit read-only.
+- Fungsi import lama `beginSalesImport()`, `appendSalesImportChunk()`, dan `finishSalesImport()` tidak dipanggil upload UI sekarang, tetapi tetap dipertahankan untuk kompatibilitas sampai seluruh integrasi eksternal dipastikan tidak menggunakannya.
+- CSS Page 4 memiliki dua blok style dan beberapa selector berulang yang saling override. Lapisan terakhir mengatur freeze panes, horizontal scroll, accordion, dan posisi Grand Total. Tidak dibersihkan secara agresif karena belum ada uji browser langsung dan tampilan saat ini sudah disetujui.
+- Tidak menghapus helper/filter yang tidak dipakai oleh UI saat ini karena backend masih mendukung parameter filter tambahan; penghapusan berisiko memutus pemanggil lain.
+
+### Validasi statis sesi ini
+- JavaScript parse PASS: `Code.gs`, `Config.gs`, `DataService.gs`, `Page2Service.gs`, `Page3Service.gs`, `Page4Service.gs`, `Page4Scripts.html`, dan blok script `Scripts.html`.
+- Tidak ada duplicate top-level backend function names.
+- Tidak ada duplicate IDs di `Page4.html`.
+- Dua tag style Page 4 memiliki pasangan pembuka/penutup yang seimbang.
+- Assertion statis PASS: endpoint initial/combined/tab Page 4 terhubung; cache invalidation dipanggil setelah refresh; import menandai read model STALE; batas RAW memakai kolom YEAR; Page 4 membaca fact/index melalui adapter; dan guard request tab terbaru aktif.
+- Web App URL yang diberikan tidak dapat dibaca melalui pemeriksaan web pada sesi ini. Tidak ada klaim uji runtime spreadsheet atau browser; angka live belum direkonsiliasi.
+
+### Langkah berikutnya sebelum importer baru dan finalisasi Page 4
+1. Periksa contoh file asli EPM Daily, EPM Monthly, GMP/DB Daily, dan Stock; catat header, tipe nilai, periode, subdist, kode SKU, satuan, retur, dan kemungkinan revisi file.
+2. Periksa pola formula/helper kolom Z:AC pada RAW sebelum memilih strategi compaction atau penggantian partisi yang tidak meninggalkan blank rows.
+3. Bangun importer source-aware: deteksi jenis file/subdist/periode, mapping header per sumber, validasi dan preview, deduplikasi file, aturan provisional/final per subdist-periode, archive file asli, log audit, lalu publish RAW terstandardisasi.
+4. Setelah RAW berubah, invalidasi dan bangun ulang INDEX/FACT dengan verifikasi row count, VAL, CARTON, periode, dan subdist. Page 1 tetap memakai P1_FACT; Page 2–4 tetap membaca read model.
+5. Putuskan definisi Non111. Jika benar berarti `KODE SALUR <> 111`, tambahkan field tersebut ke P34 schema dan semua builder/readiness/validation secara konsisten.
+6. Definisikan sumber Stock dan rumus/units untuk Stock, DOI, BDP, DOI Akhir, dan Saran PO sebelum mengisi kolom yang saat ini placeholder.
+7. Jalankan berurutan `auditMantulDashboardSync()`, `auditMantulRawIndexParity()`, dan `auditPage4SourceIntegrity()`; rekonsiliasi SO dengan pivot kontrol 28 Nov (YTD Rp29.068.281.363; November Rp1.731.905.455) menggunakan filter dan periode identik.
+8. Uji Page 4 SO/SOO, semua tab SUBDIST, Tahun, Tanggal, PIC, Category, accordion Brand, Grand Total, serta desktop/mobile. Jangan mengubah Page 1–3 atau Filter Drawer selama tahap ini.
+
+### Commits audit follow-up
+- Page4Service label correction: `1f64e0edc59e5ab0972a41fd736ce1bc2d6a18c2`.
+- Page4 stale tab request guard: `c44323948e0ad1b2c4f9003c8128158a485a23bf`.
