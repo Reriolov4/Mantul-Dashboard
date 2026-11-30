@@ -197,7 +197,7 @@ function page3BuildData_(rows,filters,meta){
  });
  const all=Array.from(map.values()).filter(r=>r.activeYtd),monthTotals={};months.forEach(m=>monthTotals[m]={value:0,carton:0,ao:0});
  const totals={value:0,carton:0,ao:0};all.forEach(r=>{totals.value+=r.total.value;totals.carton+=r.total.carton;if(r.activeYtd)totals.ao++;months.forEach(m=>{const v=r.monthly[m]||{value:0,carton:0};monthTotals[m].value+=v.value;monthTotals[m].carton+=v.carton;if(v.active)monthTotals[m].ao++;});});
- const mv=o=>Number(o?.[metric])||0,mi=m=>PAGE3_MONTHS_.indexOf(m),currentMonth=months.length?months[months.length-1]:'',prevMonth=currentMonth?(mi(currentMonth)===0?'DEC':PAGE3_MONTHS_[mi(currentMonth)-1]):'',prevYear=currentMonth&&mi(currentMonth)===0?year-1:year;
+ const mv=o=>Number(o?.[metric])||0,mi=m=>PAGE3_MONTHS_.indexOf(m),calendarMonth=PAGE3_MONTHS_[Number(Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'M'))-1],currentMonth=months.length?months[months.length-1]:'',prevMonth=currentMonth?(mi(currentMonth)===0?'DEC':PAGE3_MONTHS_[mi(currentMonth)-1]):'',prevYear=currentMonth&&mi(currentMonth)===0?year-1:year;
  const prior=[];if(currentMonth)for(let j=1;j<=3;j++){let i=mi(currentMonth)-j,yy=year;while(i<0){i+=12;yy--;}prior.push({m:PAGE3_MONTHS_[i],y:yy});}
  const metricOf=o=>Number(o?.[metric])||0;
  const sumMonth=(m,yy)=>all.reduce((a,r)=>a+metricOf(yy===year?r.monthly[m]:r.lyMonthly[m]),0);
@@ -208,8 +208,9 @@ function page3BuildData_(rows,filters,meta){
   r.actYtd=current;r.avgYtd=completedMonthCount?completedYtd/completedMonthCount:0;r.grwYtd=ly?(current-ly)/Math.abs(ly)*100:null;r.grwLm=pm?(cm-pm)/Math.abs(pm)*100:null;r.grwL3m=p3?(cm-p3)/Math.abs(p3)*100:null;r.ctr=curTotal?current/curTotal*100:0;r.avgL3m=p3;
  });
  const summary={avgYtd:completedMonthCount?completedYtdTotal/completedMonthCount:0,avgL3m:prior3Total/3,grwLm:prevTotal?(curMonthTotal-prevTotal)/Math.abs(prevTotal)*100:null,grwL3m:prior3Total?(curMonthTotal-prior3Total/3)/Math.abs(prior3Total/3)*100:null,grwYtd:lyTotal?(curTotal-lyTotal)/Math.abs(lyTotal)*100:null};
- all.sort((a,b)=>(mv(b.total)-mv(a.total))||a.customerName.localeCompare(b.customerName,'id'));
- return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'Semua',label:'SUBDIST',year:year,months:months,metric:metric,rows:all.slice(0,25),totalRows:all.length,page:1,pageSize:25,totals:totals,monthTotals:monthTotals,summary:summary,matchedSourceRows:matchedSourceRows,source:'P34_EVENT_FACT'};
+ const displayRows=filters.noTrxOnly?all.filter(r=>!r.monthly[calendarMonth]?.active):all;
+ displayRows.sort((a,b)=>(mv(b.total)-mv(a.total))||a.customerName.localeCompare(b.customerName,'id'));
+ return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'Semua',label:'SUBDIST',year:year,months:months,metric:metric,rows:displayRows.slice(0,25),totalRows:displayRows.length,page:1,pageSize:25,totals:totals,monthTotals:monthTotals,summary:summary,matchedSourceRows:matchedSourceRows,noTrxOnly:!!filters.noTrxOnly,noTrxMonth:calendarMonth,source:'P34_EVENT_FACT'};
 }
 function getPage3InitialPayload(mode){
  const started=Date.now(),readStarted=Date.now(),src=page34ReadEventIndex_(),readMs=Date.now()-readStarted;
