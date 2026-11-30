@@ -186,6 +186,26 @@
 #page2View .p2-customer-trend .p2-trend-table tbody tr.p2-customer-grand-total td:first-child{left:0;z-index:60;background:#eceff1}
 #page2View .p2-customer-trend-foot{padding:8px 12px;color:#73777d;font-size:10px}
 @media(max-width:760px){#page2View .p2-customer-trend-actions{width:100%;justify-content:flex-start}#page2View .p2-customer-trend-actions .p2-search{flex:1 1 140px;max-width:none}}
+
+/* Customer Trend: readable numeric columns; percentage indicators stay compact. */
+#page2View .p2-customer-trend .p2-trend-table{table-layout:auto}
+#page2View .p2-customer-trend .p2-trend-table th,
+#page2View .p2-customer-trend .p2-trend-table td{padding:7px 8px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+#page2View .p2-customer-trend .p2-trend-table th:first-child,
+#page2View .p2-customer-trend .p2-trend-table td:first-child{min-width:190px;max-width:230px;padding-left:10px;padding-right:10px;text-align:left}
+#page2View .p2-customer-trend .p2-trend-table th:nth-child(2),
+#page2View .p2-customer-trend .p2-trend-table td:nth-child(2){min-width:105px;max-width:130px;text-align:left}
+#page2View .p2-customer-trend .p2-trend-table th:nth-child(n+3):nth-last-child(n+5),
+#page2View .p2-customer-trend .p2-trend-table td:nth-child(n+3):nth-last-child(n+5){min-width:88px}
+#page2View .p2-customer-trend .p2-trend-table th:nth-last-child(-n+4),
+#page2View .p2-customer-trend .p2-trend-table td:nth-last-child(-n+4){min-width:66px;width:66px;padding-left:4px;padding-right:4px;font-size:9px}
+#page2View .p2-customer-trend .p2-trend-table th:nth-last-child(-n+4){font-size:8px;letter-spacing:-.15px}
+@media(max-width:760px){
+ #page2View .p2-customer-trend .p2-trend-table th,
+ #page2View .p2-customer-trend .p2-trend-table td{padding:6px 6px}
+ #page2View .p2-customer-trend .p2-trend-table th:nth-last-child(-n+4),
+ #page2View .p2-customer-trend .p2-trend-table td:nth-last-child(-n+4){min-width:61px;width:61px;padding-left:3px;padding-right:3px;font-size:8px}
+}
 </style>
 
 <section id="page2View" class="p2-view" hidden>
