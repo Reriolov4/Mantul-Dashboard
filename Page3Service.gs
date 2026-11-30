@@ -206,13 +206,15 @@ function page3BuildData_(rows,filters,meta){
  const totals={value:0,carton:0,ao:0};all.forEach(r=>{totals.value+=r.total.value;totals.carton+=r.total.carton;if(r.activeYtd)totals.ao++;months.forEach(m=>{const v=r.monthly[m]||{value:0,carton:0};monthTotals[m].value+=v.value;monthTotals[m].carton+=v.carton;if(v.active)monthTotals[m].ao++;});});
  const mv=o=>Number(o?.[metric])||0,mi=m=>PAGE3_MONTHS_.indexOf(m),currentMonth=months.length?months[months.length-1]:'',prevMonth=currentMonth?(mi(currentMonth)===0?'DEC':PAGE3_MONTHS_[mi(currentMonth)-1]):'',prevYear=currentMonth&&mi(currentMonth)===0?year-1:year;
  const prior=[];if(currentMonth)for(let j=1;j<=3;j++){let i=mi(currentMonth)-j,yy=year;while(i<0){i+=12;yy--;}prior.push({m:PAGE3_MONTHS_[i],y:yy});}
- const valueOf=o=>Number(o?.value)||0;
- const sumMonth=(m,yy)=>all.reduce((a,r)=>a+valueOf(yy===year?r.monthly[m]:r.lyMonthly[m]),0);
- const lyTotal=all.reduce((a,r)=>a+valueOf(r.lyTotal),0),curTotal=totals.value,curMonthTotal=sumMonth(currentMonth,year),prevTotal=sumMonth(prevMonth,prevYear),prior3Total=prior.reduce((a,p)=>a+sumMonth(p.m,p.y),0);
- all.forEach(r=>{const current=valueOf(r.total),ly=valueOf(r.lyTotal),cm=valueOf(r.monthly[currentMonth]),pm=valueOf(prevYear===year?r.monthly[prevMonth]:r.lyMonthly[prevMonth]),p3=prior.reduce((a,p)=>a+(p.y===year?valueOf(r.monthly[p.m]):valueOf(r.lyMonthly[p.m])),0)/3;
-  r.actYtd=mv(r.total);r.avgYtd=months.length?current/months.length:0;r.grwYtd=ly?(current-ly)/Math.abs(ly)*100:null;r.grwLm=pm?(cm-pm)/Math.abs(pm)*100:null;r.grwL3m=p3?(cm-p3)/Math.abs(p3)*100:null;r.ctr=curTotal?current/curTotal*100:0;r.avgL3m=p3;
+ const metricOf=o=>Number(o?.[metric])||0;
+ const sumMonth=(m,yy)=>all.reduce((a,r)=>a+metricOf(yy===year?r.monthly[m]:r.lyMonthly[m]),0);
+ const completedMonths=months.slice(0,-1),completedMonthCount=completedMonths.length;
+ const completedYtdTotal=completedMonths.reduce((a,m)=>a+sumMonth(m,year),0);
+ const lyTotal=all.reduce((a,r)=>a+metricOf(r.lyTotal),0),curTotal=metricOf(totals),curMonthTotal=sumMonth(currentMonth,year),prevTotal=sumMonth(prevMonth,prevYear),prior3Total=prior.reduce((a,p)=>a+sumMonth(p.m,p.y),0);
+ all.forEach(r=>{const current=metricOf(r.total),ly=metricOf(r.lyTotal),cm=metricOf(r.monthly[currentMonth]),pm=metricOf(prevYear===year?r.monthly[prevMonth]:r.lyMonthly[prevMonth]),p3=prior.reduce((a,p)=>a+(p.y===year?metricOf(r.monthly[p.m]):metricOf(r.lyMonthly[p.m])),0)/3,completedYtd=completedMonths.reduce((a,m)=>a+metricOf(r.monthly[m]),0);
+  r.actYtd=current;r.avgYtd=completedMonthCount?completedYtd/completedMonthCount:0;r.grwYtd=ly?(current-ly)/Math.abs(ly)*100:null;r.grwLm=pm?(cm-pm)/Math.abs(pm)*100:null;r.grwL3m=p3?(cm-p3)/Math.abs(p3)*100:null;r.ctr=curTotal?current/curTotal*100:0;r.avgL3m=p3;
  });
- const summary={avgYtd:months.length?curTotal/months.length:0,avgL3m:prior3Total/3,grwLm:prevTotal?(curMonthTotal-prevTotal)/Math.abs(prevTotal)*100:null,grwL3m:prior3Total?(curMonthTotal-prior3Total/3)/Math.abs(prior3Total/3)*100:null,grwYtd:lyTotal?(curTotal-lyTotal)/Math.abs(lyTotal)*100:null};
+ const summary={avgYtd:completedMonthCount?completedYtdTotal/completedMonthCount:0,avgL3m:prior3Total/3,grwLm:prevTotal?(curMonthTotal-prevTotal)/Math.abs(prevTotal)*100:null,grwL3m:prior3Total?(curMonthTotal-prior3Total/3)/Math.abs(prior3Total/3)*100:null,grwYtd:lyTotal?(curTotal-lyTotal)/Math.abs(lyTotal)*100:null};
  all.sort((a,b)=>(mv(b.total)-mv(a.total))||a.customerName.localeCompare(b.customerName,'id'));
  return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'Semua',label:'SUBDIST',year:year,months:months,metric:metric,rows:all.slice(0,25),totalRows:all.length,page:1,pageSize:25,totals:totals,monthTotals:monthTotals,summary:summary,matchedSourceRows:matchedSourceRows,source:'P34_EVENT_FACT'};
 }
