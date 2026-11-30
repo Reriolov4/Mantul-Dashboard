@@ -2405,3 +2405,37 @@ main.wrap .kvalue.negative,main.wrap .sbu-stat b.negative{color:#d04444!importan
  #page2View #p2CustomerFilter #p2CustomersTrigger{height:36px!important;min-height:36px!important;padding:0 7px!important;font-size:10px!important}
 }
 </style>
+
+
+<style id="p2-customer-trend-polish">
+/* Customer picker follows the same trigger/menu system as the Page 2 drawer filters. */
+#page2View #p2CustomerFilter{position:relative!important;display:block!important;width:220px!important;min-width:180px!important;flex:0 0 220px!important;margin:0!important}
+#page2View #p2CustomerFilter #p2CustomersTrigger{display:block!important;width:100%!important;height:38px!important;min-height:38px!important;padding:0 9px!important;border:1px solid #dbe3ee!important;border-radius:9px!important;background:#fff!important;color:#172033!important;font:inherit!important;font-size:11px!important;text-align:left!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+#page2View #p2CustomerFilter .p2-customer-menu{display:none;position:absolute!important;top:calc(100% + 5px)!important;left:0!important;right:auto!important;width:min(290px,90vw)!important;max-height:330px!important;margin:0!important;padding:9px!important;overflow:auto!important;border:1px solid #dbe3ee!important;border-radius:10px!important;background:#fff!important;box-shadow:0 12px 28px #14213d24!important;z-index:120!important}
+#page2View #p2CustomerFilter.open .p2-customer-menu{display:block!important}
+#page2View #p2CustomerFilter .p2-customer-menu-title{margin:0 0 8px!important;color:#64748b!important;font-size:10px!important;font-weight:700!important;letter-spacing:.25px!important}
+#page2View #p2CustomerFilter .p2-menu-actions{display:flex!important;gap:5px!important;flex-wrap:wrap!important;margin:0 0 8px!important}
+#page2View #p2CustomerFilter .p2-menu-actions button{border:1px solid #dbe3ee!important;background:#f8fafc!important;color:#1d4ed8!important;border-radius:7px!important;padding:6px 8px!important;font-size:10px!important;font-weight:700!important}
+#page2View #p2CustomerFilter .p2-menu-actions .p2-apply-menu{background:#2563eb!important;color:#fff!important;border-color:#2563eb!important;width:100%!important}
+#page2View #p2CustomerFilter .p2-search{display:block!important;width:100%!important;height:33px!important;margin:0 0 8px!important;padding:0 9px!important;border:1px solid #dbe3ee!important;border-radius:8px!important;background:#fff!important;color:#172033!important;font:inherit!important;font-size:11px!important;box-sizing:border-box!important}
+#page2View #p2CustomerFilter .p2-customer-list{display:grid!important;grid-template-columns:1fr!important;gap:5px!important;max-height:230px!important;overflow:auto!important}
+#page2View .p2-customer-trend-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:7px!important;flex-wrap:nowrap!important;min-width:0!important;white-space:nowrap!important}
+#page2View #p2CustomerTrendMetric{flex:0 0 auto!important}
+#page2View .p2-customer-trend tbody tr.p2-customer-grand-total td{background:#e8eef8!important;color:#173b70!important;font-weight:800!important;border-top:2px solid #64748b!important}
+#page2View .p2-customer-trend tbody tr.p2-customer-grand-total td:first-child{background:#e8eef8!important;color:#173b70!important}
+#page2View .p2-customer-trend tbody tr.p2-customer-grand-total td.p2-grand-total-value{color:#173b70!important;font-weight:900!important}
+#page2View .p2-customer-trend tbody tr.p2-customer-grand-total td.p2-growth-text-positive{color:#16866a!important}
+#page2View .p2-customer-trend tbody tr.p2-customer-grand-total td.p2-growth-text-negative{color:#d04444!important}
+#page2View .p2-customer-trend tbody tr.p2-customer-grand-total td.p2-growth-text-neutral{color:#718096!important}
+#page2View .p2-customer-trend tbody tr.p2-customer-grand-total td.p2-ctr-text-blue{color:#2563eb!important}
+#page2View .p2-customer-monthly-chart{margin-top:12px;padding-top:12px;border-top:1px solid #e5eaf1}
+#page2View .p2-customer-monthly-chart .p2-chart-head{margin:0 0 8px}
+#page2View .p2-customer-monthly-chart .p2-chartbox{height:250px;min-height:220px}
+@media(max-width:760px){
+ #page2View .p2-customer-trend-actions{display:grid!important;grid-template-columns:minmax(130px,1fr) auto auto 34px 34px!important;gap:5px!important;width:100%!important}
+ #page2View #p2CustomerFilter{width:100%!important;min-width:0!important;flex:1 1 auto!important}
+ #page2View #p2CustomerTrendMetric{min-width:0!important}
+ #page2View #p2CustomerTrendMetric button{min-width:52px!important;padding-left:7px!important;padding-right:7px!important}
+ #page2View .p2-customer-monthly-chart .p2-chartbox{height:210px;min-height:190px}
+}
+</style>
