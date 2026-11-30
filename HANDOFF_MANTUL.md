@@ -807,3 +807,15 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Export scope is Excel downloads only. Dashboard display formatting, KPI logic, backend services, Page 2–4 calculations, RAW_DATA_SALES, P2_EVENT_INDEX, P34_EVENT_FACT, and deployment settings are unchanged.
 - Validation: Page 1 matrix source now carries raw numeric values to the exporter; JavaScript syntax check passed. A real downloaded workbook still needs verification after source sync and Apps Script Web App redeployment.
 - Handoff: Page 1 work remains subject to user download verification. Next development focus after that confirmation is Page 2, then Page 3 and Page 4.
+
+
+## 2026-11-30 — Page 1 BY SUBDIST: show all Subdist rows; DB BAC last and single
+
+- User requested the BY SUBDIST matrix to show all rows for easier analysis, with DB BAC as the final row only because its values duplicate SBU B7.
+- `Scripts.html` / `renderMatrix('d','matrixSubdist',...)`:
+  - Keeps all Subdist keys found in the active filtered dataset and applicable target rows.
+  - Sorts DB BAC to the bottom after all other Subdist rows.
+  - Renders DB BAC as one standalone parent row and suppresses its duplicate B7/SAKA child rows; DB BAC values are retained in that single row.
+  - Other Subdist rows continue to show their B7 and SAKA subordinate rows.
+- Scope: Page 1 BY SUBDIST presentation only. No sales values, calculations, filters, download logic, Page 2–4 logic, backend, RAW_DATA_SALES, FACT/INDEX builders, or deployment settings changed.
+- Validation: static source and JavaScript syntax checks; visual confirmation requires Apps Script Web App redeployment.
