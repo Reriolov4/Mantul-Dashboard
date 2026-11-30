@@ -23,7 +23,7 @@ Kolom helper setelah Y (misalnya Z:AC) tidak termasuk schema transaksi dan harus
 2. Dari dashboard, pilih **Upload Data Terbaru** lalu pilih workbook dengan sheet dan header sesuai kontrak.
 3. Masukkan periode `YYYY-MM`, misalnya `2026-11`. Proses mengganti periode tersebut, bukan menambahkan duplikat transaksi.
 4. Sistem memvalidasi jumlah kolom, header, periode, jumlah baris, dan membandingkan ringkasan nilai SOO/SO antara P1 dan RAW.
-5. Setelah `P1_FACT` dan `RAW_DATA_SALES` berhasil dipublikasikan, sistem otomatis memanggil `refreshMantulDashboard()`.
+5. Upload baru ditolak bila bootstrap INDEX/FACT sedang berjalan. Setelah `P1_FACT` dan `RAW_DATA_SALES` berhasil dipublikasikan, sistem otomatis memanggil `refreshMantulDashboard()`.
 6. Refresh membangun ulang `P2_EVENT_INDEX`, `P2_OUTLET_FACT`, dan `P34_EVENT_FACT` secara bertahap dan tervalidasi dari RAW. Tunggu sampai `getMantulDashboardBuildStatus()` menunjukkan `IDLE` (tidak ada bootstrap aktif), lalu refresh browser sebelum memeriksa Page 2–4.
 
 Jika sinkronisasi tidak selesai otomatis, jalankan `refreshMantulDashboard()` dari Apps Script. Jika build masih berjalan, periksa `getMantulDashboardBuildStatus()`; fungsi `mantulContinueDashboardBuild()` dapat digunakan untuk melanjutkan checkpoint yang tersimpan.
