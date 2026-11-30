@@ -752,3 +752,12 @@ Correction:
 Files changed: `Styles.html`, `HANDOFF_MANTUL.md`. No Page 2–4 logic, data, backend, index builders, spreadsheet tabs, or deployment settings changed.
 
 Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed the renderer assigns semantic classes to KPI, SBU, and Product Focus values. Browser rendering still needs confirmation from the deployed app; GitHub Actions source push is not the same as publishing a new Web App deployment version.
+
+
+## 2026-11-30 — Isolasi root Page 1 untuk selector tampilan
+- Audit markup memastikan Page 1, Page 2, Page 3, dan Page 4 berada di dalam `main.wrap`, tetapi Page 2–4 baru dimasukkan setelah seluruh markup Page 1.
+- `Index.html`: membungkus hanya filter dan seluruh konten Page 1 dengan `#page1View`; include Page 2–4 tetap berada di luar wrapper agar aturan CSS Page 1 tidak bocor ke halaman lain.
+- Fallback pencarian filter di drawer diperbarui dari `main.wrap > .filters` menjadi `#page1View > .filters` karena filter Page 1 sekarang berada di dalam wrapper khusus.
+- Dengan root yang benar, selector Page 1 untuk warna KPI/SBU, hover seluruh baris termasuk sticky first column, lebar kolom, dan horizontal scroll kini memiliki target DOM yang valid.
+- Tidak mengubah data, rumus KPI, backend, atau logika Page 2–4.
+- Validasi struktur markup dan browser/live validation menunggu sinkronisasi serta deployment versi Web App oleh pemilik Apps Script.
