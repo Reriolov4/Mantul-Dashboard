@@ -8,7 +8,7 @@ const p2FmtValue=v=>{const n=Number(v||0),a=Math.abs(n),fmt=x=>x.toLocaleString(
 const p2FmtMetric=(v,metric=p2MetricValue)=>metric==='value'?p2FmtValue(v):p2Fmt(v);
 const p2Esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function p2Selected(id){const el=p2$(id);if(!el)return [];if(el.tagName==='SELECT')return [...el.selectedOptions].map(o=>o.value);return [...el.querySelectorAll('input[type="checkbox"]:checked')].map(o=>o.value);}
-function p2Fill(id,values,selectAll=true){const el=p2$(id);if(!el)return;const old=new Set(p2Selected(id));el.innerHTML='';(values||[]).forEach(v=>{const label=document.createElement('label');label.className='p2-checkitem';const cb=document.createElement('input');cb.type='checkbox';cb.value=String(v);cb.checked=selectAll||old.has(String(v));const text=document.createElement('span');text.textContent=String(v);label.append(cb,text);el.appendChild(label);});}
+function p2Fill(id,values,selectAll=true){const el=p2$(id);if(!el)return;const old=new Set(p2Selected(id));el.innerHTML='';let items=(values||[]).slice();if(id==='p2Customers'){const collator=new Intl.Collator('id',{sensitivity:'base',numeric:true});items.sort((a,b)=>collator.compare(String(a??''),String(b??'')));}items.forEach(v=>{const label=document.createElement('label');label.className='p2-checkitem';const cb=document.createElement('input');cb.type='checkbox';cb.value=String(v);cb.checked=selectAll||old.has(String(v));const text=document.createElement('span');text.textContent=String(v);label.append(cb,text);el.appendChild(label);});}
 function p2SelectedFilter(id){const selected=p2Selected(id),total=p2$(id)?.querySelectorAll('input[type=\"checkbox\"]').length||0;return !selected.length||selected.length===total?[]:selected;}
 function p2FilterValues(){return {year:p2$('p2Year').value,months:p2SelectedFilter('p2Months'),dates:p2SelectedFilter('p2Dates'),pics:p2SelectedFilter('p2Pics'),subdists:p2SubdistActive==='SEMUA'?[]:[p2SubdistActive],brands:p2SelectedFilter('p2Brands'),subbrands:p2SelectedFilter('p2Subbrands'),categories:p2SelectedFilter('p2Categories'),customers:p2SelectedFilter('p2Customers')};}
 function p2UpdateTrigger(id,triggerId,allText){const selected=p2Selected(id),el=p2$(triggerId);if(!el)return;const total=p2$(id)?.querySelectorAll('input[type="checkbox"]').length||0;el.textContent=selected.length===total||selected.length===0?allText:selected.length===1?selected[0]:selected.length+' dipilih';}
@@ -103,8 +103,9 @@ document.addEventListener('click',e=>{const action=e.target.closest('#page2View 
 document.addEventListener('change',e=>{if(e.target?.closest('#page2View .p2-checklist,#mantulFilterDrawer .p2-checklist')){p2UpdateTriggers();if(e.target?.closest('#p2Months'))p2SetDateDefaults();}if(e.target?.id==='p2Year'){p2SetYtdMonths();if(p2Meta)page2Apply();}});
 function p2ApplyFilterSearch_(search){
  if(!search)return;
- const target=p2$(search.dataset.p2Search),query=String(search.value||'').trim().toLocaleLowerCase('id');
- target?.querySelectorAll('.p2-checkitem').forEach(item=>{
+ const target=p2$(search.dataset.p2Search);if(!target)return;
+ const query=String(search.value||'').trim().toLocaleLowerCase('id');
+ target.querySelectorAll('.p2-checkitem').forEach(item=>{
   const match=!query||item.textContent.toLocaleLowerCase('id').includes(query);
   if(match)item.style.removeProperty('display');else item.style.setProperty('display','none','important');
  });
