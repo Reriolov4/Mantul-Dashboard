@@ -134,7 +134,7 @@ function auditPage4SourceIntegrity(){
   soo:{skuCount:soo.skuCount,matchedSourceRows:soo.matchedSourceRows,totalValue:soo.totals.value,monthValues:monthValues(soo)},
   indexStatus:props.getProperty('MANTUL_READ_INDEX_STATUS')||'',page34FactStatus:props.getProperty('PAGE34_FACT_STATUS')||'',
   elapsedMs:Date.now()-started};
- Logger.log('PAGE 4 SOURCE INTEGRITY AUDIT\\n'+JSON.stringify(report,null,2));
+ Logger.log('PAGE 4 SOURCE INTEGRITY AUDIT\n'+JSON.stringify(report,null,2));
  return report;
 }
 
