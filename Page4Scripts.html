@@ -13,7 +13,26 @@ function p4Filters(mode){const selected=mode==='SO'?p4SubdistSO:p4SubdistSOO;ret
 function p4Busy(b,label){const v=p4$('p4View');if(b){v.setAttribute('aria-busy','true');const t=p4$('p4LoadingText');if(t&&label)t.textContent=label}else v.removeAttribute('aria-busy')}
 function page4Init(){if(p4Meta||p4InitBusy)return;p4InitBusy=true;p4Busy(true,'Memuat data SO dan SOO dari P34_EVENT_FACT...');p4$('p4Status').textContent='Memuat P34_EVENT_FACT dan master SKU...';google.script.run.withSuccessHandler(x=>{p4InitBusy=false;p4Busy(false);if(!x?.meta||!x?.data||!x?.dataSO){p4$('p4Status').textContent='Payload Page 4 tidak lengkap.';return}p4Meta=x.meta;p4RenderFilters();p4Data=x.data;p4DataSO=x.dataSO;p4Render();p4$('p4Status').textContent='Sumber '+x.diagnostics.source+' • '+p4Fmt(p4Meta.sourceRows)+' baris sumber • Server '+p4Fmt(x.diagnostics.totalMs)+' ms (baca '+p4Fmt(x.diagnostics.readMs)+' • metadata '+p4Fmt(x.diagnostics.metaMs)+' • agregasi '+p4Fmt(x.diagnostics.aggregateMs)+' ms)'}).withFailureHandler(e=>{p4InitBusy=false;p4Busy(false);p4$('p4Status').textContent='Gagal memuat Page 4: '+(e.message||e)}).getPage4InitialPayload('SOO')}
 function page4ApplyMode(mode){if(!p4Meta)return;const seq=mode==='SO'?++p4RequestSO:++p4RequestSOO,started=Date.now();p4Busy(true,'Menerapkan filter '+mode+' SUBDIST...');google.script.run.withSuccessHandler(data=>{if(seq!==(mode==='SO'?p4RequestSO:p4RequestSOO))return;if(mode==='SO'){p4DataSO=data;p4RenderOne(data,'p4SkuTableSO','SO')}else{p4Data=data;p4RenderOne(data,'p4SkuTableSOO','SOO')}p4$('p4Status').textContent=mode+' SUBDIST • '+p4Fmt(data.skuCount)+' SKU • '+((Date.now()-started)/1000).toFixed(1)+' detik';p4Busy(false)}).withFailureHandler(e=>{p4Busy(false);p4$('p4Status').textContent='Gagal memuat tabel '+mode+': '+(e.message||e)}).getPage4SkuData(p4Filters(mode))}
-function page4Apply(){page4ApplyMode('SO');page4ApplyMode('SOO')}
+function page4Apply(){
+ if(!p4Meta)return;
+ const seqSO=++p4RequestSO,seqSOO=++p4RequestSOO,started=Date.now();
+ p4Busy(true,'Menerapkan filter SO dan SOO...');
+ google.script.run.withSuccessHandler(result=>{
+  if(seqSO!==p4RequestSO||seqSOO!==p4RequestSOO)return;
+  if(!result?.dataSO||!result?.dataSOO){p4Busy(false);p4$('p4Status').textContent='Payload gabungan Page 4 tidak lengkap.';return}
+  p4DataSO=result.dataSO;p4Data=result.dataSOO;
+  p4RenderOne(p4DataSO,'p4SkuTableSO','SO');p4RenderOne(p4Data,'p4SkuTableSOO','SOO');
+  const d=result.diagnostics||{};
+  p4$('p4Status').textContent='SO '+p4Fmt(p4DataSO.skuCount)+' SKU • SOO '+p4Fmt(p4Data.skuCount)+' SKU • Server '+p4Fmt(d.totalMs||((Date.now()-started)))+' ms (baca '+p4Fmt(d.readMs||0)+' • metadata '+p4Fmt(d.metaMs||0)+' • agregasi '+p4Fmt(d.aggregateMs||0)+' ms)';
+  p4Busy(false);
+ }).withFailureHandler(e=>{
+  if(seqSO!==p4RequestSO||seqSOO!==p4RequestSOO)return;
+  p4Busy(false);p4$('p4Status').textContent='Gagal menerapkan filter Page 4: '+(e.message||e);
+ }).getPage4BothSkuData({so:p4Filters('SO'),soo:p4Filters('SOO')});
+}
+function page4InvalidateCache(){
+ p4RequestSO++;p4RequestSOO++;p4Meta=null;p4Data=null;p4DataSO=null;p4InitBusy=false;
+}
 function p4RenderOne(data,tableId,mode){
  const table=p4$(tableId);if(!table||!data)return;const scroll=table.closest('.p4-scroll');if(scroll){scroll.classList.remove('p4-expanded');scroll.style.removeProperty('--p4-initial-height');scroll.style.height='auto';scroll.style.maxHeight='none';}
  const allMonths=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'],months=data.monthsVisible||data.monthsUsed||allMonths,monthIndexes=months.map(m=>allMonths.indexOf(m));
