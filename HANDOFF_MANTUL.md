@@ -958,5 +958,5 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Customer picker Page 2 diselaraskan secara visual dengan standar Drawer Filter Page 3: tombol Semua/Reset memakai mint lembut, Terapkan memakai hijau Mantul, item terpilih memakai latar hijau muda dan checkbox hijau, dengan transisi halus.
 - Daftar Customer Page 2 kini diurutkan alfabetis A–Z memakai locale Indonesia dan numeric-aware comparison. Urutan ini hanya mengubah penyajian daftar, bukan agregasi atau urutan tabel Trend.
 - Pencarian Customer hanya menyembunyikan item yang tidak cocok; pencarian tidak mengubah status checkbox. Pilihan yang sudah dibuat tetap dipertahankan saat daftar dirender ulang.
-- Aksi Semua, Reset, dan Terapkan tetap memakai handler Page 2 yang sudah mendukung elemen di `#mantulFilterDrawer`; tidak mengubah payload filter/backend.
+- Aksi Semua, Reset, dan Terapkan tetap memakai handler Page 2 yang sudah mendukung elemen di `#mantulFilterDrawer`; Reset mengosongkan checklist dan label trigger kembali ke `Semua Customer` karena kondisi tanpa pilihan memang berarti tidak membatasi customer. Payload filter/backend tidak diubah.
 - Tidak mengubah Page 1, Page 3/4, kalkulasi, data sumber, event index/fact, atau deployment.
