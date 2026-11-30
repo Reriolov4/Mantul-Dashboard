@@ -41,17 +41,26 @@ function analyticsGetReadySheet_(analyticsSheetName, sourceSheetName, phase) {
   return sheet.getLastRow() - 1 === expected ? sheet : null;
 }
 
+function mantulRawLastDataRow_(sheet) {
+  if (!sheet) return 1;
+  // RAW_DATA_SALES may have helper formulas in Z:AC; its transaction boundary is YEAR in column A.
+  if (typeof monthlyImportLastDataRow_ === 'function') return monthlyImportLastDataRow_(sheet);
+  const last = sheet.getRange(sheet.getMaxRows(), 1).getNextDataCell(SpreadsheetApp.Direction.UP).getRow();
+  return Math.max(1, last);
+}
+
 function mantulV2ValidateLiveDatabase_() {
   const ss = getDatabase_();
   const p1 = ss.getSheetByName('P1_FACT');
   const raw = ss.getSheetByName(RAW_DATA_SHEET_NAME);
   if (!p1 || p1.getLastRow() < 2) throw new Error('P1_FACT belum tersedia atau belum berisi data.');
-  if (!raw || raw.getLastRow() < 2) throw new Error('RAW_DATA_SALES belum tersedia atau belum berisi data.');
+  const rawLastRow = raw ? mantulRawLastDataRow_(raw) : 1;
+  if (!raw || rawLastRow < 2) throw new Error('RAW_DATA_SALES belum tersedia atau belum berisi data.');
   analyticsAssertHeaders_(p1, P1_FACT_HEADERS_);
   validateRawDatabaseHeaders_(raw.getRange(1, 1, 1, RAW_SALES_COLUMN_COUNT).getDisplayValues()[0]);
   return {ok:true, version:'RAW_DIRECT', spreadsheetId:ss.getId(), sheets:{
     P1_FACT:{rows:p1.getLastRow()-1,columns:p1.getLastColumn()},
-    RAW_DATA_SALES:{rows:raw.getLastRow()-1,columns:raw.getLastColumn()}
+    RAW_DATA_SALES:{rows:rawLastRow-1,columns:raw.getLastColumn()}
   }};
 }
 
@@ -244,13 +253,14 @@ function buildMantulReadIndex() {
   let stage = null;
   try {
     const raw = ss.getSheetByName(RAW_DATA_SHEET_NAME);
-    if (!raw || raw.getLastRow() < 2) throw new Error('RAW_DATA_SALES kosong atau tidak ditemukan.');
+    const rawLastRow = raw ? mantulRawLastDataRow_(raw) : 1;
+    if (!raw || rawLastRow < 2) throw new Error('RAW_DATA_SALES kosong atau tidak ditemukan.');
     validateRawDatabaseHeaders_(raw.getRange(1, 1, 1, RAW_SALES_COLUMN_COUNT).getDisplayValues()[0]);
     if (raw.getLastColumn() < RAW_SALES_COLUMN_COUNT) {
       throw new Error('RAW_DATA_SALES minimal harus memiliki 25 kolom A:Y. Terbaca ' + raw.getLastColumn() + ' kolom. Kolom setelah Y diabaikan oleh read index.');
     }
 
-    const rowCount = raw.getLastRow() - 1;
+    const rowCount = rawLastRow - 1;
     const headers = raw.getRange(1, 1, 1, RAW_SALES_COLUMN_COUNT).getValues();
     const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss');
     const stageName = MANTUL_READ_INDEX_STAGE_;
@@ -292,7 +302,7 @@ function buildMantulReadIndex() {
         MANTUL_READ_INDEX_STATUS: 'COMPLETE',
         MANTUL_READ_INDEX_SOURCE_ID: ss.getId(),
         MANTUL_READ_INDEX_SOURCE_ROWS: String(rowCount),
-        MANTUL_READ_INDEX_SOURCE_LASTROW: String(raw.getLastRow()),
+        MANTUL_READ_INDEX_SOURCE_LASTROW: String(rawLastRow),
         MANTUL_READ_INDEX_VAL: String(indexValue),
         MANTUL_READ_INDEX_BUILT_AT: new Date().toISOString()
       });
@@ -329,7 +339,7 @@ function buildMantulReadIndex() {
  * unprovable boundaries fall back to the validated full index builder.
  */
 function mantulTailPartition_(sheet) {
-  const last=sheet.getLastRow();
+  const last=sheet.getName()===RAW_DATA_SHEET_NAME?mantulRawLastDataRow_(sheet):sheet.getLastRow();
   if(last<2)throw new Error(sheet.getName()+' tidak memiliki data.');
   const tail=sheet.getRange(last,1,1,2).getValues()[0];
   const year=String(tail[0] instanceof Date?tail[0].getFullYear():tail[0]).trim();
@@ -366,7 +376,8 @@ function refreshMantulReadIndexMonthly_() {
   const lock=LockService.getScriptLock();lock.waitLock(30000);let lockHeld=true;
   try{
     const ss=getDatabase_(),raw=ss.getSheetByName(RAW_DATA_SHEET_NAME),index=ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
-    if(!raw||raw.getLastRow()<2)throw new Error('RAW_DATA_SALES kosong atau tidak ditemukan.');
+    const rawLastRow=raw?mantulRawLastDataRow_(raw):1;
+    if(!raw||rawLastRow<2)throw new Error('RAW_DATA_SALES kosong atau tidak ditemukan.');
     validateRawDatabaseHeaders_(raw.getRange(1,1,1,RAW_SALES_COLUMN_COUNT).getDisplayValues()[0]);
     if(raw.getLastColumn()<RAW_SALES_COLUMN_COUNT)throw new Error('RAW_DATA_SALES harus memiliki kolom A:Y.');
     const tail=mantulTailPartition_(raw),props=PropertiesService.getScriptProperties();
@@ -379,11 +390,11 @@ function refreshMantulReadIndexMonthly_() {
       // Never fall back to a full 130k-row rebuild from the foreground refresh.
       // If the existing index is structurally current, seed missing tail metadata
       // only after its final-month fingerprint matches RAW_DATA_SALES.
-      const indexUsable=index&&index.getLastRow()===raw.getLastRow()&&
+      const indexUsable=index&&index.getLastRow()===rawLastRow&&
         index.getLastColumn()===RAW_SALES_COLUMN_COUNT&&
         props.getProperty('MANTUL_READ_INDEX_STATUS')==='COMPLETE'&&
         props.getProperty('MANTUL_READ_INDEX_SOURCE_ID')===ss.getId()&&
-        Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW'))===raw.getLastRow();
+        Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW'))===rawLastRow;
       if(indexUsable){
         const indexTail=mantulTailPartition_(index);
         if(indexTail.hash!==tail.hash||indexTail.rows!==tail.rows)
@@ -392,7 +403,7 @@ function refreshMantulReadIndexMonthly_() {
           MANTUL_READ_INDEX_TAIL_PERIOD:indexTail.year+'-'+indexTail.month,
           MANTUL_READ_INDEX_TAIL_HASH:indexTail.hash,MANTUL_READ_INDEX_TAIL_VAL:String(indexTail.value)});
         return {ok:true,status:'UNCHANGED',sheet:MANTUL_READ_INDEX_SHEET_,
-          rows:raw.getLastRow()-1,tailPeriod:indexTail.year+'-'+indexTail.month,
+          rows:rawLastRow-1,tailPeriod:indexTail.year+'-'+indexTail.month,
           tailRows:indexTail.rows,indexValue:Number(props.getProperty('MANTUL_READ_INDEX_VAL')||0),
           metadataSeeded:true};
       }
@@ -405,8 +416,8 @@ function refreshMantulReadIndexMonthly_() {
     const indexTail=mantulTailPartition_(index);
     if(indexTail.startRow!==oldStart||indexTail.year+'-'+indexTail.month!==oldPeriod)
       throw new Error('Batas partisi INDEX tidak sesuai metadata; jalankan rebuild index terkontrol.');
-    if(tail.year+'-'+tail.month===oldPeriod&&tail.hash===oldHash&&raw.getLastRow()===index.getLastRow()){
-      return {ok:true,status:'UNCHANGED',sheet:MANTUL_READ_INDEX_SHEET_,rows:raw.getLastRow()-1,
+    if(tail.year+'-'+tail.month===oldPeriod&&tail.hash===oldHash&&rawLastRow===index.getLastRow()){
+      return {ok:true,status:'UNCHANGED',sheet:MANTUL_READ_INDEX_SHEET_,rows:rawLastRow-1,
         tailPeriod:oldPeriod,tailRows:tail.rows,indexValue:Number(props.getProperty('MANTUL_READ_INDEX_VAL')||0)};
     }
     const samePeriod=tail.year+'-'+tail.month===oldPeriod;
@@ -420,7 +431,7 @@ function refreshMantulReadIndexMonthly_() {
     if(samePeriod&&oldLast>=writeStart)index.getRange(writeStart,1,oldLast-writeStart+1,RAW_SALES_COLUMN_COUNT).clearContent();
     if(tail.rows>0)index.getRange(writeStart,1,tail.rows,RAW_SALES_COLUMN_COUNT).setValues(tail.values);
     SpreadsheetApp.flush();
-    if(index.getLastRow()!==raw.getLastRow())throw new Error('Validasi jumlah baris INDEX setelah refresh gagal.');
+    if(index.getLastRow()!==rawLastRow)throw new Error('Validasi jumlah baris INDEX setelah refresh gagal.');
     const check=mantulTailPartition_(index);
     if(check.rows!==tail.rows||check.hash!==tail.hash||Math.abs(check.value-tail.value)>Math.max(.01,Math.abs(tail.value)*1e-10))
       throw new Error('Validasi fingerprint/VAL partisi INDEX gagal.');
@@ -428,13 +439,13 @@ function refreshMantulReadIndexMonthly_() {
     totalValue=samePeriod?totalValue-oldTailValue+tail.value:totalValue+tail.value;
     props.setProperties({
       MANTUL_READ_INDEX_STATUS:'COMPLETE',MANTUL_READ_INDEX_SOURCE_ID:ss.getId(),
-      MANTUL_READ_INDEX_SOURCE_ROWS:String(raw.getLastRow()-1),MANTUL_READ_INDEX_SOURCE_LASTROW:String(raw.getLastRow()),
+      MANTUL_READ_INDEX_SOURCE_ROWS:String(rawLastRow-1),MANTUL_READ_INDEX_SOURCE_LASTROW:String(rawLastRow),
       MANTUL_READ_INDEX_VAL:String(totalValue),MANTUL_READ_INDEX_BUILT_AT:new Date().toISOString(),
       MANTUL_READ_INDEX_TAIL_START:String(tail.startRow),MANTUL_READ_INDEX_TAIL_PERIOD:tail.year+'-'+tail.month,
       MANTUL_READ_INDEX_TAIL_HASH:tail.hash,MANTUL_READ_INDEX_TAIL_VAL:String(tail.value)
     });
     return {ok:true,status:'UPDATED',sheet:MANTUL_READ_INDEX_SHEET_,tailPeriod:tail.year+'-'+tail.month,
-      tailRows:tail.rows,tailStartRow:tail.startRow,previousTailRows:oldLast-oldStart+1,sourceRows:raw.getLastRow()-1,indexValue:totalValue,validated:true};
+      tailRows:tail.rows,tailStartRow:tail.startRow,previousTailRows:oldLast-oldStart+1,sourceRows:rawLastRow-1,indexValue:totalValue,validated:true};
   }finally{if(lockHeld)lock.releaseLock();}
 }
 
@@ -446,7 +457,8 @@ function refreshMantulReadIndexIncremental_() {
   const props = PropertiesService.getScriptProperties();
   try {
     const raw = ss.getSheetByName(RAW_DATA_SHEET_NAME);
-    if (!raw || raw.getLastRow() < 2) throw new Error('RAW_DATA_SALES kosong atau tidak ditemukan.');
+    const rawLastRow=raw?mantulRawLastDataRow_(raw):1;
+    if (!raw || rawLastRow < 2) throw new Error('RAW_DATA_SALES kosong atau tidak ditemukan.');
     if (raw.getLastColumn() < RAW_SALES_COLUMN_COUNT) throw new Error('RAW_DATA_SALES minimal harus memiliki 25 kolom A:Y. Terbaca ' + raw.getLastColumn() + ' kolom. Kolom setelah Y diabaikan oleh read index.');
     validateRawDatabaseHeaders_(raw.getRange(1, 1, 1, RAW_SALES_COLUMN_COUNT).getDisplayValues()[0]);
 
@@ -459,16 +471,16 @@ function refreshMantulReadIndexIncremental_() {
       index && previousLastRow >= 2 && index.getLastRow() === previousLastRow &&
       previousRows === previousLastRow - 1;
 
-    if (!ready || raw.getLastRow() < previousLastRow) {
+    if (!ready || rawLastRow < previousLastRow) {
       lock.releaseLock(); lockHeld = false;
       return buildMantulReadIndex();
     }
-    if (raw.getLastRow() === previousLastRow) {
+    if (rawLastRow === previousLastRow) {
       return {ok:true,status:'UNCHANGED',sheet:MANTUL_READ_INDEX_SHEET_,rows:previousRows,
         columns:RAW_SALES_COLUMN_COUNT,indexValue:previousValue,appendedRows:0};
     }
 
-    const appendCount = raw.getLastRow() - previousLastRow;
+    const appendCount = rawLastRow - previousLastRow;
     const batchSize = 4000;
     let appendedValue = 0, verifiedValue = 0, written = 0;
     try {
@@ -480,7 +492,7 @@ function refreshMantulReadIndexIncremental_() {
         written += count;
       }
       SpreadsheetApp.flush();
-      if (written !== appendCount || index.getLastRow() !== raw.getLastRow() || index.getLastColumn() !== RAW_SALES_COLUMN_COUNT) {
+      if (written !== appendCount || index.getLastRow() !== rawLastRow || index.getLastColumn() !== RAW_SALES_COLUMN_COUNT) {
         throw new Error('Validasi append index gagal: jumlah baris/kolom tidak cocok.');
       }
       for (let offset = 0; offset < appendCount; offset += batchSize) {
@@ -494,11 +506,11 @@ function refreshMantulReadIndexIncremental_() {
       const totalValue = previousValue + verifiedValue;
       props.setProperties({
         MANTUL_READ_INDEX_STATUS:'COMPLETE', MANTUL_READ_INDEX_SOURCE_ID:ss.getId(),
-        MANTUL_READ_INDEX_SOURCE_ROWS:String(raw.getLastRow()-1),
-        MANTUL_READ_INDEX_SOURCE_LASTROW:String(raw.getLastRow()),
+        MANTUL_READ_INDEX_SOURCE_ROWS:String(rawLastRow-1),
+        MANTUL_READ_INDEX_SOURCE_LASTROW:String(rawLastRow),
         MANTUL_READ_INDEX_VAL:String(totalValue), MANTUL_READ_INDEX_BUILT_AT:new Date().toISOString()
       });
-      return {ok:true,status:'APPENDED',sheet:MANTUL_READ_INDEX_SHEET_,rows:raw.getLastRow()-1,
+      return {ok:true,status:'APPENDED',sheet:MANTUL_READ_INDEX_SHEET_,rows:rawLastRow-1,
         columns:RAW_SALES_COLUMN_COUNT,appendedRows:appendCount,appendedValue:appendedValue,
         indexValue:totalValue,validated:true};
     } catch (err) {
@@ -518,8 +530,9 @@ function mantulGetReadyReadIndex_() {
       props.getProperty('MANTUL_READ_INDEX_SOURCE_ID') !== ss.getId()) return null;
   const raw = ss.getSheetByName(RAW_DATA_SHEET_NAME);
   const index = ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
-  if (!raw || !index || raw.getLastRow() !== Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW')) ||
-      index.getLastRow() !== raw.getLastRow() || index.getLastColumn() !== RAW_SALES_COLUMN_COUNT) return null;
+  const rawLastRow=raw?mantulRawLastDataRow_(raw):1;
+  if (!raw || !index || rawLastRow !== Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW')) ||
+      index.getLastRow() !== rawLastRow || index.getLastColumn() !== RAW_SALES_COLUMN_COUNT) return null;
   return index;
 }
 
@@ -539,9 +552,10 @@ function auditMantulDashboardSync() {
   const p34 = ss.getSheetByName('P34_EVENT_FACT');
   if (!raw) throw new Error('RAW_DATA_SALES tidak ditemukan.');
 
-  function summarize(sheet, valueCol, sourceCountCol) {
-    if (!sheet || sheet.getLastRow() < 2) return {exists:!!sheet, physicalRows:0, sourceRows:0, totalValue:0, latestDate:'', byMonth:{}};
-    const last = sheet.getLastRow(), batch = 5000;
+  function summarize(sheet, valueCol, sourceCountCol, lastRowOverride) {
+    const last = sheet ? (Number(lastRowOverride)||sheet.getLastRow()) : 0;
+    if (!sheet || last < 2) return {exists:!!sheet, physicalRows:0, sourceRows:0, totalValue:0, latestDate:'', byMonth:{}};
+    const batch = 5000;
     const out = {exists:true, physicalRows:last-1, sourceRows:0, totalValue:0, latestDate:'', byMonth:{}};
     for (let start=2; start<=last; start+=batch) {
       const n=Math.min(batch,last-start+1);
@@ -598,7 +612,7 @@ function auditMantulDashboardSync() {
       page34FactBuiltAt:props.getProperty('PAGE34_FACT_BUILT_AT')||''
     },
     sheets:{
-      RAW_DATA_SALES:summarize(raw,13,null),
+      RAW_DATA_SALES:summarize(raw,13,null,mantulRawLastDataRow_(raw)),
       P2_EVENT_INDEX:summarize(index,13,null),
       P2_OUTLET_FACT:summarize(p2,15,16),
       P34_EVENT_FACT:summarize(p34,15,19)
@@ -633,7 +647,7 @@ function auditMantulRawIndexParity() {
   const index = ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
   if (!raw || !index) throw new Error('RAW_DATA_SALES atau P2_EVENT_INDEX tidak ditemukan.');
   const columns = RAW_SALES_COLUMN_COUNT;
-  const rawLast = raw.getLastRow(), indexLast = index.getLastRow();
+  const rawLast = mantulRawLastDataRow_(raw), indexLast = index.getLastRow();
   const rawHeaders = raw.getRange(1, 1, 1, columns).getValues()[0];
   const indexHeaders = index.getRange(1, 1, 1, columns).getValues()[0];
   const headerDiffs = [];
@@ -850,12 +864,13 @@ function mantulStartOrResumeBootstrap_(forceIndex) {
     return {ok:true,status:'RESUMING',phase:state.phase,offset:state.offset || 0};
   }
   const ss = getDatabase_(), raw = ss.getSheetByName(RAW_DATA_SHEET_NAME);
-  if (!raw || raw.getLastRow() < 2 || raw.getLastColumn() < RAW_SALES_COLUMN_COUNT) throw new Error('RAW_DATA_SALES A:Y belum siap.');
+  const rawLastRow=raw?mantulRawLastDataRow_(raw):1;
+  if (!raw || rawLastRow < 2 || raw.getLastColumn() < RAW_SALES_COLUMN_COUNT) throw new Error('RAW_DATA_SALES A:Y belum siap.');
   validateRawDatabaseHeaders_(raw.getRange(1,1,1,RAW_SALES_COLUMN_COUNT).getDisplayValues()[0]);
   const readyIndex = forceIndex ? null : mantulGetReadyReadIndex_();
   state = {
-    version:1, sourceId:ss.getId(), sourceLastRow:raw.getLastRow(),
-    sourceRows:raw.getLastRow()-1, sourceTailHash:mantulTailPartition_(raw).hash,
+    version:1, sourceId:ss.getId(), sourceLastRow:rawLastRow,
+    sourceRows:rawLastRow-1, sourceTailHash:mantulTailPartition_(raw).hash,
     phase:readyIndex?'P2_INIT':'INDEX_INIT',
     offset:0, sourceValue:0, verifiedValue:0, chunkRows:[],
     sourceCount:0, sourceCarton:0, packedRows:0, packIndex:0
@@ -873,7 +888,8 @@ function mantulStartOrResumeBootstrap_(forceIndex) {
 
 function mantulBootstrapCheckSource_(state) {
   const ss = getDatabase_(), raw = ss.getSheetByName(RAW_DATA_SHEET_NAME);
-  if (!raw || ss.getId() !== state.sourceId || raw.getLastRow() !== state.sourceLastRow) {
+  const rawLastRow=raw?mantulRawLastDataRow_(raw):1;
+  if (!raw || ss.getId() !== state.sourceId || rawLastRow !== state.sourceLastRow) {
     throw new Error('RAW_DATA_SALES berubah selama bootstrap. Proses dihentikan; audit sumber sebelum melanjutkan.');
   }
   if(state.sourceTailHash && mantulTailPartition_(raw).hash!==state.sourceTailHash){
