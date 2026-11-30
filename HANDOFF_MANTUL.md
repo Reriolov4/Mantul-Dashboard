@@ -780,3 +780,13 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - YTD Grand Total continues to sum the same filtered dataset for selected YTD months. Targets, achievement, growth, CTR, BE, and other matrix calculations are unchanged.
 - Scope: Page 1 BY SUBDIST monthly display only. No Page 2–4 logic, backend, RAW_DATA_SALES, FACT/INDEX builders, or deployment settings changed.
 - Validation: source-level aggregation consistency check; live value reconciliation still requires Apps Script Web App redeployment and user verification.
+
+
+## 2026-11-30 — Export numeric values without compact suffixes
+
+- User requested every download icon to export actual numeric values, never abbreviated display strings such as M, jt, or Rb.
+- Audited all Excel download icons: Page 1 matrix downloads use `downloadMatrixExcel`; Page 1 trend exports build worksheets from underlying numeric sales/target records; Page 2 Customer Trend export also uses numeric source values. Page 3 and Page 4 currently have no Excel download icon.
+- `Scripts.html`: changed `downloadMatrixExcel` to build the workbook from table cell values converted into numeric Excel cells. Indonesian decimal/grouping notation is parsed; compact suffixes `M`/`jt`/`juta` are expanded by 1,000,000 and `Rb`/`ribu` by 1,000. Percentages are exported as numeric percentage-point values without the percent sign. Text labels and N/A remain text.
+- Existing trend exports on Page 1 and Page 2 already construct sheets from numeric data values and are unchanged.
+- Scope: Excel exports only. On-screen display, dashboard calculations, backend, Page 2–4 behavior, RAW_DATA_SALES, FACT/INDEX builders, and deployment settings unchanged.
+- Validation: static inspection of all download icon handlers and parser syntax; downloaded workbook should be checked by user after Apps Script Web App redeployment.
