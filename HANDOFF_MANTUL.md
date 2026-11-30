@@ -819,3 +819,15 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
   - Other Subdist rows continue to show their B7 and SAKA subordinate rows.
 - Scope: Page 1 BY SUBDIST presentation only. No sales values, calculations, filters, download logic, Page 2–4 logic, backend, RAW_DATA_SALES, FACT/INDEX builders, or deployment settings changed.
 - Validation: static source and JavaScript syntax checks; visual confirmation requires Apps Script Web App redeployment.
+
+
+## 2026-11-30 — Clarification: increase BY SUBDIST table height, restore row layout
+
+- User clarified the request was about the vertical height of the BY SUBDIST table viewport, not changing the number/order/hierarchy of Subdist rows.
+- Reverted the immediately preceding Scripts.html presentation changes:
+  - Restored original Subdist sorting (descending by value).
+  - Restored B7 and SAKA child rows for DB BAC like other Subdist rows.
+  - No special DB BAC-last ordering or single-row treatment remains.
+- `Styles.html`: increased `#bySubdistWrap` visible vertical area from a viewport capped at 72vh/760px minus 36px to `min(82vh, 900px)`; mobile override increased from 68vh minus 36px to `min(78vh, 820px)`. This exposes more rows at once while retaining vertical scrolling if content exceeds the viewport.
+- Data, formulas, filters, numeric exports, and all other matrices/pages are unchanged.
+- Validation: source-level checks and JavaScript syntax check; visual result requires Web App redeployment.
