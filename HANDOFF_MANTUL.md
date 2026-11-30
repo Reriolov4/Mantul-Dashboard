@@ -1060,3 +1060,5 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 5. Cocokkan tabel SO dengan pivot kontrol 28 Nov (YTD Rp29.068.281.363; November Rp1.731.905.455) menggunakan periode dan filter yang identik. Ini masih angka referensi screenshot, belum hasil uji live sesi ini.
 6. Pastikan arti “Non111”: apakah memang harus mengecualikan `KODE SALUR=111`? Jika ya, tambahkan field tersebut ke read model P34 secara terkontrol, lalu rebuild dan rekonsiliasi.
 7. Uji SO/SOO, tiap tab SUBDIST, Tahun, Tanggal, PIC, Category, accordion Brand, Grand Total, desktop dan mobile. Jangan mengubah Page 1–3 atau Filter Drawer selama pengujian Page 4.
+
+- Follow-up safety guard: `beginMonthlyDataImport()` and `finishMonthlyDataImport()` now reject an upload while a bootstrap checkpoint exists or any INDEX/P2/P34 status is `BUILDING`. This prevents the source sheet from changing while a resumable build is reading it.
