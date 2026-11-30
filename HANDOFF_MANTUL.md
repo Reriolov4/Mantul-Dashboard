@@ -790,3 +790,20 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Existing trend exports on Page 1 and Page 2 already construct sheets from numeric data values and are unchanged.
 - Scope: Excel exports only. On-screen display, dashboard calculations, backend, Page 2–4 behavior, RAW_DATA_SALES, FACT/INDEX builders, and deployment settings unchanged.
 - Validation: static inspection of all download icon handlers and parser syntax; downloaded workbook should be checked by user after Apps Script Web App redeployment.
+
+
+## 2026-11-30 — Correct Excel downloads to use full-precision source values
+
+- User clarified that converting abbreviated display strings (e.g. `34,79 M`) into an estimated amount is NOT acceptable. The exported value must preserve the original unrounded numeric value (e.g. `34,789,560`).
+- The earlier compact-suffix parser approach was superseded and removed from `downloadMatrixExcel`.
+- `Scripts.html` / Page 1 matrix exports:
+  - `renderMatrix()` now attaches each numeric value used in the matrix to a hidden-in-display `data-export-value` attribute before applying compact `fmt()` formatting.
+  - `downloadMatrixExcel()` reads that raw numeric attribute and writes a numeric Excel cell. It no longer tries to reverse engineer the source amount from `M`, `Jt`, or `Rb` text.
+  - Applies to Page 1 matrices using `downloadMatrixExcel`: By Subdist, By Category, By Subbrand, and By Brand. The existing active filters and matrix calculations determine the exported values.
+- Other existing Excel download handlers were audited:
+  - Page 1 Trend By Subdist and Trend Category & Brand aggregate directly from unformatted numeric `rows` and numeric `targetRows`; retained.
+  - Page 2 Trend Customer export reads numeric `p2Data.customerTrend` fields (VALUE/KARTON); retained.
+  - No Excel download icon exists on Page 3 or Page 4 at this point.
+- Export scope is Excel downloads only. Dashboard display formatting, KPI logic, backend services, Page 2–4 calculations, RAW_DATA_SALES, P2_EVENT_INDEX, P34_EVENT_FACT, and deployment settings are unchanged.
+- Validation: Page 1 matrix source now carries raw numeric values to the exporter; JavaScript syntax check passed. A real downloaded workbook still needs verification after source sync and Apps Script Web App redeployment.
+- Handoff: Page 1 work remains subject to user download verification. Next development focus after that confirmation is Page 2, then Page 3 and Page 4.
