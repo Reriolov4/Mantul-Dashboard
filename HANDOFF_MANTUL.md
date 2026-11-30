@@ -891,3 +891,13 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Preserves Page 2 normal Grand Total base color (#e8eef8), sticky behavior, semantic GRW/CTR text colors, and all calculations.
 - No Page 3 source, backend services, source data, event indexes/facts, or deployment settings changed.
 - Static source inspection only; confirm visual hover after the owner deploys the latest Apps Script Web App version.
+
+
+## 2026-11-30 — Page 2 Customer Trend pagination (25 rows × 16 pages)
+
+- Customer Trend VALUE and KARTON rankings now retain up to 400 ranked customers on the server payload, sorted by metric descending with customer name as a deterministic tie-breaker. This supports 16 pages at 25 rows per page.
+- The table renders only the current 25-row slice. Previous/Next and numbered page controls navigate within the available pages (maximum 16); switching VALUE/KARTON resets to page 1. Page state is clamped when the available result count changes.
+- Grand Total, monthly totals, GRW, and chart insights continue to use the full filtered customer population, not the current page or 400-row display cap. CTR on each row continues to use the full eligible customer denominator. No calculations or backend filters were changed; only the ranked display payload cap increased from 25 to 400.
+- Customer picker options remain the full customer list; page navigation does not change selected filters. Chart continues to represent full filtered monthly totals, not just the visible page.
+- Files changed: Page2Service.gs, Page2Scripts.html, Page2.html, Styles.html, HANDOFF_MANTUL.md. No Page 1, Page 3, Page 4, raw data, event index/facts, or deployment settings changed.
+- Validation required: JavaScript syntax parsing, HTML/style tag balance, verify VALUE/KARTON pagination and 16-page cap, and visual check after the owner deploys the latest Apps Script Web App version.
