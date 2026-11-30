@@ -91,6 +91,9 @@
 
 <style id="p3-page2-matrix-and-kpi-parity">
 #p3View .p2-trend-wrap{position:relative!important;isolation:isolate!important;max-height:520px!important;overflow:auto!important;overscroll-behavior:contain!important;scrollbar-gutter:stable!important}
+/* Show the full current matrix page; let the document scroll vertically instead of clipping outlets in a 520px viewport. */
+#p3View .p2-trend-wrap{height:auto!important;max-height:none!important;overflow-x:auto!important;overflow-y:visible!important}
+#p3View .p3-scroll{height:auto!important;max-height:none!important;overflow-x:auto!important;overflow-y:visible!important}
 #p3View .p2-trend-table{width:max-content!important;min-width:100%!important;table-layout:auto!important;border-collapse:separate!important;border-spacing:0!important;font-size:10px!important;white-space:nowrap!important}
 #p3View .p2-trend-table th,#p3View .p2-trend-table td{padding:7px 8px!important;white-space:nowrap!important;text-align:right!important;font-variant-numeric:tabular-nums!important;min-width:88px!important;border-bottom:1px solid #e8edf5!important}
 #p3View .p2-trend-table th:first-child,#p3View .p2-trend-table td:first-child{min-width:190px!important;max-width:230px!important;padding:7px 10px!important;text-align:left!important;position:sticky!important;left:0!important;z-index:30!important;overflow:hidden!important;text-overflow:ellipsis!important}
