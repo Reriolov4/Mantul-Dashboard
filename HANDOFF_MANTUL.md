@@ -920,3 +920,16 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Tightened Customer Trend table cell padding and set clearer widths for Customer/Subdist/monthly numeric columns. GRW LM, GRW L3M, GRW YTD, and CTR are targeted as the final four columns with narrower widths; responsive rules tighten them further on mobile.
 - Files changed: Page2Scripts.html, Page2.html, HANDOFF_MANTUL.md. No calculation, ranking, filters, Page 1, Page 3, Page 4, backend service, source data, event index/facts, or deployment settings changed.
 - Validation: JavaScript syntax parse, HTML/style tag balance, and source inspection confirming table-only VALUE formatter while chart paths retain p2FmtMetric. Browser rendering and visual spacing still require owner deployment and visual verification.
+
+
+## 2026-11-30 — Page 2 Customer filter: Page 3 visual parity and search behavior
+
+- Reworked the Page 2 Customer Trend picker markup to follow the Page 3 filter component pattern while preserving its position beside VALUE/KARTON, Download, and Screenshot controls.
+- Added the CUSTOMER label above the trigger; trigger geometry, border, radius, typography, and height now follow the Page 3 `.p3-filter` / `.p3-trigger` standard.
+- Removed the redundant menu title. The menu now presents the three action buttons in one row (Semua, Reset, Terapkan), followed immediately by the search input and checkbox list.
+- Terapkan uses the shared ChatGPT teal `#10a37f`; action button sizing, neutral styling, focus treatment, search field, and checkbox row spacing mirror Page 3.
+- Customer trigger continues to show the selected count (e.g. “3 dipilih”) through the existing `p2UpdateTrigger` logic. Opening/closing the picker now updates `aria-expanded`.
+- Corrected search behavior: typing filters visible customer options only and no longer checks/unchecks customer boxes as a side effect. Clearing search restores hidden options. If the customer list is rebuilt during a render, the current search term is reapplied.
+- Color audit (no formula changes): Customer Trend table GRW LM/L3M/YTD detail rows and Grand Total retain Page 1 semantic text colors (positive green, negative red, neutral grey); CTR detail rows use Page 1 thresholds (>=25 blue, >=10 dark green, >=5 light green, >=3 orange, below 3 red), and Grand Total CTR is blue at 100%. No conditional cell fill is added to GRW/CTR cells. Six chart insights: ACT YTD, AVG YTD, AVG L3M remain navy numeric values; GRW LM/L3M/YTD use positive/negative/neutral text colors. Chart LY/CY series colors and chart formatting are unchanged. There is no %ACH indicator in this six-card Customer Trend strip.
+- Scope: `Page2.html`, `Page2Scripts.html`, `Styles.html`, and this handoff only. No Page 3 source, calculations, ranking, backend services, Page 1, Page 4, source data, P2_EVENT_INDEX/P34_EVENT_FACT, or deployment settings changed.
+- Validation: pending after source updates: JavaScript syntax parsing, CSS/style-tag balance, markup/action selector checks, and Actions workflow status. Browser appearance still requires the owner to publish the latest Apps Script Web App version and visually verify.
