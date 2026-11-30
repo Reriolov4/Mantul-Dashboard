@@ -198,7 +198,7 @@ function renderMatrix(dim,bodyId,periodMonths,grand){
   const rowsHtml=keys.map(k=>{
    const totalM=metricsFor('d',k,ytd,grand), totalQ=mtdMetrics('d',k,data);
    const parent={mtdActual:totalQ.actual,mtdTarget:totalQ.target,mtdAch:totalQ.ach,actual:totalM.actual,target:totalM.target,ach:totalM.ach,ly:totalM.ly,lm:totalM.lm,last3:totalM.last3,contrib:totalM.contrib,avg:totalM.avg,be:totalQ.be,beVsTarget:totalQ.beVsTarget};
-   const children=['B7','SAKA'].map(u=>makeRow('↳ '+u,sbuMetrics(k,u),'subdist-sbu-row',k,u)).join('');
+   const children=['B7','SAKA'].filter(u=>!(k==='DB BAC'&&u==='SAKA')).map(u=>makeRow('↳ '+u,sbuMetrics(k,u),'subdist-sbu-row',k,u)).join('');
    return makeRow(k,parent,'subdist-total-row',k,null)+children;
   }).join('');
   const gt=metricsFor(null,null,ytd,grand),gq=mtdMetrics(null,null,data);
