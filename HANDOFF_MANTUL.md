@@ -728,3 +728,11 @@ Files changed in this pass: `Scripts.html`, `Styles.html`, `HANDOFF_MANTUL.md`.
 No data processing/index builders, spreadsheet tabs, Page 2–4 business logic, or deployment settings were changed.
 
 Validation note: static source inspection only. Confirm Grand Total values against live filtered totals and test horizontal scrolling, sticky columns, hover, and screenshot in the deployed browser. Screenshot exclusion and CSS are source changes; no live browser screenshot was captured in this pass.
+
+
+## 2026-11-30 — Perbaikan warna KPI dan SBU Page 1
+- Audit screenshot live yang dikirim user menunjukkan angka % ACH KPI utama, % ACH MTD, % ACH pada kartu SBU, dan CTR kartu SBU masih hitam.
+- Audit source menemukan JavaScript sudah mengisi class `achClass()` dan `ctrClass()` pada elemen yang benar. Penyebab warna tidak tampil adalah selector CSS memakai `#page1View`, sedangkan markup Page 1 tidak memiliki ID tersebut; root yang benar adalah `main.wrap`.
+- `Styles.html`: selector warna KPI dan SBU diarahkan dari `#page1View` ke `main.wrap`. Tidak mengubah rumus, threshold ACH/CTR, GRW, atau logika Page 2–4.
+- Ekspektasi tampilan sesuai threshold existing: ACH 89,9% hijau muda; ACH MTD 53,9% merah; ACH SBU 55,5% dan 51,8% merah; CTR SBU 59,1% dan 40,9% biru.
+- Validasi statis selector setelah perubahan: dilakukan; browser/live validation tetap menunggu sinkronisasi source dan deployment versi Web App oleh pemilik Apps Script.
