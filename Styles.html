@@ -1589,6 +1589,11 @@ main.wrap .sbu-stats .sbu-stat b.positive { color:#16866a!important; font-weight
 main.wrap .kpis .kvalue.negative,
 main.wrap .sbu-stats .sbu-stat b.negative { color:#d04444!important; font-weight:800!important; }
 
+
+/* Page 1 filters live exclusively in the shared drawer, never in the page canvas. */
+#page1View > .filters{display:none!important}
+#mantulFilterDrawer #page1View > .filters,
+#mantulFilterDrawer .filters{display:grid!important}
 </style>
 
 <style id="mantul-stable-page-width">html{scrollbar-gutter:stable}main.wrap{width:100%;max-width:1600px;min-width:0}main.wrap>*{min-width:0}</style>
