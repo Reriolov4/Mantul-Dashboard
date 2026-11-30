@@ -86,7 +86,7 @@ function page4BuildData_(src,meta,filters){
   x.monthly[m]+=value;x.totalValue+=value;totalValue+=value;
  }
  const rows=Array.from(map.values()).map(x=>{const vals=monthsUsed.map(m=>x.monthly[m]||0),last=monthsUsed.length?PAGE4_MONTHS_.indexOf(monthsUsed[monthsUsed.length-1]):-1,tail3=last<0?[]:PAGE4_MONTHS_.slice(Math.max(0,last-2),last+1),tail6=last<0?[]:PAGE4_MONTHS_.slice(Math.max(0,last-5),last+1);x.avg3=tail3.length?tail3.reduce((a,m)=>a+x.monthly[m],0)/3:0;x.avg6=tail6.length?tail6.reduce((a,m)=>a+x.monthly[m],0)/6:0;x.months=PAGE4_MONTHS_.map(m=>x.monthly[m]||0);return x;}).sort((a,b)=>b.totalValue-a.totalValue||a.sku.localeCompare(b.sku,'id'));
- return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'ALL',label:mode==='SOO'?'SUBDIST':'SUB_DIST',year:year,monthsUsed:monthsUsed,monthsVisible:monthsUsed,subdist:selected.size?Array.from(selected).join(', '):'Semua Entitas',rows:rows,skuCount:rows.length,totals:{value:totalValue},matchedSourceRows:matchedSourceRows,sourceRows:meta.sourceRows};
+ return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'ALL',label:'SUBDIST',year:year,monthsUsed:monthsUsed,monthsVisible:monthsUsed,subdist:selected.size?Array.from(selected).join(', '):'Semua Entitas',rows:rows,skuCount:rows.length,totals:{value:totalValue},matchedSourceRows:matchedSourceRows,sourceRows:meta.sourceRows};
 }
 function getPage4InitialPayload(mode){
  const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
