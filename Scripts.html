@@ -152,6 +152,7 @@ function metricsFor(dim,key,periodMonths,grand){
  return {actual,target,ach:target?actual/target*100:null,ly:ly?((actual-ly)/Math.abs(ly))*100:null,lm,last3,contrib:grand?actual/grand*100:0,avg};
 }
 function renderMatrix(dim,bodyId,periodMonths,grand){
+ const fmtRaw=v=>'<span data-export-value="'+(Number(v)||0)+'">'+fmt(v)+'</span>';
  const y=Number($('year').value), typ=$('sales').value, ytd=periodMonths;
  const data=filtered(y,'ALL'), sums=sumByDim(data,dim);
  let keys=Object.keys(sums).sort((a,b)=>sums[b]-sums[a]);
@@ -193,7 +194,7 @@ function renderMatrix(dim,bodyId,periodMonths,grand){
    const be=sum(mtdRows.map(r=>({v:r.be||0})));
    return {actual,target,ach:target?actual/target*100:null,ly:ly?((actual-ly)/Math.abs(ly))*100:null,lm,last3,contrib:sbuContribution,avg,mtdActual,mtdTarget,mtdAch:mtdTarget?mtdActual/mtdTarget*100:null,be,beVsTarget:mtdTarget?be/mtdTarget*100:null};
   };
-  const makeRow=(label,m,extraClass='',subdistKey=null,sbuKey=null)=>{const monthly=months.map(month=>'<td data-month="'+month+'">'+fmt(sum(data.filter(r=>r.m===month&&(!subdistKey||r.d===subdistKey)&&(!sbuKey||r.u===sbuKey))))+'</td>').join('');return '<tr class="'+extraClass+'"><td>'+label+'</td>'+monthly+'<td>'+fmt(m.mtdTarget)+'</td><td class="'+achClass(m.mtdAch)+'">'+(m.mtdAch===null?'N/A':m.mtdAch.toFixed(1)+'%')+'</td><td>'+fmt(m.actual)+'</td><td>'+fmt(m.target)+'</td><td class="'+achClass(m.ach)+'">'+(m.ach===null?'N/A':m.ach.toFixed(1)+'%')+'</td><td class="'+cls(m.ly)+'">'+pct(m.ly)+'</td><td class="'+cls(m.lm)+'">'+pct(m.lm)+'</td><td class="'+cls(m.last3)+'">'+pct(m.last3)+'</td><td class="'+ctrClass(m.contrib)+'">'+m.contrib.toFixed(1)+'%</td><td>'+fmt(m.avg)+'</td><td>'+fmt(m.be)+'</td><td class="'+achClass(m.beVsTarget)+'">'+(m.beVsTarget===null?'N/A':m.beVsTarget.toFixed(1)+'%')+'</td></tr>';};
+  const makeRow=(label,m,extraClass='',subdistKey=null,sbuKey=null)=>{const monthly=months.map(month=>'<td data-month="'+month+'">'+fmtRaw(sum(data.filter(r=>r.m===month&&(!subdistKey||r.d===subdistKey)&&(!sbuKey||r.u===sbuKey))))+'</td>').join('');return '<tr class="'+extraClass+'"><td>'+label+'</td>'+monthly+'<td>'+fmtRaw(m.mtdTarget)+'</td><td class="'+achClass(m.mtdAch)+'">'+(m.mtdAch===null?'N/A':m.mtdAch.toFixed(1)+'%')+'</td><td>'+fmtRaw(m.actual)+'</td><td>'+fmtRaw(m.target)+'</td><td class="'+achClass(m.ach)+'">'+(m.ach===null?'N/A':m.ach.toFixed(1)+'%')+'</td><td class="'+cls(m.ly)+'">'+pct(m.ly)+'</td><td class="'+cls(m.lm)+'">'+pct(m.lm)+'</td><td class="'+cls(m.last3)+'">'+pct(m.last3)+'</td><td class="'+ctrClass(m.contrib)+'">'+m.contrib.toFixed(1)+'%</td><td>'+fmtRaw(m.avg)+'</td><td>'+fmtRaw(m.be)+'</td><td class="'+achClass(m.beVsTarget)+'">'+(m.beVsTarget===null?'N/A':m.beVsTarget.toFixed(1)+'%')+'</td></tr>';};
   const rowsHtml=keys.map(k=>{
    const totalM=metricsFor('d',k,ytd,grand), totalQ=mtdMetrics('d',k,data);
    const parent={mtdActual:totalQ.actual,mtdTarget:totalQ.target,mtdAch:totalQ.ach,actual:totalM.actual,target:totalM.target,ach:totalM.ach,ly:totalM.ly,lm:totalM.lm,last3:totalM.last3,contrib:totalM.contrib,avg:totalM.avg,be:totalQ.be,beVsTarget:totalQ.beVsTarget};
@@ -202,17 +203,17 @@ function renderMatrix(dim,bodyId,periodMonths,grand){
   }).join('');
   const gt=metricsFor(null,null,ytd,grand),gq=mtdMetrics(null,null,data);
   const grandActual=sum(data.filter(r=>ytd.includes(r.m)));
-  const totalMonths=months.map(month=>'<td data-month="'+month+'"><b>'+fmt(sum(data.filter(r=>r.m===month)))+'</b></td>').join('');
-  const totalRow=`<tr class="grand-total"><td><b>GRAND TOTAL</b></td>${totalMonths}<td><b>${fmt(gq.target)}</b></td><td class="${achClass(gq.ach)}"><b>${gq.ach===null?'N/A':gq.ach.toFixed(1)+'%'}</b></td><td><b>${fmt(grandActual)}</b></td><td><b>${fmt(gt.target)}</b></td><td class="${achClass(gt.ach)}"><b>${gt.ach===null?'N/A':gt.ach.toFixed(1)+'%'}</b></td><td class="${cls(gt.ly)}"><b>${pct(gt.ly)}</b></td><td class="${cls(gt.lm)}"><b>${pct(gt.lm)}</b></td><td class="${cls(gt.last3)}"><b>${pct(gt.last3)}</b></td><td class="${ctrClass(100)}"><b>100.0%</b></td><td><b>${fmt(gt.avg)}</b></td><td><b>${fmt(gq.be)}</b></td><td class="${achClass(gq.beVsTarget)}"><b>${gq.beVsTarget===null?'N/A':gq.beVsTarget.toFixed(1)+'%'}</b></td></tr>`;
+  const totalMonths=months.map(month=>'<td data-month="'+month+'"><b>'+fmtRaw(sum(data.filter(r=>r.m===month)))+'</b></td>').join('');
+  const totalRow=`<tr class="grand-total"><td><b>GRAND TOTAL</b></td>${totalMonths}<td><b>${fmtRaw(gq.target)}</b></td><td class="${achClass(gq.ach)}"><b>${gq.ach===null?'N/A':gq.ach.toFixed(1)+'%'}</b></td><td><b>${fmtRaw(grandActual)}</b></td><td><b>${fmtRaw(gt.target)}</b></td><td class="${achClass(gt.ach)}"><b>${gt.ach===null?'N/A':gt.ach.toFixed(1)+'%'}</b></td><td class="${cls(gt.ly)}"><b>${pct(gt.ly)}</b></td><td class="${cls(gt.lm)}"><b>${pct(gt.lm)}</b></td><td class="${cls(gt.last3)}"><b>${pct(gt.last3)}</b></td><td class="${ctrClass(100)}"><b>100.0%</b></td><td><b>${fmtRaw(gt.avg)}</b></td><td><b>${fmtRaw(gq.be)}</b></td><td class="${achClass(gq.beVsTarget)}"><b>${gq.beVsTarget===null?'N/A':gq.beVsTarget.toFixed(1)+'%'}</b></td></tr>`;
   $(bodyId).innerHTML=(rowsHtml||'<tr><td colspan="25">Tidak ada data</td></tr>')+totalRow;
   return;
  }
  const rowsHtml=keys.map(k=>{
   const m=metricsFor(dim,k,ytd,grand), q=mtdMetrics(dim,k,data);
-  return `<tr><td>${k}</td><td>${fmt(q.actual)}</td><td>${fmt(q.target)}</td><td class="${achClass(q.ach)}">${q.ach===null?'N/A':q.ach.toFixed(1)+'%'}</td><td>${fmt(m.actual)}</td><td>${fmt(m.target)}</td><td class="${achClass(m.ach)}">${m.ach===null?'N/A':m.ach.toFixed(1)+'%'}</td><td class="${cls(m.ly)}">${pct(m.ly)}</td><td class="${cls(m.lm)}">${pct(m.lm)}</td><td class="${cls(m.last3)}">${pct(m.last3)}</td><td class="${ctrClass(m.contrib)}">${m.contrib.toFixed(1)}%</td><td>${fmt(m.avg)}</td><td>${fmt(q.be)}</td><td class="${achClass(q.beVsTarget)}">${q.beVsTarget===null?'N/A':q.beVsTarget.toFixed(1)+'%'}</td></tr>`;
+  return `<tr><td>${k}</td><td>${fmtRaw(q.actual)}</td><td>${fmtRaw(q.target)}</td><td class="${achClass(q.ach)}">${q.ach===null?'N/A':q.ach.toFixed(1)+'%'}</td><td>${fmtRaw(m.actual)}</td><td>${fmtRaw(m.target)}</td><td class="${achClass(m.ach)}">${m.ach===null?'N/A':m.ach.toFixed(1)+'%'}</td><td class="${cls(m.ly)}">${pct(m.ly)}</td><td class="${cls(m.lm)}">${pct(m.lm)}</td><td class="${cls(m.last3)}">${pct(m.last3)}</td><td class="${ctrClass(m.contrib)}">${m.contrib.toFixed(1)}%</td><td>${fmtRaw(m.avg)}</td><td>${fmtRaw(q.be)}</td><td class="${achClass(q.beVsTarget)}">${q.beVsTarget===null?'N/A':q.beVsTarget.toFixed(1)+'%'}</td></tr>`;
  }).join('');
  const gt=metricsFor(null,null,ytd,grand),gq=mtdMetrics(null,null,data);
- const totalRow=`<tr class="grand-total"><td><b>GRAND TOTAL</b></td><td><b>${fmt(gq.actual)}</b></td><td><b>${fmt(gq.target)}</b></td><td class="${achClass(gq.ach)}"><b>${gq.ach===null?'N/A':gq.ach.toFixed(1)+'%'}</b></td><td><b>${fmt(gt.actual)}</b></td><td><b>${fmt(gt.target)}</b></td><td class="${achClass(gt.ach)}"><b>${gt.ach===null?'N/A':gt.ach.toFixed(1)+'%'}</b></td><td class="${cls(gt.ly)}"><b>${pct(gt.ly)}</b></td><td class="${cls(gt.lm)}"><b>${pct(gt.lm)}</b></td><td class="${cls(gt.last3)}"><b>${pct(gt.last3)}</b></td><td class="${ctrClass(100)}"><b>100.0%</b></td><td><b>${fmt(gt.avg)}</b></td><td><b>${fmt(gq.be)}</b></td><td class="${achClass(gq.beVsTarget)}"><b>${gq.beVsTarget===null?'N/A':gq.beVsTarget.toFixed(1)+'%'}</b></td></tr>`;
+ const totalRow=`<tr class="grand-total"><td><b>GRAND TOTAL</b></td><td><b>${fmtRaw(gq.actual)}</b></td><td><b>${fmtRaw(gq.target)}</b></td><td class="${achClass(gq.ach)}"><b>${gq.ach===null?'N/A':gq.ach.toFixed(1)+'%'}</b></td><td><b>${fmtRaw(gt.actual)}</b></td><td><b>${fmtRaw(gt.target)}</b></td><td class="${achClass(gt.ach)}"><b>${gt.ach===null?'N/A':gt.ach.toFixed(1)+'%'}</b></td><td class="${cls(gt.ly)}"><b>${pct(gt.ly)}</b></td><td class="${cls(gt.lm)}"><b>${pct(gt.lm)}</b></td><td class="${cls(gt.last3)}"><b>${pct(gt.last3)}</b></td><td class="${ctrClass(100)}"><b>100.0%</b></td><td><b>${fmtRaw(gt.avg)}</b></td><td><b>${fmtRaw(gq.be)}</b></td><td class="${achClass(gq.beVsTarget)}"><b>${gq.beVsTarget===null?'N/A':gq.beVsTarget.toFixed(1)+'%'}</b></td></tr>`;
  $(bodyId).innerHTML=(rowsHtml||'<tr><td colspan="14">Tidak ada data</td></tr>')+totalRow;
 }
 function productFocusMetric(field,focus,periodMonths,typ){
@@ -898,20 +899,21 @@ function screenshotScale(width,height){
 function downloadMatrixExcel(button){
  const panel=button?.closest('.panel.matrix'),table=panel?.querySelector('.tablewrap table');
  if(!table||typeof XLSX==='undefined'){alert('Tabel atau library Excel tidak tersedia.');return;}
- const parseExportCell=value=>{
+ const parseFallback=value=>{
   const raw=String(value??'').trim();
   if(!raw)return '';
-  const compact=raw.match(/^([+-]?[\d.]+(?:,\d+)?)\s*(jt|juta|m|rb|ribu)$/i);
-  const numeric=raw.replace(/%$/,'').trim();
-  if(compact){
-   const number=Number(compact[1].replace(/\./g,'').replace(',','.'));
-   const unit=compact[2].toLowerCase();
-   return number*(unit==='rb'||unit==='ribu'?1000:1000000);
-  }
-  if(/^[+-]?[\d.]+(?:,\d+)?%?$/.test(numeric))return Number(numeric.replace(/\./g,'').replace(',','.'));
+  if(/^[-+]?\\d+(?:[.,]\\d+)?%$/.test(raw))return Number(raw.replace('%','').replace(',','.'));
   return raw;
  };
- const aoa=[...table.rows].map(row=>[...row.cells].map(cell=>parseExportCell(cell.innerText||cell.textContent)));
+ // Prefer full-precision numeric values attached by renderMatrix before display formatting.
+ const aoa=[...table.rows].map(row=>[...row.cells].map(cell=>{
+  const source=cell.querySelector('[data-export-value]');
+  if(source){
+   const value=Number(source.getAttribute('data-export-value'));
+   return Number.isFinite(value)?value:'';
+  }
+  return parseFallback(cell.innerText||cell.textContent);
+ }));
  const sheet=(panel.querySelector('h3')?.textContent||'Matrix').slice(0,31),wb=XLSX.utils.book_new();
  const ws=XLSX.utils.aoa_to_sheet(aoa);
  XLSX.utils.book_append_sheet(wb,ws,sheet);
