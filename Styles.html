@@ -2570,3 +2570,14 @@ main.wrap .kvalue.negative,main.wrap .sbu-stat b.negative{color:#d04444!importan
 }
 
 </style>
+
+
+<style id="p2-customer-filter-performance-width">
+/* Customer search: keep the initial alphabetical order and let the control use all available width. */
+#page2View #p2CustomerFilter{display:block!important;grid-template-columns:minmax(0,1fr)!important;flex:1 1 100%!important;width:100%!important;min-width:0!important;max-width:none!important;margin:0!important}
+#page2View #p2CustomerFilter>label{display:none!important}
+#page2View #p2CustomerFilter #p2CustomersTrigger{width:100%!important;min-width:0!important}
+#page2View #p2CustomerFilter .p2-customer-menu{left:0!important;right:auto!important;width:min(720px,calc(100vw - 36px))!important;max-width:calc(100vw - 36px)!important}
+#mantulFilterDrawer #p2CustomerFilter{display:block!important;width:100%!important;min-width:0!important;max-width:none!important}
+#mantulFilterDrawer #p2CustomerFilter .p2-customer-menu{left:0!important;right:auto!important;width:min(720px,calc(100vw - 36px))!important;max-width:calc(100vw - 36px)!important}
+</style>
