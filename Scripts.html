@@ -898,7 +898,23 @@ function screenshotScale(width,height){
 function downloadMatrixExcel(button){
  const panel=button?.closest('.panel.matrix'),table=panel?.querySelector('.tablewrap table');
  if(!table||typeof XLSX==='undefined'){alert('Tabel atau library Excel tidak tersedia.');return;}
- const sheet=(panel.querySelector('h3')?.textContent||'Matrix').slice(0,31),wb=XLSX.utils.table_to_book(table,{sheet});
+ const parseExportCell=value=>{
+  const raw=String(value??'').trim();
+  if(!raw)return '';
+  const compact=raw.match(/^([+-]?[\\d.]+(?:,\\d+)?)\\s*(jt|juta|m|rb|ribu)$/i);
+  const numeric=raw.replace(/%$/,'').trim();
+  if(compact){
+   const number=Number(compact[1].replace(/\\./g,'').replace(',','.'));
+   const unit=compact[2].toLowerCase();
+   return number*(unit==='rb'||unit==='ribu'?1000:1000000);
+  }
+  if(/^[+-]?[\\d.]+(?:,\\d+)?%?$/.test(numeric))return Number(numeric.replace(/\\./g,'').replace(',','.'));
+  return raw;
+ };
+ const aoa=[...table.rows].map(row=>[...row.cells].map(cell=>parseExportCell(cell.innerText||cell.textContent)));
+ const sheet=(panel.querySelector('h3')?.textContent||'Matrix').slice(0,31),wb=XLSX.utils.book_new();
+ const ws=XLSX.utils.aoa_to_sheet(aoa);
+ XLSX.utils.book_append_sheet(wb,ws,sheet);
  const name=(sheet||'matrix').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||'matrix';
  XLSX.writeFile(wb,name+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
 }
