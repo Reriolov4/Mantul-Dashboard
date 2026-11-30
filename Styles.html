@@ -2473,3 +2473,15 @@ main.wrap .kvalue.negative,main.wrap .sbu-stat b.negative{color:#d04444!importan
  #page2View .p2-customer-monthly-chart .p2-chartbox{height:230px!important;min-height:230px!important}
 }
 </style>
+
+
+<style id="p2-customer-grand-total-hover-parity">
+/* Match Page 3 Grand Total hover: the complete sticky row, including its frozen first cell, turns soft amber. */
+#page2View .p2-customer-trend .p2-trend-table tbody tr.p2-customer-grand-total:hover>td,
+#page2View .p2-customer-trend .p2-trend-table tbody tr.p2-customer-grand-total:hover>td:first-child{
+ background:#fff1cc!important;
+ background-color:#fff1cc!important;
+ background-image:none!important;
+ transition:background-color .12s ease!important;
+}
+</style>
