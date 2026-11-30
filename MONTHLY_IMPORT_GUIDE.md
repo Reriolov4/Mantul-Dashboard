@@ -1,36 +1,67 @@
-# Mantul Dashboard — Upload Bulanan
+# Mantul Dashboard — Panduan Upload Bulanan
 
-## Format workbook
+Terakhir diperbarui: 30 November 2026  
+Branch sumber: `perf/page2-single-pass`
 
-Gunakan workbook yang memuat tiga sheet data berikut dengan header sesuai sumber:
+## Kontrak workbook aktif
 
-- `P1_FACT` — agregat Page 1 (14 kolom)
-- `P2_EVENT_INDEX` — detail event Page 2 (15 kolom)
-- `RAW_DATA_SALES` — detail transaksi (26 kolom A:Z, dengan `SOURCE_ROWS` di kolom Z)
+Workbook upload harus memiliki:
 
-Sheet `SKU` dan `MAPPING TEAM` tidak diganti oleh proses upload bulanan. Perubahan pada dua referensi tersebut perlu proses pembaruan referensi tersendiri.
+- `P1_FACT`: 14 kolom A:N. Ini tetap menjadi sumber Page 1.
+- `RAW_DATA_SALES`: tepat 25 kolom transaksi A:Y sesuai `RAW_SALES_HEADERS` di `Config.gs`.
+- Sheet `SKU` dan `MAPPING TEAM` adalah master referensi terpisah; proses upload bulanan tidak menggantinya.
 
-## Cara update bulan terbaru
+Header `RAW_DATA_SALES` A:Y:
 
-1. Sinkronkan source terbaru dari branch `perf/page2-single-pass` ke project Google Apps Script.
-2. Deploy Web App sebagai **New version**.
-3. Buka dashboard, pilih **Upload Data Terbaru**, lalu pilih workbook lengkap.
-4. Masukkan periode yang akan diperbarui dengan format `YYYY-MM`, misalnya `2026-11`. Default yang ditawarkan adalah periode terakhir yang memiliki nilai aktual di `P1_FACT`.
-5. Periksa ringkasan jumlah baris dan nilai SOO, lalu konfirmasi.
-6. Tunggu sampai status import berhasil. Setelah itu refresh dashboard.
+`YEAR, MONTH, DD, KODE ITEM, NAMA ITEM, SUB BRAND, BRAND, CARTON, SUBDIST, CUSTOMER_CODE, CUSTOMER_NAME, KODE SALUR, VAL, QTY, SALES_TYPE, SUB_DIST, PIC, TEAM, SALESMAN, CATEGORY, DOT, SBU, PF Bulanan, PF Triwulan, SKU`
 
-## Apa yang dilakukan sistem
+Kolom helper setelah Y (misalnya Z:AC) tidak termasuk schema transaksi dan harus dipertahankan. Batas baris transaksi ditentukan dari kolom A (`YEAR`), bukan `getLastRow()` global yang dapat ikut menghitung formula helper.
 
-- Membaca baris periode terpilih dari `P1_FACT` dan `RAW_DATA_SALES`; `P2_EVENT_INDEX`, `P2_DASHBOARD_FACT`, dan `P3_OUTLET_MONTHLY` dibangun ulang melalui Database V2.
-- Memvalidasi struktur sumber 26 kolom dan merekonsiliasi total VAL serta CARTON setelah Database V2 dibangun.
-- Menyimpan salinan baris periode lama pada `P1_MONTH_BACKUP` dan `RAW_MONTH_BACKUP`.
-- Menghapus partisi tahun-bulan lama, lalu memasukkan data periode terbaru. Jadi upload ulang bulan yang sama **mengganti**, bukan menambahkan duplikat.
-- Memperbarui status index analitik, timestamp, cache, dan `MONTHLY_IMPORT_LOG`.
-- Jika publikasi gagal, sistem mencoba memulihkan data periode sebelumnya.
+## Prosedur upload
 
-## Catatan
+1. Pastikan Apps Script sudah menerima source terbaru dari branch ini dan Web App memakai versi yang sesuai.
+2. Dari dashboard, pilih **Upload Data Terbaru** lalu pilih workbook dengan sheet dan header sesuai kontrak.
+3. Masukkan periode `YYYY-MM`, misalnya `2026-11`. Proses mengganti periode tersebut, bukan menambahkan duplikat transaksi.
+4. Sistem memvalidasi jumlah kolom, header, periode, jumlah baris, dan membandingkan ringkasan nilai SOO/SO antara P1 dan RAW.
+5. Setelah `P1_FACT` dan `RAW_DATA_SALES` berhasil dipublikasikan, sistem otomatis memanggil `refreshMantulDashboard()`.
+6. Refresh membangun ulang `P2_EVENT_INDEX`, `P2_OUTLET_FACT`, dan `P34_EVENT_FACT` secara bertahap dan tervalidasi dari RAW. Tunggu sampai `getMantulDashboardBuildStatus()` menunjukkan `IDLE` (tidak ada bootstrap aktif), lalu refresh browser sebelum memeriksa Page 2–4.
 
-- Untuk memperbaiki bulan yang sudah pernah diunggah, pilih kembali periode yang sama. Sistem akan menggantinya secara idempotent.
-- Untuk memperbarui beberapa bulan, ulangi upload satu periode setiap kali.
-- Jangan gunakan workbook dengan header atau struktur kolom berbeda. Validasi akan menghentikan import sebelum data live diubah.
-- Proses import mengganti partisi pada `P1_FACT` dan `RAW_DATA_SALES`. Sheet turunan Page 2–4 diperbarui terpisah melalui Database V2; `SKU` dan `MAPPING TEAM` tidak diganti.
+Jika sinkronisasi tidak selesai otomatis, jalankan `refreshMantulDashboard()` dari Apps Script. Jika build masih berjalan, periksa `getMantulDashboardBuildStatus()`; fungsi `mantulContinueDashboardBuild()` dapat digunakan untuk melanjutkan checkpoint yang tersimpan.
+
+## Dampak dan perlindungan data
+
+- `P1_FACT` diperbarui untuk Page 1; rumus dan tampilan Page 1 tidak diganti oleh proses rebuild Page 2–4.
+- Partisi lama pada `RAW_DATA_SALES` dikosongkan hanya pada A:Y, lalu baris periode baru ditambahkan. Kolom helper Z+ tidak dihapus.
+- Baris periode lama disimpan di `P1_MONTH_BACKUP` dan `RAW_MONTH_BACKUP` sebelum publikasi.
+- Setelah RAW berubah, status `P2_EVENT_INDEX`, `P2_OUTLET_FACT`, dan `P34_EVENT_FACT` ditandai `STALE`. Page 4 menolak menampilkan snapshot INDEX yang belum tersinkron.
+- Jika publikasi import gagal, proses mencoba mengembalikan partisi P1/RAW dan status read model sebelumnya.
+- Penggantian periode historis juga memicu rebuild read model, bukan hanya append bulan aktif. Ini mencegah data lama yang sudah diganti tetap tertinggal di snapshot.
+- Jangan mulai upload periode lain saat bootstrap masih berjalan.
+
+## Alur sumber Page 4
+
+Page 4 tidak membaca `RAW_DATA_SALES` secara langsung saat render. Jalurnya:
+
+`RAW_DATA_SALES A:Y → P2_EVENT_INDEX → P34_EVENT_FACT → Page4Service.gs → master SKU`
+
+- Tabel SO: semua `SALES_TYPE`, dikelompokkan dengan `SUBDIST`, hanya entitas EPM BAC dan EPM LSE; `SUB_DIST` tidak dipakai sebagai filter pada pivot ini.
+- Tabel SOO: hanya `SALES_TYPE=SOO`, entitas berdasarkan `SUBDIST`, mengikuti daftar entitas resmi.
+- Master SKU dipasangkan menggunakan header key `SKU`; `PRODUCT_DESC` diterima sebagai fallback jika itu header yang tersedia.
+- Filter yang saat ini tampil: Tahun, Tanggal (hari dalam bulan), PIC, Category, serta tab SUBDIST terpisah untuk tabel SO dan SOO.
+- Kolom AVG 3M/AVG 6M adalah rata-rata VAL; CTR adalah kontribusi terhadap total tabel. GRW vs LY/LM/L3M dan kolom inventory masih placeholder kosong, bukan angka nol.
+
+**Catatan terbuka:** judul tabel SO memuat “Non111”. Schema `P34_EVENT_FACT` saat ini belum membawa `KODE SALUR`, sehingga Page 4 belum dapat mengecualikan kode salur 111. Pastikan apakah “Non111” memang merupakan filter `KODE SALUR <> 111` sebelum menambah dimensi itu ke read model.
+
+## Pemeriksaan read-only setelah upload
+
+Jalankan fungsi berikut dari Apps Script editor dan periksa log hasilnya:
+
+1. `auditMantulDashboardSync()` — ringkasan baris dan total VAL RAW/INDEX/FACT per bulan.
+2. `auditMantulRawIndexParity()` — rekonsiliasi baris A:Y RAW dengan P2_EVENT_INDEX.
+3. `auditPage4SourceIntegrity()` — ringkasan agregasi SO/SOO, periode, dan integritas key master SKU.
+
+Ketiga fungsi audit tersebut bersifat read-only. Jangan rebuild atau menghapus sheet FACT/INDEX secara manual sebelum hasil audit menunjukkan sumber mana yang tidak cocok.
+
+## Catatan deployment
+
+GitHub Actions menjalankan `clasp push --force` untuk sinkronisasi source ke project Apps Script. Workflow tidak menerbitkan versi Web App. Pemilik project tetap mengelola **Manage deployments → New version → Deploy** setelah source push berhasil.
