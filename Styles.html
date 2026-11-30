@@ -2508,3 +2508,57 @@ main.wrap .kvalue.negative,main.wrap .sbu-stat b.negative{color:#d04444!importan
 #page2View .p2-customer-page-controls button:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:760px){#page2View .p2-customer-pagination{align-items:flex-start;flex-direction:column;gap:7px}#page2View .p2-customer-page-controls{width:100%;justify-content:space-between;gap:3px}#page2View .p2-customer-page-controls button{min-width:27px;height:29px;padding:0 6px}}
 </style>
+
+
+/* Page 2 Customer picker — mirror the Page 3 drawer interaction and soft-green selection state. */
+#mantulFilterDrawer #p2CustomerFilter .p2-menu-actions,
+#page2View #p2CustomerFilter .p2-menu-actions{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;margin:0 0 9px!important;
+}
+#mantulFilterDrawer #p2CustomerFilter .p2-menu-actions button,
+#page2View #p2CustomerFilter .p2-menu-actions button{
+ min-width:0!important;min-height:34px!important;height:34px!important;padding:6px 5px!important;
+ border:1px solid #cfe8dc!important;border-radius:8px!important;background:#f0f8f4!important;
+ color:#087f5b!important;font-size:10px!important;font-weight:700!important;line-height:1.1!important;
+ transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease!important;
+}
+#mantulFilterDrawer #p2CustomerFilter .p2-menu-actions button:hover,
+#page2View #p2CustomerFilter .p2-menu-actions button:hover{
+ background:#e2f3eb!important;border-color:#9bd7c1!important;
+}
+#mantulFilterDrawer #p2CustomerFilter .p2-menu-actions .p2-apply-menu,
+#page2View #p2CustomerFilter .p2-menu-actions .p2-apply-menu{
+ background:#10a37f!important;border-color:#10a37f!important;color:#fff!important;
+ box-shadow:0 2px 6px #10a37f24!important;
+}
+#mantulFilterDrawer #p2CustomerFilter .p2-menu-actions .p2-apply-menu:hover,
+#page2View #p2CustomerFilter .p2-menu-actions .p2-apply-menu:hover{
+ background:#0d916f!important;border-color:#0d916f!important;
+}
+#mantulFilterDrawer #p2CustomerFilter .p2-customer-list,
+#page2View #p2CustomerFilter .p2-customer-list{
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px!important;
+}
+#mantulFilterDrawer #p2CustomerFilter .p2-customer-list .p2-checkitem,
+#page2View #p2CustomerFilter .p2-customer-list .p2-checkitem{
+ min-height:34px!important;display:flex!important;align-items:center!important;gap:8px!important;
+ margin:0!important;padding:7px 9px!important;border:1px solid #e5e7eb!important;border-radius:8px!important;
+ background:#fff!important;color:#454b52!important;font-size:11px!important;
+ transition:background-color .16s ease,border-color .16s ease,color .16s ease!important;
+}
+#mantulFilterDrawer #p2CustomerFilter .p2-customer-list .p2-checkitem:has(input:checked),
+#page2View #p2CustomerFilter .p2-customer-list .p2-checkitem:has(input:checked){
+ background:#e8f5f0!important;border-color:#9bd7c1!important;color:#087f5b!important;font-weight:700!important;
+}
+#mantulFilterDrawer #p2CustomerFilter .p2-customer-list .p2-checkitem input,
+#page2View #p2CustomerFilter .p2-customer-list .p2-checkitem input{
+ accent-color:#10a37f!important;flex:0 0 auto!important;margin:0!important;
+}
+#mantulFilterDrawer #p2CustomerFilter .p2-customer-list .p2-checkitem:focus-within,
+#page2View #p2CustomerFilter .p2-customer-list .p2-checkitem:focus-within{
+ outline:2px solid #10a37f!important;outline-offset:1px!important;
+}
+#mantulFilterDrawer #p2CustomerFilter .p2-search:focus,
+#page2View #p2CustomerFilter .p2-search:focus{
+ outline:2px solid #10a37f!important;outline-offset:1px!important;border-color:#10a37f!important;
+}
