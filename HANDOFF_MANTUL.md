@@ -831,3 +831,15 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - `Styles.html`: increased `#bySubdistWrap` visible vertical area from a viewport capped at 72vh/760px minus 36px to `min(82vh, 900px)`; mobile override increased from 68vh minus 36px to `min(78vh, 820px)`. This exposes more rows at once while retaining vertical scrolling if content exceeds the viewport.
 - Data, formulas, filters, numeric exports, and all other matrices/pages are unchanged.
 - Validation: source-level checks and JavaScript syntax check; visual result requires Web App redeployment.
+
+
+## 2026-11-30 — Perbaikan Page 1 DB BAC dan Page 2 Customer Trend
+
+- Page 1 BY SUBDIST: hanya baris subordinat SAKA untuk Subdist `DB BAC` yang disembunyikan. Baris induk DB BAC dan baris B7 tetap tampil; Subdist lain tetap menampilkan B7 dan SAKA. Tidak mengubah nilai agregat, target, growth, CTR, atau filter.
+- Page 2 TREND CUSTOMER BULANAN:
+  - Filter Customer dipindahkan dari kumpulan filter Drawer ke baris aksi di samping judul matrix. Trigger tampil sebagai kotak `Pilih Customer` tanpa label CUSTOMER; menu menyediakan judul `Semua Customer`, tombol Semua/Reset/Terapkan, dan pencarian Cari Customer.
+  - Kolom GRW LM, GRW L3M, GRW YTD, dan CTR pada baris customer serta Grand Total menggunakan kelas warna teks saja; tidak memberi fill warna pada sel metrik.
+  - Backend Customer Trend VALUE dan KARTON sekarang mengirim seluruh customer yang memiliki nilai periode/tahun lalu, bukan hanya Top 25. Tabel menampilkan seluruh baris, dengan Grand Total tetap di bawah dan sticky header/kolom dipertahankan.
+  - Export Excel Customer Trend kini menggunakan nama sheet Customer Trend dan penamaan file all-customer.
+- Files changed: `Scripts.html`, `Page2.html`, `Page2Scripts.html`, `Page2Service.gs`, `Styles.html`, `HANDOFF_MANTUL.md`.
+- Validation scope: static source checks and JavaScript syntax checks only. Because all customer rows are now sent to the browser, payload size/render time should be checked on the deployed dashboard; no live browser or spreadsheet verification was performed. No RAW_DATA_SALES, P2_EVENT_INDEX/P34_EVENT_FACT builder, or deployment settings were changed.
