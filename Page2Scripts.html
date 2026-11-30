@@ -345,7 +345,6 @@ function mantulShowPage_(pageId){
     return false;
   }
   if(main){
-    const scrollY=window.scrollY||window.pageYOffset||0;
     Array.from(main.children).forEach(el=>{
       const show=pageId==='page1'?!pageRoots.has(el.id):el===target;
       el.hidden=!show;
@@ -353,18 +352,18 @@ function mantulShowPage_(pageId){
       else el.style.setProperty('display','none','important');
     });
     if(pageId==='page1')main.style.removeProperty('min-height');
-    else{
-      const mainTop=main.getBoundingClientRect().top+scrollY;
-      main.style.minHeight=Math.max(main.scrollHeight,scrollY+window.innerHeight-mainTop+32)+'px';
-      window.scrollTo(0,scrollY);
-    }
+    else main.style.minHeight=Math.max(main.scrollHeight,window.innerHeight+32)+'px';
   }
   document.body.classList.remove('page2-active','page3-active','page4-active');
   if(pageId==='page2View')document.body.classList.add('page2-active');
   if(pageId==='p3View')document.body.classList.add('page3-active');
   if(pageId==='p4View')document.body.classList.add('page4-active');
   [['p1-nav','page1'],['p2-nav','page2View'],['p3-nav','p3View'],['p4-nav','p4View']].forEach(([cls,id])=>document.querySelector('.'+cls)?.classList.toggle('active',id===pageId));
-  // Pertahankan posisi scroll. Navigasi sticky tetap di atas bila pengguna sudah menggulir ke sana.
+  // Setiap halaman selalu dimulai dari bagian paling atas, tidak mewarisi scroll halaman sebelumnya.
+  window.scrollTo(0,0);
+  document.querySelectorAll('main.wrap > #page1View,main.wrap > #page2View,main.wrap > #p3View,main.wrap > #p4View').forEach(view=>{
+    view.querySelectorAll('.p2-trend-wrap,.p3-scroll,.p4-scroll,.tablewrap').forEach(el=>{el.scrollTop=0;el.scrollLeft=0;});
+  });
   return true;
 }
 function page2Show(){mantulShowPage_('page2View');if(!p2Meta)page2Init();else if(p2Data&&p2NeedsRender){page2Render();p2NeedsRender=false;}}
