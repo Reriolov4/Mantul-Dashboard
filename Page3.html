@@ -49,6 +49,8 @@
 #p3View .p3-kpis>div{min-width:0;border:1px solid #e5e5e5;border-radius:11px;background:#fff;padding:10px 11px}
 #p3View .p3-kpis b{font-size:clamp(13px,1.2vw,18px);overflow-wrap:anywhere}
 #p3View .p3-head-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#p3View .p3-no-trx-toggle{border:1px solid #d6e0ec;background:#f1f3f5;color:#344054;border-radius:9px;padding:7px 11px;font-size:10px;font-weight:750;cursor:pointer;white-space:nowrap}
+#p3View .p3-no-trx-toggle.active{background:#e8f5f1;border-color:#00a884;color:#08785d;box-shadow:inset 0 0 0 1px #00a884}
 #p3View .p3-segment{display:inline-flex;gap:3px;padding:3px;background:#f1f3f5;border-radius:10px}
 #p3View .p3-table-meta{padding:0 14px 8px;text-align:right;font-size:10px;color:#777}
 #p3View .p3-pagination{justify-content:flex-start}
@@ -83,7 +85,7 @@
  <div class="p3-summary p3-kpis"><div><small>JUMLAH CUSTOMER YTD (AO)</small><b id="p3OutletCount">—</b></div>
  <div><small>TOTAL VALUE YTD</small><b id="p3TotalValue">—</b></div><div><small>AVG YTD</small><b id="p3AvgYtd">—</b></div><div><small>AVG L3M</small><b id="p3AvgL3m">—</b></div><div><small>GRW LM</small><b id="p3GrwLm">—</b></div><div><small>GRW L3M</small><b id="p3GrwL3m">—</b></div><div><small>GRW YTD</small><b id="p3GrwYtd">—</b></div></div>
  <div class="p3-subdist-filter-row"><label>SUBDIST</label><div id="p3SubdistPills" class="p3-subdist-pills"><button type="button" class="active" data-subdist="SEMUA">SEMUA</button><button type="button" data-subdist="EPM BAC">EPM BAC</button><button type="button" data-subdist="EPM LSE">EPM LSE</button><button type="button" data-subdist="GMP BAC">GMP BAC</button><button type="button" data-subdist="GMP LSE">GMP LSE</button><button type="button" data-subdist="GMP LGS">GMP LGS</button><button type="button" data-subdist="DB MBO">DB MBO</button><button type="button" data-subdist="DB BAC">DB BAC</button></div></div>
- <div class="p3-table"><div class="p3-table-head"><h2>TREND CUSTOMER BULANAN</h2><div class="p3-head-controls"><div id="p3MetricSwitch" class="p3-segment"><button type="button" class="active" data-metric="value">VALUE</button><button type="button" data-metric="carton">KARTON</button></div><div id="p3ModeSwitch" class="p3-segment"><button type="button" class="active" data-mode="SOO">SALESMAN</button><button type="button" data-mode="SO">TIM DIRECT</button></div></div></div><div class="p3-scroll p2-trend-wrap"><table id="p3TrendTable" class="p2-trend-table"><thead></thead><tbody></tbody></table></div><div class="p3-pagination"><span id="p3PageInfo">—</span></div></div>
+ <div class="p3-table"><div class="p3-table-head"><h2>TREND CUSTOMER BULANAN</h2><div class="p3-head-controls"><button type="button" id="p3NoTrxToggle" class="p3-no-trx-toggle" aria-pressed="false" title="Tampilkan outlet tanpa transaksi SOO pada bulan berjalan">Outlet No TRX</button><div id="p3MetricSwitch" class="p3-segment"><button type="button" class="active" data-metric="value">VALUE</button><button type="button" data-metric="carton">KARTON</button></div><div id="p3ModeSwitch" class="p3-segment"><button type="button" class="active" data-mode="SOO">SALESMAN</button><button type="button" data-mode="SO">TIM DIRECT</button></div></div></div><div class="p3-scroll p2-trend-wrap"><table id="p3TrendTable" class="p2-trend-table"><thead></thead><tbody></tbody></table></div><div class="p3-pagination"><span id="p3PageInfo">—</span></div></div>
 </section>
 
 
