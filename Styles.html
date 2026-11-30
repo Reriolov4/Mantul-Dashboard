@@ -2448,9 +2448,10 @@ main.wrap .kvalue.negative,main.wrap .sbu-stat b.negative{color:#d04444!importan
 #page2View .p2-customer-trend-insights .p2-insight{min-width:0!important;padding:9px 8px!important;background:#f6f8fc!important;border:1px solid #e8edf5!important;border-radius:8px!important}
 #page2View .p2-customer-trend-insights .p2-insight small{display:block!important;font-size:8px!important;font-weight:800!important;letter-spacing:.25px!important;color:#718096!important}
 #page2View .p2-customer-trend-insights .p2-insight b{display:block!important;margin:5px 0 3px!important;font-size:clamp(12px,1.2vw,17px)!important;line-height:1.2!important;color:#173b70!important;overflow-wrap:anywhere!important}
-#page2View .p2-customer-trend-insights .p2-growth-text-positive{color:#16866a!important}
-#page2View .p2-customer-trend-insights .p2-growth-text-negative{color:#d04444!important}
-#page2View .p2-customer-trend-insights .p2-growth-text-neutral{color:#718096!important}
+ /* Specificity must exceed the navy base rule on the insight <b> values. */
+ #page2View .p2-customer-trend-insights .p2-insight b.p2-growth-text-positive{color:#16866a!important;font-weight:850!important}
+ #page2View .p2-customer-trend-insights .p2-insight b.p2-growth-text-negative{color:#d04444!important;font-weight:850!important}
+ #page2View .p2-customer-trend-insights .p2-insight b.p2-growth-text-neutral{color:#718096!important;font-weight:800!important}
 #page2View .p2-trend-table tbody tr.p2-customer-grand-total>td{
  position:sticky!important;bottom:0!important;
  background:#e8eef8!important;background-color:#e8eef8!important;background-image:none!important;
