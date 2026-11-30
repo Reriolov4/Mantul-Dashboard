@@ -761,3 +761,12 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Dengan root yang benar, selector Page 1 untuk warna KPI/SBU, hover seluruh baris termasuk sticky first column, lebar kolom, dan horizontal scroll kini memiliki target DOM yang valid.
 - Tidak mengubah data, rumus KPI, backend, atau logika Page 2–4.
 - Validasi struktur markup dan browser/live validation menunggu sinkronisasi serta deployment versi Web App oleh pemilik Apps Script.
+
+
+## 2026-11-30 — Hide Page 1 filter panel from page canvas
+
+- User's live screenshot showed Page 1 filters (year, month, PIC, Subdist, Brand, Subbrand, Category) still visible above the dashboard, even though the shared Filter Drawer exists.
+- Root cause confirmed in `Index.html`: the drawer script moves the active filter element only when the user clicks the Filter button. Before the first click, Page 1's `#page1View > .filters` remains in its original position inside the main page.
+- `Styles.html`: hide only the direct Page 1 filter panel while it is in `#page1View`; once JavaScript moves the same DOM node into `#mantulFilterDrawer`, the drawer-specific rule displays it as a grid. Closing the drawer restores the node to its original parent, where it remains hidden.
+- Filter inputs, event handlers, IDs, selections, calculations, and Page 2–4 behavior are unchanged. No backend, data, index builder, or deployment settings changed.
+- Validation: source-level selector/DOM-flow inspection. User should verify the page opens without inline filters and the Filter icon still opens the full Page 1 filter set after GitHub Actions sync and Apps Script Web App redeployment.
