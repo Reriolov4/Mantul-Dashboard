@@ -911,3 +911,12 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - The generic insight styles in Page2.html remain as shared base styles for monthly/daily insight cards; Styles.html supplies the more specific Customer Trend card overrides. This is intentional layering, not a destructive duplicate. Only the previously ineffective GRW color overrides were corrected.
 - Files changed: Styles.html and HANDOFF_MANTUL.md. No calculation, Page 1, Page 3, Page 4, source data, or deployment setting changed.
 - Validation: check style-tag balance and selector presence; visual confirmation still requires the owner to publish the latest Apps Script Web App version and inspect the bottom Customer Trend insights.
+
+
+## 2026-11-30 — Page 2 Customer Trend numeric table and compact percentage columns
+
+- VALUE mode in the Customer Trend table now displays full numeric values with Indonesian thousands separators and up to two decimal places; it no longer uses compact suffixes (Rb/Jt/M). This formatter is local to table rendering.
+- Chart labels, tooltips, monthly chart insights, donut legends, and other chart formatting continue using the existing compact formatter unchanged.
+- Tightened Customer Trend table cell padding and set clearer widths for Customer/Subdist/monthly numeric columns. GRW LM, GRW L3M, GRW YTD, and CTR are targeted as the final four columns with narrower widths; responsive rules tighten them further on mobile.
+- Files changed: Page2Scripts.html, Page2.html, HANDOFF_MANTUL.md. No calculation, ranking, filters, Page 1, Page 3, Page 4, backend service, source data, event index/facts, or deployment settings changed.
+- Validation: JavaScript syntax parse, HTML/style tag balance, and source inspection confirming table-only VALUE formatter while chart paths retain p2FmtMetric. Browser rendering and visual spacing still require owner deployment and visual verification.
