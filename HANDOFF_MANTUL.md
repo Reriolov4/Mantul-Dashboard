@@ -1169,3 +1169,35 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 4. Tetapkan tabel konversi kode produk/UOM ke master SKU dan aturan stok baik/BDP.
 5. Setelah mapping disetujui, implementasikan importer pada branch ini dalam tahap terpisah: parser → preview → validation → dedupe/replace partition → archive/log → refresh INDEX/FACT. Uji di salinan/staging terlebih dahulu.
 6. Jangan mengubah Page 1–3, rumus yang sudah disetujui, atau deploy sampai audit kontrak data dan hasil rekonsiliasi lolos.
+
+
+## 30 Nov 2026 — Crosswalk transaksi, rekonsiliasi file sumber, dan audit importer
+
+Audit rinci disimpan pada `SOURCE_IMPORT_AUDIT.md` di branch kerja. Dokumen itu menjadi referensi teknis untuk parser, crosswalk RAW A:Y, Stock, dan keputusan sebelum publish.
+
+### Temuan rekonsiliasi penting
+- EPM Daily 2–26 Nov: 2.862 baris dan VAL Rp1.731.905.455 cocok dengan RAW EPM November pada workbook contoh. File EPM Daily juga memiliki 238 baris tanggal 27–28 yang belum ada pada snapshot RAW.
+- DB Daily 2–26 Nov: 1.140 baris dan VAL Rp318.898.945,24 cocok dengan RAW DB November. File DB Daily memiliki 143 baris tanggal 27–28 yang belum ada pada snapshot RAW. Tanggal DB memakai format campuran dd/mm/yyyy dan dd-mm-yyyy.
+- GMP Daily overlap 2–26 Nov: file berisi 1.471 baris, sedangkan RAW memiliki 1.483 baris. Ada 12 transaksi/key tambahan di RAW senilai Rp57.268.764 yang tidak terdapat pada file GMP Daily contoh. Jangan replace partisi GMP sebelum perbedaan ini diklarifikasi.
+- EPM Monthly: 3.604 baris TENDER bermetrik cocok tepat dengan RAW Oktober: VAL Rp2.993.783.211 dan QTY 237.680; per branch BAC Rp2.076.421.488 dan LSE Rp917.361.723. 164 baris OTHERSB memiliki beberapa metrik transaksi kosong dan tidak boleh dianggap sebagai transaksi nol.
+- EPM Monthly customer identifier belum cocok row-level dengan CUSTOMER_CODE RAW meskipun total agregat per branch cocok. GROSS_SALES_AMOUNT cocok sebagai VAL; DPP tidak cocok.
+- Normalisasi kode SKU transaksi: EPM Daily 76/76; EPM Monthly 126/127; GMP Daily 47/47 setelah prefix KBO dihilangkan; DB Daily 22/22.
+- Stock EPM LSE memiliki 40 baris duplikat identik penuh; GMP LSE memiliki 89 kode yang belum ada di master SKU. EPM BAC memiliki 2 kode belum dikenal; GMP BAC 1 kode belum dikenal. DB BAC hanya satu baris SKU teridentifikasi; DB MBO memiliki 22 SKU setelah baris kategori.
+- BDP eksplisit hanya ditemukan pada Stock EPM. GMP/DB tidak memiliki kolom BDP eksplisit pada contoh yang diaudit. Snapshot Stock antar-entitas berbeda tanggal/periode.
+
+### Audit importer yang ada
+- Upload UI saat ini hanya menerima workbook standardisasi berisi P1_FACT + RAW_DATA_SALES.
+- `beginMonthlyDataImport/appendMonthlyDataImportChunk/finishMonthlyDataImport` mengganti satu bulan penuh, bukan partisi per sumber-entitas-periode. Belum ada parser source-aware, preview terstruktur, file registry, archive file asli, atau importer Stock.
+- Page 1 membaca P1_FACT; Page 2–4 memakai INDEX/FACT dari RAW. RAW tidak berisi TARGET/BE, sehingga P1_FACT tidak boleh dibangun ulang dari RAW tanpa strategi mempertahankan target/BE.
+- Penggantian RAW saat ini mengosongkan A:Y pada partisi lama lalu append; blank rows dapat tertinggal. Jangan melakukan compaction/deleteRows tanpa menjaga helper Z+ dan validasi INDEX.
+- Tidak ada source code, data sheet, INDEX/FACT, halaman, atau deployment yang diubah pada audit ini.
+
+### Prioritas sebelum implementasi
+1. Klarifikasi 12 transaksi GMP (Rp57.268.764).
+2. Selesaikan row-level customer code EPM Monthly.
+3. Tetapkan mapping KODE SALUR, SUB_DIST, PIC, TEAM, SALESMAN dan aturan EDPF/OTHERSB.
+4. Selesaikan master SKU/UOM untuk kode Stock yang belum dikenal dan deduplikasi Stock EPM LSE.
+5. Definisikan refresh P1_FACT sambil mempertahankan TARGET/BE.
+6. Setelah semua lolos, implementasikan parser dan preview per sumber; publish partisi dengan backup/rollback, lalu refresh INDEX/FACT.
+
+Dokumen audit: `SOURCE_IMPORT_AUDIT.md`. Tidak ada implementasi/deployment dilakukan pada tahap ini.
