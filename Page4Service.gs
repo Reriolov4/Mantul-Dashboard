@@ -121,9 +121,15 @@ function auditPage4SourceIntegrity(){
  const soo=page4BuildData_(src,meta,{mode:'SOO',year:year});
  const monthValues=data=>Object.fromEntries((data.monthsUsed||[]).map(m=>[m,data.rows.reduce((sum,r)=>sum+(Number(r.months[PAGE4_MONTHS_.indexOf(m)])||0),0)]));
  const props=PropertiesService.getScriptProperties();
+ const masterCounts=new Map();
+ (src.master.sku||[]).forEach(v=>{const key=page2Key_(v);if(key)masterCounts.set(key,(masterCounts.get(key)||0)+1);});
+ const factSkuKeys=new Set((src.columns.sku||[]).map(page2Key_).filter(Boolean));
+ const missingMasterKeys=Array.from(factSkuKeys).filter(key=>!masterCounts.has(key));
  const report={ok:true,readOnly:true,source:src.sourceName,physicalFactRows:src.sourceRows,
   sourceRows:meta.sourceRows,sooSourceRows:meta.sooRows,allSalesSourceRows:meta.soModeRows,
-  skuMaster:{rows:src.masterRows,distinctKeys:meta.skuMasterCount,keyHeader:src.masterKey},
+  skuMaster:{rows:src.masterRows,distinctKeys:masterCounts.size,keyHeader:src.masterKey,
+   duplicateKeys:Array.from(masterCounts.values()).filter(n=>n>1).length,missingFactSkuKeys:missingMasterKeys.length,
+   missingFactSkuSample:missingMasterKeys.slice(0,20)},
   year:year,so:{skuCount:so.skuCount,matchedSourceRows:so.matchedSourceRows,totalValue:so.totals.value,monthValues:monthValues(so)},
   soo:{skuCount:soo.skuCount,matchedSourceRows:soo.matchedSourceRows,totalValue:soo.totals.value,monthValues:monthValues(soo)},
   indexStatus:props.getProperty('MANTUL_READ_INDEX_STATUS')||'',page34FactStatus:props.getProperty('PAGE34_FACT_STATUS')||'',
