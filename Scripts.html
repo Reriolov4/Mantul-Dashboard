@@ -553,7 +553,7 @@ function attachUploadHandler(){
     return XLSX.utils.sheet_to_json(sh,{header:1,defval:null,raw:true,range});
    };
    const p1Matrix=readMatrix('P1_FACT',14);
-   const rawMatrix=readMatrix('RAW_DATA_SALES',26);
+   const rawMatrix=readMatrix('RAW_DATA_SALES',25);
    const normalizeHeader=v=>String(v==null?'':v).trim().toUpperCase().replace(/[_-]+/g,' ').replace(/\\s+/g,' ');
    const assertHeaders=(matrix,expected,name)=>{
     const actual=(matrix[0]||[]).slice(0,expected.length).map(normalizeHeader);
@@ -612,8 +612,21 @@ function attachUploadHandler(){
    const result=await gasCall('finishMonthlyDataImport',{token:session.token});
    session=null;
    await loadDashboardData();
-   status.textContent='Update '+year+'-'+month+' berhasil • P1 '+result.p1Rows.toLocaleString('id-ID')+' • RAW '+result.rawRows.toLocaleString('id-ID')+' • Page 2–4 membaca RAW langsung • '+result.updatedAt;
-   alert('Update berhasil. P1_FACT dan RAW_DATA_SALES telah diperbarui. Page 2, 3, dan 4 siap membaca data terbaru secara langsung.');
+   status.textContent='Import '+year+'-'+month+' tersimpan. Menyinkronkan P2_EVENT_INDEX dan FACT Page 2–4...';
+   let refreshResult=null,refreshError='';
+   try{refreshResult=await gasCall('refreshMantulDashboard');}
+   catch(syncErr){refreshError=syncErr.message||String(syncErr);}
+   if(typeof page4InvalidateCache==='function')page4InvalidateCache();
+   if(refreshResult&&refreshResult.status==='COMPLETE'){
+    status.textContent='Update '+year+'-'+month+' selesai • P1 '+result.p1Rows.toLocaleString('id-ID')+' • RAW '+result.rawRows.toLocaleString('id-ID')+' • INDEX/FACT tervalidasi • '+result.updatedAt;
+    alert('Update berhasil. P1_FACT, RAW_DATA_SALES, P2_EVENT_INDEX, P2_OUTLET_FACT, dan P34_EVENT_FACT sudah tersinkron. Refresh browser sebelum memeriksa Page 2–4.');
+   }else if(refreshError){
+    status.textContent='RAW '+year+'-'+month+' berhasil diperbarui, tetapi sinkronisasi INDEX/FACT perlu dilanjutkan: '+refreshError;
+    alert('P1_FACT dan RAW_DATA_SALES berhasil diperbarui, tetapi sinkronisasi Page 2–4 belum selesai. Jalankan refreshMantulDashboard() kembali dan periksa getMantulDashboardBuildStatus() sebelum menggunakan Page 2–4.');
+   }else{
+    status.textContent='RAW '+year+'-'+month+' berhasil diperbarui • sinkronisasi INDEX/FACT berjalan di background ('+(refreshResult.status||'PENDING')+').';
+    alert('Update RAW berhasil. Sinkronisasi P2_EVENT_INDEX dan FACT Page 2–4 masih berjalan di background. Tunggu sampai getMantulDashboardBuildStatus() menunjukkan IDLE/selesai, lalu refresh browser sebelum memeriksa Page 2–4. Jangan mulai upload periode lain sebelum build selesai.');
+   }
   }catch(err){
    if(session&&session.token){try{await gasCall('abortMonthlyDataImport',{token:session.token});}catch(abortError){}}
    status.textContent='Import gagal: '+err.message;
