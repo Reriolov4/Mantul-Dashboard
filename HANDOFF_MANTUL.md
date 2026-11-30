@@ -1,6 +1,6 @@
 # Mantul Dashboard — Handoff / Status Kerja
 
-Terakhir diperbarui: 26 November 2026
+Terakhir diperbarui: 30 November 2026
 Repository: https://github.com/Reriolov4/Mantul-Dashboard
 Branch kerja tunggal: `perf/page2-single-pass`
 PR: https://github.com/Reriolov4/Mantul-Dashboard/pull/1
@@ -990,3 +990,73 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - The toggle is an additional matrix display filter; KPI cards, monthly totals, and Grand Total aggregates remain based on the full selected customer population, consistent with the existing top-25 matrix view.
 - Other Page 3 filters continue to apply. The current event-fact source can identify outlets with SOO records in the analysis year; it cannot identify never-transacted outlets absent from the event fact/customer master.
 - Static source checks only; confirm live no-transaction outlet counts and calendar rollover in the deployed Web App.
+
+
+## 30 Nov 2026 — Audit menyeluruh Page 4 dan jalur update RAW_DATA_SALES
+
+### Batas perubahan dan halaman terkunci
+- Page 1, rumus `P1_FACT`, tampilan dan perhitungan Page 2, Page 3, serta Filter Drawer tidak diubah.
+- Perubahan hanya pada jalur pemeliharaan RAW/read model yang diperlukan agar data Page 2–4 tidak tertinggal, dan backend/frontend Page 4.
+- CSS Page 4 yang berlapis tidak dibersihkan secara agresif. Beberapa selector berulang merupakan override final untuk freeze pane, scroll accordion, dan footer; menghapusnya tanpa uji browser berisiko mengubah tampilan yang sudah disetujui.
+
+### Temuan utama sebelum perbaikan
+1. **Freshness gap setelah upload bulanan:** `finishMonthlyDataImport()` sebelumnya hanya mengganti `P1_FACT` dan `RAW_DATA_SALES`, tetapi tidak menandai `P2_EVENT_INDEX`, `P2_OUTLET_FACT`, dan `P34_EVENT_FACT` stale. Pesan UI keliru menyebut Page 2–4 membaca RAW langsung, padahal Page 3/4 membaca P34 fact atau fallback P2 event index. Akibatnya Page 4 dapat tetap menampilkan snapshot lama sesudah RAW diperbarui.
+2. **Batas baris RAW:** kolom helper Z+ dapat memiliki formula di bawah baris transaksi. Sejumlah fungsi Code.gs masih memakai `RAW_DATA_SALES.getLastRow()`, sehingga batas sumber berpotensi menghitung baris helper. Batas transaksi yang benar adalah baris terakhir terisi di kolom A (`YEAR`).
+3. **Pembacaan Page 4 berulang:** tombol Terapkan memanggil endpoint SO dan SOO secara terpisah. Masing-masing endpoint membaca ulang P34/index dan membangun ulang metadata SKU, sehingga satu kali Apply menggandakan pekerjaan baca.
+4. **Kunci master SKU:** Page4Service sebelumnya hanya menerima header master `SKU`, sedangkan kontrak master pada Config juga mendokumentasikan `PRODUCT_DESC`. Ini berpotensi membuat master gagal dibaca pada workbook yang memakai header alternatif.
+5. **Scope SO yang harus dipertahankan:** tabel SO mengikuti pivot 28 Nov: `SALES_TYPE=ALL`, `SUB_DIST=ALL`, dikelompokkan berdasarkan `SUBDIST`, hanya EPM BAC dan EPM LSE. Jangan mengganti grouping menjadi SUB_DIST.
+6. **Scope SOO:** hanya `SALES_TYPE=SOO`, entitas menggunakan `SUBDIST`, mengikuti tujuh entitas resmi.
+7. **Label “Non111” belum dapat diterapkan sebagai filter:** `P34_EVENT_FACT` saat ini tidak menyimpan `KODE SALUR`. Jika “Non111” berarti `KODE SALUR <> 111`, field itu harus ditambahkan ke read model sebelum Page 4 dapat menghitungnya. Jangan menebak atau menerapkan filter tanpa konfirmasi.
+8. **Metrik placeholder:** kolom GRW vs LY/LM/L3M, Stock, DOI, BDP, DOI Akhir, dan Saran PO masih placeholder `—`. AVG 3M/6M menghitung rata-rata VAL; CTR adalah kontribusi VAL terhadap total tabel. Jangan menganggap placeholder sebagai nol.
+
+### Perbaikan yang dibuat
+- `Code.gs`:
+  - Menambahkan `mantulRawLastDataRow_()` yang menggunakan helper batas YEAR kolom A.
+  - Mengalihkan validasi database, build/refresh read index, pemeriksaan kesiapan index, audit parity, dan bootstrap agar menggunakan batas baris transaksi RAW, bukan global `getLastRow()`.
+  - Index dan fact tetap dibangun dengan proses validasi/backup yang sudah ada; tidak mengubah formula penjualan Page 1–3.
+- `DataService.gs`:
+  - Setelah upload periode berhasil, status `MANTUL_READ_INDEX_STATUS`, `PAGE2_FACT_STATUS`, dan `PAGE34_FACT_STATUS` kini ditandai `STALE`.
+  - Jika publikasi gagal dan rollback dijalankan, status ketiga read model dikembalikan ke nilai sebelum import.
+  - Diagnostik koneksi memakai batas baris YEAR kolom A. Komentar dan log import diperjelas agar tidak menyebut RAW DIRECT.
+- `Scripts.html`:
+  - Upload membaca tepat 25 kolom RAW A:Y.
+  - Sesudah import berhasil, UI otomatis memanggil `refreshMantulDashboard()`. Jika bootstrap masih berjalan, UI memberi instruksi memeriksa `getMantulDashboardBuildStatus()`; jangan menganggap import saja berarti read model sudah siap.
+  - Setelah sinkronisasi, cache Page 4 dibatalkan. Refresh browser tetap diperlukan agar cache data halaman lain yang sudah terbuka ikut diperbarui.
+- `Page4Service.gs`:
+  - Page 4 memeriksa status dan batas baris P2_EVENT_INDEX sebelum membaca data; jika index stale, halaman menampilkan pesan untuk menyelesaikan refresh, bukan menyajikan snapshot lama.
+  - Kunci master menerima header `SKU` dan fallback `PRODUCT_DESC`; jika keduanya ada, `SKU` diprioritaskan.
+  - Menambahkan endpoint `getPage4BothSkuData()`: satu request membaca sumber dan membangun metadata sekali, lalu mengagregasi SO dan SOO. Request satu tabel saat tab SUBDIST diklik tetap tersedia.
+  - Menambahkan fungsi read-only `auditPage4SourceIntegrity()` untuk melaporkan agregasi SO/SOO, bulan, status index/fact, dan integritas key master (duplikat/missing key).
+- `Page4Scripts.html`:
+  - Apply kedua tabel sekarang memakai endpoint gabungan, mengurangi dua full-read menjadi satu full-read per Apply.
+  - Menambahkan `page4InvalidateCache()` untuk menghapus cache Page 4 setelah upload.
+- `MONTHLY_IMPORT_GUIDE.md` diperbarui mengikuti schema aktif 25 kolom A:Y dan urutan refresh yang benar.
+
+### Kontrak data dan aturan Page 4 saat ini
+- RAW source: `RAW_DATA_SALES` A:Y (25 kolom). Pemetaan penting: CARTON=H, SUBDIST=I, CUSTOMER_CODE=J, CUSTOMER_NAME=K, KODE SALUR=L, VAL=M, SALES_TYPE=O, SUB_DIST=P, PIC=Q, TEAM=R, SALESMAN=S, CATEGORY=T, SBU=V, SKU=Y.
+- Jalur Page 4: `RAW_DATA_SALES → P2_EVENT_INDEX → P34_EVENT_FACT → Page4Service.gs → master SKU`. Page 4 tidak membaca RAW langsung pada setiap render.
+- Filter UI saat ini: Tahun, Tanggal (hari dalam bulan), PIC, Category, dan tab SUBDIST terpisah untuk tabel SO/SOO. Filter bulan, customer, brand, dan subbrand tidak ditampilkan pada UI akhir sesuai keputusan layout 27 Nov.
+- Tahun berjalan menampilkan Januari sampai bulan kalender sekarang; tahun lampau menampilkan Januari–Desember.
+- SBU → Brand → SKU, subtotal SBU, Grand Total, warna subtotal, accordion, dan perilaku scroll tetap dipertahankan.
+
+### Cleanup dan keputusan retensi
+- Tidak ditemukan duplikasi nama fungsi top-level di enam file backend `Code.gs`, `Config.gs`, `DataService.gs`, `Page2Service.gs`, `Page3Service.gs`, dan `Page4Service.gs`.
+- Fungsi import lama `beginSalesImport()`, `appendSalesImportChunk()`, dan `finishSalesImport()` tidak dipanggil oleh upload UI saat ini (UI memakai `beginMonthlyDataImport()` dkk). Fungsi lama beserta helper terkait sengaja dipertahankan untuk kompatibilitas endpoint lama; jangan hapus sebelum dipastikan tidak ada integrasi eksternal yang memanggilnya.
+- CSS Page 4 yang tampak berulang dipertahankan karena layer terakhir menentukan perilaku sticky header, kolom pertama, footer, dan accordion. Tidak ada perubahan visual yang tidak diminta.
+
+### Validasi statis dan batas uji
+- JavaScript parse check: PASS untuk `Code.gs`, `DataService.gs`, `Page4Service.gs`, `Page4Scripts.html`, dan blok script `Scripts.html`.
+- Tag style Page 4: 2 pembuka / 2 penutup.
+- Static assertions: tidak ada lagi `raw.getLastRow()` langsung di Code.gs; endpoint gabungan Page 4 terhubung; cache invalidation terhubung; import menandai read model stale; SKU header fallback dan freshness guard tersedia.
+- Pemeriksaan nama fungsi: tidak ditemukan duplicate top-level function names pada enam file backend yang diperiksa.
+- Belum ada akses runtime/browser langsung ke Web App URL yang diberikan pada sesi audit ini. Karena itu belum diklaim bahwa angka pivot live sudah cocok atau tampilan browser sudah tervalidasi.
+- Setelah GitHub Actions berhasil, pemilik tetap harus menerbitkan New version Web App sendiri. Workflow hanya `clasp push --force`, bukan `clasp deploy`.
+
+### Langkah verifikasi live berikutnya
+1. Publish versi Web App setelah Actions terbaru SUCCESS.
+2. Upload ulang periode yang ingin diuji melalui **Upload Data Terbaru**. Pastikan status menunjukkan sinkronisasi read model berjalan/selesai.
+3. Pastikan `getMantulDashboardBuildStatus()` kembali `IDLE`; refresh browser.
+4. Jalankan `auditMantulDashboardSync()`, lalu `auditMantulRawIndexParity()`, kemudian `auditPage4SourceIntegrity()`. Simpan log hasilnya.
+5. Cocokkan tabel SO dengan pivot kontrol 28 Nov (YTD Rp29.068.281.363; November Rp1.731.905.455) menggunakan periode dan filter yang identik. Ini masih angka referensi screenshot, belum hasil uji live sesi ini.
+6. Pastikan arti “Non111”: apakah memang harus mengecualikan `KODE SALUR=111`? Jika ya, tambahkan field tersebut ke read model P34 secara terkontrol, lalu rebuild dan rekonsiliasi.
+7. Uji SO/SOO, tiap tab SUBDIST, Tahun, Tanggal, PIC, Category, accordion Brand, Grand Total, desktop dan mobile. Jangan mengubah Page 1–3 atau Filter Drawer selama pengujian Page 4.
