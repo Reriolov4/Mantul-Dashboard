@@ -40,7 +40,7 @@ function testMantulDatabaseConnection() {
     spreadsheetUrl: ss.getUrl(),
     activeSource: PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID') ? 'Script Properties' : 'Config.gs fallback',
     rawDataSheetFound: !!raw,
-    rawDataRows: raw ? Math.max(0, raw.getLastRow() - 1) : 0,
+    rawDataRows: raw ? Math.max(0, monthlyImportLastDataRow_(raw) - 1) : 0,
     rawDataLastColumn: raw ? raw.getLastColumn() : 0,
     dataSalesSheetFound: !!sales,
     dataSalesRows: sales ? Math.max(0, sales.getLastRow() - 1) : 0
@@ -513,10 +513,10 @@ function assertUploadPermission_() {
 /**
  * MANTUL — MONTHLY PARTITION IMPORT
  *
- * Import bulanan: P1_FACT tetap menjadi sumber Page 1, sedangkan
- * Page 2–4 membaca transaksi langsung dari RAW_DATA_SALES.
- * Tidak diperlukan rebuild indeks turunan untuk Page 2–4.
- * Kolom helper RAW di luar A:Z dipertahankan.
+ * Import bulanan: P1_FACT tetap menjadi sumber Page 1; RAW_DATA_SALES
+ * menjadi sumber transaksi Page 2–4 melalui P2_EVENT_INDEX dan FACT turunan.
+ * Setelah penggantian partisi, indeks/fact ditandai STALE dan wajib disinkronkan
+ * melalui refreshMantulDashboard(). Kolom helper RAW di luar A:Y dipertahankan.
  */
 const MONTHLY_IMPORT_PREFIX_ = 'MANTUL_MONTHLY_IMPORT_';
 const MONTHLY_RAW_HEADERS_ = RAW_SALES_HEADERS.slice();
@@ -749,14 +749,18 @@ function finishMonthlyDataImport(payload) {
       monthlyImportWriteBackup_(key,headers[key],captured.rows);
     });
     const oldSales=props.getProperty('SALES_LAST_UPDATED')||'',oldP2=props.getProperty('PAGE2_RAW_UPDATED')||'',
-      oldStale=props.getProperty('MANTUL_V2_DATA_STALE')||'';
+      oldStale=props.getProperty('MANTUL_V2_DATA_STALE')||'',
+      oldIndexStatus=props.getProperty('MANTUL_READ_INDEX_STATUS'),
+      oldP2FactStatus=props.getProperty('PAGE2_FACT_STATUS'),
+      oldP34FactStatus=props.getProperty('PAGE34_FACT_STATUS');
     try{
       Object.keys(live).forEach(key=>key==='raw'?monthlyImportClearPeriodValues_(live[key],year,month,widths[key]):monthlyImportDeletePeriod_(live[key],year,month));
       Object.keys(live).forEach(key=>monthlyImportAppendRows_(live[key],newRows[key],widths[key]));
       mantulV2AssertRawHeaders_(live.raw);
       const now=new Date(),formatted=Utilities.formatDate(now,Session.getScriptTimeZone(),'dd MMM yyyy HH:mm');
       props.setProperty('SALES_LAST_UPDATED',formatted);props.setProperty('PAGE2_RAW_UPDATED',formatted);
-      // Page 2–4 membaca RAW_DATA_SALES secara langsung; tidak perlu rebuild V2.
+      // The source partition was replaced; invalidate all read models so refresh cannot serve an old same-row-count snapshot.
+      props.setProperties({MANTUL_READ_INDEX_STATUS:'STALE',PAGE2_FACT_STATUS:'STALE',PAGE34_FACT_STATUS:'STALE'});
       props.deleteProperty('MANTUL_V2_DATA_STALE');
       if(typeof cacheDashboardData_==='function')cacheDashboardData_();
       const log=getOrCreateSheet_('MONTHLY_IMPORT_LOG');
@@ -767,7 +771,7 @@ function finishMonthlyDataImport(payload) {
       monthlyImportClearSession_(props);
       return {ok:true,year:year,month:month,p1Rows:p1Rows.length,rawRows:rawRows.length,p1Soo:p1Soo,rawSoo:rawSoo,
         p1SooDiff:p1Soo-rawSoo,p1So:p1So,rawSo:rawSo,updatedAt:formatted,
-        v2RebuildRequired:false,message:'P1_FACT dan RAW_DATA_SALES berhasil diperbarui. Page 2–4 membaca RAW_DATA_SALES langsung.'};
+        derivedReadModelsRefreshRequired:true,message:'P1_FACT dan RAW_DATA_SALES berhasil diperbarui. Jalankan refreshMantulDashboard() dan tunggu sinkronisasi P2_EVENT_INDEX serta FACT Page 2–4 selesai sebelum analisis.'};
     }catch(publishError){
       let rollbackError=null;
       try{
@@ -775,6 +779,7 @@ function finishMonthlyDataImport(payload) {
         Object.keys(live).forEach(key=>monthlyImportAppendRows_(live[key],oldRows[key],widths[key]));
         props.setProperty('SALES_LAST_UPDATED',oldSales);props.setProperty('PAGE2_RAW_UPDATED',oldP2);
         if(oldStale)props.setProperty('MANTUL_V2_DATA_STALE',oldStale);else props.deleteProperty('MANTUL_V2_DATA_STALE');
+        [['MANTUL_READ_INDEX_STATUS',oldIndexStatus],['PAGE2_FACT_STATUS',oldP2FactStatus],['PAGE34_FACT_STATUS',oldP34FactStatus]].forEach(([key,value])=>value===null?props.deleteProperty(key):props.setProperty(key,value));
         if(typeof cacheDashboardData_==='function')cacheDashboardData_();
       }catch(err){rollbackError=err;}
       if(rollbackError)throw new Error('Import gagal: '+publishError.message+'. Rollback juga gagal: '+rollbackError.message+'. Periksa backup P1_MONTH_BACKUP dan RAW_MONTH_BACKUP.');
