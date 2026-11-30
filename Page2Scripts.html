@@ -224,7 +224,7 @@ function p2RenderCustomerTrend(){
  p2CustomerTrendPage=Math.max(1,Math.min(pageCount,Number(p2CustomerTrendPage)||1));
  const pageStart=(p2CustomerTrendPage-1)*P2_CUSTOMER_PAGE_SIZE,rows=allRows.slice(pageStart,pageStart+P2_CUSTOMER_PAGE_SIZE);
  const customerBox=p2$('p2Customers');if(customerBox&&Array.isArray(trend.customers)){const count=customerBox.querySelectorAll('input[type="checkbox"]').length;p2Fill('p2Customers',trend.customers,count===0);p2UpdateTriggers();}
- const fmt=v=>p2FmtMetric(v,metric),totals=metric==='carton'?trend.cartonTotals:trend.totals;
+ const fmt=v=>metric==='value'?Number(v||0).toLocaleString('id-ID',{maximumFractionDigits:2}):p2Fmt(v),totals=metric==='carton'?trend.cartonTotals:trend.totals;
  const monthlyTotals=metric==='carton'?trend.cartonMonthlyTotals:trend.monthlyTotals;
  const total=Number(totals?.[metric])||0;
  const lastMonth=months[months.length-1]||'',lastIndex=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(lastMonth),priorMonth=lastIndex>=0?['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][(lastIndex+11)%12]:'';
