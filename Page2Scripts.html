@@ -233,22 +233,42 @@ function p2RenderCustomerTrend(){
  table.querySelector('tbody').innerHTML=rows.map(r=>'<tr data-customer-name="'+p2Esc(r.name)+'"><td title="'+p2Esc(r.name)+'">'+p2Esc(r.name)+'</td><td>'+p2Esc(r.subdist)+'</td>'+months.map(m=>'<td>'+fmt(r.monthly?.[m]?.[metric])+'</td>').join('')+'<td><b>'+fmt(r[metric])+'</b></td><td>'+fmt(r.avgYtd||0)+'</td><td>'+fmt(r.avgL3m||0)+'</td><td class="'+p2GrowthClass(r.grwLm)+'">'+p2Pct(r.grwLm)+'</td><td class="'+p2GrowthClass(r.grwL3m)+'">'+p2Pct(r.grwL3m)+'</td><td class="'+p2GrowthClass(r.grwYtd)+'">'+p2Pct(r.grwYtd)+'</td><td class="'+p2CtrClass(r.ctr)+'">'+Number(r.ctr||0).toFixed(1)+'%</td></tr>').join('')+
   '<tr class="p2-customer-grand-total"><td>GRAND TOTAL • SELURUH OUTLET</td><td></td>'+months.map(m=>'<td>'+fmt(monthlyTotals?.[m]?.[metric])+'</td>').join('')+'<td class="p2-grand-total-value">'+fmt(total)+'</td><td>'+fmt(months.length?total/months.length:0)+'</td><td>'+fmt(prior3Avg)+'</td><td class="'+p2GrowthClass(totalGrwLm)+'">'+p2Pct(totalGrwLm)+'</td><td class="'+p2GrowthClass(totalGrwL3m)+'">'+p2Pct(totalGrwL3m)+'</td><td class="'+p2GrowthClass(totalGrwYtd)+'">'+p2Pct(totalGrwYtd)+'</td><td class="'+p2CtrClass(100)+'">100%</td></tr>'
  p2$('p2CustomerTrendInfo').textContent='Menampilkan Top '+rows.length+' customer dari '+p2Fmt(metric==='carton'?(trend.cartonTotalRows??trend.totalRows):trend.totalRows)+' customer • CTR dihitung terhadap seluruh customer aktif: '+fmt(total);
- p2RenderCustomerTrendChart(months,monthlyTotals,metric);
+ p2RenderCustomerTrendChart(months,monthlyTotals,lyMonthlyTotals,metric,{total,avgYtd:months.length?total/months.length:0,avgL3m:prior3Avg,grwLm:totalGrwLm,grwL3m:totalGrwL3m,grwYtd:totalGrwYtd});
  document.querySelectorAll('#p2CustomerTrendMetric [data-customer-metric]').forEach(b=>{const on=b.dataset.customerMetric===metric;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
  
 }
 
-function p2RenderCustomerTrendChart(months,monthlyTotals,metric){
+function p2RenderCustomerTrendChart(months,monthlyTotals,lyMonthlyTotals,metric,insights){
  const canvas=p2$('p2CustomerTrendChart');if(!canvas||!Array.isArray(months))return;
  const values=months.map(m=>Number(monthlyTotals?.[m]?.[metric])||0);
+ const lyValues=months.map(m=>Number(lyMonthlyTotals?.[m]?.[metric])||0);
+ const unit=metric==='value'?'Omset':'Karton',year=String(p2Data?.kpi?.year||'');
+ const valueFmt=v=>p2FmtMetric(v,metric),growthFmt=v=>p2Pct(v);
+ const fields=[
+  ['p2CustomerActYtd',valueFmt(insights.total)],
+  ['p2CustomerAvgYtd',valueFmt(insights.avgYtd)],
+  ['p2CustomerAvgL3m',valueFmt(insights.avgL3m)],
+  ['p2CustomerGrowthLm',growthFmt(insights.grwLm)],
+  ['p2CustomerGrowthL3m',growthFmt(insights.grwL3m)],
+  ['p2CustomerGrowthYtd',growthFmt(insights.grwYtd)]
+ ];
+ fields.forEach(([id,value])=>{const el=p2$(id);if(el)el.textContent=value;});
+ [['p2CustomerGrowthLm',insights.grwLm],['p2CustomerGrowthL3m',insights.grwL3m],['p2CustomerGrowthYtd',insights.grwYtd]].forEach(([id,v])=>{const el=p2$(id);if(el)el.className=p2GrowthClass(v);});
  p2SafeRender_('grafik tren customer bulanan',()=>{
-  p2Chart('p2CustomerTrendChart','bar',{labels:months,datasets:[{
-   label:metric==='value'?'VALUE':'KARTON',
-   data:values,backgroundColor:'#2563eb',borderColor:'#1d4ed8',borderRadius:5,maxBarThickness:48
-  }]},{layout:{padding:{top:22}},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>p2FmtMetric(c.raw,metric)}},p2ValueLabels:{enabled:true}},scales:{
+  p2Chart('p2CustomerTrendChart','bar',{labels:months,datasets:[
+   {label:unit+' LY',data:lyValues,backgroundColor:'#a5afbd',borderRadius:5,maxBarThickness:48},
+   {label:unit+' '+year,data:values,backgroundColor:'#2563eb',borderRadius:5,maxBarThickness:48}
+  ]},{layout:{padding:{top:22}},plugins:{
+   legend:{position:'bottom',labels:{boxWidth:10,font:{size:9}}},
+   tooltip:{callbacks:{label:c=>c.dataset.label+': '+valueFmt(c.raw)}},
+   p2CustomerTrendValueLabels:{enabled:true}
+  },scales:{
    x:{grid:{display:false},ticks:{font:{size:9},maxRotation:0}},
-   y:{beginAtZero:true,grid:{display:false,drawBorder:false},ticks:{font:{size:9},callback:v=>p2FmtMetric(v,metric)}}
-  }});
+   y:{beginAtZero:true,grid:{display:false,drawBorder:false},ticks:{font:{size:9},callback:v=>valueFmt(v)}}
+  },pluginsList:[{id:'p2CustomerTrendValueLabels',afterDatasetsDraw(chart,args,opts){
+   if(!opts||!opts.enabled)return;const ctx=chart.ctx,area=chart.chartArea;if(!area)return;ctx.save();ctx.font='700 8px Inter,Segoe UI,Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
+   chart.data.datasets.forEach((dataset,di)=>{const meta=chart.getDatasetMeta(di);if(meta.hidden)return;meta.data.forEach((element,i)=>{const raw=dataset.data[i];if(raw===null||raw===undefined||!Number.isFinite(Number(raw))||Number(raw)===0)return;const pos=element.tooltipPosition();ctx.fillStyle=di===0?'#8793a4':'#1d4ed8';ctx.fillText(valueFmt(raw),pos.x,pos.y-5);});});ctx.restore();
+  }}]});
  });
 }
 function p2LoadCustomerTrendCarton(){
