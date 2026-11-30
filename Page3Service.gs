@@ -158,30 +158,20 @@ function refreshPage34EventFactIncremental_(){
 }
 function page34Mode_(v){return String(v||'SOO').trim().toUpperCase()==='SO'?'SO':'SOO';}
 function page34Entity_(row,mode){
- // Adapter row: [YEAR,MONTH,DD,CUSTOMER_CODE,CUSTOMER_NAME,SUBDIST,...,SUB_DIST,...].
- // SOO selalu memakai SUBDIST; SO memakai SUB_DIST, dengan override nama akun
- // sebelum validasi SUB_DIST agar akun khusus tetap masuk ke entitas yang benar.
- if(mode==='SOO'){
-  const sooKey=page2Key_(page2Text_(row[5]));
-  return PAGE34_ENTITIES_.includes(sooKey)?sooKey:'';
- }
- const customer=page2Text_(row[4]);
- const normalizedCustomer=page2Key_(customer).replace(/[.,]/g,'').replace(/\s+/g,' ').trim();
- if(normalizedCustomer==='AP GEUBRINA RIZKI')return 'EPM LSE';
- if(normalizedCustomer==='PT RESTU INDO MEDICA')return 'EPM BAC';
- const soKey=page2Key_(page2Text_(row[17]));
- const fallbackSubdist=page2Key_(page2Text_(row[5]));
- if(soKey&&soKey!=='0'&&PAGE34_ENTITIES_.includes(soKey))return soKey;
- // Beberapa baris Motoris/Canvaser hanya mengisi SUBDIST, bukan SUB_DIST.
- // Gunakan SUBDIST sebagai fallback agar transaksi TEAM TIM DIRECT tidak terbuang.
- return PAGE34_ENTITIES_.includes(fallbackSubdist)?fallbackSubdist:'';
+ // Page 3 selalu bersumber dari SOO seperti Page 2; entitas SOO mengikuti SUBDIST.
+ const sooKey=page2Key_(page2Text_(row[5]));
+ return PAGE34_ENTITIES_.includes(sooKey)?sooKey:'';
 }
 function page3BuildMeta_(rows){
  const years=new Set(),subbrands=new Set(),monthsByYear={},pics=new Set(),brands=new Set(),categories=new Set(),customers=new Set(),dateKeys=new Set();let soo=0,soModeRows=0,sourceRows=0;
  (rows||[]).forEach(r=>{
-  const type=page2Key_(r[11]),sourceCount=Number(r[18])||1;sourceRows+=sourceCount;if(type==='SOO')soo+=sourceCount;soModeRows+=sourceCount;
+  const type=page2Key_(r[11]),sourceCount=Number(r[18])||1;sourceRows+=sourceCount;
+  if(type!=='SOO')return;
+  soo+=sourceCount;
+  const team=page2Key_(r[13]);if(/MOTORIS|CANVASER/.test(team))soModeRows+=sourceCount;
   const y=String(Number(r[0])||r[0]||'').trim(),m=page2Month_(r[1]),sb=page2Text_(r[8]);
-  if(y)years.add(y);if(sb)subbrands.add(sb);if(page2Text_(r[6]))pics.add(page2Text_(r[6]));if(page2Text_(r[7]))brands.add(page2Text_(r[7]));if(page2Text_(r[9]))categories.add(page2Text_(r[9]));if(page2Text_(r[4]))customers.add(page2Text_(r[4]));const dateKey=page2Date_(y,m,r[2]);if(dateKey)dateKeys.add(dateKey);if(y&&m){if(!monthsByYear[y])monthsByYear[y]=new Set();monthsByYear[y].add(m);}
+  if(y)years.add(y);if(sb)subbrands.add(sb);if(page2Text_(r[6]))pics.add(page2Text_(r[6]));if(page2Text_(r[7]))brands.add(page2Text_(r[7]));if(page2Text_(r[9]))categories.add(page2Text_(r[9]));if(page2Text_(r[4]))customers.add(page2Text_(r[4]));
+  const dateKey=page2Date_(y,m,r[2]);if(dateKey)dateKeys.add(dateKey);if(y&&m){if(!monthsByYear[y])monthsByYear[y]=new Set();monthsByYear[y].add(m);}
  });
  const sort=a=>Array.from(a).sort((x,y)=>x.localeCompare(y,'id'));
  return {years:Array.from(years).sort((a,b)=>Number(a)-Number(b)),monthsByYear:Object.fromEntries(Object.keys(monthsByYear).map(y=>[y,PAGE3_MONTHS_.filter(m=>monthsByYear[y].has(m))])),
@@ -194,8 +184,8 @@ function page3BuildData_(rows,filters,meta){
  const subdistSet=new Set(page2FilterList_(filters.subdists).map(page2Key_)),subbrandSet=new Set(page2FilterList_(filters.subbrands).map(page2Key_)),picSet=new Set(page2FilterList_(filters.pics).map(page2Key_)),brandSet=new Set(page2FilterList_(filters.brands).map(page2Key_)),categorySet=new Set(page2FilterList_(filters.categories).map(page2Key_)),customerSet=new Set(page2FilterList_(filters.customers).map(page2Key_)),dateSet=new Set(page2FilterList_(filters.dates).map(v=>String(v).padStart(2,'0')));
  const map=new Map();let matchedSourceRows=0;
  (rows||[]).forEach(r=>{
-  const yy=Number(r[0]),type=page2Key_(r[11]);if(yy!==year&&yy!==year-1)return;if(mode==='SOO'&&type!=='SOO')return;
-   const team=page2Key_(r[13]);if(mode==='SOO'&&!team.includes('SALESMAN'))return;if(mode==='SO'&&!/(MOTORIS|CANVASER)/.test(team))return;
+  const yy=Number(r[0]),type=page2Key_(r[11]);if(yy!==year&&yy!==year-1)return;if(type!=='SOO')return;
+  const team=page2Key_(r[13]);if(mode==='SOO'&&!team.includes('SALESMAN'))return;if(mode==='SO'&&!/(MOTORIS|CANVASER)/.test(team))return;
   const m=page2Month_(r[1]),sd=page34Entity_(r,mode),customer=page2Text_(r[4]);
   if(!PAGE3_MONTHS_.includes(m)||!sd||!customer)return;const dateKey=page2Date_(r[0],r[1],r[2]),day=dateKey?dateKey.slice(8,10):'';
   if(dateSet.size&&!dateSet.has(day))return;if(subdistSet.size&&!subdistSet.has(page2Key_(sd)))return;
