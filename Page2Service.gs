@@ -698,7 +698,7 @@ function page2BuildDashboardData_(filters, sourceRows) {
   const customerTotals={value:customerRows.reduce((a,r)=>a+r.value,0),lyValue:customerRows.reduce((a,r)=>a+r.lyValue,0)};
   const customerMonthlyTotals={},customerLyMonthlyTotals={};trendMonths.forEach(m=>{customerMonthlyTotals[m]={value:0};});PAGE2_MONTHS_.forEach(m=>{customerLyMonthlyTotals[m]={value:0};});
   customerRows.forEach(r=>{trendMonths.forEach(m=>{customerMonthlyTotals[m].value+=Number(r.monthly[m]?.value)||0;});PAGE2_MONTHS_.forEach(m=>{customerLyMonthlyTotals[m].value+=Number(r.lyMonthly[m]?.value)||0;});});
-  const topValueRows=customerRows.slice().sort((a,b)=>b.value-a.value).slice(0,25);
+  const topValueRows=customerRows.slice().sort((a,b)=>b.value-a.value || a.name.localeCompare(b.name,'id')).slice(0,400);
   const customerTrend={months:trendMonths,totalRows:customerRows.length,totals:customerTotals,monthlyTotals:customerMonthlyTotals,lyMonthlyTotals:customerLyMonthlyTotals,
     customers:Array.from(allCustomerNames).sort((a,b)=>a.localeCompare(b,'id')),
     topValue:topValueRows.map(r=>({...r,ctr:customerTotals.value?r.value/customerTotals.value*100:0})),cartonReady:false};
@@ -1074,7 +1074,7 @@ function getPage2CustomerTrendCarton(filters){
   const total=rows.reduce((a,r)=>a+r.carton,0),lyTotal=rows.reduce((a,r)=>a+r.lyCarton,0),monthlyTotals={},lyMonthlyTotals={};
   months.forEach(m=>{monthlyTotals[m]={carton:0};});PAGE2_MONTHS_.forEach(m=>{lyMonthlyTotals[m]={carton:0};});
   rows.forEach(r=>{months.forEach(m=>{monthlyTotals[m].carton+=Number(r.monthly[m]?.carton)||0;});PAGE2_MONTHS_.forEach(m=>{lyMonthlyTotals[m].carton+=Number(r.lyMonthly[m]?.carton)||0;});});
-  const topCartonRows=rows.sort((a,b)=>b.carton-a.carton).slice(0,25);
+  const topCartonRows=rows.sort((a,b)=>b.carton-a.carton || a.name.localeCompare(b.name,'id')).slice(0,400);
   return {months:months,cartonTotalRows:rows.length,cartonTotals:{carton:total,lyCarton:lyTotal},cartonMonthlyTotals:monthlyTotals,cartonLyMonthlyTotals:lyMonthlyTotals,
     topCarton:topCartonRows.map(r=>({...r,ctr:total?r.carton/total*100:0}))};
 }
