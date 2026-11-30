@@ -843,3 +843,13 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
   - Export Excel Customer Trend kini menggunakan nama sheet Customer Trend dan penamaan file all-customer.
 - Files changed: `Scripts.html`, `Page2.html`, `Page2Scripts.html`, `Page2Service.gs`, `Styles.html`, `HANDOFF_MANTUL.md`.
 - Validation scope: static source checks and JavaScript syntax checks only. Because all customer rows are now sent to the browser, payload size/render time should be checked on the deployed dashboard; no live browser or spreadsheet verification was performed. No RAW_DATA_SALES, P2_EVENT_INDEX/P34_EVENT_FACT builder, or deployment settings were changed.
+
+
+## 2026-11-30 — Page 2 Customer Trend: CSS, Top 25, color standards
+- `Styles.html`: corrected the Page 2 Customer Trend CSS leak. The appended CSS block had been placed after the preceding `</style>`, so Chrome rendered the declarations as visible text. The full block is now wrapped in `<style id="p2-customer-trend-final">`.
+- Customer Trend header controls are now forced into one desktop horizontal row: title on the left; `[Pilih Customer] [VALUE] [KARTON] [Download] [Screenshot]` on the right. The picker is immediately before VALUE. On narrow/mobile layouts the controls stack responsively.
+- Page 2 VALUE Customer Trend now sends and renders only the 25 highest-value outlets. The customer picker options match those 25 displayed outlets. Grand Total and CTR denominator still use the full filtered customer population, so Top 25 CTR remains each outlet's contribution to all active outlets, not just the displayed 25.
+- Page 2 KARTON Customer Trend likewise returns/displays the 25 highest-carton outlets; carton Grand Total and CTR denominator remain based on the full filtered population.
+- GRW LM/L3M/YTD text colors follow Page 1 semantic colors: positive green, negative red, zero/missing neutral. CTR uses the same Page 1 thresholds: >=25 blue, >=10 dark green, >=5 light green, >=3 orange, below 3 red. These metric cells use text color only, not conditional fill. Grand Total CTR now uses the same blue CTR class for 100%.
+- Files changed in this correction: `Styles.html`, `Page2Service.gs`, `Page2Scripts.html`, `HANDOFF_MANTUL.md`. No Page 1 source, sales formulas, RAW_DATA_SALES, facts/indexes, or deployment settings changed in this correction. The existing Page 1 DB BAC/SAKA child-row exclusion remains in `Scripts.html`.
+- Validation to perform: static JavaScript syntax checks, verify all `<style>` tags close correctly, then wait for Actions source push and visually verify after the owner deploys the new Apps Script Web App version. Check payload/render timing with Top 25 and confirm full-population Grand Total/CTR.
