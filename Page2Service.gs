@@ -700,7 +700,7 @@ function page2BuildDashboardData_(filters, sourceRows) {
   customerRows.forEach(r=>{trendMonths.forEach(m=>{customerMonthlyTotals[m].value+=Number(r.monthly[m]?.value)||0;});PAGE2_MONTHS_.forEach(m=>{customerLyMonthlyTotals[m].value+=Number(r.lyMonthly[m]?.value)||0;});});
   const customerTrend={months:trendMonths,totalRows:customerRows.length,totals:customerTotals,monthlyTotals:customerMonthlyTotals,lyMonthlyTotals:customerLyMonthlyTotals,
     customers:Array.from(allCustomerNames).sort((a,b)=>a.localeCompare(b,'id')),
-    topValue:customerRows.slice().sort((a,b)=>b.value-a.value).slice(0,25).map(r=>({...r,ctr:customerTotals.value?r.value/customerTotals.value*100:0})),cartonReady:false};
+    topValue:customerRows.slice().sort((a,b)=>b.value-a.value).map(r=>({...r,ctr:customerTotals.value?r.value/customerTotals.value*100:0})),cartonReady:false};
 
   return {
     kpi:{
@@ -1074,5 +1074,5 @@ function getPage2CustomerTrendCarton(filters){
   months.forEach(m=>{monthlyTotals[m]={carton:0};});PAGE2_MONTHS_.forEach(m=>{lyMonthlyTotals[m]={carton:0};});
   rows.forEach(r=>{months.forEach(m=>{monthlyTotals[m].carton+=Number(r.monthly[m]?.carton)||0;});PAGE2_MONTHS_.forEach(m=>{lyMonthlyTotals[m].carton+=Number(r.lyMonthly[m]?.carton)||0;});});
   return {months:months,cartonTotalRows:rows.length,cartonTotals:{carton:total,lyCarton:lyTotal},cartonMonthlyTotals:monthlyTotals,cartonLyMonthlyTotals:lyMonthlyTotals,
-    topCarton:rows.sort((a,b)=>b.carton-a.carton).slice(0,25).map(r=>({...r,ctr:total?r.carton/total*100:0}))};
+    topCarton:rows.sort((a,b)=>b.carton-a.carton).map(r=>({...r,ctr:total?r.carton/total*100:0}))};
 }
