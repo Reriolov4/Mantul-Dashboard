@@ -960,3 +960,13 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Pencarian Customer hanya menyembunyikan item yang tidak cocok; pencarian tidak mengubah status checkbox. Pilihan yang sudah dibuat tetap dipertahankan saat daftar dirender ulang.
 - Aksi Semua, Reset, dan Terapkan tetap memakai handler Page 2 yang sudah mendukung elemen di `#mantulFilterDrawer`; Reset mengosongkan checklist dan label trigger kembali ke `Semua Customer` karena kondisi tanpa pilihan memang berarti tidak membatasi customer. Payload filter/backend tidak diubah.
 - Tidak mengubah Page 1, Page 3/4, kalkulasi, data sumber, event index/fact, atau deployment.
+
+
+## 2026-11-30 — Page 3/4 live search and trigger consistency repair
+- Page 3 and Page 4 multi-select search now filters visible checklist rows and checks matching options while a non-empty query is present; unmatched options are unchecked. Clearing the query restores all checklist rows without wiping the selection created by the search.
+- Search normalization removes Unicode diacritics, normalizes whitespace, and applies Indonesian lowercase. Numeric date search uses the correct digit regex.
+- Select All and Reset clear the search field and restore visibility of all checklist rows before setting checkbox state, then refresh every affected trigger immediately. Reset clears all checks; under the existing filter contract, an empty or fully checked selection means no restriction/all values, so the trigger reflects “Semua …” rather than incorrectly saying “Tidak ada …”.
+- Page 3 and Page 4 trigger labels now reflect actual backend filter semantics: empty/all selections display “Semua …”; partial selections display the selected value or count.
+- Page 3 freeze-pane CSS now has one final override for the Grand Total row; the later conflicting grey override was removed. Sticky header/first column and amber Grand Total row are retained consistently.
+- Scope: Page3.html, Page3Scripts.html, Page4Scripts.html, and this handoff. Page 1, Page 2, backend services, business calculations, source data, and fact/index sheets are unchanged.
+- Validation: static JavaScript parsing and selector checks performed before push; live browser rendering still requires owner-managed Apps Script Web App deployment.
