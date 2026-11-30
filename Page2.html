@@ -199,7 +199,7 @@
   <div class="p2-filter" id="p2BrandFilter"><label>BRAND</label><button class="p2-trigger" id="p2BrandsTrigger" type="button">Semua Brand</button><div class="p2-menu"><div class="p2-menu-actions"><button type="button" data-p2-action="all" data-p2-target="p2Brands" title="Pilih Semua">Semua</button><button type="button" data-p2-action="reset" data-p2-target="p2Brands">Reset</button><button type="button" class="p2-apply-menu" data-p2-action="apply" title="Terapkan Pilihan">Terapkan</button></div><input class="p2-search" type="search" data-p2-search="p2Brands" placeholder="Cari Brand..." autocomplete="off" aria-label="Cari Brand"><div id="p2Brands" class="p2-checklist"></div></div></div>
   <div class="p2-filter" id="p2SubbrandFilter"><label>SUBBRAND</label><button class="p2-trigger" id="p2SubbrandsTrigger" type="button">Semua Subbrand</button><div class="p2-menu"><div class="p2-menu-actions"><button type="button" data-p2-action="all" data-p2-target="p2Subbrands" title="Pilih Semua">Semua</button><button type="button" data-p2-action="reset" data-p2-target="p2Subbrands">Reset</button><button type="button" class="p2-apply-menu" data-p2-action="apply" title="Terapkan Pilihan">Terapkan</button></div><input class="p2-search" type="search" data-p2-search="p2Subbrands" placeholder="Cari Subbrand..." autocomplete="off" aria-label="Cari Subbrand"><div id="p2Subbrands" class="p2-checklist"></div></div></div>
   <div class="p2-filter" id="p2CategoryFilter"><label>CATEGORY</label><button class="p2-trigger" id="p2CategoriesTrigger" type="button">Semua Category</button><div class="p2-menu"><div class="p2-menu-actions"><button type="button" data-p2-action="all" data-p2-target="p2Categories" title="Pilih Semua">Semua</button><button type="button" data-p2-action="reset" data-p2-target="p2Categories">Reset</button><button type="button" class="p2-apply-menu" data-p2-action="apply" title="Terapkan Pilihan">Terapkan</button></div><input class="p2-search" type="search" data-p2-search="p2Categories" placeholder="Cari Category..." autocomplete="off" aria-label="Cari Category"><div id="p2Categories" class="p2-checklist"></div></div></div>
-  <div class="p2-filter" id="p2CustomerFilter"><label>CUSTOMER</label><button class="p2-trigger" id="p2CustomersTrigger" type="button">Semua Customer</button><div class="p2-menu p2-customer-menu"><div class="p2-menu-actions"><button type="button" data-p2-action="all" data-p2-target="p2Customers">Semua</button><button type="button" data-p2-action="reset" data-p2-target="p2Customers">Reset</button><button type="button" class="p2-apply-menu" data-p2-action="apply">Terapkan</button></div><input class="p2-search" type="search" data-p2-search="p2Customers" placeholder="Cari Customer..." autocomplete="off" aria-label="Cari Customer"><div id="p2Customers" class="p2-checklist p2-customer-list"></div></div></div>
+  
  </div>
  <div id="p2Status" class="p2-status" aria-live="polite"></div>
 
@@ -228,8 +228,9 @@
 
  <article class="p2-card p2-customer-trend" id="p2CustomerTrendPanel">
   <div class="p2-chart-head p2-customer-trend-head">
-   <div><h2>TREND CUSTOMER BULANAN</h2><p>Top 25 outlet berdasarkan kontribusi; total dan CTR dihitung dari seluruh outlet aktif.</p></div>
+   <div><h2>TREND CUSTOMER BULANAN</h2><p>Seluruh customer terpilih; total dan CTR dihitung dari seluruh outlet aktif.</p></div>
    <div class="p2-customer-trend-actions">
+    <div class="p2-filter p2-customer-filter" id="p2CustomerFilter"><button class="p2-trigger" id="p2CustomersTrigger" type="button" aria-expanded="false">Pilih Customer</button><div class="p2-menu p2-customer-menu"><div class="p2-customer-menu-title">Semua Customer</div><div class="p2-menu-actions"><button type="button" data-p2-action="all" data-p2-target="p2Customers">Semua</button><button type="button" data-p2-action="reset" data-p2-target="p2Customers">Reset</button><button type="button" class="p2-apply-menu" data-p2-action="apply" data-p2-target="p2Customers">Terapkan</button></div><input class="p2-search" type="search" data-p2-search="p2Customers" placeholder="Cari Customer..." autocomplete="off" aria-label="Cari Customer"><div id="p2Customers" class="p2-checklist p2-customer-list"></div></div></div>
     <div id="p2CustomerTrendMetric" class="p2-switch" role="group" aria-label="Metrik Trend Customer"><button type="button" class="active" data-customer-metric="value" aria-pressed="true">VALUE</button><button type="button" data-customer-metric="carton" aria-pressed="false">KARTON</button></div>
 
     <button type="button" class="matrix-icon-btn excel-export" onclick="p2ExportCustomerTrend()" title="Download Excel" aria-label="Download Excel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg></button>
@@ -351,5 +352,5 @@
 #page2View .p2-trend-table tbody tr.p2-customer-grand-total td{background:#eceff1!important;color:#30343b!important}
 #page2View .p2-trend-table tbody tr.p2-grand-total td:first-child{background:#fff1cc!important}
 #page2View .p2-trend-table tbody tr.p2-customer-grand-total td:first-child{background:#eceff1!important}
-#page2View .p2-customer-trend .p2-trend-wrap{max-height:520px!important}
+#page2View .p2-customer-trend .p2-trend-wrap{max-height:none!important;height:auto!important;overflow-y:visible!important}
 </style>
