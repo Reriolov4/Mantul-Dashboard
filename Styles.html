@@ -2573,3 +2573,29 @@ main.wrap .kvalue.negative,main.wrap .sbu-stat b.negative{color:#d04444!importan
 
 
 
+
+
+/* Mantul shared filter drawer close control: desktop uses drawer header;
+   touch devices keep the close action attached to their responsive navigation. */
+#mantulFilterDrawer .mantul-drawer-head{justify-content:space-between!important}
+#mantulDrawerCloseButton{
+ display:none;place-items:center;flex:0 0 40px;width:40px;height:40px;min-height:40px;
+ margin:0;padding:0;border:1px solid var(--mc-line);border-radius:11px;
+ background:#fff;color:#34383d;cursor:pointer;touch-action:manipulation;
+}
+#mantulDrawerCloseButton svg{
+ display:block;width:20px;height:20px;fill:none;stroke:currentColor;
+ stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;
+}
+#mantulDrawerCloseButton:hover{background:#f3f4f4}
+#mantulDrawerCloseButton:focus-visible{outline:2px solid var(--mc-green);outline-offset:2px}
+@media(min-width:901px){
+ body.mantul-filters-open .page-switch-inner>#mantulFilterButton{display:none!important}
+ body.mantul-filters-open #mantulDrawerCloseButton{display:grid!important}
+}
+@media(max-width:900px){
+ #mantulDrawerCloseButton{display:none!important}
+ body.mantul-filters-open .page-switch-inner>#mantulFilterButton{
+  display:grid!important;visibility:visible!important;pointer-events:auto!important;
+ }
+}
