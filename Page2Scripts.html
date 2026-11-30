@@ -19,7 +19,7 @@ function p2SetDateDefaults(){const box=p2$('p2Dates');if(!box)return;const year=
 function p2SelectAll(id){p2$(id)?.querySelectorAll('input[type="checkbox"]').forEach(x=>x.checked=true);p2UpdateTriggers();}
 function p2Clear(id){p2$(id)?.querySelectorAll('input[type="checkbox"]').forEach(x=>x.checked=false);p2UpdateTriggers();}
 function p2ResetFilter(id){p2Clear(id);}
-function p2CloseMenus(){document.querySelectorAll('#page2View .p2-filter.open,#mantulFilterDrawer .p2-filter.open').forEach(x=>x.classList.remove('open'));p2UpdateTriggers();}
+function p2CloseMenus(){document.querySelectorAll('#page2View .p2-filter.open,#mantulFilterDrawer .p2-filter.open').forEach(x=>{x.classList.remove('open');const trigger=x.querySelector('.p2-trigger');if(trigger)trigger.setAttribute('aria-expanded','false');});p2UpdateTriggers();}
 function p2SetBusy_(busy,label){
  const view=p2$('page2View');if(!view)return;
  if(busy){view.setAttribute('aria-busy','true');const t=p2$('p2LoadingText');if(t)t.textContent=label||'Sedang memproses data Page 2...';}
@@ -99,19 +99,19 @@ function page2Init(){
   if(!p2Data)p2SetLoadingState_('Gagal memuat');
  }).getPage2InitialPayload();
 }
-document.addEventListener('click',e=>{const action=e.target.closest('#page2View [data-p2-action],#mantulFilterDrawer [data-p2-action]');if(action){e.preventDefault();e.stopPropagation();const act=action.dataset.p2Action,target=action.dataset.p2Target;if(act==='all')p2SelectAll(target);else if(act==='reset')p2ResetFilter(target);else if(act==='ytd')p2SetYtdMonths();else if(act==='apply'){p2CloseMenus();page2Apply();}return;}const trigger=e.target.closest('#page2View .p2-trigger,#mantulFilterDrawer .p2-trigger');if(trigger){const filter=trigger.closest('.p2-filter');const wasOpen=filter.classList.contains('open');p2CloseMenus();if(!wasOpen)filter.classList.add('open');return;}if(!e.target.closest('#page2View .p2-menu,#mantulFilterDrawer .p2-menu'))p2CloseMenus();});
+document.addEventListener('click',e=>{const action=e.target.closest('#page2View [data-p2-action],#mantulFilterDrawer [data-p2-action]');if(action){e.preventDefault();e.stopPropagation();const act=action.dataset.p2Action,target=action.dataset.p2Target;if(act==='all')p2SelectAll(target);else if(act==='reset')p2ResetFilter(target);else if(act==='ytd')p2SetYtdMonths();else if(act==='apply'){p2CloseMenus();page2Apply();}return;}const trigger=e.target.closest('#page2View .p2-trigger,#mantulFilterDrawer .p2-trigger');if(trigger){const filter=trigger.closest('.p2-filter');const wasOpen=filter.classList.contains('open');p2CloseMenus();if(!wasOpen){filter.classList.add('open');trigger.setAttribute('aria-expanded','true');}return;}if(!e.target.closest('#page2View .p2-menu,#mantulFilterDrawer .p2-menu'))p2CloseMenus();});
 document.addEventListener('change',e=>{if(e.target?.closest('#page2View .p2-checklist,#mantulFilterDrawer .p2-checklist')){p2UpdateTriggers();if(e.target?.closest('#p2Months'))p2SetDateDefaults();}if(e.target?.id==='p2Year'){p2SetYtdMonths();if(p2Meta)page2Apply();}});
-document.addEventListener('input',e=>{
- const search=e.target?.closest('[data-p2-search]');
+function p2ApplyFilterSearch_(search){
  if(!search)return;
- const target=p2$(search.dataset.p2Search);
- const query=String(search.value||'').trim().toLocaleLowerCase('id');
+ const target=p2$(search.dataset.p2Search),query=String(search.value||'').trim().toLocaleLowerCase('id');
  target?.querySelectorAll('.p2-checkitem').forEach(item=>{
   const match=!query||item.textContent.toLocaleLowerCase('id').includes(query);
   if(match)item.style.removeProperty('display');else item.style.setProperty('display','none','important');
-  if(query){const checkbox=item.querySelector('input[type="checkbox"]');if(checkbox)checkbox.checked=match;}
  });
- if(query)p2UpdateTriggers();
+}
+document.addEventListener('input',e=>{
+ const search=e.target?.closest('[data-p2-search]');
+ if(search)p2ApplyFilterSearch_(search);
 });
 function page2Apply(){
  if(!p2Meta)return;
@@ -223,7 +223,7 @@ function p2RenderCustomerTrend(){
  const pageCount=Math.max(1,Math.min(P2_CUSTOMER_MAX_PAGES,Math.ceil(allRows.length/P2_CUSTOMER_PAGE_SIZE)));
  p2CustomerTrendPage=Math.max(1,Math.min(pageCount,Number(p2CustomerTrendPage)||1));
  const pageStart=(p2CustomerTrendPage-1)*P2_CUSTOMER_PAGE_SIZE,rows=allRows.slice(pageStart,pageStart+P2_CUSTOMER_PAGE_SIZE);
- const customerBox=p2$('p2Customers');if(customerBox&&Array.isArray(trend.customers)){const count=customerBox.querySelectorAll('input[type="checkbox"]').length;p2Fill('p2Customers',trend.customers,count===0);p2UpdateTriggers();}
+ const customerBox=p2$('p2Customers');if(customerBox&&Array.isArray(trend.customers)){const count=customerBox.querySelectorAll('input[type="checkbox"]').length;p2Fill('p2Customers',trend.customers,count===0);p2UpdateTriggers();p2ApplyFilterSearch_(p2$('p2CustomerFilter')?.querySelector('[data-p2-search]'));}
  const fmt=v=>metric==='value'?Number(v||0).toLocaleString('id-ID',{maximumFractionDigits:2}):p2Fmt(v),totals=metric==='carton'?trend.cartonTotals:trend.totals;
  const monthlyTotals=metric==='carton'?trend.cartonMonthlyTotals:trend.monthlyTotals;
  const total=Number(totals?.[metric])||0;
