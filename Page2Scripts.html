@@ -111,7 +111,7 @@ function p2ApplyFilterSearch_(search){
  const items=target._p2SearchItems||(target._p2SearchItems=[...target.querySelectorAll('.p2-checkitem')]);
  let matchCount=0;
  for(let i=0;i<items.length;i++){
-  const item=items[i],rawDay=String(item.querySelector('input[type="checkbox"]')?.value||''),dateQuery=search.dataset.p2Search==='p2Dates'&&/^\\d+$/.test(query),dayQuery=query.replace(/^0+(?=\\d)/,''),match=!query||(dateQuery?String(Number(rawDay)).includes(dayQuery):(item.dataset.searchKey||'').includes(query));
+  const item=items[i],rawDay=String(item.querySelector('input[type="checkbox"]')?.value||''),dateQuery=search.dataset.p2Search==='p2Dates'&&/^\d+$/.test(query),dayQuery=query.replace(/^0+(?=\d)/,''),match=!query||(dateQuery?String(Number(rawDay)).includes(dayQuery):(item.dataset.searchKey||'').includes(query));
   if(match)item.style.removeProperty('display');
   else item.style.setProperty('display','none','important');
   if(query){
