@@ -394,15 +394,21 @@
 </style>
 
 <style id="p2-customer-filter-performance-width">
-/* Page 2 only: wider customer picker; no Page 1 selectors or styles are changed. */
-#page2View .p2-customer-trend-actions{width:100%!important;justify-content:flex-start!important}
-#page2View #p2CustomerFilter{display:block!important;flex:1 1 100%!important;width:100%!important;min-width:0!important;max-width:none!important;margin:0!important}
+/* Page 2 only: constrain the customer filter to its card/drawer; never size it from the viewport. */
+#page2View #p2CustomerTrendPanel,
+#page2View #p2CustomerTrendPanel *{box-sizing:border-box}
+#page2View #p2CustomerTrendPanel{width:100%;max-width:100%;min-width:0;overflow-x:clip}
+#page2View .p2-customer-trend-actions{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;align-items:center;width:100%!important;max-width:100%!important;min-width:0!important;gap:7px!important}
+#page2View #p2CustomerFilter{grid-column:1/-1!important;display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;flex:none!important;margin:0!important;position:relative!important}
 #page2View #p2CustomerFilter>label{display:none!important}
-#page2View #p2CustomerFilter #p2CustomersTrigger{width:100%!important;min-width:0!important}
-#page2View #p2CustomerFilter .p2-customer-menu{left:0!important;right:auto!important;width:min(720px,calc(100vw - 36px))!important;max-width:calc(100vw - 36px)!important}
-#mantulFilterDrawer #p2CustomerFilter{display:block!important;flex:1 1 100%!important;width:100%!important;min-width:0!important;max-width:none!important;margin:0!important}
+#page2View #p2CustomerFilter #p2CustomersTrigger{display:block;width:100%!important;min-width:0!important;max-width:100%!important}
+#page2View #p2CustomerFilter .p2-customer-menu{left:0!important;right:0!important;width:auto!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+#page2View #p2CustomerTrendMetric{min-width:0;max-width:100%}
+#page2View .p2-customer-trend-actions>.matrix-icon-btn{min-width:34px;max-width:34px}
+#mantulFilterDrawer #p2CustomerFilter{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;flex:none!important;position:relative!important;box-sizing:border-box!important}
 #mantulFilterDrawer #p2CustomerFilter>label{display:none!important}
-#mantulFilterDrawer #p2CustomerFilter #p2CustomersTrigger{width:100%!important;min-width:0!important}
-#mantulFilterDrawer #p2CustomerFilter .p2-customer-menu{left:0!important;right:auto!important;width:100%!important;max-width:100%!important}
+#mantulFilterDrawer #p2CustomerFilter #p2CustomersTrigger{width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+#mantulFilterDrawer #p2CustomerFilter .p2-customer-menu{left:0!important;right:0!important;width:auto!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+#mantulFilterDrawer #p2CustomerFilter .p2-search{width:100%!important;max-width:100%!important;box-sizing:border-box!important}
 </style>
 
