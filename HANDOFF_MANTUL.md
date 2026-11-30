@@ -770,3 +770,13 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - `Styles.html`: hide only the direct Page 1 filter panel while it is in `#page1View`; once JavaScript moves the same DOM node into `#mantulFilterDrawer`, the drawer-specific rule displays it as a grid. Closing the drawer restores the node to its original parent, where it remains hidden.
 - Filter inputs, event handlers, IDs, selections, calculations, and Page 2–4 behavior are unchanged. No backend, data, index builder, or deployment settings changed.
 - Validation: source-level selector/DOM-flow inspection. User should verify the page opens without inline filters and the Filter icon still opens the full Page 1 filter set after GitHub Actions sync and Apps Script Web App redeployment.
+
+
+## 2026-11-30 — Fix Page 1 BY SUBDIST monthly values and Grand Total
+
+- User screenshot showed the BY SUBDIST GRAND TOTAL row rendering 0 for monthly JAN–NOV even though Subdist parent rows contained non-zero values.
+- Root cause addressed: monthly row values and the Grand Total were re-aggregated from global `rows` while separately reapplying filter predicates, duplicating filtering logic and risking divergence from the already-filtered current-page dataset.
+- `Scripts.html`: within `renderMatrix('d','matrixSubdist',...)`, monthly values for parent/subordinate rows and the Grand Total now aggregate from the same `data` array produced by `filtered(y,'ALL')`. The data array already reflects year, SO/SOO, selected Subdist, product filters (Brand/Subbrand/Category), and PIC. Row-specific Subdist/SBU conditions are applied on top of that dataset.
+- YTD Grand Total continues to sum the same filtered dataset for selected YTD months. Targets, achievement, growth, CTR, BE, and other matrix calculations are unchanged.
+- Scope: Page 1 BY SUBDIST monthly display only. No Page 2–4 logic, backend, RAW_DATA_SALES, FACT/INDEX builders, or deployment settings changed.
+- Validation: source-level aggregation consistency check; live value reconciliation still requires Apps Script Web App redeployment and user verification.
