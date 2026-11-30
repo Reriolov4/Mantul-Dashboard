@@ -392,3 +392,14 @@
 #page2View .p2-trend-table tbody tr.p2-customer-grand-total td:first-child{background:#eceff1!important}
 #page2View .p2-customer-trend .p2-trend-wrap{max-height:none!important;height:auto!important;overflow-y:visible!important}
 </style>
+
+<style id="p2-customer-filter-performance-width">
+/* Customer search: preserve the sorted list and use the full available width. */
+#page2View #p2CustomerFilter{display:block!important;grid-template-columns:minmax(0,1fr)!important;flex:1 1 100%!important;width:100%!important;min-width:0!important;max-width:none!important;margin:0!important}
+#page2View #p2CustomerFilter>label{display:none!important}
+#page2View #p2CustomerFilter #p2CustomersTrigger{width:100%!important;min-width:0!important}
+#page2View #p2CustomerFilter .p2-customer-menu{left:0!important;right:auto!important;width:min(720px,calc(100vw - 36px))!important;max-width:calc(100vw - 36px)!important}
+#mantulFilterDrawer #p2CustomerFilter{display:block!important;width:100%!important;min-width:0!important;max-width:none!important}
+#mantulFilterDrawer #p2CustomerFilter .p2-customer-menu{left:0!important;right:auto!important;width:min(720px,calc(100vw - 36px))!important;max-width:calc(100vw - 36px)!important}
+</style>
+
