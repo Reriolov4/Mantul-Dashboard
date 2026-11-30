@@ -71,6 +71,13 @@ document.addEventListener('input',e=>{
   return;
  }
 });
+document.addEventListener('click',e=>{
+ const button=e.target?.closest('#clearPics,#clearSubdists,#clearBrands,#clearSubbrands,#clearCategories');
+ if(!button)return;
+ const map={clearPics:'picChecks',clearSubdists:'subdistChecks',clearBrands:'brandChecks',clearSubbrands:'subbrandChecks',clearCategories:'categoryChecks'};
+ const search=document.querySelector('[data-p1-search="'+map[button.id]+'"]');
+ if(search&&search.value){search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));}
+});
 function init(){
  $('monthChecks').innerHTML=months.map((m,i)=>`<label><input type="checkbox" value="${m}"><span>${labels[i]}</span></label>`).join('');
  opts('subdist',[...new Set(rows.map(r=>r.d).filter(Boolean))].sort());
