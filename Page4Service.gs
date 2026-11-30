@@ -12,7 +12,19 @@ function page4ReadSelectedColumns_(sheet,headerMap){
  groups.forEach(g=>{g.values=sheet.getRange(2,g.start+1,n,g.end-g.start+1).getValues();});
  const result={};keys.forEach(key=>{const col=headerMap[key],g=groups.find(x=>col>=x.start&&col<=x.end);result[key]=g.values.map(row=>row[col-g.start]);});return {rows:n,columns:result};
 }
+function page4AssertReadModelFresh_() {
+  const ss=getDatabase_(),raw=ss.getSheetByName(RAW_DATA_SHEET_NAME),index=ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
+  const props=PropertiesService.getScriptProperties(),rawLast=raw?mantulRawLastDataRow_(raw):1;
+  const indexedLast=index?index.getLastRow():0;
+  const ready=raw&&index&&props.getProperty('MANTUL_READ_INDEX_STATUS')==='COMPLETE'&&
+    props.getProperty('MANTUL_READ_INDEX_SOURCE_ID')===ss.getId()&&
+    Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW')||0)===rawLast&&
+    indexedLast===rawLast&&index.getLastColumn()===RAW_SALES_COLUMN_COUNT;
+  if(!ready)throw new Error('RAW_DATA_SALES belum tersinkron ke P2_EVENT_INDEX. Jalankan refreshMantulDashboard() dan tunggu sinkronisasi INDEX/FACT selesai sebelum membuka Page 4.');
+  return {rawLastRow:rawLast,indexLastRow:indexedLast,indexStatus:props.getProperty('MANTUL_READ_INDEX_STATUS')};
+}
 function page4ReadSource_() {
+  page4AssertReadModelFresh_();
   const ss=getDatabase_(),sku=ss.getSheetByName(SKU_SHEET_NAME);
   const event=page34ReadEventIndex_();
   if(!sku||sku.getLastRow()<2)throw new Error('Sheet SKU belum tersedia atau belum berisi master produk.');
@@ -26,7 +38,7 @@ function page4ReadSource_() {
   };
   const mh=sku.getRange(1,1,1,sku.getLastColumn()).getDisplayValues()[0].map(v=>String(v||'').trim());
   const mm={
-    sku:page4HeaderIndex_(mh,['SKU'],'SKU master SKU'),
+    sku:page4HeaderIndex_(mh,['SKU','PRODUCT_DESC'],'SKU master SKU / PRODUCT_DESC'),
     subbrand:page4HeaderIndex_(mh,['SUB_BRAND','SUB BRAND','SUBBRAND'],'SKU master SUB_BRAND'),
     brand:page4HeaderIndex_(mh,['BRAND'],'SKU master BRAND'),
     category:page4HeaderIndex_(mh,['CATEGORY'],'SKU master CATEGORY'),
@@ -35,7 +47,7 @@ function page4ReadSource_() {
   delete mm.entity;
   const masterData=page4ReadSelectedColumns_(sku,mm);
   masterData.columns.entity=Array(masterData.rows).fill(''); // kolom ENTITAS/O sengaja tidak dipakai Page 4
-  return {sourceRows:n,columns:columns,master:masterData.columns,masterRows:masterData.rows,sourceName:event.source};
+  return {sourceRows:n,columns:columns,master:masterData.columns,masterRows:masterData.rows,masterKey:mh[mm.sku],sourceName:event.source};
 }
 function page4BuildMeta_(src){
  const years=new Set(),monthsByYear={},skuAttrs=new Map(),customers=new Set(),pics=new Set(),brands=new Set(),subbrands=new Set(),categories=new Set(),dateKeys=new Set();let sooRows=0,soModeRows=0,sourceRows=0;const c=src.columns;
@@ -83,10 +95,43 @@ function page4BuildData_(src,meta,filters){
 function getPage4InitialPayload(mode){
  const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
  const metaStarted=Date.now(),meta=page4BuildMeta_(src),metaMs=Date.now()-metaStarted;
- const selectedMode=page34Mode_(mode),year=meta.years.includes('2026')?2026:Number(meta.years[meta.years.length-1]);
+ const year=meta.years.includes('2026')?2026:Number(meta.years[meta.years.length-1]);
  const aggregateStarted=Date.now(),data=page4BuildData_(src,meta,{mode:'SOO',year:year}),dataSO=page4BuildData_(src,meta,{mode:'SO',year:year}),aggregateMs=Date.now()-aggregateStarted;
  return {meta:meta,data:data,dataSO:dataSO,diagnostics:{source:src.sourceName,sourceRows:src.sourceRows,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started}};
 }
+function getPage4BothSkuData(filtersByMode){
+ const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
+ const metaStarted=Date.now(),meta=page4BuildMeta_(src),metaMs=Date.now()-metaStarted;
+ filtersByMode=filtersByMode||{};
+ const aggregateStarted=Date.now();
+ const dataSO=page4BuildData_(src,meta,Object.assign({},filtersByMode.so||{},{mode:'SO'}));
+ const dataSOO=page4BuildData_(src,meta,Object.assign({},filtersByMode.soo||{},{mode:'SOO'}));
+ const aggregateMs=Date.now()-aggregateStarted;
+ const diagnostics={source:src.sourceName,sourceRows:src.sourceRows,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started};
+ dataSO.diagnostics=diagnostics;dataSOO.diagnostics=diagnostics;
+ return {dataSO:dataSO,dataSOO:dataSOO,diagnostics:diagnostics};
+}
+
+/** Read-only Page 4 source and aggregation audit. Run after RAW/INDEX parity checks. */
+function auditPage4SourceIntegrity(){
+ const started=Date.now(),src=page4ReadSource_(),meta=page4BuildMeta_(src);
+ const years=(meta.years||[]).map(Number).filter(Number.isFinite);
+ const year=years.includes(2026)?2026:(years[years.length-1]||new Date().getFullYear());
+ const so=page4BuildData_(src,meta,{mode:'SO',year:year});
+ const soo=page4BuildData_(src,meta,{mode:'SOO',year:year});
+ const monthValues=data=>Object.fromEntries((data.monthsUsed||[]).map(m=>[m,data.rows.reduce((sum,r)=>sum+(Number(r.months[PAGE4_MONTHS_.indexOf(m)])||0),0)]));
+ const props=PropertiesService.getScriptProperties();
+ const report={ok:true,readOnly:true,source:src.sourceName,physicalFactRows:src.sourceRows,
+  sourceRows:meta.sourceRows,sooSourceRows:meta.sooRows,allSalesSourceRows:meta.soModeRows,
+  skuMaster:{rows:src.masterRows,distinctKeys:meta.skuMasterCount,keyHeader:src.masterKey},
+  year:year,so:{skuCount:so.skuCount,matchedSourceRows:so.matchedSourceRows,totalValue:so.totals.value,monthValues:monthValues(so)},
+  soo:{skuCount:soo.skuCount,matchedSourceRows:soo.matchedSourceRows,totalValue:soo.totals.value,monthValues:monthValues(soo)},
+  indexStatus:props.getProperty('MANTUL_READ_INDEX_STATUS')||'',page34FactStatus:props.getProperty('PAGE34_FACT_STATUS')||'',
+  elapsedMs:Date.now()-started};
+ Logger.log('PAGE 4 SOURCE INTEGRITY AUDIT\\n'+JSON.stringify(report,null,2));
+ return report;
+}
+
 function getPage4SkuData(filters){
  const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
  const metaStarted=Date.now(),meta=page4BuildMeta_(src),metaMs=Date.now()-metaStarted;
