@@ -864,3 +864,13 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Page 1 DB BAC: retain DB BAC parent and B7 child; hide only SAKA child under DB BAC.
 - Files changed in this follow-up: Page2.html, Page2Scripts.html, Page2Service.gs, Styles.html, HANDOFF_MANTUL.md. No source spreadsheet, event index, fact builder, or deployment configuration changed.
 - Validation performed: static source inspection and JavaScript syntax parsing. This does not prove the browser rendering or live deployment is correct; publish a new Apps Script Web App version and verify the CSS no longer appears as text, controls align, Top 25 VALUE/KARTON both work, and colors match Page 1.
+
+## 2026-11-30 — Page 2 Customer Trend controls, Grand Total, monthly chart
+
+- Customer Trend header control order is now [Pilih Customer] [VALUE] [KARTON] [Download] [Screenshot].
+- Customer picker reuses the same Page 2 drawer filter trigger/menu patterns: trigger, Semua, Reset, Terapkan, search, checkbox list. Trigger label uses the shared p2UpdateTrigger helper: when 3 customers are checked it displays '3 dipilih'; no selection/all selected displays 'Pilih Customer'. Applying the selection calls the existing page2Apply flow.
+- Customer filter values are already supported by Page2Service.gs for both VALUE customerTrend and CARTON trend service. The selected customer set is applied server-side, so table, Grand Total, and chart monthly totals use the same customer filter.
+- Grand Total row now uses the Page 1 monthly matrix light blue-gray highlight treatment (#e8eef8) and navy text, with a stronger top border. The Grand Total VALUE cell is explicitly bold/navy; GRW LM/L3M/YTD keep semantic green/red/neutral text classes; CTR 100% uses the Page 1 CTR blue class. No metric cell fill is introduced beyond the row highlight.
+- Added GRAFIK TREN BULANAN directly below the Customer Trend table. It is a monthly bar chart built from the exact same filtered monthlyTotals used by the table and follows the VALUE/KARTON switch. Changing customer selection and pressing Terapkan refreshes both table and chart from the filtered server payload; changing VALUE/KARTON updates the chart from the corresponding monthly totals.
+- Files changed in this follow-up: Page2.html, Page2Scripts.html, Styles.html, HANDOFF_MANTUL.md. Page2Service.gs, source data, event indexes/facts, and deployment configuration were not changed.
+- Validation required: static JavaScript parsing, check style-tag balance and HTML control order. Browser rendering and chart interaction still require Apps Script Web App redeployment and user verification.
