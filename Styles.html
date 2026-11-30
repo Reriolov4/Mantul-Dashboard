@@ -1142,7 +1142,7 @@ main.wrap .panel.matrix .tablewrap {
   overscroll-behavior: contain;
 }
 #bySubdistWrap {
-  max-height: calc(min(72vh, 760px) - 36px) !important; /* one data-row shorter than Trend by Category & Brand */
+  max-height: min(82vh, 900px) !important; /* taller viewport to show more Subdist rows */
   overflow: auto !important;
 }
 main.wrap .panel.matrix .matrix-actions {
@@ -1204,7 +1204,7 @@ main.wrap .panel.matrix .matrix-icon-btn:disabled,#page2View .p2-customer-trend 
     white-space: nowrap !important;
   }
   #bySubdistWrap {
-    max-height: calc(68vh - 36px) !important;
+    max-height: min(78vh, 820px) !important;
   }
   main.wrap .panel.matrix .matrix-actions { justify-content:flex-end !important; }
 }
