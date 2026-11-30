@@ -17,11 +17,11 @@
 #p3View .p3-summary small{display:block;font-size:9px;color:#718096;font-weight:800}#p3View .p3-summary b{display:block;font-size:15px;color:#173b70;margin-top:3px}
 #p3View .p3-table{background:#fff;border:1px solid #e5eaf1;border-radius:13px;overflow:hidden}
 #p3View .p3-table-head{padding:12px 14px 8px;display:flex;justify-content:space-between;gap:8px;align-items:center}#p3View .p3-table-head h2{font-size:13px;color:#173b70;margin:0}#p3View .p3-table-head span{font-size:10px;color:#718096}
-#p3View .p3-scroll{overflow:auto;max-height:650px;max-width:100%}#p3View table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:10px;white-space:nowrap}
-#p3View th,#p3View td{padding:8px 9px;border-bottom:1px solid #e8edf5;text-align:right;min-width:85px}#p3View thead th{position:sticky;top:0;background:#173b70;color:#fff;z-index:4}
-#p3View th:first-child,#p3View td:first-child{position:sticky;left:0;text-align:left;min-width:220px;max-width:280px;overflow:hidden;text-overflow:ellipsis;z-index:5}
-#p3View thead th:first-child{z-index:8}#p3View tbody td:first-child{background:#fff}#p3View td:nth-child(2),#p3View th:nth-child(2){text-align:left;min-width:110px}
-#p3View .p3-total td{background:#fff1cc;color:#173b70;font-weight:850;position:sticky;bottom:0;z-index:6}
+
+
+
+
+
 #p3View .p3-pagination{display:flex;justify-content:space-between;align-items:center;padding:10px 13px;font-size:10px;color:#64748b}
 #p3View .p3-pagination button{border:0;border-radius:8px;background:#2563eb;color:#fff;padding:8px 13px;font-size:10px;font-weight:800;cursor:pointer}
 #p3View .p3-pagination button:disabled{opacity:.4;cursor:not-allowed}
@@ -85,51 +85,8 @@
  <div class="p3-subdist-filter-row"><label>SUBDIST</label><div id="p3SubdistPills" class="p3-subdist-pills"><button type="button" class="active" data-subdist="SEMUA">SEMUA</button><button type="button" data-subdist="EPM BAC">EPM BAC</button><button type="button" data-subdist="EPM LSE">EPM LSE</button><button type="button" data-subdist="GMP BAC">GMP BAC</button><button type="button" data-subdist="GMP LSE">GMP LSE</button><button type="button" data-subdist="GMP LGS">GMP LGS</button><button type="button" data-subdist="DB MBO">DB MBO</button><button type="button" data-subdist="DB BAC">DB BAC</button></div></div>
  <div class="p3-table"><div class="p3-table-head"><h2>TREND CUSTOMER BULANAN</h2><div class="p3-head-controls"><div id="p3MetricSwitch" class="p3-segment"><button type="button" class="active" data-metric="value">VALUE</button><button type="button" data-metric="carton">KARTON</button></div><div id="p3ModeSwitch" class="p3-segment"><button type="button" class="active" data-mode="SOO">SALESMAN</button><button type="button" data-mode="SO">TIM DIRECT</button></div></div></div><div class="p3-scroll p2-trend-wrap"><table id="p3TrendTable" class="p2-trend-table"><thead></thead><tbody></tbody></table></div><div class="p3-pagination"><span id="p3PageInfo">—</span></div></div>
 </section>
-<style id="p3-matrix-page2-parity">
-/* Page 3 customer matrix follows Page 2 matrix sizing, freeze panes and grand-total treatment. */
-#p3View .p3-scroll{position:relative!important;isolation:isolate!important;overflow:auto!important;max-width:100%!important;max-height:650px!important;overscroll-behavior:contain!important;scrollbar-gutter:stable!important}
-#p3View .p3-scroll table{width:max-content!important;min-width:100%!important;table-layout:fixed!important;border-collapse:separate!important;border-spacing:0!important}
-#p3View .p3-scroll th,#p3View .p3-scroll td{box-sizing:border-box!important;padding:7px 8px!important;white-space:nowrap!important;text-align:right!important;font-variant-numeric:tabular-nums!important;min-width:96px!important}
-#p3View .p3-scroll th:first-child,#p3View .p3-scroll td:first-child{width:200px!important;min-width:200px!important;max-width:200px!important;text-align:left!important;position:sticky!important;left:0!important;overflow:hidden!important;text-overflow:ellipsis!important}
-#p3View .p3-scroll th:nth-child(2),#p3View .p3-scroll td:nth-child(2){width:120px!important;min-width:120px!important;max-width:120px!important;text-align:left!important;overflow:hidden!important;text-overflow:ellipsis!important}
-#p3View .p3-scroll thead th{position:sticky!important;top:0!important;z-index:30!important;background:#f1f3f5!important;color:#4b5563!important}
-#p3View .p3-scroll thead th:first-child{left:0!important;z-index:80!important}
-#p3View .p3-scroll tbody td:first-child{z-index:20!important;background:#fff!important;box-shadow:2px 0 4px rgba(23,59,112,.08)!important}
-#p3View .p3-scroll tbody tr:hover td:first-child{background:#f8fafc!important}
-#p3View .p3-scroll th:nth-last-child(-n+4),#p3View .p3-scroll td:nth-last-child(-n+4){width:60px!important;min-width:60px!important;max-width:60px!important;padding-left:2px!important;padding-right:2px!important;font-size:9px!important}
-#p3View .p3-scroll th:nth-last-child(-n+4){font-size:8px!important;letter-spacing:-.15px!important}
-#p3View .p3-scroll tbody tr.p3-total td{position:sticky!important;bottom:0!important;z-index:40!important;background:#fff1cc!important;background-color:#fff1cc!important;color:#173b70!important;font-weight:850!important;border-top:2px solid #d6a43b!important}
-#p3View .p3-scroll tbody tr.p3-total td:first-child{left:0!important;z-index:80!important;background:#fff1cc!important;background-color:#fff1cc!important;box-shadow:2px 0 4px rgba(23,59,112,.08)!important}
-@media(max-width:760px){
- #p3View .p3-scroll th,#p3View .p3-scroll td{padding:6px 6px!important}
- #p3View .p3-scroll th:first-child,#p3View .p3-scroll td:first-child{width:180px!important;min-width:180px!important;max-width:180px!important}
- #p3View .p3-scroll th:nth-child(2),#p3View .p3-scroll td:nth-child(2){width:105px!important;min-width:105px!important;max-width:105px!important}
- #p3View .p3-scroll th:nth-last-child(-n+4),#p3View .p3-scroll td:nth-last-child(-n+4){width:61px!important;min-width:61px!important;max-width:61px!important;padding-left:3px!important;padding-right:3px!important;font-size:8px!important}
-}
-</style>
-<style id="p3-final-freeze-pane">
-/* One final freeze-pane cascade; Grand Total follows Page 2 amber treatment. */
-#p3View .p3-scroll{position:relative!important;isolation:isolate!important;overflow:auto!important;overscroll-behavior:contain!important;scrollbar-gutter:stable!important}
-#p3View .p3-scroll thead th{position:sticky!important;top:0!important;z-index:50!important;background:#f1f3f5!important;color:#3f4853!important}
-#p3View .p3-scroll thead th:first-child{left:0!important;z-index:80!important}
-#p3View .p3-scroll tbody td:first-child{position:sticky!important;left:0!important;z-index:20!important;background:#fff!important}
-#p3View .p3-scroll tbody tr.p3-total td{position:sticky!important;bottom:0!important;z-index:40!important;background:#fff1cc!important;color:#173b70!important;border-top:2px solid #d6a43b!important}
-#p3View .p3-scroll tbody tr.p3-total td:first-child{left:0!important;z-index:80!important;background:#fff1cc!important}
-#p3View .p3-subdist-filter-row{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;margin:0 0 10px;padding:8px 10px;background:#fff;border:1px solid #e5eaf1;border-radius:10px}
-#p3View .p3-subdist-filter-row>label{font-size:10px;font-weight:850;color:#64748b;flex:0 0 auto}
-#p3View .p3-subdist-pills{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;flex:1;min-width:0}
-#p3View .p3-subdist-pills button{min-width:0;padding:7px 4px;border:1px solid #dbe3ee;border-radius:8px;background:#f8fafc;color:#334155;font-size:10px;font-weight:750;white-space:nowrap}
-#p3View .p3-subdist-pills button.active{background:#e8f5f1;border-color:#10a37f;color:#087f5b}
-#p3View .p3-metric-positive{background:#dcfce7!important;color:#166534!important}
-#p3View .p3-metric-negative{background:#fee2e2!important;color:#991b1b!important}
-#p3View .p3-metric-neutral{background:#f1f5f9!important;color:#475569!important}
-#p3View .p3-ctr-blue{background:#dbeafe!important;color:#1d4ed8!important;font-weight:800}
-#p3View .p3-ctr-darkgreen{background:#dcfce7!important;color:#166534!important;font-weight:800}
-#p3View .p3-ctr-lightgreen{background:#ecfccb!important;color:#3f6212!important;font-weight:800}
-#p3View .p3-ctr-orange{background:#ffedd5!important;color:#9a3412!important;font-weight:800}
-#p3View .p3-ctr-red{background:#fee2e2!important;color:#991b1b!important;font-weight:800}
-@media(max-width:760px){#p3View .p3-subdist-filter-row{align-items:flex-start;flex-direction:column}#p3View .p3-subdist-pills{grid-template-columns:repeat(4,minmax(0,1fr));width:100%}}
-</style>
+
+
 <style id="p3-page2-matrix-and-kpi-parity">
 #p3View .p2-trend-wrap{position:relative!important;isolation:isolate!important;max-height:520px!important;overflow:auto!important;overscroll-behavior:contain!important;scrollbar-gutter:stable!important}
 #p3View .p2-trend-table{width:max-content!important;min-width:100%!important;table-layout:auto!important;border-collapse:separate!important;border-spacing:0!important;font-size:10px!important;white-space:nowrap!important}
