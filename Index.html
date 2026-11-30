@@ -56,6 +56,7 @@
  </div></div>
 </nav>
 <main class="wrap">
+<div id="page1View">
 <section class="filters">
 <div><label>TAHUN ANALISIS</label><select id="year"><option>2025</option><option selected="">2026</option></select></div><div class="month-filter" id="monthFilter"><label>BULAN</label><button class="month-trigger" id="monthTrigger" type="button" aria-expanded="false">Pilih bulan</button><div class="month-menu"><div class="month-actions month-actions-single-row"><button id="selectAllMonths" type="button">Semua</button><button id="clearMonths" type="button">Reset</button><button id="resetYtd" type="button">YTD</button><button id="applyMonths" type="button" style="background:#2563eb;color:#fff;border-color:#2563eb">Terapkan</button></div><div class="month-checks" id="monthChecks"></div></div></div><div class="month-filter p1-pic-filter" id="picFilter"><label>PIC</label><button class="month-trigger" id="picTrigger" type="button" aria-expanded="false">Semua PIC</button><div class="month-menu"><div class="month-actions"><button id="selectAllPics" type="button">Semua</button><button id="clearPics" type="button">Reset</button><button id="applyPics" type="button" style="background:#2563eb;color:#fff;border-color:#2563eb;width:100%">Terapkan</button></div><input class="p1-filter-search" type="search" data-p1-search="picChecks" placeholder="Cari PIC..." autocomplete="off"><div class="month-checks" id="picChecks"></div></div><select id="pic" hidden><option value="ALL">Semua</option></select></div><div class="month-filter subdist-filter" id="subdistFilter"><label>SUBDIST</label><button class="month-trigger" id="subdistTrigger" type="button" aria-expanded="false">Semua Subdist</button><div class="month-menu"><div class="month-actions"><button id="selectAllSubdists" type="button">Semua</button><button id="clearSubdists" type="button">Reset</button><button id="applySubdists" type="button" style="background:#2563eb;color:#fff;border-color:#2563eb;width:100%">Terapkan</button></div><input class="p1-filter-search" type="search" data-p1-search="subdistChecks" placeholder="Cari Subdist..." autocomplete="off"><div class="month-checks" id="subdistChecks"></div></div><select id="subdist" hidden><option value="ALL">Semua</option></select></div>
 <div class="month-filter product-filter" id="brandFilter"><label>BRAND</label><button class="month-trigger" id="brandTrigger" type="button" aria-expanded="false">Semua Brand</button><div class="month-menu"><div class="month-actions"><button id="selectAllBrands" type="button">Semua</button><button id="clearBrands" type="button">Reset</button><button id="applyBrands" type="button" style="background:#2563eb;color:#fff;border-color:#2563eb;width:100%">Terapkan</button></div><input class="p1-filter-search" type="search" data-p1-search="brandChecks" placeholder="Cari Brand..." autocomplete="off"><div class="month-checks" id="brandChecks"></div></div></div>
@@ -121,6 +122,7 @@
 <div class="panel matrix" id="panelByBrand"><h3>BY BRAND</h3><div class="desc">Pencapaian dan tren masing-masing brand</div><div class="matrix-actions"><button type="button" class="excel-export matrix-icon-btn" onclick="downloadMatrixExcel(this)" title="Download Excel" aria-label="Download Excel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg></button><button type="button" class="matrix-icon-btn screenshot-btn" onclick="captureMatrixPng(this)" title="Screenshot matrix" aria-label="Screenshot matrix">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div><div class="tablewrap" id="brandTableWrap"><table><thead><tr><th>Brand</th><th>Actual MTD</th><th>Target MTD</th><th>% ACH MTD</th><th>Actual YTD</th><th>Target YTD</th><th>% ACH YTD</th><th>GRW YTD</th><th>GRW vs LM</th><th>GRW vs L3M</th><th>CTR</th><th>AVG YTD</th><th>BE</th><th>%BE</th></tr></thead><tbody id="matrixBrand"></tbody></table></div></div><section class="lower">
 </section>
+</div>
 <?!= include('Page2'); ?>
 <?!= include('Page3'); ?>
 <?!= include('Page4'); ?>
@@ -163,7 +165,7 @@
   if(p2&&!p2.hidden)return p2.querySelector('.p2-filters');
   if(p3&&!p3.hidden)return p3.querySelector('.p3-filter-card');
   if(p4&&!p4.hidden)return p4.querySelector('.p4-filter-card');
-  return document.querySelector('main.wrap > .filters');
+  return document.querySelector('#page1View > .filters');
  }
  const filterIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg>';
  const closeIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
