@@ -983,3 +983,10 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Page 3 now always filters SALES_TYPE=SOO, matching Page 2. Its SALESMAN mode uses TEAM containing SALESMAN; TIM DIRECT mode combines TEAM containing MOTORIS or CANVASER. Both modes use SOO transaction values and SUBDIST entity mapping.
 - Page 3 metadata lists (years, months, PIC, brands, categories, customers, etc.) are now built from SOO rows only. Diagnostic TIM DIRECT count represents SOO source rows classified as MOTORIS/CANVASER.
 - Page 4 remains the only page that separates/uses SO and SOO. Page4Service.gs was not changed.
+
+
+## 2026-11-30 — Page 3 Outlet No TRX switch
+- Added an Outlet No TRX toggle immediately to the left of VALUE/KARTON. When enabled, the matrix row list is restricted to customers with SOO history in the selected analysis year and no SOO transaction in the current calendar month (Apps Script project timezone). The month is resolved dynamically at request time, so it advances automatically from NOV to DEC and onward.
+- The toggle is an additional matrix display filter; KPI cards, monthly totals, and Grand Total aggregates remain based on the full selected customer population, consistent with the existing top-25 matrix view.
+- Other Page 3 filters continue to apply. The current event-fact source can identify outlets with SOO records in the analysis year; it cannot identify never-transacted outlets absent from the event fact/customer master.
+- Static source checks only; confirm live no-transaction outlet counts and calendar rollover in the deployed Web App.
