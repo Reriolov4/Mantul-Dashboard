@@ -953,3 +953,10 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Corrected the older Page2.html CSS selector typo `#p2CustomerTrigger` to the actual markup ID `#p2CustomersTrigger`.
 - Files changed: Styles.html, Page2.html, HANDOFF_MANTUL.md. No Page 1, Page 3/4, Page2Service.gs calculations, source data, P2_EVENT_INDEX/P34_EVENT_FACT, or deployment settings changed.
 - Validation: CSS style tags remain balanced (9 opening / 9 closing); exact markup ID and CSS selectors now agree; final cascade block now sets inline label/trigger grid, 3-column menu actions, and teal apply style. Visual confirmation still requires publishing the latest Apps Script Web App version.
+
+## Perbaikan Customer picker Page 2 — 30 November 2026
+- Customer picker Page 2 diselaraskan secara visual dengan standar Drawer Filter Page 3: tombol Semua/Reset memakai mint lembut, Terapkan memakai hijau Mantul, item terpilih memakai latar hijau muda dan checkbox hijau, dengan transisi halus.
+- Daftar Customer Page 2 kini diurutkan alfabetis A–Z memakai locale Indonesia dan numeric-aware comparison. Urutan ini hanya mengubah penyajian daftar, bukan agregasi atau urutan tabel Trend.
+- Pencarian Customer hanya menyembunyikan item yang tidak cocok; pencarian tidak mengubah status checkbox. Pilihan yang sudah dibuat tetap dipertahankan saat daftar dirender ulang.
+- Aksi Semua, Reset, dan Terapkan tetap memakai handler Page 2 yang sudah mendukung elemen di `#mantulFilterDrawer`; tidak mengubah payload filter/backend.
+- Tidak mengubah Page 1, Page 3/4, kalkulasi, data sumber, event index/fact, atau deployment.
