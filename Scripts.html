@@ -155,8 +155,18 @@ function renderMatrix(dim,bodyId,periodMonths,grand){
  const fmtRaw=v=>'<span data-export-value="'+(Number(v)||0)+'">'+fmt(v)+'</span>';
  const y=Number($('year').value), typ=$('sales').value, ytd=periodMonths;
  const data=filtered(y,'ALL'), sums=sumByDim(data,dim);
- let keys=Object.keys(sums).sort((a,b)=>sums[b]-sums[a]);
+ let keys=Object.keys(sums).sort((a,b)=>{
+  const aDb=dim==='d'&&String(a).trim().toUpperCase()==='DB BAC';
+  const bDb=dim==='d'&&String(b).trim().toUpperCase()==='DB BAC';
+  if(aDb!==bDb)return aDb?1:-1;
+  return sums[b]-sums[a];
+ });
  targetRows.forEach(r=>{let k=r[dim];if(k&&isSubdistSelected(r.d)&&isProductFilterSelected(r)&&isPicSelected(r.p)&&!keys.includes(k))keys.push(k)});
+ if(dim==='d')keys.sort((a,b)=>{
+  const aDb=String(a).trim().toUpperCase()==='DB BAC',bDb=String(b).trim().toUpperCase()==='DB BAC';
+  if(aDb!==bDb)return aDb?1:-1;
+  return sums[b]-sums[a];
+ });
  const cls=v=>v===null||!Number.isFinite(v)?'neutral':v>=0?'positive':'negative';
 
  // BY SUBDIST: Subdist menjadi baris induk; B7/SAKA menjadi baris subordinat SBU.
@@ -198,7 +208,9 @@ function renderMatrix(dim,bodyId,periodMonths,grand){
   const rowsHtml=keys.map(k=>{
    const totalM=metricsFor('d',k,ytd,grand), totalQ=mtdMetrics('d',k,data);
    const parent={mtdActual:totalQ.actual,mtdTarget:totalQ.target,mtdAch:totalQ.ach,actual:totalM.actual,target:totalM.target,ach:totalM.ach,ly:totalM.ly,lm:totalM.lm,last3:totalM.last3,contrib:totalM.contrib,avg:totalM.avg,be:totalQ.be,beVsTarget:totalQ.beVsTarget};
-   const children=['B7','SAKA'].filter(u=>!(u==='SAKA'&&String(k).trim().toUpperCase()==='DB BAC')).map(u=>makeRow('↳ '+u,sbuMetrics(k,u),'subdist-sbu-row',k,u)).join('');
+   const isDbBac=String(k).trim().toUpperCase()==='DB BAC';
+   // DB BAC ditampilkan satu baris saja: nilainya sama dengan SBU B7, sehingga baris anak B7 akan menduplikasi angka.
+   const children=isDbBac?'':['B7','SAKA'].map(u=>makeRow('↳ '+u,sbuMetrics(k,u),'subdist-sbu-row',k,u)).join('');
    return makeRow(k,parent,'subdist-total-row',k,null)+children;
   }).join('');
   const gt=metricsFor(null,null,ytd,grand),gq=mtdMetrics(null,null,data);
