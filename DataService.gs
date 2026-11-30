@@ -558,8 +558,16 @@ function monthlyImportAssertHeaders_(sheet, expected) {
   }
 }
 
+function monthlyImportAssertNoBootstrap_() {
+  const props=PropertiesService.getScriptProperties();
+  const active=typeof mantulBootstrapLoad_==='function'&&!!mantulBootstrapLoad_();
+  const building=['MANTUL_READ_INDEX_STATUS','PAGE2_FACT_STATUS','PAGE34_FACT_STATUS']
+    .some(key=>props.getProperty(key)==='BUILDING');
+  if(active||building)throw new Error('Sinkronisasi INDEX/FACT masih berjalan. Tunggu getMantulDashboardBuildStatus() menunjukkan IDLE sebelum memulai atau menyelesaikan upload periode.');
+}
+
 function beginMonthlyDataImport(meta) {
-  assertUploadPermission_(); meta=meta||{};
+  assertUploadPermission_();monthlyImportAssertNoBootstrap_();meta=meta||{};
   const year=Number(meta.year),month=monthlyImportMonth_(meta.month),
     p1Total=Number(meta.p1Total),rawTotal=Number(meta.rawTotal);
   if(!Number.isInteger(year)||year<2000||year>2100||PAGE2_MONTHS_.indexOf(month)<0||
@@ -729,7 +737,7 @@ function finishMonthlyDataImport(payload) {
   assertUploadPermission_();payload=payload||{};
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
-    const props=PropertiesService.getScriptProperties();monthlyImportAssertSession_(props,payload.token);
+    const props=PropertiesService.getScriptProperties();monthlyImportAssertSession_(props,payload.token);monthlyImportAssertNoBootstrap_();
     const prefix=MONTHLY_IMPORT_PREFIX_,year=Number(props.getProperty(prefix+'YEAR')),month=props.getProperty(prefix+'MONTH'),
       p1Expected=Number(props.getProperty(prefix+'P1_EXPECTED')||0),rawExpected=Number(props.getProperty(prefix+'RAW_EXPECTED')||0);
     if(Number(props.getProperty(prefix+'P1_WRITTEN')||0)!==p1Expected||Number(props.getProperty(prefix+'RAW_WRITTEN')||0)!==rawExpected)
