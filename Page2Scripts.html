@@ -217,7 +217,7 @@ function p2RenderCustomerTrend(){
   const body=table.querySelector('tbody');if(body)body.innerHTML='<tr><td colspan="'+((trend.months||[]).length+4)+'">Menghitung karton dari P34_EVENT_FACT...</td></tr>';
   p2LoadCustomerTrendCarton();return;
  }
- const rows=metric==='carton'?(trend.topCarton||[]):(trend.topValue||[]),months=trend.months||[];
+ const rows=(metric==='carton'?(trend.topCarton||[]):(trend.topValue||[])).slice(0,25),months=trend.months||[];
  const customerBox=p2$('p2Customers');if(customerBox&&Array.isArray(trend.customers)){const count=customerBox.querySelectorAll('input[type="checkbox"]').length;p2Fill('p2Customers',trend.customers,count===0);p2UpdateTriggers();}
  const fmt=v=>p2FmtMetric(v,metric),totals=metric==='carton'?trend.cartonTotals:trend.totals;
  const monthlyTotals=metric==='carton'?trend.cartonMonthlyTotals:trend.monthlyTotals;
@@ -231,7 +231,7 @@ function p2RenderCustomerTrend(){
  const lyTotal=Number(totals?.lyValue||totals?.lyCarton)||0,totalGrwYtd=lyTotal?(total-lyTotal)/Math.abs(lyTotal)*100:null;
  table.querySelector('thead').innerHTML='<tr><th>CUSTOMER NAME</th><th>SUBDIST</th>'+months.map(m=>'<th>'+p2Esc(m)+'</th>').join('')+'<th>ACT YTD</th><th>AVG YTD</th><th>AVG L3M</th><th>GRW LM</th><th>GRW L3M</th><th>GRW YTD</th><th>CTR</th></tr>';
  table.querySelector('tbody').innerHTML=rows.map(r=>'<tr data-customer-name="'+p2Esc(r.name)+'"><td title="'+p2Esc(r.name)+'">'+p2Esc(r.name)+'</td><td>'+p2Esc(r.subdist)+'</td>'+months.map(m=>'<td>'+fmt(r.monthly?.[m]?.[metric])+'</td>').join('')+'<td><b>'+fmt(r[metric])+'</b></td><td>'+fmt(r.avgYtd||0)+'</td><td>'+fmt(r.avgL3m||0)+'</td><td class="'+p2GrowthClass(r.grwLm)+'">'+p2Pct(r.grwLm)+'</td><td class="'+p2GrowthClass(r.grwL3m)+'">'+p2Pct(r.grwL3m)+'</td><td class="'+p2GrowthClass(r.grwYtd)+'">'+p2Pct(r.grwYtd)+'</td><td class="'+p2CtrClass(r.ctr)+'">'+Number(r.ctr||0).toFixed(1)+'%</td></tr>').join('')+
-  '<tr class="p2-customer-grand-total"><td>GRAND TOTAL • SELURUH OUTLET</td><td></td>'+months.map(m=>'<td>'+fmt(monthlyTotals?.[m]?.[metric])+'</td>').join('')+'<td>'+fmt(total)+'</td><td>'+fmt(months.length?total/months.length:0)+'</td><td>'+fmt(prior3Avg)+'</td><td class="'+p2GrowthClass(totalGrwLm)+'">'+p2Pct(totalGrwLm)+'</td><td class="'+p2GrowthClass(totalGrwL3m)+'">'+p2Pct(totalGrwL3m)+'</td><td class="'+p2GrowthClass(totalGrwYtd)+'">'+p2Pct(totalGrwYtd)+'</td><td class="p2-ctr-blue">100%</td></tr>'
+  '<tr class="p2-customer-grand-total"><td>GRAND TOTAL • SELURUH OUTLET</td><td></td>'+months.map(m=>'<td>'+fmt(monthlyTotals?.[m]?.[metric])+'</td>').join('')+'<td>'+fmt(total)+'</td><td>'+fmt(months.length?total/months.length:0)+'</td><td>'+fmt(prior3Avg)+'</td><td class="'+p2GrowthClass(totalGrwLm)+'">'+p2Pct(totalGrwLm)+'</td><td class="'+p2GrowthClass(totalGrwL3m)+'">'+p2Pct(totalGrwL3m)+'</td><td class="'+p2GrowthClass(totalGrwYtd)+'">'+p2Pct(totalGrwYtd)+'</td><td class="p2-ctr-text-blue">100%</td></tr>'
  p2$('p2CustomerTrendInfo').textContent='Menampilkan '+rows.length+' customer dari '+p2Fmt(metric==='carton'?(trend.cartonTotalRows??trend.totalRows):trend.totalRows)+' outlet aktif • CTR dihitung terhadap seluruh outlet: '+fmt(total);
  document.querySelectorAll('#p2CustomerTrendMetric [data-customer-metric]').forEach(b=>{const on=b.dataset.customerMetric===metric;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
  
@@ -262,7 +262,7 @@ function p2ExportCustomerTrend(){
  const rows=metric==='carton'?trend.topCarton:trend.topValue,months=trend.months||[];
  const data=[['Customer','Subdist',...months,'ACT YTD','AVG YTD','AVG L3M','GRW LM','GRW L3M','GRW YTD','CTR'],...rows.map(r=>[r.name,r.subdist,...months.map(m=>Number(r.monthly?.[m]?.[metric])||0),Number(r[metric])||0,Number(r.avgYtd)||0,Number(r.avgL3m)||0,r.grwLm,r.grwL3m,r.grwYtd,Number(r.ctr)||0])];
  const ws=XLSX.utils.aoa_to_sheet(data),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Customer Trend');
- XLSX.writeFile(wb,'trend_customer_all_'+metric+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
+ XLSX.writeFile(wb,'trend_customer_top25_'+metric+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
 }
 document.addEventListener('click',e=>{const b=e.target.closest('#p2CustomerTrendMetric [data-customer-metric]');if(!b)return;p2CustomerTrendMetric=b.dataset.customerMetric;p2RenderCustomerTrend();});
 
