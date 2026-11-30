@@ -1121,3 +1121,51 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 ### Commits audit follow-up
 - Page4Service label correction: `1f64e0edc59e5ab0972a41fd736ce1bc2d6a18c2`.
 - Page4 stale tab request guard: `c44323948e0ad1b2c4f9003c8128158a485a23bf`.
+
+
+## 30 Nov 2026 — Audit file sumber asli DAILY SALES.zip dan MANTUL V2.zip
+
+### File yang diterima dan diperiksa
+- `DAILY SALES.zip`: `DB.xls`, `EPM.xlsx`, `GMP.xls`, dan `SALES PERFORMANCE DATABASE 2026.xlsx`.
+- `MANTUL V2.zip`: `EPM MONTHLY.xls`, `STOCK DB BAC.xls`, `STOCK EPM BAC.xlsx`, `STOCK EPM LSE.xlsx`, `STOCK GMP BAC.xls`, `STOCK GMP LGS.xls`, `STOCK GMP LSE.xls`, dan `STOK DB MBO.xlsx`.
+- File XLS lama dibaca melalui konversi lokal ke XLSX untuk inspeksi. File asli tidak ditimpa atau diubah.
+- Audit ini read-only. Tidak ada perubahan source code, RAW_DATA_SALES, sheet INDEX/FACT, deployment, atau Web App.
+
+### Temuan EPM Monthly
+- Workbook `EPM MONTHLY.xls` memiliki sheet `Daily Sales(64)`, 3.768 baris data dan 45 kolom.
+- Header meliputi `TRX_DATE` turunan (Day/Month/Year), `TRX_NUMBER`, `BRANCH_CODE`, `CUSTOMER_NUMBER`, `CUSTOMER_NAME`, `Kode Salur`, `SHIP_TO_ID`, `ITEM_CODE`, `ITEM_DESC`, `TRANS_TYPE_GROUP`, `SALES_QTY`, `GROSS_SALES_AMOUNT`, `GROSS_TRADE_RETUR`, `DPP`, serta beberapa kolom diskon.
+- Periode pada contoh adalah Oktober 2026; `BRANCH_CODE` memuat BAC (2.076 baris) dan LSE (1.692 baris).
+- `TRANS_TYPE_GROUP`: TENDER 3.604 baris dan OTHERSB 164 baris. SALES_QTY dan GROSS_SALES_AMOUNT masing-masing memiliki 310 nilai negatif; DPP memiliki 311 nilai negatif. GROSS_TRADE_RETUR berjumlah negatif sekitar 30,1 juta. Ini menegaskan retur/penyesuaian benar-benar ada dan tidak boleh dibuang hanya karena Qty/Value negatif.
+- 164 baris OTHERSB memiliki nilai kosong pada beberapa metrik Qty/amount; mapping final harus menentukan perlakuannya berdasarkan aturan bisnis, bukan mengubah kosong menjadi nol secara otomatis.
+- TRX_NUMBER hanya memiliki 1.648 nilai unik untuk 3.768 baris; nomor transaksi bukan kunci unik baris produk. Kandidat dedupe harus menggunakan identitas detail transaksi yang lebih lengkap dan diuji, bukan TRX_NUMBER saja.
+
+### Temuan Stock
+- EPM BAC dan EPM LSE memakai format seragam 7 kolom: `TANGGAL`, `ORGCODE`, `SUP_NAME`, `KODEPROD`, `PRODNAME`, `UNITBAIK_GOOD`, `UNITBDP`. Snapshot contoh 24-Nov-2026. Masing-masing file berisi 119 dan 135 baris data.
+- GMP BAC memakai format ringkas 5 kolom dengan header di baris 5: `No. Urut`, `Kode Brg`, `Nama Brg`, `Sat Trans`, `Saldo Akhir`. Periode 25-Oct-2026 s/d 24-Nov-2026; 40 baris data.
+- GMP LGS dan GMP LSE memakai format 29 kolom dengan header di baris 5. Memiliki `Kode Brg`, `Nama Brg`, `Sat Std`, `Sat Trans`, `Saldo Awal`, `PB`, `LPB`, `NRB`, `Total Pembelian`, rincian kanal penjualan, `Total Penjualan`, koreksi, dan `Saldo Akhir`. Contoh periode masing-masing 1–23 Nov 2026 dan 1–24 Nov 2026; jumlah data 18 dan 163 baris.
+- DB BAC memakai laporan gudang dengan header tersebar di kolom dan header baris 5: `Kode Barang`, `Nama Barang`, `S.Awal`, `Masuk`, `Keluar`, `S. Akhir`; ada kolom satuan dan nilai stok di antara header. Perlu parser khusus, tidak bisa diasumsikan sama dengan GMP.
+- DB MBO memakai sheet `Sheet1` yang terisi; `Sheet2` dan `Sheet3` kosong. Header berada di baris 5: `Kode Barang`, `Nama Barang`, `S. Akhir`; tanggal snapshot 24-Nov-2026. Ini juga memerlukan parser tersendiri.
+- Kode barang antarentitas belum boleh diasumsikan satu format: contoh GMP memakai kode berawalan `KBO...`, EPM memakai `KODEPROD` seperti `LKPTA`, dan DB dapat memakai kode seperti `1001`. Pemetaan ke master SKU perlu diuji melalui kode, deskripsi, serta konversi satuan. Jangan join berdasarkan nama produk saja tanpa validasi.
+
+### Konsekuensi desain importer
+1. Importer penjualan perlu parser terpisah untuk EPM Daily, EPM Monthly, GMP Daily, dan DB Daily. Header EPM Monthly yang 45 kolom berbeda dari EPM Daily; format DB dan GMP juga berbeda.
+2. EPM Monthly harus diproses pada grain detail transaksi/produk, mempertahankan tanda negatif dan informasi retur/adjustment. Jangan menganggap `TRX_NUMBER` unik untuk setiap detail.
+3. EPM Monthly mengandung dua branch dalam satu file. Partisi final/provisional harus memakai branch/subdist yang tervalidasi, bukan mengganti seluruh file atau seluruh bulan.
+4. Stock harus menjadi jalur impor terpisah dari transaksi. Parser perlu mengenali entitas, tanggal/periode snapshot, SKU code, satuan, stok baik/saldo akhir, dan BDP jika tersedia. Tidak semua distributor menyediakan kolom BDP; jangan mengisi BDP yang tidak tersedia dengan nol.
+5. Jangan hitung DOI atau Saran PO sebelum definisi unit penjualan, unit stok, konversi SKU/UOM, cakupan periode penjualan, dan perlakuan retur disepakati serta direkonsiliasi.
+6. Arsip sumber asli, import registry, preview/approval, dedupe, audit log, dan replace partisi subdist-periode tetap menjadi persyaratan sebelum publikasi RAW.
+
+### Status audit dan hal yang belum disimpulkan
+- Bahan contoh kini mencakup EPM Daily, EPM Monthly, DB Daily, GMP Daily, database utama 2026, dan beberapa snapshot Stock DB/EPM/GMP.
+- Contoh Stock yang tersedia belum mencakup Stock DB LSE, dan belum membuktikan apakah semua file stock merupakan snapshot lengkap atau hanya potongan laporan. Konfirmasi cakupan file harus dilakukan sebelum kalkulasi lintas entitas.
+- Belum ada keputusan final tentang kolom nilai standar EPM Monthly (misalnya DPP vs GROSS_SALES_AMOUNT) untuk dipetakan ke VAL, kolom kuantitas standar, penanganan OTHERSB, identitas unik detail, atau konversi UOM.
+- Belum ada pemetaan final kode SKU antar-EPM/GMP/DB ke master SKU; kode contoh berbeda format.
+- Belum ada implementasi importer baru. Seluruh halaman dan data dashboard tetap tidak berubah.
+
+### Langkah berikutnya
+1. Susun crosswalk kolom per sumber menuju schema RAW A:Y dan bandingkan total VAL/CARTON/Qty dengan laporan sumber.
+2. Validasi grain dan kunci dedupe dengan sampel transaksi yang memiliki beberapa SKU per TRX_NUMBER serta retur.
+3. Konfirmasi sumber/entitas stock yang belum ada, terutama DB LSE bila memang diperlukan.
+4. Tetapkan tabel konversi kode produk/UOM ke master SKU dan aturan stok baik/BDP.
+5. Setelah mapping disetujui, implementasikan importer pada branch ini dalam tahap terpisah: parser → preview → validation → dedupe/replace partition → archive/log → refresh INDEX/FACT. Uji di salinan/staging terlebih dahulu.
+6. Jangan mengubah Page 1–3, rumus yang sudah disetujui, atau deploy sampai audit kontrak data dan hasil rekonsiliasi lolos.
