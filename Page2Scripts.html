@@ -101,7 +101,7 @@ function page2Init(){
   if(!p2Data)p2SetLoadingState_('Gagal memuat');
  }).getPage2InitialPayload();
 }
-document.addEventListener('click',e=>{const action=e.target.closest('#page2View [data-p2-action],#mantulFilterDrawer [data-p2-action]');if(action){e.preventDefault();e.stopPropagation();const group=action.parentElement;group?.querySelectorAll('button[data-p2-action]').forEach(button=>{const active=button===action;button.classList.toggle('is-selected',active);button.setAttribute('aria-pressed',active?'true':'false');});const act=action.dataset.p2Action,target=action.dataset.p2Target;if(act==='all')p2SelectAll(target);else if(act==='reset')p2ResetFilter(target);else if(act==='ytd')p2SetYtdMonths();else if(act==='apply'){p2CloseMenus();page2Apply();}return;}const trigger=e.target.closest('#page2View .p2-trigger,#mantulFilterDrawer .p2-trigger');if(trigger){const filter=trigger.closest('.p2-filter');const wasOpen=filter.classList.contains('open');p2CloseMenus();if(!wasOpen){filter.classList.add('open');trigger.setAttribute('aria-expanded','true');}return;}if(!e.target.closest('#page2View .p2-menu,#mantulFilterDrawer .p2-menu'))p2CloseMenus();});
+document.addEventListener('click',e=>{const action=e.target.closest('#page2View [data-p2-action],#mantulFilterDrawer [data-p2-action]');if(action){e.preventDefault();e.stopPropagation();const group=action.parentElement;group?.querySelectorAll('button[data-p2-action]').forEach(button=>{const active=button===action;button.classList.toggle('is-selected',active);button.setAttribute('aria-pressed',active?'true':'false');});const act=action.dataset.p2Action,target=action.dataset.p2Target;if(act==='all')p2SelectAll(target);else if(act==='reset'){p2ResetFilter(target);const search=document.querySelector('[data-p2-search="'+target+'"]');if(search){search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));}}else if(act==='ytd')p2SetYtdMonths();else if(act==='apply'){p2CloseMenus();page2Apply();}return;}const trigger=e.target.closest('#page2View .p2-trigger,#mantulFilterDrawer .p2-trigger');if(trigger){const filter=trigger.closest('.p2-filter');const wasOpen=filter.classList.contains('open');p2CloseMenus();if(!wasOpen){filter.classList.add('open');trigger.setAttribute('aria-expanded','true');}return;}if(!e.target.closest('#page2View .p2-menu,#mantulFilterDrawer .p2-menu'))p2CloseMenus();});
 document.addEventListener('change',e=>{if(e.target?.closest('#page2View .p2-checklist,#mantulFilterDrawer .p2-checklist')){if(e.target?.closest('#p2Customers'))p2CustomerExplicitEmpty=p2Selected('p2Customers').length===0;p2UpdateTriggers();if(e.target?.closest('#p2Months'))p2SetDateDefaults();}if(e.target?.id==='p2Year'){p2SetYtdMonths();if(p2Meta)page2Apply();}});
 function p2ApplyFilterSearch_(search){
  if(!search)return;
@@ -111,7 +111,7 @@ function p2ApplyFilterSearch_(search){
  const items=target._p2SearchItems||(target._p2SearchItems=[...target.querySelectorAll('.p2-checkitem')]);
  let matchCount=0;
  for(let i=0;i<items.length;i++){
-  const item=items[i],match=!query||(item.dataset.searchKey||'').includes(query);
+  const item=items[i],rawDay=String(item.querySelector('input[type="checkbox"]')?.value||''),dateQuery=search.dataset.p2Search==='p2Dates'&&/^\\d+$/.test(query),dayQuery=query.replace(/^0+(?=\\d)/,''),match=!query||(dateQuery?String(Number(rawDay)).includes(dayQuery):(item.dataset.searchKey||'').includes(query));
   if(match)item.style.removeProperty('display');
   else item.style.setProperty('display','none','important');
   if(query){
