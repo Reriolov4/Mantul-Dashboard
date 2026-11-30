@@ -207,6 +207,8 @@ function page2DrawCharts(){p2RenderErrors=[];const d=p2Data,metric=p2MetricValue
  p2SafeRender_('label insight',page2RenderChartInsights);p2SafeRender_('donut Subdist',()=>p2RenderDonut('subdist','p2SubdistChart','p2SubdistLegend'));p2SafeRender_('donut Team',()=>p2RenderDonut('team','p2TeamChart','p2TeamLegend'));p2SafeRender_('donut Subbrand',()=>p2RenderDonut('subbrand','p2SubbrandChart','p2SubbrandLegend'));
 }
 let p2CustomerTrendMetric='value';
+let p2CustomerTrendPage=1;
+const P2_CUSTOMER_PAGE_SIZE=25,P2_CUSTOMER_MAX_PAGES=16;
 function p2Pct(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':(Number(v)>0?'+':'')+Number(v).toFixed(1)+'%'}
 function p2GrowthClass(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'p2-growth-text-neutral':Number(v)>0?'p2-growth-text-positive':Number(v)<0?'p2-growth-text-negative':'p2-growth-text-neutral'}
 function p2CtrClass(v){v=Number(v)||0;return v>=25?'p2-ctr-text-blue':v>=10?'p2-ctr-text-darkgreen':v>=5?'p2-ctr-text-lightgreen':v>=3?'p2-ctr-text-orange':'p2-ctr-text-red'}
@@ -217,7 +219,10 @@ function p2RenderCustomerTrend(){
   const body=table.querySelector('tbody');if(body)body.innerHTML='<tr><td colspan="'+((trend.months||[]).length+4)+'">Menghitung karton dari P34_EVENT_FACT...</td></tr>';
   p2LoadCustomerTrendCarton();return;
  }
- const rows=(metric==='carton'?(trend.topCarton||[]):(trend.topValue||[])).slice(0,25),months=trend.months||[];
+ const allRows=(metric==='carton'?(trend.topCarton||[]):(trend.topValue||[])).slice(0,P2_CUSTOMER_PAGE_SIZE*P2_CUSTOMER_MAX_PAGES),months=trend.months||[];
+ const pageCount=Math.max(1,Math.min(P2_CUSTOMER_MAX_PAGES,Math.ceil(allRows.length/P2_CUSTOMER_PAGE_SIZE)));
+ p2CustomerTrendPage=Math.max(1,Math.min(pageCount,Number(p2CustomerTrendPage)||1));
+ const pageStart=(p2CustomerTrendPage-1)*P2_CUSTOMER_PAGE_SIZE,rows=allRows.slice(pageStart,pageStart+P2_CUSTOMER_PAGE_SIZE);
  const customerBox=p2$('p2Customers');if(customerBox&&Array.isArray(trend.customers)){const count=customerBox.querySelectorAll('input[type="checkbox"]').length;p2Fill('p2Customers',trend.customers,count===0);p2UpdateTriggers();}
  const fmt=v=>p2FmtMetric(v,metric),totals=metric==='carton'?trend.cartonTotals:trend.totals;
  const monthlyTotals=metric==='carton'?trend.cartonMonthlyTotals:trend.monthlyTotals;
@@ -232,10 +237,19 @@ function p2RenderCustomerTrend(){
  table.querySelector('thead').innerHTML='<tr><th>CUSTOMER NAME</th><th>SUBDIST</th>'+months.map(m=>'<th>'+p2Esc(m)+'</th>').join('')+'<th>ACT YTD</th><th>AVG YTD</th><th>AVG L3M</th><th>GRW LM</th><th>GRW L3M</th><th>GRW YTD</th><th>CTR</th></tr>';
  table.querySelector('tbody').innerHTML=rows.map(r=>'<tr data-customer-name="'+p2Esc(r.name)+'"><td title="'+p2Esc(r.name)+'">'+p2Esc(r.name)+'</td><td>'+p2Esc(r.subdist)+'</td>'+months.map(m=>'<td>'+fmt(r.monthly?.[m]?.[metric])+'</td>').join('')+'<td><b>'+fmt(r[metric])+'</b></td><td>'+fmt(r.avgYtd||0)+'</td><td>'+fmt(r.avgL3m||0)+'</td><td class="'+p2GrowthClass(r.grwLm)+'">'+p2Pct(r.grwLm)+'</td><td class="'+p2GrowthClass(r.grwL3m)+'">'+p2Pct(r.grwL3m)+'</td><td class="'+p2GrowthClass(r.grwYtd)+'">'+p2Pct(r.grwYtd)+'</td><td class="'+p2CtrClass(r.ctr)+'">'+Number(r.ctr||0).toFixed(1)+'%</td></tr>').join('')+
   '<tr class="p2-customer-grand-total"><td>GRAND TOTAL • SELURUH OUTLET</td><td></td>'+months.map(m=>'<td>'+fmt(monthlyTotals?.[m]?.[metric])+'</td>').join('')+'<td class="p2-grand-total-value">'+fmt(total)+'</td><td>'+fmt(months.length?total/months.length:0)+'</td><td>'+fmt(prior3Avg)+'</td><td class="'+p2GrowthClass(totalGrwLm)+'">'+p2Pct(totalGrwLm)+'</td><td class="'+p2GrowthClass(totalGrwL3m)+'">'+p2Pct(totalGrwL3m)+'</td><td class="'+p2GrowthClass(totalGrwYtd)+'">'+p2Pct(totalGrwYtd)+'</td><td class="'+p2CtrClass(100)+'">100%</td></tr>'
- p2$('p2CustomerTrendInfo').textContent='Menampilkan Top '+rows.length+' customer dari '+p2Fmt(metric==='carton'?(trend.cartonTotalRows??trend.totalRows):trend.totalRows)+' customer • CTR dihitung terhadap seluruh customer aktif: '+fmt(total);
+ const totalCustomers=Number(metric==='carton'?(trend.cartonTotalRows??trend.totalRows):trend.totalRows)||0;
+ p2$('p2CustomerTrendInfo').textContent='Menampilkan '+(rows.length?pageStart+1:0)+'–'+(pageStart+rows.length)+' dari '+p2Fmt(totalCustomers)+' customer • Maksimal 400 customer (16 halaman) • CTR dihitung terhadap seluruh customer aktif: '+fmt(total);
+ p2RenderCustomerTrendPagination(pageCount,allRows.length,totalCustomers);
  p2RenderCustomerTrendChart(months,monthlyTotals,lyMonthlyTotals,metric,{total,avgYtd:months.length?total/months.length:0,avgL3m:prior3Avg,grwLm:totalGrwLm,grwL3m:totalGrwL3m,grwYtd:totalGrwYtd});
  document.querySelectorAll('#p2CustomerTrendMetric [data-customer-metric]').forEach(b=>{const on=b.dataset.customerMetric===metric;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
  
+}
+
+function p2RenderCustomerTrendPagination(pageCount,availableRows,totalCustomers){
+ const host=p2$('p2CustomerTrendPagination');if(!host)return;
+ const current=p2CustomerTrendPage,start=availableRows?(current-1)*P2_CUSTOMER_PAGE_SIZE+1:0,end=Math.min(current*P2_CUSTOMER_PAGE_SIZE,availableRows);
+ const pages=Array.from({length:pageCount},(_,i)=>i+1);
+ host.innerHTML='<div class="p2-customer-page-meta">Menampilkan '+start+'–'+end+' dari '+Math.min(totalCustomers,P2_CUSTOMER_PAGE_SIZE*P2_CUSTOMER_MAX_PAGES)+' customer yang tersedia untuk tabel</div><div class="p2-customer-page-controls"><button type="button" data-p2-customer-page="prev" '+(current<=1?'disabled':'')+' aria-label="Halaman sebelumnya">‹</button>'+pages.map(n=>'<button type="button" data-p2-customer-page="'+n+'" class="'+(n===current?'active':'')+'" aria-current="'+(n===current?'page':'false')+'">'+n+'</button>').join('')+'<button type="button" data-p2-customer-page="next" '+(current>=pageCount?'disabled':'')+' aria-label="Halaman berikutnya">›</button></div>';
 }
 
 function p2RenderCustomerTrendChart(months,monthlyTotals,lyMonthlyTotals,metric,insights){
@@ -296,7 +310,11 @@ function p2ExportCustomerTrend(){
  const ws=XLSX.utils.aoa_to_sheet(data),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Customer Trend');
  XLSX.writeFile(wb,'trend_customer_top25_'+metric+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
 }
-document.addEventListener('click',e=>{const b=e.target.closest('#p2CustomerTrendMetric [data-customer-metric]');if(!b)return;p2CustomerTrendMetric=b.dataset.customerMetric;p2RenderCustomerTrend();});
+document.addEventListener('click',e=>{
+  const pageButton=e.target.closest('#p2CustomerTrendPagination [data-p2-customer-page]');
+  if(pageButton&&!pageButton.disabled){const action=pageButton.dataset.p2CustomerPage;const list=(p2CustomerTrendMetric==='carton'?p2Data?.customerTrend?.topCarton:p2Data?.customerTrend?.topValue)||[];const count=Math.max(1,Math.min(P2_CUSTOMER_MAX_PAGES,Math.ceil(list.length/P2_CUSTOMER_PAGE_SIZE)));p2CustomerTrendPage=action==='prev'?Math.max(1,p2CustomerTrendPage-1):action==='next'?Math.min(count,p2CustomerTrendPage+1):Math.max(1,Math.min(count,Number(action)||1));p2RenderCustomerTrend();return;}
+  const metricButton=e.target.closest('#p2CustomerTrendMetric [data-customer-metric]');if(!metricButton)return;if(p2CustomerTrendMetric!==metricButton.dataset.customerMetric)p2CustomerTrendPage=1;p2CustomerTrendMetric=metricButton.dataset.customerMetric;p2RenderCustomerTrend();
+ });
 
 
 function page2SetMetric(metric){p2MetricValue=metric;document.querySelectorAll('#p2MetricSwitch button').forEach(b=>{const active=b.dataset.metric===metric;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});if(p2Data)page2DrawCharts();}
