@@ -104,7 +104,7 @@ document.addEventListener('change',e=>{if(e.target?.closest('#page2View .p2-chec
 function p2ApplyFilterSearch_(search){
  if(!search)return;
  const target=p2$(search.dataset.p2Search);if(!target)return;
- const normalize=value=>String(value??'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('id').replace(/\\s+/g,' ').trim();
+ const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('id').replace(/\s+/g,' ').trim();
  const query=normalize(search.value);
  const collator=new Intl.Collator('id',{sensitivity:'base',numeric:true});
  const items=[...target.querySelectorAll('.p2-checkitem')].map(item=>({
