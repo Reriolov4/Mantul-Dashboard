@@ -11,9 +11,9 @@ function p2Selected(id){const el=p2$(id);if(!el)return [];if(el.tagName==='SELEC
 function p2Fill(id,values,selectAll=true){const el=p2$(id);if(!el)return;const old=new Set(p2Selected(id));el.innerHTML='';let items=(values||[]).slice();if(id==='p2Customers'){const collator=new Intl.Collator('id',{sensitivity:'base',numeric:true});items.sort((a,b)=>collator.compare(String(a??''),String(b??'')));}items.forEach(v=>{const label=document.createElement('label');label.className='p2-checkitem';const cb=document.createElement('input');cb.type='checkbox';cb.value=String(v);cb.checked=selectAll||old.has(String(v));const text=document.createElement('span');text.textContent=String(v);label.append(cb,text);el.appendChild(label);});}
 function p2SelectedFilter(id){const selected=p2Selected(id),total=p2$(id)?.querySelectorAll('input[type=\"checkbox\"]').length||0;return !selected.length||selected.length===total?[]:selected;}
 function p2FilterValues(){return {year:p2$('p2Year').value,months:p2SelectedFilter('p2Months'),dates:p2SelectedFilter('p2Dates'),pics:p2SelectedFilter('p2Pics'),subdists:p2SubdistActive==='SEMUA'?[]:[p2SubdistActive],brands:p2SelectedFilter('p2Brands'),subbrands:p2SelectedFilter('p2Subbrands'),categories:p2SelectedFilter('p2Categories'),customers:p2SelectedFilter('p2Customers')};}
-function p2UpdateTrigger(id,triggerId,allText){const selected=p2Selected(id),el=p2$(triggerId);if(!el)return;const total=p2$(id)?.querySelectorAll('input[type="checkbox"]').length||0;el.textContent=selected.length===total||selected.length===0?allText:selected.length===1?selected[0]:selected.length+' dipilih';}
+function p2UpdateTrigger(id,triggerId,allText,countSuffix='dipilih'){const selected=p2Selected(id),el=p2$(triggerId);if(!el)return;const total=p2$(id)?.querySelectorAll('input[type="checkbox"]').length||0;el.textContent=selected.length===total||selected.length===0?allText:selected.length===1?selected[0]:selected.length+' '+countSuffix;}
 function p2RenderSubdistPills(){const box=p2$('p2SubdistPills');if(!box)return;const options=['SEMUA',...p2SubdistOptions];box.innerHTML='';options.forEach(name=>{const b=document.createElement('button');b.type='button';b.className='p2-subdist-pill'+(p2SubdistActive===name?' active':'');b.textContent=name;b.setAttribute('aria-pressed',p2SubdistActive===name?'true':'false');b.addEventListener('click',()=>{if(p2SubdistActive===name)return;p2SubdistActive=name;p2RenderSubdistPills();p2CloseMenus();page2Apply();});box.appendChild(b);});}
-function p2UpdateTriggers(){p2UpdateTrigger('p2Months','p2MonthsTrigger','Semua Bulan');p2UpdateTrigger('p2Pics','p2PicsTrigger','Semua PIC');p2UpdateTrigger('p2Brands','p2BrandsTrigger','Semua Brand');p2UpdateTrigger('p2Subbrands','p2SubbrandsTrigger','Semua Subbrand');p2UpdateTrigger('p2Categories','p2CategoriesTrigger','Semua Category');p2UpdateTrigger('p2Dates','p2DatesTrigger','Semua Tanggal');p2UpdateTrigger('p2Customers','p2CustomersTrigger','Semua Customer');const months=p2Selected('p2Months'),total=p2$('p2Months')?.querySelectorAll('input[type="checkbox"]').length||0;p2$('p2MonthsTrigger').textContent='Pilih Bulan';p2$('p2MonthsTrigger').title=!months.length?'Tidak ada bulan dipilih':months.length===total?'Semua Bulan':months.join(', ');}
+function p2UpdateTriggers(){p2UpdateTrigger('p2Months','p2MonthsTrigger','Semua Bulan');p2UpdateTrigger('p2Pics','p2PicsTrigger','Semua PIC');p2UpdateTrigger('p2Brands','p2BrandsTrigger','Semua Brand');p2UpdateTrigger('p2Subbrands','p2SubbrandsTrigger','Semua Subbrand');p2UpdateTrigger('p2Categories','p2CategoriesTrigger','Semua Category');p2UpdateTrigger('p2Dates','p2DatesTrigger','Semua Tanggal');p2UpdateTrigger('p2Customers','p2CustomersTrigger','Semua Customer','terpilih');const months=p2Selected('p2Months'),total=p2$('p2Months')?.querySelectorAll('input[type="checkbox"]').length||0;p2$('p2MonthsTrigger').textContent='Pilih Bulan';p2$('p2MonthsTrigger').title=!months.length?'Tidak ada bulan dipilih':months.length===total?'Semua Bulan':months.join(', ');}
 function p2SetYtdMonths(){const year=p2$('p2Year')?.value,available=(p2Meta?.monthsByYear||{})[String(year)]||[];const order=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];let last=-1;available.forEach(m=>{const i=order.indexOf(m);if(i>last)last=i;});const selected=new Set(order.slice(0,last+1));p2$('p2Months')?.querySelectorAll('input[type="checkbox"]').forEach(x=>x.checked=selected.has(x.value));p2SetDateDefaults();p2UpdateTriggers();}
 function p2SetDateDefaults(){const box=p2$('p2Dates');if(!box)return;const year=String(p2$('p2Year')?.value||''),months=p2Selected('p2Months'),order=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];const days=(p2Meta?.dateKeys||[]).filter(k=>k.startsWith(year+'-')&&(!months.length||months.includes(order[Number(k.slice(5,7))-1]))).map(k=>Number(k.slice(8,10)));const maxDay=days.length?Math.max(...days):new Date().getDate();box.innerHTML='';for(let d=1;d<=31;d++){const v=String(d).padStart(2,'0'),label=document.createElement('label');label.className='p2-checkitem';const cb=document.createElement('input');cb.type='checkbox';cb.value=v;cb.checked=d<=maxDay;const span=document.createElement('span');span.textContent=v;label.append(cb,span);box.appendChild(label);}}
 function p2SelectAll(id){p2$(id)?.querySelectorAll('input[type="checkbox"]').forEach(x=>x.checked=true);p2UpdateTriggers();}
@@ -104,11 +104,22 @@ document.addEventListener('change',e=>{if(e.target?.closest('#page2View .p2-chec
 function p2ApplyFilterSearch_(search){
  if(!search)return;
  const target=p2$(search.dataset.p2Search);if(!target)return;
- const query=String(search.value||'').trim().toLocaleLowerCase('id');
- target.querySelectorAll('.p2-checkitem').forEach(item=>{
-  const match=!query||item.textContent.toLocaleLowerCase('id').includes(query);
-  if(match)item.style.removeProperty('display');else item.style.setProperty('display','none','important');
+ const normalize=value=>String(value??'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('id').replace(/\\s+/g,' ').trim();
+ const query=normalize(search.value);
+ const collator=new Intl.Collator('id',{sensitivity:'base',numeric:true});
+ const items=[...target.querySelectorAll('.p2-checkitem')].map(item=>({
+  item,
+  name:item.querySelector('span')?.textContent||item.textContent||'',
+  match:!query||normalize(item.querySelector('span')?.textContent||item.textContent||'').includes(query)
+ }));
+ items.sort((a,b)=>(Number(b.match)-Number(a.match))||collator.compare(a.name,b.name));
+ const fragment=document.createDocumentFragment();
+ items.forEach(({item,match})=>{
+  if(match)item.style.removeProperty('display');
+  else item.style.setProperty('display','none','important');
+  fragment.appendChild(item);
  });
+ target.appendChild(fragment);
 }
 document.addEventListener('input',e=>{
  const search=e.target?.closest('[data-p2-search]');
