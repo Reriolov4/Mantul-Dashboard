@@ -977,3 +977,9 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Page navigation no longer preserves the previous page's window scroll position. Switching between Page 1–4 returns the new page to the top and resets nested matrix/table scroll positions to the start.
 - Scope: Page3Service.gs, Page2Scripts.html, and this handoff. No Page 1/2 calculations, Page 2 matrix, source data, or fact/index sheets changed.
 - Validation: static source checks only; actual TIM DIRECT record counts and cross-device scroll behavior require live Web App verification after publishing.
+
+
+## 2026-11-30 — Page 3 source fixed to SOO only
+- Page 3 now always filters SALES_TYPE=SOO, matching Page 2. Its SALESMAN mode uses TEAM containing SALESMAN; TIM DIRECT mode combines TEAM containing MOTORIS or CANVASER. Both modes use SOO transaction values and SUBDIST entity mapping.
+- Page 3 metadata lists (years, months, PIC, brands, categories, customers, etc.) are now built from SOO rows only. Diagnostic TIM DIRECT count represents SOO source rows classified as MOTORIS/CANVASER.
+- Page 4 remains the only page that separates/uses SO and SOO. Page4Service.gs was not changed.
