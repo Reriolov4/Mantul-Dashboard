@@ -8,7 +8,8 @@ const p2FmtValue=v=>{const n=Number(v||0),a=Math.abs(n),fmt=x=>x.toLocaleString(
 const p2FmtMetric=(v,metric=p2MetricValue)=>metric==='value'?p2FmtValue(v):p2Fmt(v);
 const p2Esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function p2Selected(id){const el=p2$(id);if(!el)return [];if(el.tagName==='SELECT')return [...el.selectedOptions].map(o=>o.value);return [...el.querySelectorAll('input[type="checkbox"]:checked')].map(o=>o.value);}
-function p2Fill(id,values,selectAll=true){const el=p2$(id);if(!el)return;const old=new Set(p2Selected(id));el.innerHTML='';let items=(values||[]).slice();if(id==='p2Customers'){const collator=new Intl.Collator('id',{sensitivity:'base',numeric:true});items.sort((a,b)=>collator.compare(String(a??''),String(b??'')));}items.forEach(v=>{const label=document.createElement('label');label.className='p2-checkitem';const cb=document.createElement('input');cb.type='checkbox';cb.value=String(v);cb.checked=selectAll||old.has(String(v));const text=document.createElement('span');text.textContent=String(v);label.append(cb,text);el.appendChild(label);});}
+function p2NormalizeSearch_(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('id').replace(/\s+/g,' ').trim();}
+function p2Fill(id,values,selectAll=true){const el=p2$(id);if(!el)return;const old=new Set(p2Selected(id));el.innerHTML='';let items=(values||[]).slice();if(id==='p2Customers'){const collator=new Intl.Collator('id',{sensitivity:'base',numeric:true});items.sort((a,b)=>collator.compare(String(a??''),String(b??'')));}items.forEach(v=>{const name=String(v??''),label=document.createElement('label');label.className='p2-checkitem';label.dataset.searchKey=p2NormalizeSearch_(name);const cb=document.createElement('input');cb.type='checkbox';cb.value=name;cb.checked=selectAll||old.has(name);const text=document.createElement('span');text.textContent=name;label.append(cb,text);el.appendChild(label);});el._p2SearchItems=[...el.children];}
 function p2SelectedFilter(id){const selected=p2Selected(id),total=p2$(id)?.querySelectorAll('input[type=\"checkbox\"]').length||0;return !selected.length||selected.length===total?[]:selected;}
 function p2FilterValues(){return {year:p2$('p2Year').value,months:p2SelectedFilter('p2Months'),dates:p2SelectedFilter('p2Dates'),pics:p2SelectedFilter('p2Pics'),subdists:p2SubdistActive==='SEMUA'?[]:[p2SubdistActive],brands:p2SelectedFilter('p2Brands'),subbrands:p2SelectedFilter('p2Subbrands'),categories:p2SelectedFilter('p2Categories'),customers:p2SelectedFilter('p2Customers')};}
 function p2UpdateTrigger(id,triggerId,allText,countSuffix='dipilih'){const selected=p2Selected(id),el=p2$(triggerId);if(!el)return;const total=p2$(id)?.querySelectorAll('input[type="checkbox"]').length||0;el.textContent=selected.length===total||selected.length===0?allText:selected.length===1?selected[0]:selected.length+' '+countSuffix;}
@@ -104,22 +105,13 @@ document.addEventListener('change',e=>{if(e.target?.closest('#page2View .p2-chec
 function p2ApplyFilterSearch_(search){
  if(!search)return;
  const target=p2$(search.dataset.p2Search);if(!target)return;
- const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('id').replace(/\s+/g,' ').trim();
- const query=normalize(search.value);
- const collator=new Intl.Collator('id',{sensitivity:'base',numeric:true});
- const items=[...target.querySelectorAll('.p2-checkitem')].map(item=>({
-  item,
-  name:item.querySelector('span')?.textContent||item.textContent||'',
-  match:!query||normalize(item.querySelector('span')?.textContent||item.textContent||'').includes(query)
- }));
- items.sort((a,b)=>(Number(b.match)-Number(a.match))||collator.compare(a.name,b.name));
- const fragment=document.createDocumentFragment();
- items.forEach(({item,match})=>{
+ const query=p2NormalizeSearch_(search.value);
+ const items=target._p2SearchItems||(target._p2SearchItems=[...target.querySelectorAll('.p2-checkitem')]);
+ for(let i=0;i<items.length;i++){
+  const item=items[i],match=!query||(item.dataset.searchKey||'').includes(query);
   if(match)item.style.removeProperty('display');
   else item.style.setProperty('display','none','important');
-  fragment.appendChild(item);
- });
- target.appendChild(fragment);
+ }
 }
 document.addEventListener('input',e=>{
  const search=e.target?.closest('[data-p2-search]');
