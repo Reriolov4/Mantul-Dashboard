@@ -2439,3 +2439,37 @@ main.wrap .kvalue.negative,main.wrap .sbu-stat b.negative{color:#d04444!importan
  #page2View .p2-customer-monthly-chart .p2-chartbox{height:210px;min-height:190px}
 }
 </style>
+
+
+<style id="p2-customer-trend-matrix-match">
+/* Match the Page 2 Monthly Trend matrix summary and Grand Total row. */
+#page2View .p2-customer-monthly-chart .p2-chartbox{height:265px!important;min-height:265px!important}
+#page2View .p2-customer-trend-insights{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:6px!important;margin-top:10px!important}
+#page2View .p2-customer-trend-insights .p2-insight{min-width:0!important;padding:9px 8px!important;background:#f6f8fc!important;border:1px solid #e8edf5!important;border-radius:8px!important}
+#page2View .p2-customer-trend-insights .p2-insight small{display:block!important;font-size:8px!important;font-weight:800!important;letter-spacing:.25px!important;color:#718096!important}
+#page2View .p2-customer-trend-insights .p2-insight b{display:block!important;margin:5px 0 3px!important;font-size:clamp(12px,1.2vw,17px)!important;line-height:1.2!important;color:#173b70!important;overflow-wrap:anywhere!important}
+#page2View .p2-customer-trend-insights .p2-growth-text-positive{color:#16866a!important}
+#page2View .p2-customer-trend-insights .p2-growth-text-negative{color:#d04444!important}
+#page2View .p2-customer-trend-insights .p2-growth-text-neutral{color:#718096!important}
+#page2View .p2-trend-table tbody tr.p2-customer-grand-total>td{
+ position:sticky!important;bottom:0!important;
+ background:#e8eef8!important;background-color:#e8eef8!important;background-image:none!important;
+ color:#173b70!important;font-weight:850!important;
+ border-top:2px solid #64748b!important;z-index:8!important
+}
+#page2View .p2-trend-table tbody tr.p2-customer-grand-total>td:first-child{
+ left:0!important;position:sticky!important;bottom:0!important;
+ background:#e8eef8!important;background-color:#e8eef8!important;background-image:none!important;
+ color:#173b70!important;font-weight:850!important;z-index:14!important;
+ box-shadow:2px 0 4px rgba(23,59,112,.08)!important
+}
+#page2View .p2-trend-table tbody tr.p2-customer-grand-total>td.p2-growth-text-positive{color:#16866a!important}
+#page2View .p2-trend-table tbody tr.p2-customer-grand-total>td.p2-growth-text-negative{color:#d04444!important}
+#page2View .p2-trend-table tbody tr.p2-customer-grand-total>td.p2-growth-text-neutral{color:#718096!important}
+#page2View .p2-trend-table tbody tr.p2-customer-grand-total>td.p2-ctr-text-blue{color:#2563eb!important}
+@media(max-width:760px){
+ #page2View .p2-customer-trend-insights{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important}
+ #page2View .p2-customer-trend-insights .p2-insight{padding:7px 5px!important}
+ #page2View .p2-customer-monthly-chart .p2-chartbox{height:230px!important;min-height:230px!important}
+}
+</style>
