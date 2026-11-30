@@ -42,7 +42,7 @@ function p4RenderOne(data,tableId,mode){
  const sbuOrder=['B7','SAKA'],sbuMap=new Map();
  allRows.forEach(r=>{const sbu=String(r.sbu||'LAINNYA').trim().toUpperCase();if(!sbuMap.has(sbu))sbuMap.set(sbu,[]);sbuMap.get(sbu).push(r)});
  const orderedSbu=[...sbuMap.keys()].sort((a,b)=>{const ai=sbuOrder.indexOf(a),bi=sbuOrder.indexOf(b);return (ai<0?99:ai)-(bi<0?99:bi)||a.localeCompare(b,'id')});
- const rank=(a,b)=>b.totalValue-a.totalValue||((total?b.totalValue/total:0)-(total?a.totalValue/total:0))||a.brand.localeCompare(b.brand,'id');
+ const rank=(a,b)=>b.totalValue-a.totalValue||a.brand.localeCompare(b.brand,'id');
  const brandOrder=items=>{
   const sorted=items.sort(rank),adult=sorted.findIndex(x=>String(x.brand).trim().toUpperCase()==='KOMIX ADULT'),herbal=sorted.findIndex(x=>String(x.brand).trim().toUpperCase()==='KOMIX HERBAL');
   if(adult>=0&&herbal>=0&&herbal!==adult+1){const [item]=sorted.splice(herbal,1);sorted.splice(adult+1,0,item)}
@@ -57,7 +57,7 @@ function p4RenderOne(data,tableId,mode){
   for(const group of brands){
    const items=group.items,sumMonth=monthIndexes.map(i=>items.reduce((a,r)=>a+p4Num(r.months?.[i]),0)),avg3=items.reduce((a,r)=>a+p4Num(r.avg3),0),avg6=items.reduce((a,r)=>a+p4Num(r.avg6),0),id='p4-'+mode+'-'+rows.length;
    rows.push('<tr class="p4-brand-row" data-brand="'+id+'" onclick="p4ToggleBrand(\''+id+'\')"><td><b>▸ '+p4Esc(group.brand)+'</b> <small>('+items.length+' SKU)</small></td>'+sumMonth.map(money).join('')+money(avg3)+money(avg6)+'<td>'+(total?((group.totalValue/total)*100).toFixed(2)+'%':'—')+'</td>'+blank.repeat(8)+'</tr>');
-   items.sort((a,b)=>b.totalValue-a.totalValue||((total?b.totalValue/total:0)-(total?a.totalValue/total:0))||a.sku.localeCompare(b.sku,'id')).forEach(r=>rows.push('<tr class="p4-sku-row '+id+'" hidden><td class="p4-sku-indent">↳ '+p4Esc(r.sku)+'</td>'+monthIndexes.map(i=>money(r.months?.[i])).join('')+money(r.avg3)+money(r.avg6)+'<td>'+(total?((r.totalValue/total)*100).toFixed(2)+'%':'—')+'</td>'+blank.repeat(8)+'</tr>'));
+   items.sort((a,b)=>b.totalValue-a.totalValue||a.sku.localeCompare(b.sku,'id')).forEach(r=>rows.push('<tr class="p4-sku-row '+id+'" hidden><td class="p4-sku-indent">↳ '+p4Esc(r.sku)+'</td>'+monthIndexes.map(i=>money(r.months?.[i])).join('')+money(r.avg3)+money(r.avg6)+'<td>'+(total?((r.totalValue/total)*100).toFixed(2)+'%':'—')+'</td>'+blank.repeat(8)+'</tr>'));
   }
   rows.push('<tr class="p4-sbu-total" data-sbu="'+p4Esc(sbu)+'"><td>TOTAL SBU '+p4Esc(sbu)+'</td>'+sbuMonth.map(money).join('')+money(sbuAvg3)+money(sbuAvg6)+'<td>'+(total?((sbuTotal/total)*100).toFixed(2)+'%':'—')+'</td>'+blank.repeat(8)+'</tr>');
  }
