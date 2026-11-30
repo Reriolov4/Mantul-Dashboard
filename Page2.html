@@ -394,21 +394,59 @@
 </style>
 
 <style id="p2-customer-filter-performance-width">
-/* Page 2 only: constrain the customer filter to its card/drawer; never size it from the viewport. */
+/* Page 2 only: keep Customer, metric, and export actions on one aligned row. */
 #page2View #p2CustomerTrendPanel,
 #page2View #p2CustomerTrendPanel *{box-sizing:border-box}
 #page2View #p2CustomerTrendPanel{width:100%;max-width:100%;min-width:0;overflow-x:clip}
-#page2View .p2-customer-trend-actions{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;align-items:center;width:100%!important;max-width:100%!important;min-width:0!important;gap:7px!important}
-#page2View #p2CustomerFilter{grid-column:1/-1!important;display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;flex:none!important;margin:0!important;position:relative!important}
+#page2View .p2-customer-trend-head{align-items:center}
+#page2View .p2-customer-trend-actions{
+  display:grid!important;
+  grid-template-columns:minmax(140px,1fr) auto 34px 34px!important;
+  align-items:center!important;
+  justify-content:stretch!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  gap:7px!important;flex-wrap:nowrap!important
+}
+#page2View #p2CustomerFilter{
+  grid-column:auto!important;display:block!important;width:100%!important;
+  min-width:0!important;max-width:100%!important;flex:none!important;
+  margin:0!important;position:relative!important
+}
 #page2View #p2CustomerFilter>label{display:none!important}
-#page2View #p2CustomerFilter #p2CustomersTrigger{display:block;width:100%!important;min-width:0!important;max-width:100%!important}
-#page2View #p2CustomerFilter .p2-customer-menu{left:0!important;right:0!important;width:auto!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
-#page2View #p2CustomerTrendMetric{min-width:0;max-width:100%}
-#page2View .p2-customer-trend-actions>.matrix-icon-btn{min-width:34px;max-width:34px}
+#page2View #p2CustomerFilter #p2CustomersTrigger{
+  display:block;width:100%!important;min-width:0!important;max-width:100%!important;
+  height:38px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+#page2View #p2CustomerFilter .p2-customer-menu{
+  left:0!important;right:auto!important;width:min(380px,90vw)!important;
+  min-width:0!important;max-width:min(380px,90vw)!important;box-sizing:border-box!important
+}
+#page2View #p2CustomerTrendMetric{
+  display:flex!important;align-items:center!important;justify-self:stretch;
+  min-width:0!important;max-width:100%!important;height:38px!important;
+  white-space:nowrap
+}
+#page2View #p2CustomerTrendMetric button{
+  min-width:58px!important;height:30px!important;padding:4px 8px!important
+}
+#page2View .p2-customer-trend-actions>.matrix-icon-btn{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  justify-self:stretch;width:34px!important;min-width:34px!important;
+  max-width:34px!important;height:34px!important;margin:0!important
+}
 #mantulFilterDrawer #p2CustomerFilter{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;flex:none!important;position:relative!important;box-sizing:border-box!important}
 #mantulFilterDrawer #p2CustomerFilter>label{display:none!important}
 #mantulFilterDrawer #p2CustomerFilter #p2CustomersTrigger{width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
 #mantulFilterDrawer #p2CustomerFilter .p2-customer-menu{left:0!important;right:0!important;width:auto!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
 #mantulFilterDrawer #p2CustomerFilter .p2-search{width:100%!important;max-width:100%!important;box-sizing:border-box!important}
+@media(max-width:760px){
+  #page2View .p2-customer-trend-head{align-items:stretch}
+  #page2View .p2-customer-trend-actions{
+    grid-template-columns:minmax(0,1fr) auto 34px 34px!important;
+    gap:5px!important
+  }
+  #page2View #p2CustomerFilter #p2CustomersTrigger{font-size:10px!important;padding:0 7px!important}
+  #page2View #p2CustomerTrendMetric button{min-width:48px!important;padding:4px 5px!important;font-size:9px!important}
+}
 </style>
 
