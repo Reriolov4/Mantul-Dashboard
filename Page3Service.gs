@@ -170,8 +170,11 @@ function page34Entity_(row,mode){
  if(normalizedCustomer==='AP GEUBRINA RIZKI')return 'EPM LSE';
  if(normalizedCustomer==='PT RESTU INDO MEDICA')return 'EPM BAC';
  const soKey=page2Key_(page2Text_(row[17]));
- if(!soKey||soKey==='0')return '';
- return PAGE34_ENTITIES_.includes(soKey)?soKey:'';
+ const fallbackSubdist=page2Key_(page2Text_(row[5]));
+ if(soKey&&soKey!=='0'&&PAGE34_ENTITIES_.includes(soKey))return soKey;
+ // Beberapa baris Motoris/Canvaser hanya mengisi SUBDIST, bukan SUB_DIST.
+ // Gunakan SUBDIST sebagai fallback agar transaksi TEAM TIM DIRECT tidak terbuang.
+ return PAGE34_ENTITIES_.includes(fallbackSubdist)?fallbackSubdist:'';
 }
 function page3BuildMeta_(rows){
  const years=new Set(),subbrands=new Set(),monthsByYear={},pics=new Set(),brands=new Set(),categories=new Set(),customers=new Set(),dateKeys=new Set();let soo=0,soModeRows=0,sourceRows=0;
