@@ -1062,3 +1062,5 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 7. Uji SO/SOO, tiap tab SUBDIST, Tahun, Tanggal, PIC, Category, accordion Brand, Grand Total, desktop dan mobile. Jangan mengubah Page 1–3 atau Filter Drawer selama pengujian Page 4.
 
 - Follow-up safety guard: `beginMonthlyDataImport()` and `finishMonthlyDataImport()` now reject an upload while a bootstrap checkpoint exists or any INDEX/P2/P34 status is `BUILDING`. This prevents the source sheet from changing while a resumable build is reading it.
+
+- Follow-up cleanup Page 4: removed unused `entity` attributes from the SKU metadata map and the unused `SUB_DIST` array from the Page 4 read projection (the SO pivot intentionally groups by `SUBDIST` and leaves `SUB_DIST` unfiltered). Removed mathematically redundant CTR tie-break expressions from Brand/SKU sorting; ordering remains value descending, then name. JavaScript parse checks still pass.
