@@ -700,7 +700,7 @@ function page2BuildDashboardData_(filters, sourceRows) {
   customerRows.forEach(r=>{trendMonths.forEach(m=>{customerMonthlyTotals[m].value+=Number(r.monthly[m]?.value)||0;});PAGE2_MONTHS_.forEach(m=>{customerLyMonthlyTotals[m].value+=Number(r.lyMonthly[m]?.value)||0;});});
   const topValueRows=customerRows.slice().sort((a,b)=>b.value-a.value).slice(0,25);
   const customerTrend={months:trendMonths,totalRows:customerRows.length,totals:customerTotals,monthlyTotals:customerMonthlyTotals,lyMonthlyTotals:customerLyMonthlyTotals,
-    customers:topValueRows.map(r=>r.name),
+    customers:Array.from(allCustomerNames).sort((a,b)=>a.localeCompare(b,'id')),
     topValue:topValueRows.map(r=>({...r,ctr:customerTotals.value?r.value/customerTotals.value*100:0})),cartonReady:false};
 
   return {
