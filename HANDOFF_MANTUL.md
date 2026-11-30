@@ -944,3 +944,12 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Page 1 contains a dormant downloadPptPdf() report-generation function with no current UI caller. It was not removed in this cleanup because it contains a potentially useful PDF/report export path; confirm separately before deleting that feature. The Excel import handler is still attached to fileInput and uses the monthly import API through gasCall, so it is not dead code.
 - No Page 1 source, shared CSS, Page 3/4 source, raw data, P2_EVENT_INDEX/P34_EVENT_FACT, rebuild architecture, or deployment settings were changed.
 - Validation is static source validation only; no live browser rendering or calculation parity test was performed. Owner still controls Apps Script Web App deployment and visual confirmation.
+## 2026-11-30 — Page 2 Customer Trend picker CSS cascade and horizontal label fix
+
+- Root cause: a later `<style id="p2-customer-trend-polish">` block in Styles.html overrode the newer Customer picker layout. It reset `#p2CustomerFilter` to `display:block`, reset the trigger/menu/action styles, and restored the old blue full-width Terapkan button. The picker markup itself already contained the CUSTOMER label and new trigger.
+- Replaced the conflicting legacy polish block with one final, scoped layout: CUSTOMER label sits inline to the left of the trigger; the pair aligns vertically with the TREND CUSTOMER BULANAN title row. VALUE/KARTON and export controls remain in the same action row.
+- Restored the intended three-column Semua / Reset / Terapkan menu actions, teal Terapkan button, compact search field, and customer checklist. Preserved picker IDs, event handlers, selected-customer logic, table/chart calculations, and filter behavior.
+- Responsive layout keeps the CUSTOMER label beside the trigger on mobile, with the action row adapted to available width.
+- Corrected the older Page2.html CSS selector typo `#p2CustomerTrigger` to the actual markup ID `#p2CustomersTrigger`.
+- Files changed: Styles.html, Page2.html, HANDOFF_MANTUL.md. No Page 1, Page 3/4, Page2Service.gs calculations, source data, P2_EVENT_INDEX/P34_EVENT_FACT, or deployment settings changed.
+- Validation: CSS style tags remain balanced (9 opening / 9 closing); exact markup ID and CSS selectors now agree; final cascade block now sets inline label/trigger grid, 3-column menu actions, and teal apply style. Visual confirmation still requires publishing the latest Apps Script Web App version.
