@@ -882,3 +882,12 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Customer Trend Grand Total belongs at the bottom, matching Page 1 monthly matrix order (Page 1 appends GRAND TOTAL after detail rows). The prior first-column sticky-cell rule overrode the Grand Total fill, causing its first cell to look different. A higher-specificity rule now forces every Grand Total cell including the sticky first column to the same #e8eef8 fill, with navy text and a top border. The whole row is sticky at the bottom while scrolling; GRW/CTR semantic text colors remain.
 - Files changed in this follow-up: Page2.html, Page2Scripts.html, Styles.html, HANDOFF_MANTUL.md. No Page2Service.gs calculations, source data, event indexes/facts, or deployment settings changed.
 - Validation: Page2Scripts JavaScript syntax OK; verified VALUE and KARTON LY monthly aggregates exist in service; checked both chart series, six insight labels, compact value formatter, sticky Grand Total first-cell fill, and balanced Styles.html style tags. Browser rendering/live deployment still needs owner deploy and visual verification.
+ 
+## 2026-11-30 — Page 2 Grand Total hover parity with Page 3
+
+- Compared Page 3 `#p3TrendTable tr.p3-total` against Page 2 Customer Trend `tr.p2-customer-grand-total`.
+- Page 3 uses a neutral grey Grand Total base (#eceff1) and soft amber hover (#fff1cc) across the complete row.
+- Page 2 already had a Grand Total hover selector, but later sticky first-column background rules could override the hover color on the frozen first cell. Added a final, narrowly scoped CSS rule in `Styles.html` so all Customer Trend Grand Total cells, including the sticky first cell, use the same #fff1cc hover background as Page 3.
+- Preserves Page 2 normal Grand Total base color (#e8eef8), sticky behavior, semantic GRW/CTR text colors, and all calculations.
+- No Page 3 source, backend services, source data, event indexes/facts, or deployment settings changed.
+- Static source inspection only; confirm visual hover after the owner deploys the latest Apps Script Web App version.
