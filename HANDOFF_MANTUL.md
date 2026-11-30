@@ -736,3 +736,19 @@ Validation note: static source inspection only. Confirm Grand Total values again
 - `Styles.html`: selector warna KPI dan SBU diarahkan dari `#page1View` ke `main.wrap`. Tidak mengubah rumus, threshold ACH/CTR, GRW, atau logika Page 2–4.
 - Ekspektasi tampilan sesuai threshold existing: ACH 89,9% hijau muda; ACH MTD 53,9% merah; ACH SBU 55,5% dan 51,8% merah; CTR SBU 59,1% dan 40,9% biru.
 - Validasi statis selector setelah perubahan: dilakukan; browser/live validation tetap menunggu sinkronisasi source dan deployment versi Web App oleh pemilik Apps Script.
+
+
+## 2026-11-30 — Page 1 KPI/CTR color selector root-cause fix
+
+User-provided screenshot showed the Page 1 main % Achievement KPI, SBU % ACH, and SBU CTR values remained black. Audit identified the cause:
+- Previous CSS rules were scoped to `#page1View`, but `Index.html` renders Page 1 directly inside `main.wrap`; no element with ID `page1View` exists.
+- A later theme rule sets `main.wrap .kvalue` text color with `!important`, so semantic color rules must use a more specific selector to override it.
+
+Correction:
+- Added selectors anchored to the actual DOM: `main.wrap .kpis .kvalue.ach-*`, `main.wrap .sbu-stats .sbu-stat b.ach-*`, and `main.wrap .sbu-stats .sbu-stat b.ctr-*`.
+- Also covered Product Focus ACH values (`.pf-ach.ach-*`) and retained positive/negative GRW colors.
+- Existing `achClass()` / `ctrClass()` thresholds and all calculation logic are unchanged.
+
+Files changed: `Styles.html`, `HANDOFF_MANTUL.md`. No Page 2–4 logic, data, backend, index builders, spreadsheet tabs, or deployment settings changed.
+
+Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed the renderer assigns semantic classes to KPI, SBU, and Product Focus values. Browser rendering still needs confirmation from the deployed app; GitHub Actions source push is not the same as publishing a new Web App deployment version.
