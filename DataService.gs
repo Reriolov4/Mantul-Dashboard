@@ -718,7 +718,7 @@ function monthlyImportDeletePeriod_(sheet, year, month) {
 
 function monthlyImportAppendRows_(sheet, rows, width) {
   if (!rows.length) return;
-  // RAW_DATA_SALES may have helper formulas in columns beyond A:Z.
+  // RAW_DATA_SALES may have helper formulas in columns beyond A:Y.
   // Use the last populated YEAR row, not getLastRow() from helper formulas.
   const start = monthlyImportLastDataRow_(sheet)+1;
   ensureSheetGrid_(sheet,start+rows.length-1,width);
@@ -766,7 +766,7 @@ function finishMonthlyDataImport(payload) {
       const log=getOrCreateSheet_('MONTHLY_IMPORT_LOG');
       if(log.getLastRow()===0)log.appendRow(['WAKTU','FILE','PERIODE','P1_FACT ROWS','RAW_DATA_SALES ROWS','P1 SOO','RAW SOO','SELISIH SOO','P1 SO','RAW SO','UPLOADER','STATUS']);
       log.appendRow([now,props.getProperty(prefix+'FILENAME')||'',year+'-'+month,p1Rows.length,rawRows.length,p1Soo,rawSoo,p1Soo-rawSoo,p1So,rawSo,
-        Session.getActiveUser().getEmail()||'email tidak tersedia','SUCCESS — RAW DIRECT']);
+        Session.getActiveUser().getEmail()||'email tidak tersedia','SUCCESS — RAW UPDATED; INDEX/FACT STALE']);
       ['p1','raw'].forEach(key=>{const stage=ss.getSheetByName(MONTHLY_STAGE_NAMES_[key]);if(stage)stage.clearContents();});
       monthlyImportClearSession_(props);
       return {ok:true,year:year,month:month,p1Rows:p1Rows.length,rawRows:rawRows.length,p1Soo:p1Soo,rawSoo:rawSoo,
