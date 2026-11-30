@@ -970,3 +970,10 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Page 3 freeze-pane CSS now has one final override for the Grand Total row; the later conflicting grey override was removed. Sticky header/first column and amber Grand Total row are retained consistently.
 - Scope: Page3.html, Page3Scripts.html, Page4Scripts.html, and this handoff. Page 1, Page 2, backend services, business calculations, source data, and fact/index sheets are unchanged.
 - Validation: static JavaScript parsing and selector checks performed before push; live browser rendering still requires owner-managed Apps Script Web App deployment.
+
+
+## 2026-11-30 — Page 3 TIM DIRECT entity fallback and page navigation scroll reset
+- Page 3 SO/TIM DIRECT still filters transaction rows by TEAM containing MOTORIS or CANVASER; entity mapping now uses SUB_DIST when valid and falls back to SUBDIST for Motoris/Canvaser rows where SUB_DIST is blank or invalid. Existing customer-specific EPM overrides are preserved.
+- Page navigation no longer preserves the previous page's window scroll position. Switching between Page 1–4 returns the new page to the top and resets nested matrix/table scroll positions to the start.
+- Scope: Page3Service.gs, Page2Scripts.html, and this handoff. No Page 1/2 calculations, Page 2 matrix, source data, or fact/index sheets changed.
+- Validation: static source checks only; actual TIM DIRECT record counts and cross-device scroll behavior require live Web App verification after publishing.
