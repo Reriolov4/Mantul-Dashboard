@@ -141,12 +141,12 @@ function page2Apply(){
   if(!p2Data)p2SetLoadingState_('Gagal memuat');
  }).getPage2DashboardData(f);
 }
-function page2Reset(){if(!p2Meta)return;p2$('p2Year').value=(p2Meta.years||[]).includes('2026')?'2026':(p2Meta.years||[]).slice(-1)[0];p2SetYtdMonths();['p2Pics','p2Brands','p2Subbrands','p2Categories'].forEach(p2SelectAll);p2SetDateDefaults();p2SubdistActive='SEMUA';p2RenderSubdistPills();if(p2$('p2MetricSwitch'))page2SetMetric('ao');p2CloseMenus();page2Apply();}
+
 function p2Growth(v){if(v===null||v===undefined)return '—';return (v>0?'+':'')+Number(v).toFixed(1)+'%';}
 function p2SetGrowth(id,v){const el=p2$(id);el.textContent=p2Growth(v);el.className='k-growth '+(v===null||!Number.isFinite(Number(v))?'p2-neutral':v>0?'p2-positive':v<0?'p2-negative':'p2-neutral');}
 function p2IndicatorClass(v){if(v===null||v===undefined||!Number.isFinite(Number(v)))return 'p2-neutral';return v>0?'p2-positive':v<0?'p2-negative':'p2-neutral';}
 function p2KpiCtrClass(v){if(v===null||v===undefined||!Number.isFinite(Number(v)))return 'p2-ctr-neutral';return v>=25?'p2-ctr-blue':v>=10?'p2-ctr-darkgreen':v>=5?'p2-ctr-lightgreen':v>=3?'p2-ctr-orange':'p2-ctr-red';}
-function p2SetIndicator(id,v,kind){const el=p2$(id);el.className=kind==='ctr'?'k-ctr '+p2KpiCtrClass(v):p2IndicatorClass(v);}
+
 function p2SetText(id,v){p2$(id).textContent=v;}
 function page2Render(){
  if(!p2Data)return;const d=p2Data,k=d.kpi;
@@ -298,10 +298,7 @@ function p2LoadCustomerTrendCarton(){
   p2$('p2CustomerTrendInfo').textContent='Gagal menghitung karton: '+(err?.message||String(err));
  }).getPage2CustomerTrendCarton(filters);
 }
-function p2ApplyCustomerSearch(){
- const q=String(p2$('p2CustomerSearch')?.value||'').trim().toLocaleLowerCase('id');
- p2$('p2CustomerTrendTable')?.querySelectorAll('tbody tr:not(.p2-customer-grand-total)').forEach(row=>{row.hidden=!!q&&!String(row.dataset.customerName||'').toLocaleLowerCase('id').includes(q);});
-}
+
 function p2ExportCustomerTrend(){
  const trend=p2Data?.customerTrend;if(!trend||typeof XLSX==='undefined'){alert('Data atau library Excel belum tersedia.');return;}
  const metric=p2CustomerTrendMetric;if(metric==='carton'&&!p2CustomerTrendCartonLoaded){alert('Tunggu perhitungan karton selesai terlebih dahulu.');return;}
