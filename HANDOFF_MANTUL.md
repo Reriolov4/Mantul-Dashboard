@@ -901,3 +901,13 @@ Validation: confirmed the Page 1 DOM structure from `Index.html` and confirmed t
 - Customer picker options remain the full customer list; page navigation does not change selected filters. Chart continues to represent full filtered monthly totals, not just the visible page.
 - Files changed: Page2Service.gs, Page2Scripts.html, Page2.html, Styles.html, HANDOFF_MANTUL.md. No Page 1, Page 3, Page 4, raw data, event index/facts, or deployment settings changed.
 - Validation required: JavaScript syntax parsing, HTML/style tag balance, verify VALUE/KARTON pagination and 16-page cap, and visual check after the owner deploys the latest Apps Script Web App version.
+
+
+## 2026-11-30 — Page 2 Customer Trend insight color cascade fix
+
+- CSS audit confirmed the GRW insight values received their positive/negative/neutral class from Page2Scripts.html, but the color overrides in Styles.html had lower specificity than the navy base selector for `.p2-customer-trend-insights .p2-insight b`. Both used !important, so navy won in the cascade.
+- Replaced the weak overrides with explicit selectors targeting the insight value element: `.p2-customer-trend-insights .p2-insight b.p2-growth-text-*`. GRW now has sufficient specificity for positive green (#16866a), negative red (#d04444), and neutral grey (#718096).
+- ACT YTD, AVG YTD, and AVG L3M remain navy intentionally because they are numeric amounts/averages, not percentages. CTR thresholds remain confined to table CTR cells; no CTR class is applied to those three indicators. Existing chart bars remain LY grey and CY blue.
+- The generic insight styles in Page2.html remain as shared base styles for monthly/daily insight cards; Styles.html supplies the more specific Customer Trend card overrides. This is intentional layering, not a destructive duplicate. Only the previously ineffective GRW color overrides were corrected.
+- Files changed: Styles.html and HANDOFF_MANTUL.md. No calculation, Page 1, Page 3, Page 4, source data, or deployment setting changed.
+- Validation: check style-tag balance and selector presence; visual confirmation still requires the owner to publish the latest Apps Script Web App version and inspect the bottom Customer Trend insights.
