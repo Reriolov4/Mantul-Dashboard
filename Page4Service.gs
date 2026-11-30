@@ -31,7 +31,7 @@ function page4ReadSource_() {
   const rows=event.rows,n=rows.length;
   const columns={
     year:rows.map(r=>r[0]),month:rows.map(r=>r[1]),dd:rows.map(r=>r[2]),customer:rows.map(r=>r[4]),pic:rows.map(r=>r[6]),
-    subdist:rows.map(r=>r[5]),subDist:rows.map(r=>r[17]),brand:rows.map(r=>r[7]),subbrand:rows.map(r=>r[8]),
+    subdist:rows.map(r=>r[5]),brand:rows.map(r=>r[7]),subbrand:rows.map(r=>r[8]),
     category:rows.map(r=>r[9]),sbu:rows.map(r=>r[10]),salesType:rows.map(r=>r[11]),
     value:rows.map(r=>r[14]),sku:rows.map(r=>r[16]),
     sourceRows:rows.map(r=>Number(r[18])||1)
@@ -73,11 +73,10 @@ function page4BuildData_(src,meta,filters){
   const type=page2Key_(c.salesType[i]);
   if(mode==='SOO'&&type!=='SOO')continue;
   if(Number(c.year[i])!==year||!monthSet.has(page2Month_(c.month[i]))||(dates.size&&!dates.has(String(Number(c.dd[i])||c.dd[i]||'').padStart(2,'0'))))continue;
-  const adapter=[null,null,null,null,c.customer[i],c.subdist[i],null,null,null,null,null,c.salesType[i],null,null,null,null,null,c.subDist[i]];
   // SO Page 4 matches the TOP pivot: row field = SUBDIST (P34 column F / RAW column I),
   // report filter SUB_DIST = ALL, SALES_TYPE = ALL. Do NOT group SO by SUB_DIST.
   // This is isolated to the SO table on Page 4; Page 2, Page 3 and SOO keep their own rules.
-  const entity=mode==='SO'?page2Key_(page2Text_(c.subdist[i])):page34Entity_(adapter,mode);
+  const entity=mode==='SO'?page2Key_(page2Text_(c.subdist[i])):page34Entity_([null,null,null,null,null,c.subdist[i]],mode);
   const customer=page2Text_(c.customer[i]),name=page2Text_(c.sku[i]);
   if(mode==='SO'&&!['EPM BAC','EPM LSE'].includes(entity))continue;
   if(!entity||!name||(selected.size&&!selected.has(page2Key_(entity)))||(customers.size&&!customers.has(page2Key_(customer)))||(pics.size&&!pics.has(page2Key_(c.pic[i])))||(brands.size&&!brands.has(page2Key_(c.brand[i])))||(subbrands.size&&!subbrands.has(page2Key_(c.subbrand[i])))||(categories.size&&!categories.has(page2Key_(c.category[i]))))continue;
