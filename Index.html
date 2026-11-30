@@ -142,7 +142,7 @@
  if(p1HeadingActions&&salesSwitch&&!p1HeadingActions.contains(salesSwitch))p1HeadingActions.appendChild(salesSwitch);const p1Shot=$('p1DashboardScreenshot');if(p1HeadingActions&&p1Shot&&!p1HeadingActions.contains(p1Shot))p1HeadingActions.appendChild(p1Shot);
  document.body.classList.add('mantul-page-p1');
  const drawer=document.createElement('aside');drawer.id='mantulFilterDrawer';drawer.setAttribute('aria-label','Filter dashboard');
- drawer.innerHTML='<div class="mantul-drawer-head"><span>Filter halaman</span><button type="button" id="mantulDrawerCloseButton" aria-label="Tutup filter" title="Tutup filter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>';
+ drawer.innerHTML='<div class="mantul-drawer-head"><span>Filter halaman</span><button type="button" id="mantulDrawerCloseButton" aria-label="Tutup filter" title="Tutup filter"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>';
  const shade=document.createElement('div');shade.id='mantulFilterShade';document.body.append(shade,drawer);
  let moved=null;
  /* When an accordion opens near the bottom, bring its heading into the usable drawer viewport.
