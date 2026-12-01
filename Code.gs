@@ -1208,3 +1208,73 @@ function getMantulDashboardBuildStatus() {
   Logger.log('MANTUL BOOTSTRAP STATUS: ' + JSON.stringify(result));
   return result;
 }
+
+/**
+ * Read-only diagnostic for an interrupted Mantul bootstrap.
+ * Does not clear, create, rename, delete, or write any sheet/property/trigger.
+ * Run manually from Apps Script and inspect the execution log.
+ */
+function auditMantulBootstrapCheckpointReadOnly() {
+  const props = PropertiesService.getScriptProperties();
+  const state = mantulBootstrapLoad_();
+  const ss = getDatabase_();
+  const names = [
+    RAW_DATA_SHEET_NAME,
+    MANTUL_READ_INDEX_SHEET_,
+    PAGE2_FACT_SHEET_,
+    PAGE34_FACT_SHEET_,
+    MANTUL_BOOTSTRAP_INDEX_STAGE_,
+    MANTUL_BOOTSTRAP_P2_STAGE_,
+    MANTUL_BOOTSTRAP_P2_PACK_,
+    MANTUL_BOOTSTRAP_P34_STAGE_,
+    MANTUL_BOOTSTRAP_P34_PACK_
+  ];
+  const sheets = names.map(name => {
+    try {
+      const sh = ss.getSheetByName(name);
+      if (!sh) return {name:name, exists:false};
+      return {
+        name:name,
+        exists:true,
+        sheetId:sh.getSheetId(),
+        lastRow:sh.getLastRow(),
+        lastColumn:sh.getLastColumn(),
+        maxRows:sh.getMaxRows(),
+        maxColumns:sh.getMaxColumns(),
+        hidden:sh.isSheetHidden()
+      };
+    } catch (err) {
+      return {name:name, inspectionError:String(err && err.message || err)};
+    }
+  });
+  const triggers = ScriptApp.getProjectTriggers().map(t => ({
+    handler:t.getHandlerFunction(),
+    eventType:String(t.getEventType())
+  }));
+  const result = {
+    readOnly:true,
+    spreadsheetName:ss.getName(),
+    checkpoint:state ? {
+      version:state.version,
+      phase:state.phase,
+      offset:state.offset || 0,
+      sourceRows:state.sourceRows || 0,
+      chunkCount:(state.chunkRows || []).length,
+      packedRows:state.packedRows || 0,
+      packIndex:state.packIndex || 0,
+      sourceCount:state.sourceCount || 0,
+      sourceValue:state.sourceValue || 0,
+      sourceIdMatchesActiveSpreadsheet:state.sourceId === ss.getId()
+    } : null,
+    properties:{
+      readIndexStatus:props.getProperty('MANTUL_READ_INDEX_STATUS') || '',
+      page2FactStatus:props.getProperty('PAGE2_FACT_STATUS') || '',
+      page34FactStatus:props.getProperty('PAGE34_FACT_STATUS') || '',
+      lastError:(props.getProperty('MANTUL_BOOTSTRAP_ERROR') || '').slice(0,1800)
+    },
+    triggers:triggers,
+    sheets:sheets
+  };
+  Logger.log('MANTUL BOOTSTRAP READ-ONLY AUDIT: ' + JSON.stringify(result));
+  return result;
+}
