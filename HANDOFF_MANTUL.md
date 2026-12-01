@@ -1289,3 +1289,28 @@ Audit rinci disimpan pada `SOURCE_IMPORT_AUDIT.md` di branch kerja. Dokumen itu 
 6. Setelah semua lolos, implementasikan parser dan preview per sumber; publish partisi dengan backup/rollback, lalu refresh INDEX/FACT.
 
 Dokumen audit: `SOURCE_IMPORT_AUDIT.md`. Tidak ada implementasi/deployment dilakukan pada tahap ini.
+
+
+## 2 Dec 2026 — Bootstrap selesai dan audit sinkronisasi ringkas
+
+### Hasil bootstrap terakhir
+- Log `auditMantulBootstrapCheckpointReadOnly()` pukul 06:15:45 menunjukkan `checkpoint: null`, `triggers: []`, serta Script Properties `readIndexStatus=COMPLETE`, `page2FactStatus=COMPLETE`, dan `page34FactStatus=COMPLETE`.
+- Sheet staging `P2_EVENT_INDEX_BUILD`, `P2_OUTLET_FACT_BUILD`, `P2_OUTLET_FACT_PACK`, `P34_EVENT_FACT_BUILD`, dan `P34_EVENT_FACT_PACK` tidak ada. Jangan jalankan rebuild/reset hanya karena log `lastError` masih menyimpan timeout lama di `mantulBootstrapNewSheet_`; status akhir menunjukkan proses telah menyelesaikan fase dan membersihkan checkpoint/staging.
+- Hasil read-only sync audit pukul 06:21:14: RAW, P2_EVENT_INDEX, P2_OUTLET_FACT, dan P34_EVENT_FACT semuanya mencatat cakupan sumber 131.066 baris, total nilai sekitar Rp82.291.669.885,81, dan tanggal terbaru 2026-11-28. Nilai total antar-sheet hanya berbeda pada presisi floating-point yang sangat kecil.
+- Jumlah baris fisik: RAW 131.066; P2_EVENT_INDEX 131.066; P2_OUTLET_FACT 91.380; P34_EVENT_FACT 125.527. P2/P34 fact merupakan materialized facts sehingga jumlah fisik tidak harus sama dengan source rows.
+- Output audit lengkap terpotong oleh batas log. Bagian yang terlihat menunjukkan RAW dan P2_EVENT_INDEX bulanan identik; P2_OUTLET_FACT bulanan yang terlihat juga cocok. P34 dan bagian akhir laporan belum dapat diverifikasi dari log terpotong.
+- Objek audit lama memiliki `expectedRawValue: 1988904755`, angka pembanding November yang tidak cocok dengan nilai RAW November pada laporan yang sama (Rp3.014.465.057,76). Angka hard-coded ini patut dianggap stale dan tidak digunakan sebagai sumber kebenaran.
+
+### Kode audit ringkas baru
+- Commit `d3bee53f424ff62c9aa7b8fc24ce643ccdcc2769` pada branch `perf/page2-single-pass`: menambahkan `auditMantulDashboardSyncCompact()` di `Code.gs`.
+- Fungsi ini read-only; tidak menulis sheet, Script Properties, cache, atau trigger. Ia membaca tiap sheet dalam batch kontigu 10.000 baris dan hanya mencatat total ringkas serta selisih jumlah/nilai per bulan antara RAW, P2_EVENT_INDEX, P2_OUTLET_FACT, dan P34_EVENT_FACT.
+- Kolom yang dipakai: RAW/INDEX nilai kolom M; P2 nilai O dan source count P; P34 nilai O dan source count S.
+- Toleransi status nilai bulanan adalah Rp0,01; jumlah baris harus sama. Hasil akhir memuat `monthly[].status` dan `allMonthsMatch`.
+- Fungsi baru belum dijalankan oleh pengguna; jangan mengklaim parity bulanan P34 telah lolos sampai hasilnya diperiksa. Runtime masih perlu diamati karena operasi tetap membaca empat sheet besar.
+
+### Langkah berikutnya
+1. Pastikan perubahan Code.gs tersinkron ke Apps Script melalui workflow GitHub Actions `clasp push`. Jangan menganggap commit otomatis berarti source sudah tersinkron sebelum workflow sukses.
+2. Setelah source tersinkron, jalankan hanya `auditMantulDashboardSyncCompact()` dari Apps Script dan kirim log satu baris `MANTUL COMPACT SYNC AUDIT`.
+3. Periksa `allMonthsMatch`, seluruh `monthly[].status`, terutama November 2026 dan P34. Jika ada mismatch, isolasi bulan/komponen sebelum perubahan apa pun.
+4. Jangan jalankan `rebuildMantulAllIndexesVerified()`, `mantulContinueDashboardBuild()`, reset, atau hapus sheet. Bootstrap saat ini sudah COMPLETE dan checkpoint tidak ada.
+5. Setelah parity lolos, uji runtime Page 1–4 dan baru lanjut desain importer source-aware. Pertahankan semua batasan audit sumber yang tercatat di atas.
