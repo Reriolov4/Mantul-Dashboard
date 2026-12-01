@@ -824,25 +824,19 @@ function mantulBootstrapEnsureRows_(sheet, requiredLastRow, requiredColumns) {
   if(requiredColumns&&maxCols<requiredColumns)sheet.insertColumnsAfter(maxCols,requiredColumns-maxCols);
 }
 
-function mantulBootstrapNewSheet_(ss, name, headers) {
-  // Idempotent staging initialization: a Spreadsheet service timeout may happen
-  // after insertSheet succeeds but before the header write is acknowledged.
-  // Reuse the staging tab on resume instead of deleting/recreating it (which
-  // adds more Spreadsheet service calls and can strand the bootstrap again).
+function mantulBootstrapNewSheet_(ss, name, headers, lightInit) {
+  // Idempotent staging initialization. lightInit is used only in *_INIT phases:
+  // those phases have not written data rows yet, so avoid getLastRow(),
+  // getLastColumn(), clearContents(), and flush() against a busy large workbook.
   let sheet = ss.getSheetByName(name);
   if (!sheet) sheet = ss.insertSheet(name);
 
-  // These names are reserved for bootstrap staging only. A newly inserted or
-  // already-empty staging sheet needs no clearContents() call: clearing an
-  // empty 1,000-row grid can still time out on a busy Spreadsheet service.
-  // Clear only when there is actual used content; published INDEX/FACT sheets
-  // are never passed here.
-  if (sheet.getLastRow() > 0 || sheet.getLastColumn() > 0) {
+  if (!lightInit && (sheet.getLastRow() > 0 || sheet.getLastColumn() > 0)) {
     sheet.clearContents();
     SpreadsheetApp.flush();
   }
   sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-  SpreadsheetApp.flush();
+  if (!lightInit) SpreadsheetApp.flush();
   return sheet;
 }
 
@@ -985,7 +979,7 @@ function mantulBootstrapFactInit_(state, ss, kind) {
   const isP2 = kind === 'P2';
   const stageName = isP2 ? MANTUL_BOOTSTRAP_P2_STAGE_ : MANTUL_BOOTSTRAP_P34_STAGE_;
   const headers = isP2 ? PAGE2_FACT_HEADERS_ : PAGE34_FACT_HEADERS_;
-  mantulBootstrapNewSheet_(ss,stageName,headers);
+  mantulBootstrapNewSheet_(ss,stageName,headers,true);
   state.phase = isP2 ? 'P2_BUILD' : 'P34_BUILD';
   state.offset = 0; state.chunkRows = [];
   state.sourceCount = 0; state.sourceValue = 0; state.sourceCarton = 0;
