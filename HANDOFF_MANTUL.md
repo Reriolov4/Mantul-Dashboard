@@ -1,3 +1,91 @@
+# MANTUL DASHBOARD — HANDOFF TERBARU (1 DESEMBER 2026)
+
+> Bagian ini adalah status operasional terbaru dan **mengungguli catatan lama di bawahnya jika ada perbedaan**. Branch kerja: `perf/page2-single-pass`. Repo: https://github.com/Reriolov4/Mantul-Dashboard
+
+## Status singkat
+
+- Database aktif yang dituju tetap Spreadsheet ID `1I8gESqZUkgpn-9yvQpWOmTFGWkW-3E06SG94a7UiZjI`.
+- `RAW_DATA_SALES` tetap sumber transaksi A:Y; kolom helper Z dan seterusnya tidak boleh ditimpa.
+- Snapshot workbook terakhir yang diperiksa memiliki RAW 131.066 baris; transaksi November terakhir pada 28 Nov 2026.
+- File sumber 30 Nov **belum diimpor**. Pengguna sengaja menahannya sebagai sumber untuk import terkontrol. Tidak boleh menganggap RAW sudah mencakup 29–30 Nov.
+- `P1_FACT` dan Page 1 harus dipertahankan. TARGET/BE tidak boleh dibangun ulang dari RAW.
+- Master `SKU` dan `MAPPING TEAM` pada workbook snapshot sudah diperiksa. Ini tidak membuktikan bahwa salinan master yang sama sudah tersimpan di Google Sheets live; akses live belum tersedia pada sesi audit.
+
+## Pekerjaan yang sudah selesai / tercatat
+
+1. Kontrak RAW A:Y, mapping, SKU, dan aturan Page 2–4 sudah diaudit pada snapshot workbook.
+2. Reconciliation audit 1 Desember tersedia di `AUDIT_DATABASE_RECONCILIATION_2026-12-01.md`.
+3. Arsip sumber baru `SALES PERFORMANCE DATABASE 2026(1).zip` sudah diperiksa read-only. Ringkasan sumber dan hasil cocok/tidak cocok ada di `AUDIT_SOURCE_ARCHIVE_2026-12-01.md`.
+4. AO/EC Page 2 sudah dikonfirmasi pengguna:
+   - transaksi Motoris dan Canvaser tetap dihitung;
+   - AO = unique `SUBDIST + CUSTOMER_CODE` valid;
+   - EC = unique `SUBDIST + CUSTOMER_CODE + tanggal kalender lengkap`;
+   - `CUSTOMER_NAME` hanya label, bukan identitas;
+   - kode kosong, `0`, `OTHERSB`, dan `#VALUE!` dikecualikan.
+5. Commit klarifikasi AO/EC: `0638448f1352e422a19b7f69ad5a39545094c5d1`.
+6. Bug penentuan last data row RAW pada kolom YEAR sudah diperbaiki di commit `5348c10f3b0ef63198261d2ce6689db88849098d`.
+7. GitHub Actions workflow saat ini hanya `clasp push --force`; workflow tidak menjalankan `clasp deploy`. Web App live perlu dipublikasikan pemilik project melalui Manage deployments.
+8. Audit statis fungsi Apps Script sudah dibuat di `SCRIPT_FUNCTION_CLEANUP_AUDIT.md`. Belum ada fungsi production yang dihapus; penghapusan ditunda sampai checkpoint rebuild dan jalur import aman.
+
+## Temuan data terbaru dari arsip sumber
+
+- EPM Daily: sampai 28 Nov cocok dengan RAW per cabang pada jumlah baris dan nilai. Ada 269 baris tanggal 29–30 Nov senilai Rp551.490.713 yang belum ada di snapshot RAW.
+- DB MBO: sampai 28 Nov cocok persis dengan RAW menggunakan kolom `Total`; sumber memiliki 65 baris tambahan setelah 28 Nov.
+- DB BAC: sumber sampai 28 Nov 177 baris/Rp23.970.682,24 sedangkan RAW 103 baris/Rp4.128.540. Belum cocok; jangan diimpor.
+- GMP BAC: cocok sampai 28 Nov.
+- GMP LGS dan GMP LSE: cocok sampai 27 Nov, tetapi berbeda pada 28 Nov. Selisih transaksi 28 Nov harus direkonsiliasi sebelum replace.
+- EPM Monthly Oktober: 3.604 baris TENDER cocok dengan RAW Oktober pada Rp2.993.783.211. EPM Monthly adalah sumber final periode yang sama; jangan ditambahkan di atas EPM Daily.
+- Stock snapshot tersedia untuk EPM, DB MBO, DB BAC, GMP BAC, GMP LGS, GMP LSE. Tidak ada Stock DB LSE. Stock belum terintegrasi; BDP eksplisit hanya ada di EPM.
+- Jangan gunakan source-aware importer sebelum pemetaan field, key dedupe, dan perbedaan di atas selesai. Importer bulanan yang ada hanya menerima workbook standar P1_FACT + RAW_DATA_SALES, bukan file mentah DB/GMP/EPM.
+
+## Kondisi rebuild yang harus ditangani lebih dahulu
+
+Audit sync sebelumnya menunjukkan:
+- RAW: 131.066 baris, November 5.928 baris/Rp3.014.465.057,76, tanggal maksimum 28 Nov.
+- P2_EVENT_INDEX: 130.623 baris, November 5.485 baris/Rp2.632.503.807, tanggal maksimum 26 Nov.
+- Selisih RAW terhadap INDEX: 443 baris/Rp381.961.250,76.
+- P2_OUTLET_FACT dan P34_EVENT_FACT masih merupakan turunan INDEX lama.
+
+Pengguna sudah menjalankan `rebuildMantulAllIndexesVerified()`, tetapi eksekusi timeout saat fase `P2_INIT` ketika membuat sheet staging. Status terakhir yang dilaporkan:
+
+```json
+{
+  "status": "IN_PROGRESS",
+  "phase": "P2_INIT",
+  "offset": 0,
+  "sourceRows": 131066,
+  "chunkCount": 0,
+  "packedRows": 0,
+  "triggerCount": 0,
+  "lastError": "Spreadsheet service timed out in mantulBootstrapNewSheet_"
+}
+```
+
+Implikasi:
+- Belum ada batch P2 yang selesai; jangan menganggap bootstrap berjalan normal.
+- Checkpoint dan kemungkinan staging sheet dipertahankan untuk diagnosis.
+- Trigger count terakhir 0; tidak ada bukti auto-resume terjadwal.
+- **Jangan jalankan rebuild baru, jangan jalankan importer, jangan hapus staging/checkpoint, dan jangan jalankan `mantulContinueDashboardBuild()` dulu.**
+- Langkah pertama sesi berikutnya adalah pemeriksaan read-only terhadap checkpoint, nama staging sheets, kapasitas grid/cell spreadsheet, dan fungsi `mantulBootstrapNewSheet_`. Setelah penyebab timeout dipastikan, susun prosedur recovery yang mempertahankan data live.
+
+## Urutan kerja berikutnya
+
+1. **Recovery bootstrap:** inspeksi checkpoint dan sheet staging secara read-only; pastikan penyebab timeout. Jangan mengulang rebuild sebelum ada recovery plan.
+2. **Rekonsiliasi sumber 30 Nov:** selesaikan DB BAC; GMP LGS/LSE tanggal 28 Nov; validasi key dan nilai per distributor. EPM Daily, DB MBO, dan GMP BAC dapat dilanjutkan ke validasi key final.
+3. **Kontrak import:** tetapkan field VAL, QTY, SKU, customer code, sales type, kode salur, subdist, PIC/team/salesman, aturan retur/negatif, dedupe key, serta perlakuan OTHERSB.
+4. **P1_FACT:** tetapkan cara update P1_FACT yang mempertahankan TARGET dan BE manual. Jangan rebuild Page 1 dari RAW.
+5. **Source-aware importer:** buat parser terpisah DB/GMP/EPM dan Stock, preview per subdist-periode, validasi, approval, archive, registry, log, backup dan rollback. Import harus mengganti partisi subdist-periode, bukan bulan global.
+6. **Publikasi RAW:** tulis A:Y saja dan pertahankan Z:AC/helper. Verifikasi jumlah baris, VAL, CARTON, periode dan sampel transaksi.
+7. **Refresh read models:** setelah RAW final, jalankan bootstrap terverifikasi untuk INDEX + P2 FACT + P34 FACT; tunggu COMPLETE, lalu audit sync dan uji Page 2–4. Page 1 tetap tidak disentuh.
+8. **Bersih-bersih fungsi:** ikuti `SCRIPT_FUNCTION_CLEANUP_AUDIT.md`. Hapus hanya fungsi legacy yang sudah dipastikan tidak dipanggil dari UI, trigger, atau integrasi luar. Jangan menghapus diagnostic manual yang masih berguna.
+9. **Push/deploy:** setelah source diuji, jalankan Actions untuk push. Pemilik Apps Script tetap harus memilih versi baru di Manage deployments dan menguji Web App.
+
+## Batasan sesi audit
+
+Sesi ini memeriksa ZIP unggahan dan repository GitHub. Tidak tersedia konektor untuk membaca/menulis Google Sheets live atau menjalankan Apps Script di spreadsheet. Tidak ada perubahan data live, import, rebuild, atau deployment yang dilakukan.
+
+---
+
 # Mantul Dashboard — Handoff / Status Kerja
 
 Terakhir diperbarui: 30 November 2026
