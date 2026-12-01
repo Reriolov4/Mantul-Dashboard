@@ -805,15 +805,20 @@ function getPage2DashboardData(filters) {
   const aggregateStarted = Date.now();
   const result = page2BuildDashboardData_(safeFilters, sourceRows);
   const aggregateMs = Date.now() - aggregateStarted;
+  const serializeStarted = Date.now();
   const json = JSON.stringify(result);
-  result.diagnostics = {
-    cacheHit:false,sourceRows:sourceRows.length,readMs:readMs,
-    aggregateMs:aggregateMs,serializeBytes:json.length,totalMs:Date.now()-started
-  };
+  const serializeMs = Date.now() - serializeStarted;
+  const cacheWriteStarted = Date.now();
   try {
     if (json.length <= 90000) cache.put(key, json, 900);
     else page2CachePutChunked_(cache, key, json, 900);
   } catch (err) { /* Cache hanya optimasi, bukan dependensi. */ }
+  const cacheWriteMs = Date.now() - cacheWriteStarted;
+  result.diagnostics = {
+    cacheHit:false,sourceRows:sourceRows.length,readMs:readMs,
+    aggregateMs:aggregateMs,serializeMs:serializeMs,
+    cacheWriteMs:cacheWriteMs,serializeBytes:json.length,totalMs:Date.now()-started
+  };
   return result;
 }
 
@@ -888,13 +893,17 @@ function getPage2InitialPayload() {
   const data = page2BuildDashboardData_({year:year,months:initialMonths}, sourceRows);
   const aggregateMs = Date.now() - aggregateStarted;
 
+  const serializeStarted = Date.now();
   const metaJson = JSON.stringify(meta);
   const dataJson = JSON.stringify(data);
+  const serializeMs = Date.now() - serializeStarted;
+  const cacheWriteStarted = Date.now();
   try {
     page2CachePutChunked_(cache, metaKey, metaJson, 1800);
     if (dataJson.length <= 90000) cache.put(dataKey, dataJson, 1800);
     else page2CachePutChunked_(cache, dataKey, dataJson, 1800);
   } catch (err) { /* Cache hanya optimasi, bukan dependensi. */ }
+  const cacheWriteMs = Date.now() - cacheWriteStarted;
 
   return {
     meta:meta,
@@ -906,6 +915,8 @@ function getPage2InitialPayload() {
       readMs:readMs,
       metaMs:metaMs,
       aggregateMs:aggregateMs,
+      serializeMs:serializeMs,
+      cacheWriteMs:cacheWriteMs,
       totalMs:Date.now()-totalStarted,
       metaBytes:metaJson.length,
       dataBytes:dataJson.length
