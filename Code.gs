@@ -1277,3 +1277,92 @@ function auditMantulBootstrapCheckpointReadOnly() {
   Logger.log('MANTUL BOOTSTRAP READ-ONLY AUDIT: ' + JSON.stringify(result));
   return result;
 }
+
+
+/**
+ * AUDIT READ-ONLY COMPACT: monthly parity for RAW, INDEX, P2 and P34.
+ * Reads each sheet in contiguous batches and logs only compact monthly deltas.
+ * Does not write sheets, Script Properties, cache, or triggers.
+ */
+function auditMantulDashboardSyncCompact() {
+  const started = Date.now();
+  const ss = getDatabase_();
+  const specs = [
+    {name: RAW_DATA_SHEET_NAME, valueCol: 13, countCol: 0},
+    {name: MANTUL_READ_INDEX_SHEET_, valueCol: 13, countCol: 0},
+    {name: 'P2_OUTLET_FACT', valueCol: 15, countCol: 16},
+    {name: 'P34_EVENT_FACT', valueCol: 15, countCol: 19}
+  ];
+
+  function summarize(spec) {
+    const sh = ss.getSheetByName(spec.name);
+    if (!sh) return {exists:false, physicalRows:0, sourceRows:0, totalValue:0, byMonth:{}};
+    const last = spec.name === RAW_DATA_SHEET_NAME ? mantulRawLastDataRow_(sh) : sh.getLastRow();
+    const out = {exists:true, physicalRows:Math.max(0,last-1), sourceRows:0, totalValue:0, byMonth:{}};
+    const width = Math.max(3,spec.valueCol,spec.countCol);
+    const batch = 10000;
+    for (let start=2; start<=last; start+=batch) {
+      const n = Math.min(batch,last-start+1);
+      const rows = sh.getRange(start,1,n,width).getValues();
+      for (let i=0; i<n; i++) {
+        const y = String(Number(rows[i][0]) || rows[i][0] || '').trim();
+        const m = page2Month_(rows[i][1]);
+        const d = page2Day_(rows[i][2]);
+        const v = Number(rows[i][spec.valueCol-1]) || 0;
+        const c = spec.countCol ? (Number(rows[i][spec.countCol-1]) || 0) : 1;
+        out.totalValue += v;
+        out.sourceRows += c;
+        if (!y || !m) continue;
+        const key = y + '-' + String(PAGE2_MONTHS_.indexOf(m)+1).padStart(2,'0');
+        if (!out.byMonth[key]) out.byMonth[key] = {rows:0,value:0,latestDate:''};
+        out.byMonth[key].rows += c;
+        out.byMonth[key].value += v;
+        const date = page2Date_(y,m,d);
+        if (date && date > out.byMonth[key].latestDate) out.byMonth[key].latestDate = date;
+      }
+    }
+    return out;
+  }
+
+  const data = {};
+  specs.forEach(spec => { data[spec.name] = summarize(spec); });
+  const rawName = RAW_DATA_SHEET_NAME;
+  const indexName = MANTUL_READ_INDEX_SHEET_;
+  const p2Name = 'P2_OUTLET_FACT';
+  const p34Name = 'P34_EVENT_FACT';
+  const keys = Object.keys(data[rawName].byMonth).sort();
+  const monthly = keys.map(key => {
+    const base = data[rawName].byMonth[key];
+    const row = {month:key, rawRows:base.rows, rawValue:base.value};
+    [indexName,p2Name,p34Name].forEach(name => {
+      const x = data[name].byMonth[key] || {rows:0,value:0};
+      row[name] = {
+        rows:x.rows,
+        rowDelta:x.rows-base.rows,
+        valueDelta:Math.round((x.value-base.value)*100)/100
+      };
+    });
+    row.status = [indexName,p2Name,p34Name].every(name =>
+      row[name].rowDelta === 0 && Math.abs(row[name].valueDelta) <= 0.01
+    ) ? 'MATCH' : 'MISMATCH';
+    return row;
+  });
+  const report = {
+    ok:true,
+    readOnly:true,
+    elapsedMs:Date.now()-started,
+    sourceRows:data[rawName].sourceRows,
+    totalValue:Math.round(data[rawName].totalValue*100)/100,
+    latestDate:Object.keys(data[rawName].byMonth).sort().map(k=>data[rawName].byMonth[k].latestDate).filter(Boolean).sort().pop() || '',
+    sheets:Object.fromEntries(specs.map(s=>[s.name,{
+      exists:data[s.name].exists,
+      physicalRows:data[s.name].physicalRows,
+      sourceRows:data[s.name].sourceRows,
+      totalValue:Math.round(data[s.name].totalValue*100)/100
+    }])),
+    monthly:monthly,
+    allMonthsMatch:monthly.length>0 && monthly.every(x=>x.status==='MATCH')
+  };
+  Logger.log('MANTUL COMPACT SYNC AUDIT ' + JSON.stringify(report));
+  return report;
+}
