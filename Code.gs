@@ -832,10 +832,15 @@ function mantulBootstrapNewSheet_(ss, name, headers) {
   let sheet = ss.getSheetByName(name);
   if (!sheet) sheet = ss.insertSheet(name);
 
-  // These names are reserved for bootstrap staging only. Clear stale partial
-  // output before reinitializing; published INDEX/FACT sheets are never passed here.
-  sheet.clearContents();
-  SpreadsheetApp.flush();
+  // These names are reserved for bootstrap staging only. A newly inserted or
+  // already-empty staging sheet needs no clearContents() call: clearing an
+  // empty 1,000-row grid can still time out on a busy Spreadsheet service.
+  // Clear only when there is actual used content; published INDEX/FACT sheets
+  // are never passed here.
+  if (sheet.getLastRow() > 0 || sheet.getLastColumn() > 0) {
+    sheet.clearContents();
+    SpreadsheetApp.flush();
+  }
   sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   SpreadsheetApp.flush();
   return sheet;
