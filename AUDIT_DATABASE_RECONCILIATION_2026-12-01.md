@@ -36,6 +36,17 @@ Total seluruh periode:
 
 Perbedaan mapping/master tidak hanya terjadi pada November: distribusi CUSTOMER_CODE, PIC, dan SKU pada RAW berbeda dari INDEX pada beberapa bulan historis. Karena itu mengganti hanya partisi bulan terakhir tidak cukup untuk menjamin konsistensi histori.
 
+### Dampak langsung ke AO / EC Page 2 (November 2026)
+
+Dengan aturan Page 2 saat ini (SOO; identitas AO = SUBDIST + CUSTOMER_CODE; EC = tanggal + SUBDIST + CUSTOMER_CODE; kode kosong/0/OTHERSB/#VALUE! dikecualikan):
+
+| Metrik | RAW terbaru | INDEX lama |
+|---|---:|---:|
+| AO November | 1.320 | 1.329 |
+| EC November | 2.047 | 1.957 |
+
+Angka tersebut menunjukkan bahwa bukan hanya total sales yang berubah; komposisi identitas outlet dan event transaksi juga berbeda.
+
 **Kesimpulan:** jalankan full rebuild INDEX + P2 FACT + P34 FACT dari RAW terbaru. Jangan gunakan refresh incremental biasa sebagai langkah pertama setelah overwrite penuh.
 
 ## 3. Master SKU
