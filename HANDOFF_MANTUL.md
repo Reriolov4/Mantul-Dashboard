@@ -46,7 +46,7 @@ Audit sync sebelumnya menunjukkan:
 - Selisih RAW terhadap INDEX: 443 baris/Rp381.961.250,76.
 - P2_OUTLET_FACT dan P34_EVENT_FACT masih merupakan turunan INDEX lama.
 
-Pengguna sudah menjalankan `rebuildMantulAllIndexesVerified()`, tetapi eksekusi timeout saat fase `P2_INIT` ketika membuat sheet staging. Status terakhir yang dilaporkan:
+Pengguna sudah menjalankan `rebuildMantulAllIndexesVerified()`, tetapi eksekusi timeout saat fase `P2_INIT` di dalam `mantulBootstrapNewSheet_()`. Pada source branch yang diperiksa, baris Code.gs 837 adalah `sheet.clearContents()`; jadi titik timeout yang diketahui adalah proses clear/initialisasi staging sheet, bukan bukti bahwa `insertSheet()` yang gagal. Belum diketahui apakah sheet staging sudah ada sebelumnya atau baru dibuat pada percobaan tersebut. Status terakhir yang dilaporkan:
 
 ```json
 {
@@ -66,7 +66,7 @@ Implikasi:
 - Checkpoint dan kemungkinan staging sheet dipertahankan untuk diagnosis.
 - Trigger count terakhir 0; tidak ada bukti auto-resume terjadwal.
 - **Jangan jalankan rebuild baru, jangan jalankan importer, jangan hapus staging/checkpoint, dan jangan jalankan `mantulContinueDashboardBuild()` dulu.**
-- Langkah pertama sesi berikutnya adalah pemeriksaan read-only terhadap checkpoint, nama staging sheets, kapasitas grid/cell spreadsheet, dan fungsi `mantulBootstrapNewSheet_`. Setelah penyebab timeout dipastikan, susun prosedur recovery yang mempertahankan data live.
+- Langkah pertama sesi berikutnya adalah pemeriksaan read-only terhadap checkpoint, nama staging sheets, ukuran grid dan isi staging, serta fungsi `mantulBootstrapNewSheet_`. Fokus awal: mengapa `sheet.clearContents()` timeout (misalnya staging sheet yang sudah besar atau masalah layanan Spreadsheet); jangan menyimpulkan penyebab sebelum metadata sheet diperiksa. Setelah penyebab timeout dipastikan, susun prosedur recovery yang mempertahankan data live.
 
 ## Urutan kerja berikutnya
 
