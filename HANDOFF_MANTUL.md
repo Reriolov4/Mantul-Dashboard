@@ -1314,3 +1314,23 @@ Dokumen audit: `SOURCE_IMPORT_AUDIT.md`. Tidak ada implementasi/deployment dilak
 3. Periksa `allMonthsMatch`, seluruh `monthly[].status`, terutama November 2026 dan P34. Jika ada mismatch, isolasi bulan/komponen sebelum perubahan apa pun.
 4. Jangan jalankan `rebuildMantulAllIndexesVerified()`, `mantulContinueDashboardBuild()`, reset, atau hapus sheet. Bootstrap saat ini sudah COMPLETE dan checkpoint tidak ada.
 5. Setelah parity lolos, uji runtime Page 1–4 dan baru lanjut desain importer source-aware. Pertahankan semua batasan audit sumber yang tercatat di atas.
+
+
+## 2 Dec 2026 — Audit sinkronisasi bulanan LULUS
+
+### Hasil `auditMantulDashboardSyncCompact()` pukul 06:30:36
+- `ok: true`, `readOnly: true`, `elapsedMs: 164821`.
+- `allMonthsMatch: true`; seluruh 23 bulan dari 2025-01 sampai 2026-11 berstatus `MATCH`.
+- Untuk setiap bulan, jumlah baris RAW sama dengan source count pada P2_EVENT_INDEX, P2_OUTLET_FACT, dan P34_EVENT_FACT; semua `rowDelta=0`.
+- Untuk setiap bulan, semua `valueDelta=0` (setelah pembulatan dua desimal oleh audit).
+- November 2026: 5.928 baris, nilai Rp3.014.465.057,76; ketiga read model cocok.
+- Total: 131.066 baris sumber; nilai Rp82.291.669.885,81; tanggal terbaru 2026-11-28.
+- Jumlah baris fisik: RAW 131.066; P2_EVENT_INDEX 131.066; P2_OUTLET_FACT 91.380; P34_EVENT_FACT 125.527. Source rows pada keempat komponen = 131.066.
+- Kesimpulan: parity agregat bulanan dan total nilai untuk RAW vs seluruh read model telah lolos. Ini belum menggantikan uji semantik metrik dashboard, validasi P1_FACT/TARGET/BE, atau pengujian UI/runtime Page 1–4.
+
+### Posisi proyek dan langkah selanjutnya
+1. Jangan rebuild/reset; bootstrap selesai dan seluruh read model cocok dengan RAW secara bulanan.
+2. Berikutnya lakukan smoke test dashboard Page 1–4: filter tahun/bulan, SOO/SO, subdist/entity, nilai tabel/KPI, chart, unduh, dan performa. Page 1/P1_FACT serta TARGET/BE tetap tidak disentuh.
+3. Setelah smoke test, lanjut desain/implementasi importer source-aware dengan preview, rekonsiliasi, duplicate detection, backup/rollback. Jangan impor data 29–30 Nov atau selisih sumber yang belum terselesaikan hanya berdasarkan audit parity ini.
+4. Sumber yang belum selesai direkonsiliasi tetap menjadi blocker importer: DB BAC mismatch; GMP LGS/LSE 28 Nov discrepancies; sumber EPM/DB 29–30 Nov belum masuk snapshot RAW; pertahankan temuan spesifik pada bagian audit sumber di atas.
+5. Update handoff ini menjadi titik mulai sesi berikutnya. Tidak perlu mengulang bootstrap maupun audit parity bulanan kecuali RAW berubah.
