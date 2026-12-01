@@ -43,10 +43,19 @@ function analyticsGetReadySheet_(analyticsSheetName, sourceSheetName, phase) {
 
 function mantulRawLastDataRow_(sheet) {
   if (!sheet) return 1;
-  // RAW_DATA_SALES may have helper formulas in Z:AC; its transaction boundary is YEAR in column A.
-  if (typeof monthlyImportLastDataRow_ === 'function') return monthlyImportLastDataRow_(sheet);
-  const last = sheet.getRange(sheet.getMaxRows(), 1).getNextDataCell(SpreadsheetApp.Direction.UP).getRow();
-  return Math.max(1, last);
+
+  // YEAR (column A) defines the transaction boundary. Do not delegate to
+  // monthlyImportLastDataRow_ or getNextDataCell(): both can report row 1
+  // when the YEAR column is one continuous data block.
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 1;
+
+  const years = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+  for (let i = years.length - 1; i >= 0; i--) {
+    const value = years[i][0];
+    if (value !== null && String(value).trim() !== '') return i + 2;
+  }
+  return 1;
 }
 
 function mantulV2ValidateLiveDatabase_() {
