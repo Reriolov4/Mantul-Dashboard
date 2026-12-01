@@ -1334,3 +1334,34 @@ Dokumen audit: `SOURCE_IMPORT_AUDIT.md`. Tidak ada implementasi/deployment dilak
 3. Setelah smoke test, lanjut desain/implementasi importer source-aware dengan preview, rekonsiliasi, duplicate detection, backup/rollback. Jangan impor data 29–30 Nov atau selisih sumber yang belum terselesaikan hanya berdasarkan audit parity ini.
 4. Sumber yang belum selesai direkonsiliasi tetap menjadi blocker importer: DB BAC mismatch; GMP LGS/LSE 28 Nov discrepancies; sumber EPM/DB 29–30 Nov belum masuk snapshot RAW; pertahankan temuan spesifik pada bagian audit sumber di atas.
 5. Update handoff ini menjadi titik mulai sesi berikutnya. Tidak perlu mengulang bootstrap maupun audit parity bulanan kecuali RAW berubah.
+
+
+## 2 Dec 2026 — Audit performa Page 2–4 setelah smoke test
+
+### Hasil smoke test pengguna
+- Page 2 initial: 128.187 baris SOO; sumber P2_OUTLET_FACT; RAW 131.066 baris; tahun 2026; server 56.810 ms, rincian baca 14.157 ms, metadata 398 ms, agregasi 1.064 ms.
+- Page 3 initial: P34_EVENT_FACT; 128.187 baris SOO; 18.873 baris SOO untuk TIM DIRECT; server 65.367 ms, baca 64.141 ms, metadata 594 ms, agregasi 631 ms.
+- Page 4 initial: P34_EVENT_FACT; 131.066 baris sumber; server 77.365 ms, baca 77.045 ms, agregasi 140 ms.
+- Page 2 Brand Komix Herbal: 34.113 baris; respons 64,6 detik; server 62.040 ms, baca 13.562 ms, agregasi 340 ms, payload serialisasi 221.430 byte.
+- Page 3 GMP LSE: 550 customer / 8.340 baris transaksi SOO; respons 64,3 detik; server 62.743 ms, baca 62.241 ms, metadata 272 ms, agregasi 229 ms.
+- Page 4 filter EPM LSE: 101 SKU; respons 130,8 detik.
+
+### Audit kode service
+- Page 2 page2ReadFiltered_() masih memanggil page2Read_() untuk seluruh P2_OUTLET_FACT; filter dimensi baru diterapkan oleh agregator setelah semua baris dibaca. Komentar TODO di fungsi itu sendiri menyebut perlunya partition/range index.
+- Page 3 page34ReadEventIndex_() membaca seluruh P34_EVENT_FACT melalui satu getRange(...).getValues(); getPage3InitialPayload() dan getPage3OutletData() membangun metadata dari seluruh rows pada setiap request. Belum ada cache hasil metadata/data di service Page 3.
+- Page 4 page4ReadSource_() mengambil seluruh P34_EVENT_FACT dan master SKU; getPage4InitialPayload(), getPage4BothSkuData(), serta getPage4SkuData() membangun metadata/skuMaster ulang untuk setiap request. Belum ada cache hasil metadata/data di service Page 4.
+- Page 3 dan Page 4 hampir seluruh waktu server berasal dari pembacaan sheet; optimasi agregator saja tidak memadai.
+- Page 2 punya gap waktu yang belum dijelaskan: total server 56–62 detik jauh di atas baca + metadata + agregasi. Kode sebelumnya tidak mengukur terpisah serialisasi JSON dan penulisan cache.
+
+### Perubahan diagnostik aman
+- Commit f8e7982acdd235c487ddbbb772448874c14a360e pada branch perf/page2-single-pass: menambahkan pengukuran serializeMs dan cacheWriteMs pada getPage2DashboardData() dan getPage2InitialPayload().
+- Perubahan ini hanya menambah diagnostik waktu; tidak mengubah filter, hasil bisnis, sheet, cache key, atau data.
+- Tunggu GitHub Actions clasp push berhasil, lalu uji ulang Page 2 initial dan satu filter Brand (Komix Herbal). Kirim nilai serializeMs, cacheWriteMs, readMs, aggregateMs, dan totalMs.
+- Jika cache hit, catat juga cacheHit:true; jangan menyimpulkan waktu cold-load dari hasil cache.
+
+### Rencana optimasi berikutnya — belum diimplementasikan
+1. Page 3/4: rancang read model partisi V2 terpisah dari P34_EVENT_FACT lama. Kandidat kunci partisi: tahun + jenis sales + entitas; untuk SOO gunakan SUBDIST, sedangkan tabel SO khusus Page 4 menggunakan SUBDIST sesuai aturan yang sudah dikodekan. Urutan dan kontrak SO harus tetap mengikuti page4BuildData_().
+2. Buat V2 di sheet staging/nama baru, jangan rename/hapus P34_EVENT_FACT lama. Validasi source rows, VAL, CARTON, dan agregat per tahun/jenis sales/entitas sebelum service diarahkan ke V2.
+3. Metadata Page 3/4 perlu dipisahkan dari pembacaan transaksi dan disimpan sebagai metadata read model/versioned cache agar tidak dipindai ulang pada setiap Apply.
+4. Page 2: setelah hasil timing baru diterima, tentukan apakah gap berada di serialisasi atau cache write. Berikutnya optimalkan pembacaan terpartisi dan hasil cache; jangan mengasumsikan penyebab sebelum timing.
+5. Jangan rebuild RAW/INDEX/FACT yang sudah parity, jangan sentuh P1_FACT/TARGET/BE, dan jangan deploy sampai pengujian hasil lama vs V2 lolos.
