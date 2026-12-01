@@ -56,11 +56,11 @@ const RAW_SALES_COL = Object.freeze({
 });
 
 // ------------------------------------------------------------
-// SKU — 16 kolom sumber pada workbook terbaru.
+// SKU — schema aktif pada SALES PERFORMANCE DATABASE 2026.xlsx.
+// Page 4 membaca kolom berdasarkan nama header; daftar ini disamakan
+// dengan sheet SKU aktif (A:K), bukan schema lama 16 kolom.
 // ------------------------------------------------------------
 const SKU_HEADERS = [
-  'ITEM_CODE', 'ITEM_DESC', 'CLASS_PRODUCT_DESC', 'CLASS PRODUCT',
-  'PRODUCT_DESC', 'UMBRAND', 'SUB_BRAND', 'BRAND', 'UNBRAND',
-  'DOT', 'CATEGORY', 'UOM', 'HARGA', 'ENTITAS',
-  'PF Bulanan', 'PF Triwulan'
+  'ITEM_CODE', 'PRODUCT_DESC', 'SUB_BRAND', 'BRAND', 'DOT',
+  'CATEGORY', 'PF Bulanan', 'PF Triwulan', 'UOM', 'HARGA', 'SBU'
 ];
