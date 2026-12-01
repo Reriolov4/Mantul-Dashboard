@@ -3,8 +3,9 @@
  * Membaca P2_OUTLET_FACT tervalidasi; fallback ke P2_EVENT_INDEX bila fact belum siap.
  *
  * Definisi:
- * - AO = distinct KODE CUSTOMER valid pada periode; baris tanpa kode (termasuk OTHERS) tidak dihitung sebagai outlet.
- * - EC = distinct tanggal + identitas outlet + SUBDIST.
+ * - AO = distinct kombinasi SUBDIST + CUSTOMER_CODE valid pada periode; CUSTOMER_NAME hanya label.
+ * - EC = distinct tanggal kalender + SUBDIST + CUSTOMER_CODE valid.
+ * - CUSTOMER_CODE kosong, 0, OTHERSB, dan #VALUE! tidak dihitung sebagai identitas AO/EC.
  * - Customer Trend menampilkan Top 25; CTR dan total memakai seluruh outlet yang lolos filter.
  */
 const PAGE2_MONTHS_ = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
@@ -444,9 +445,8 @@ function page2BuildDashboardData_(filters, sourceRows) {
   // Identitas outlet mengikuti definisi bisnis terakhir: SUBDIST + CUSTOMER_CODE valid.
   // EC menambahkan tanggal kalender lengkap; baris tanpa tanggal tidak dihitung sebagai EC.
   const validCustomerCode_ = value => { const code=page2Key_(value); return !!code && code!=='OTHERSB' && code!=='#VALUE!' && code!=='0'; };
-  // EC = DISTRIBUTOR + CUSTOMER NAME + tanggal kalender lengkap (YYYY-MM-DD).
-  // Tahun dan bulan ikut tercakup dalam dateKey, sehingga tanggal yang sama
-  // pada bulan/tahun berbeda tetap menjadi event yang berbeda.
+  // EC = SUBDIST + CUSTOMER_CODE + tanggal kalender lengkap (YYYY-MM-DD).
+  // CUSTOMER_NAME bukan bagian dari key. Tahun dan bulan tercakup dalam dateKey.
 
   const addGroup = (bucket, dimension, label, outletKey, ecKey, value) => {
     if (!label) return;
@@ -960,7 +960,7 @@ function testPage2FullDiagnostics() {
   return result;
 }
 
-/** Verifikasi AO/EC berdasarkan DISTRIBUTOR + CUSTOMER NAME untuk 2026 Jan-Nov. */
+/** Diagnostik pembanding saja: menghitung alternatif berbasis CUSTOMER_NAME; bukan rumus AO/EC dashboard. */
 function testPage2CustomerNameCounts() {
   const sh = page2Source_();
   const rows = page2Read_(sh);
