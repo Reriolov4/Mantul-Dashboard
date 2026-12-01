@@ -114,3 +114,14 @@ AO/EC Page 2 saat ini menghitung seluruh baris SOO memakai identitas SUBDIST + C
 5. Baru uji Page 2–4 di web app. Page 1 / `P1_FACT` tidak disentuh.
 
 Catatan akses: sesi audit ini dapat membaca workbook unggahan dan repository GitHub, tetapi tidak memiliki konektor Google Sheets/Apps Script aktif untuk menjalankan fungsi tersebut langsung pada spreadsheet live. Karena itu rebuild live belum dijalankan dari sesi ini.
+
+
+## 1 Desember 2026 — Konfirmasi definisi AO/EC
+- Pengguna mengonfirmasi bahwa transaksi Motoris/Canvaser tetap dihitung dalam AO/EC.
+- Kunci identitas AO: kombinasi `SUBDIST + CUSTOMER_CODE` yang valid; `CUSTOMER_NAME` hanya label/tampilan, bukan identitas.
+- Kunci EC: kombinasi `SUBDIST + CUSTOMER_CODE + tanggal kalender lengkap (YYYY-MM-DD)`.
+- Dengan demikian satu outlet pada subdist yang sama dihitung AO satu kali per periode; transaksi pada tanggal berbeda menambah EC, sedangkan beberapa transaksi pada tanggal yang sama tetap satu EC.
+- Kode kosong, `0`, `OTHERSB`, dan `#VALUE!` tetap dikecualikan dari AO/EC.
+- Page 1 / `P1_FACT` tetap manual dan tidak termasuk rebuild.
+- `Page2Service.gs` diperbarui hanya untuk menyelaraskan komentar/diagnostik dengan rumus runtime yang sudah menggunakan CUSTOMER_CODE; rumus KPI tidak diubah.
+- Commit klarifikasi: `0638448f1352e422a19b7f69ad5a39545094c5d1`.
