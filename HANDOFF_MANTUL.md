@@ -1,3 +1,20 @@
+## 2 Desember 2026 — Candidate parity mismatch dan diagnosis lanjutan
+
+### Runtime audit pengguna
+- `auditMantulCompactionCandidateParity()` selesai read-only, `ok:false`, phase `CANDIDATE_PARITY_MISMATCH`.
+- Candidate P2: 91.333 rows; P34: 125.506 rows. Source rows live dan candidate seluruhnya 131.066.
+- Lulus: P2 metadata, P3 metadata, P3 default SOO, P4 metadata.
+- Belum lulus: P2 default, P2 filter BEJO, P4 SO, P4 SOO.
+- P2 mismatch pertama berada di `customerTrend.topValue[5].name` (YASRIZAL vs DONI KURNIAWAN) pada default, dan index 2 pada filter BEJO. Ini mungkin urutan/ranking akibat nilai sangat berdekatan atau perbedaan agregasi; belum dibuktikan sebagai ordering-only.
+- P4 mismatch pertama berada di `rows[0].entity`; kandidat dan live menampilkan entity berbeda. Page4 grouping memakai key `SBU + SKU`, sedangkan entity disimpan dari baris pertama yang masuk ke Map. Perubahan urutan input dapat mengubah label entity bila satu SKU memiliki lebih dari satu entity. Perlu diagnosis konflik entity sebelum menetapkan aturan grouping.
+
+### Patch diagnosis read-only
+- Commit `ce43805d7eba4f9f78402f53ce164cbccaed2968` menambahkan sampel topValue P2 (live vs candidate), sampel row P4, daftar konflik entity per grup SBU+SKU untuk SO/SOO, serta perbandingan entity row P4 yang key SBU+SKU-nya sama.
+- Patch hanya memperluas laporan `auditMantulCompactionCandidateParity()`; tidak mengubah builder Page2/Page4, FACT, candidate, checkpoint, cache, trigger, atau selector.
+- Tujuan run berikutnya adalah membedakan: (a) P2 hanya beda urutan vs angka agregasi berbeda; (b) P4 entity berbeda karena grup SKU memang lintas entity vs masalah data/urutan lain.
+- Tunggu GitHub Actions untuk commit ini SUCCESS sebelum menjalankan ulang audit.
+- Jangan publish, refresh, rebuild, import, atau mengubah candidate/FACT. Candidate tetap dipertahankan.
+
 # HANDOFF UPDATE — 2 DESEMBER 2026, P2 MERGE LULUS / P34 ISOLATED CANDIDATE
 
 ## Hasil runtime P2 dari pengguna
