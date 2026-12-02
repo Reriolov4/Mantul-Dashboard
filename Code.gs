@@ -579,11 +579,11 @@ function mantulGetReadyReadIndex_(trace) {
   const indexRevision = props.getProperty('MANTUL_READ_INDEX_SOURCE_REVISION') || '';
   // A known revision mismatch means the index is stale; never bless it via row-count checks.
   if (rawRevision && indexRevision && rawRevision !== indexRevision) return null;
-  const t2 = Date.now();
+  const tMeta = Date.now();
   const expectedLastRow = Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW'));
   const indexLastRow = index.getLastRow();
   const indexLastColumn = index.getLastColumn();
-  if (trace) trace.indexMetadataMs = Date.now() - t2;
+  if (trace) trace.indexMetadataMs = Date.now() - tMeta;
   if (indexLastRow !== expectedLastRow || indexLastColumn !== RAW_SALES_COLUMN_COUNT) return null;
   if (rawRevision && indexRevision && rawRevision === indexRevision) {
     if (trace) { trace.revisionFastPath = true; trace.rawBoundaryMs = 0; }
