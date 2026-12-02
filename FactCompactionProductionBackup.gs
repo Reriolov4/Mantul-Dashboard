@@ -107,12 +107,13 @@ function startMantulProductionFactBackup() {
       ['MANTUL_PRODUCTION_FACT_BACKUP_MANIFEST','JSON'],
       ['MANIFEST',JSON.stringify(manifest)]
     ]);
-    manifestSheet.hideSheet();
-
     MANTUL_PROD_BACKUP_SPECS_.forEach(spec => {
       const copied = source.getSheetByName(spec.name).copyTo(backup);
       copied.setName(spec.name);
     });
+    // Hide the manifest only after both FACT tabs exist, so the workbook
+    // always retains at least one visible sheet.
+    manifestSheet.hideSheet();
     const revisionAfterCopy = mantulProdBackupRevision_();
     if (revisionAfterCopy !== revisionBefore) {
       manifest.phase = 'BLOCKED_SOURCE_REVISION_CHANGED_DURING_COPY';
