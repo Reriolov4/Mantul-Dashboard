@@ -2785,3 +2785,35 @@ Peringatan:
 - **JANGAN jalankan `startMantulProductionBackupRestoreRehearsalOnCopy()` sebelum source-push workflow untuk commit terbaru SUCCESS dan source terbaru terlihat di Apps Script editor.** Setelah push sukses, jalankan START satu kali saja dan kirim log. Jangan menjalankan restore rehearsal sebelum hasil START/inspect diperiksa.
 - Tidak ada fungsi Apps Script dijalankan oleh assistant. Belum ada target rehearsal baru dibuat, belum ada pra-restore snapshot, dan tidak ada perubahan production, backup terverifikasi, selector, cache, Script Properties, trigger, RAW/INDEX/FACT, atau deployment.
 - Production restore tetap belum diimplementasikan. Grid production FALSE harus ditangani dalam desain terpisah (misalnya replacement workbook terpisah/operasi penggantian terkontrol), bukan dengan menambah tab sementara di production.
+
+
+## 2 Desember 2026 — Audit awal cakupan maintenance gate (source review)
+
+### Keputusan kerja
+- Lanjutkan dashboard dan arsitektur data yang ada; tidak ada rencana rebuild dashboard atau migrasi proyek.
+- Backup produksi, in-place restore rehearsal, dan snapshot recovery rehearsal dinyatakan selesai/PASS berdasarkan log runtime pengguna. Jangan mengulang rehearsal identik.
+- Tahap aktif berikutnya adalah maintenance gate: audit integrasi, desain lease/quiescence, implementasi bertahap, dan pengujian sebelum ada tindakan produksi.
+
+### Temuan source review pada branch `perf/page2-single-pass`
+1. **Read entrypoints yang harus ditutup saat maintenance:** `doGet()`, `getDashboardData()`, `page2GetMeta()`, `getPage2InitialPayload()`, `getPage2DashboardData()`, `getPage2CustomerTrendCarton()`, `getPage3InitialPayload()`, `getPage3OutletData()`, `getPage4InitialPayload()`, `getPage4BothSkuData()`, dan `getPage4SkuData()`. Daftar ini adalah inventaris awal; perlu pencarian call-site lengkap sebelum integrasi.
+2. **Cache tidak boleh melewati gate.** Page 1 dapat mengembalikan cache dari `getDashboardData()`; Page 2 memiliki cache initial/filter. Pemeriksaan gate harus terjadi sebelum cache lookup/return, bukan hanya di fungsi pembaca sheet.
+3. **Write/build entrypoints yang perlu ditutup:** `refreshMantulDashboard()`, `buildMantulReadIndex()`, `rebuildMantulAllIndexesVerified()`, `mantulContinueDashboardBuild_()` (juga handler time-trigger), `mantulContinueDashboardBuild()`, `buildPage2OutletFact()`, `buildPage34EventFact()`, serta seluruh RPC import legacy dan monthly.
+4. **Import multi-RPC:** sesi `SALES_IMPORT_*` dan `MONTHLY_IMPORT_*` tetap aktif di antara pemanggilan begin/chunk/finish. Lease per-RPC saja tidak cukup; gate close wajib mendeteksi sesi import yang masih aktif dan menolak masuk ke fase maintenance sampai sesi selesai/di-abort secara sah.
+5. **Lock yang sudah ada:** beberapa operasi build/import menggunakan `ScriptLock` sepanjang operasi. Lease admission harus memakai lock yang sama hanya untuk registrasi atomik, lalu melepasnya sebelum pekerjaan; penutupan gate memakai lock itu untuk mengubah state menjadi CLOSING. Quiescence menunggu lease yang sudah terdaftar sampai selesai.
+6. **Trigger bootstrap:** handler `mantulContinueDashboardBuild_()` harus memeriksa gate sebelum melanjutkan batch. Trigger yang terpanggil saat gate tertutup harus berhenti tanpa mengubah checkpoint atau menghapus trigger.
+7. **Fallback FACT ke INDEX bukan maintenance gate.** Page 2/3/4 dapat fallback ke INDEX ketika FACT tidak siap; gate harus menolak request baru secara eksplisit agar tidak ada request membaca sumber alternatif saat pemeliharaan.
+
+### Desain minimum yang dipertahankan
+- State machine: OPEN → CLOSING → QUIESCING → MAINTENANCE_READY → (SNAPSHOT_VERIFIED → RESTORING → VERIFYING) → READY_TO_OPEN; kegagalan masuk RECOVERY_REQUIRED dan gate tetap tertutup.
+- Setiap RPC read/write/trigger mendaftarkan lease atomik sebelum mengakses data; lease dilepas dalam `finally`. Tidak memegang ScriptLock selama operasi.
+- Lease tidak boleh auto-expire. Lease sisa hanya boleh direkonsiliasi setelah inspeksi Apps Script Executions dan konfirmasi operator.
+- Close gate menolak admission baru, lalu quiescence menunggu lease aktif nol. Sesi import lintas-RPC harus selesai/di-abort sebelum MAINTENANCE_READY.
+- Pemeriksaan diagnostik operator yang memang read-only perlu dipisahkan dari dashboard endpoints; izin diagnostik saat gate tertutup harus eksplisit dan tidak boleh mengakses FACT yang sedang ditulis.
+- Gate belum diimplementasikan atau diaktifkan. Catatan ini hanya hasil inspeksi source; tidak ada Apps Script runtime yang dijalankan dan tidak ada spreadsheet/Script Properties/cache/trigger production yang diubah.
+
+### Langkah kerja berikutnya
+1. Lengkapi pencarian semua server-callable functions dan call-sites, termasuk helper build serta handler trigger.
+2. Tulis test state-machine/lease menggunakan dependency mock tanpa mengakses layanan atau ScriptLock production.
+3. Review batasan pengujian concurrency Apps Script; jangan membuat user membangun dashboard/proyek baru. Bila perlu runtime lock test, buat harness kecil terisolasi sebagai opsi teknis, bukan rebuild.
+4. Integrasikan gate ke endpoint satu kelompok pada satu waktu, lalu jalankan pemeriksaan sintaks/CI dan source-push workflow.
+5. Tidak ada gate activation, restore, refresh/import/rebuild production, atau deployment tanpa persetujuan eksplisit pengguna.
