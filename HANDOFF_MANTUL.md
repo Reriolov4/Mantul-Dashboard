@@ -1,3 +1,39 @@
+## 2 Desember 2026 — Desain kandidat production rollback tanpa menambah grid
+
+### Review source yang sudah dilakukan
+- `Page2Service.gs`: `page2Source_()` mencari `P2_OUTLET_FACT` berdasarkan nama, lalu memvalidasi `PAGE2_FACT_STATUS`, source ID, source row count, dan written row count. Jika FACT tidak COMPLETE/valid, Page 2 fallback ke `P2_EVENT_INDEX`.
+- `Page3Service.gs`: `page34ReadEventIndex_()` memakai `P34_EVENT_FACT` berdasarkan nama dan `page34FactReady_()` memvalidasi status/metadata; jika tidak valid, Page 3/4 fallback ke `P2_EVENT_INDEX`.
+- Jalur pembacaan yang ditinjau tidak menggunakan `sheetId` sebagai selector utama. Mengganti sheet dengan delete/copy akan tetap mengubah sheetId, sehingga pendekatan itu tidak dipilih.
+- Metadata FACT yang harus dipulihkan: P2 `PAGE2_FACT_STATUS/SOURCE_ID/SOURCE_ROWS/WRITTEN/SOURCE_COUNT/VAL/BUILT_AT`; P34 `PAGE34_FACT_STATUS/SOURCE_ID/SOURCE_ROWS/WRITTEN/SOURCE_COUNT/VAL/CARTON/BUILT_AT`.
+- `refreshMantulDashboard()` dapat memulai bootstrap ketika FACT stale, sedangkan import juga memiliki guard BUILDING/bootstrap. Karena itu, status STALE saja tidak cukup untuk melindungi operasi restore; dibutuhkan dedicated restore gate yang memblokir refresh, import, bootstrap, dan rebuild selama proses berlangsung.
+
+### Arsitektur yang dipilih untuk diuji (belum diimplementasikan)
+**In-place value restore**: tulis nilai dari backup terverifikasi ke tab FACT yang sudah ada, bukan menghapus/rename/copy tab di workbook production.
+- Sheet canonical dan `sheetId` dipertahankan.
+- Tidak membuat tab staging/replacement di production; tidak menambah allocated rows/columns/cells.
+- Backup terverifikasi tetap berada di workbook eksternal.
+- Sebelum restore, buat pre-restore snapshot kedua FACT ke workbook eksternal baru; verifikasi header, dimensi, dan seluruh cell snapshot terhadap FACT live. Snapshot wajib dipertahankan.
+- Setelah snapshot PASS, aktifkan dedicated maintenance/restore gate; set kedua FACT non-COMPLETE agar jalur baca baru tidak memilih FACT parsial. Jalur read harus menolak/menampilkan maintenance selama gate aktif; jangan mengandalkan fallback index saja untuk mengatasi request yang sudah berjalan.
+- Restore P2 dan P34 ke sheet yang sama dengan `setValues` batch resumable. Manifest/checkpoint disimpan di workbook snapshot eksternal, bukan di production. Validasi exact row/column dimensions dan allocated grid sebelum menulis; tidak boleh menambah grid.
+- Setelah kedua FACT selesai ditulis, verifikasi seluruh cell terhadap backup, header/dimensi, serta agregat SOURCE ROWS/VAL/CARTON. Pulihkan metadata Script Properties dari nilai yang dihitung/manifest, set kedua status COMPLETE, lalu buka gate.
+- Jika restore terhenti/gagal, gate tetap tertutup dan FACT tetap non-COMPLETE. Operator dapat melanjutkan restore dari checkpoint atau menjalankan recovery in-place dari pre-restore snapshot. Jangan otomatis membuka gate atau menganggap rollback sukses.
+- Perlu maintenance window: gate menghentikan request baru, tetapi request yang sudah membaca referensi sheet sebelum gate aktif harus diberi waktu selesai sebelum penulisan dimulai. Waktu quiescence dan cara menutup akses sementara wajib diuji/didokumentasikan.
+
+### Hard gates sebelum production implementation
+1. Implementasikan dan uji algoritma in-place hanya pada workbook rehearsal terisolasi; uji snapshot verify, write batch, resume setelah interupsi, full-cell verify, dan recovery dari pre-restore snapshot.
+2. Tambahkan restore gate yang mencegah refresh/import/bootstrap/build mengubah RAW/INDEX/FACT saat proses aktif, dan blokir endpoint read baru selama maintenance.
+3. Read-only preflight production baru harus memastikan source revision cocok dengan backup, selector/index READY, tidak ada import/bootstrap/trigger aktif, sheetId/header/dimensi sama, serta tidak ada kebutuhan penambahan grid.
+4. Snapshot pra-restore production baru harus lulus verifikasi penuh tepat sebelum tindakan.
+5. Production restore tetap memerlukan persetujuan eksplisit baru dari pengguna. Belum ada fungsi production restore yang boleh dijalankan; belum ada perubahan data production, selector, cache, Script Properties, trigger, atau deployment.
+
+### Status saat catatan dibuat
+- Production backup verification: PASS.
+- Production-backup restore rehearsal berbasis replacement sheet: PASS.
+- In-place restore architecture: desain kandidat hasil review source; belum diimplementasikan dan belum diuji.
+- Next: source-only implementasi **in-place rehearsal test-only**, lalu review dan uji terisolasi. Jangan meminta pengguna menjalankan restore production.
+  
+---
+
 ## 2 Desember 2026 — Production backup restore rehearsal PASS penuh (20:24:55)
 
 ### Hasil runtime pengguna
