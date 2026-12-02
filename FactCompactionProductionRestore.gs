@@ -145,6 +145,7 @@ function inspectMantulProductionRestoreReadiness() {
   const currentGridCells = source.getSheets().reduce(
     (sum,sh)=>sum+sh.getMaxRows()*sh.getMaxColumns(),0);
   const projectedGridCells = currentGridCells + replacementCells;
+  const gridHeadroom = projectedGridCells <= 10000000;
   const selectors = {
     p2:props.getProperty('PAGE2_FACT_STATUS') === 'COMPLETE' &&
       props.getProperty('PAGE2_FACT_SOURCE_ID') === source.getId() &&
@@ -156,9 +157,9 @@ function inspectMantulProductionRestoreReadiness() {
         source.getSheetByName('P34_EVENT_FACT').getLastRow()-1
   };
   const report = {
-    ok:revisionStable && selectors.p2 && selectors.p34,
+    ok:revisionStable && selectors.p2 && selectors.p34 && gridHeadroom,
     readOnly:true,
-    phase:revisionStable && selectors.p2 && selectors.p34
+    phase:revisionStable && selectors.p2 && selectors.p34 && gridHeadroom
       ? 'PRODUCTION_RESTORE_PREFLIGHT_READY_FOR_ISOLATED_REHEARSAL'
       : 'PRODUCTION_RESTORE_PREFLIGHT_BLOCKED',
     source:{id:source.getId(),name:source.getName(),revision:revision},
@@ -184,6 +185,9 @@ function inspectMantulProductionRestoreReadiness() {
  */
 function startMantulProductionBackupRestoreRehearsalOnCopy() {
   const ctx = mantulProdRestoreReadBackup_();
+  if (ctx.manifest.restoreRehearsal) {
+    throw new Error('STOP: rehearsal target sudah tercatat. Jangan START ulang; jalankan inspectMantulProductionBackupRestoreRehearsalOnCopy().');
+  }
   const target = SpreadsheetApp.create(
     MANTUL_PROD_RESTORE_TEST_PREFIX_+
     Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyyMMdd-HHmmss')
@@ -195,6 +199,9 @@ function startMantulProductionBackupRestoreRehearsalOnCopy() {
     backupName:ctx.backup.getName(),targetId:target.getId(),
     targetName:target.getName(),sheets:[],verifySheetIndex:0,verifyNextRow:2
   };
+  ctx.manifest.restoreRehearsal = {phase:'CREATING_TARGET',targetId:target.getId(),
+    targetName:target.getName(),createdAt:manifest.createdAt};
+  mantulProdRestoreSaveBackupManifest_(ctx.backup,ctx.manifest);
   try {
     const defaultSheet = target.getSheets()[0];
     defaultSheet.setName(MANTUL_PROD_RESTORE_TEST_MANIFEST_);
@@ -237,9 +244,8 @@ function startMantulProductionBackupRestoreRehearsalOnCopy() {
 }
 
 function inspectMantulProductionBackupRestoreRehearsalOnCopy() {
-  const ctx = mantulProdRestoreReadBackup_();
-  // The target ID is returned by START and must be supplied explicitly here.
-  throw new Error('Gunakan inspectMantulProductionBackupRestoreRehearsalTarget(targetSpreadsheetId) dengan ID dari START.');
+  const targetId=mantulProdRestoreCurrentTestTargetId_();
+  return inspectMantulProductionBackupRestoreRehearsalTarget(targetId);
 }
 
 function inspectMantulProductionBackupRestoreRehearsalTarget(targetSpreadsheetId) {
@@ -269,10 +275,11 @@ function inspectMantulProductionBackupRestoreRehearsalTarget(targetSpreadsheetId
   };
 }
 
-function restoreMantulProductionBackupRehearsalOnCopy(targetSpreadsheetId) {
-  if (!targetSpreadsheetId || targetSpreadsheetId === MANTUL_PROD_RESTORE_SOURCE_ID_ ||
+function restoreMantulProductionBackupRehearsalOnCopy() {
+  const targetSpreadsheetId=mantulProdRestoreCurrentTestTargetId_();
+  if (targetSpreadsheetId === MANTUL_PROD_RESTORE_SOURCE_ID_ ||
       targetSpreadsheetId === MANTUL_PROD_RESTORE_BACKUP_ID_) {
-    throw new Error('STOP: target rehearsal ID kosong atau menunjuk source/backup.');
+    throw new Error('STOP: target rehearsal ID menunjuk source/backup.');
   }
   const ctx = mantulProdRestoreReadBackup_();
   const target = SpreadsheetApp.openById(String(targetSpreadsheetId));
@@ -328,10 +335,11 @@ function restoreMantulProductionBackupRehearsalOnCopy(targetSpreadsheetId) {
   return report;
 }
 
-function verifyMantulProductionBackupRestoreRehearsalOnCopy(targetSpreadsheetId) {
-  if (!targetSpreadsheetId || targetSpreadsheetId === MANTUL_PROD_RESTORE_SOURCE_ID_ ||
+function verifyMantulProductionBackupRestoreRehearsalOnCopy() {
+  const targetSpreadsheetId=mantulProdRestoreCurrentTestTargetId_();
+  if (targetSpreadsheetId === MANTUL_PROD_RESTORE_SOURCE_ID_ ||
       targetSpreadsheetId === MANTUL_PROD_RESTORE_BACKUP_ID_) {
-    throw new Error('STOP: target rehearsal ID kosong atau menunjuk source/backup.');
+    throw new Error('STOP: target rehearsal ID menunjuk source/backup.');
   }
   const started=Date.now(),ctx=mantulProdRestoreReadBackup_();
   const target=SpreadsheetApp.openById(String(targetSpreadsheetId));
