@@ -1,3 +1,49 @@
+## 2 Desember 2026 — In-place restore rehearsal + snapshot recovery tooling (source-only)
+
+### Implementasi test-only
+File: `FactCompactionProductionRestore.gs`
+- Menambahkan workflow isolated **in-place** pada workbook rehearsal baru; target dibuat dari backup terverifikasi, bukan production.
+- Target rehearsal sengaja diberi empat nilai rusak untuk membuktikan pemulihan.
+- Penambahan grid-capacity guard sebelum copy awal FACT ke target rehearsal (hitung allocated grid, limit 10.000.000); kolom ekstra FACT dipangkas pada target setelah copy.
+- Snapshot pra-restore disimpan di workbook eksternal terpisah. Snapshot wajib full-cell verify terhadap target sebelum restore dimulai.
+- Restore menulis nilai backup ke tab FACT yang sudah ada menggunakan batch 500 baris + checkpoint di manifest target. Tidak ada delete/rename/copy sheet pada fase restore; sheetId target harus tetap sama.
+- Full-cell verify pasca-restore membandingkan setiap row/column dengan backup produksi.
+- Snapshot recovery test sengaja merusak empat cell target setelah backup restore PASS, lalu memulihkan in-place dari snapshot dan membandingkan seluruh cell kembali dengan snapshot.
+- Semua fungsi baru memiliki penanda `testOnly:true` dan target ID dipastikan tidak sama dengan production/backup. Tidak ada fungsi live production restore.
+- Fungsi baru:
+  1. `startMantulInPlaceRestoreRehearsal()`
+  2. `inspectMantulInPlaceRestoreRehearsal()`
+  3. `createMantulInPlaceRestorePreSnapshot()`
+  4. `verifyMantulInPlaceRestorePreSnapshot()`
+  5. `restoreMantulInPlaceRehearsalFromBackup()`
+  6. `verifyMantulInPlaceRestoreRehearsal()`
+  7. `startMantulInPlaceSnapshotRecoveryTest()`
+  8. `restoreMantulInPlaceRehearsalFromSnapshot()`
+  9. `verifyMantulInPlaceSnapshotRecovery()`
+
+### Urutan operator — jangan melompati gerbang
+1. Tunggu GitHub Actions source-push untuk commit terbaru menunjukkan SUCCESS. Workflow hanya push source; jangan deploy Web App.
+2. Jalankan `startMantulInPlaceRestoreRehearsal()` satu kali. Simpan target ID dari log.
+3. Jalankan `inspectMantulInPlaceRestoreRehearsal()`; pastikan `CORRUPTED_AWAITING_SNAPSHOT`, target ID baru, dua FACT dan sheetId tercatat.
+4. Jalankan `createMantulInPlaceRestorePreSnapshot()` satu kali.
+5. Jalankan `verifyMantulInPlaceRestorePreSnapshot()` berulang sampai `SNAPSHOT_CELL_VERIFY_PASS`.
+6. Jalankan `restoreMantulInPlaceRehearsalFromBackup()` berulang sampai `INPLACE_RESTORE_AWAITING_VERIFY`.
+7. Jalankan `verifyMantulInPlaceRestoreRehearsal()` berulang sampai `INPLACE_RESTORE_CELL_VERIFY_PASS`. Pastikan kedua sheetId tetap sama.
+8. Jalankan `startMantulInPlaceSnapshotRecoveryTest()` satu kali; ini sengaja merusak empat cell pada target rehearsal saja.
+9. Jalankan `restoreMantulInPlaceRehearsalFromSnapshot()` berulang sampai `SNAPSHOT_RECOVERY_AWAITING_VERIFY`.
+10. Jalankan `verifyMantulInPlaceSnapshotRecovery()` berulang sampai `SNAPSHOT_RECOVERY_CELL_VERIFY_PASS`.
+
+Jika START/create snapshot gagal setelah workbook eksternal dibuat, jangan ulangi START/create; simpan ID error dan inspect. Jika fungsi resumable menghasilkan phase lain/error, hentikan dan kirim log untuk review sebelum retry.
+
+### Batas keselamatan
+- Hanya workbook rehearsal dan snapshot eksternal baru yang boleh ditulis.
+- Backup terverifikasi hanya dibaca untuk data FACT (manifest backup menyimpan pointer rehearsal sebagaimana workflow rehearsal sebelumnya).
+- Production spreadsheet, FACT/RAW/INDEX, Script Properties production, selector, cache, triggers, import/refresh/bootstrap/rebuild, dan deployment tidak disentuh.
+- In-place rehearsal PASS tidak otomatis mengizinkan restore production. Production tetap memerlukan maintenance gate, source revision preflight, snapshot live pra-restore terverifikasi, prosedur pemulihan teruji, serta persetujuan eksplisit baru.
+- Jangan jalankan fungsi restore/publish production (belum ada) dan jangan deploy.
+
+---
+
 ## 2 Desember 2026 — Desain kandidat production rollback tanpa menambah grid
 
 ### Review source yang sudah dilakukan
