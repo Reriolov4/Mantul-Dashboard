@@ -1,3 +1,13 @@
+## 2 Desember 2026 — Penambahan diagnostik terfokus P2/P4
+
+- Commit source `66731dd504d7a7ebfe3ee56b8122ac567460ce4a` menambahkan dua audit read-only terpisah di `FactCompactionReview.gs`:
+  1. `auditMantulP2CandidateIdentityDetails()`: mencari satu key SUBDIST+CUSTOMER CODE yang mempunyai beberapa CUSTOMER NAME, mencatat urutan baris pertama serta nilai CY/LY per nama, untuk default dan filter brand pertama (BEJO).
+  2. `auditMantulP4CandidateEntityDetails()`: mencari grup SBU+SKU yang mengandung lebih dari satu entity, memisahkan SO dan SOO, serta menghitung VALUE dan SOURCE ROWS per entity pada live/candidate.
+- Tujuan: membuktikan apakah mismatch label P2 disebabkan satu customer code dengan nama berbeda dan urutan input; serta apakah mismatch entity P4 berasal dari SKU yang memang lintas entity.
+- Patch tidak mengubah builder Page2/Page4 atau data; tidak ada write/publish/refresh/rebuild/import/deploy.
+- Belum runtime-tested; tunggu GitHub Actions SUCCESS sebelum pengguna menjalankan fungsi.
+- Berikutnya jalankan dua fungsi diagnostik secara terpisah dan kirim log. Jangan ulangi merge atau parity audit besar dulu.
+
 ## 2 Desember 2026 — Candidate parity audit ulang dan hasil diagnosis (16:52)
 
 - GitHub Actions #907 untuk commit `d409cdcd69e193f44806fcb4827448396a32df76` SUCCESS. #906 sebelumnya gagal karena syntax error di `FactCompactionReview.gs` baris 239 (literal `\n` tersisip pada object report); diperbaiki tanpa mengubah builder/data.
