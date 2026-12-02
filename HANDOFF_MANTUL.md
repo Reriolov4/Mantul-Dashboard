@@ -1,3 +1,17 @@
+## 2 Desember 2026 — Diagnosis P4 multi-entity terkonfirmasi dari log pengguna (17:34:55)
+
+- `auditMantulP4CandidateEntityDetails()` read-only berhasil dijalankan. Log yang dibagikan pengguna menunjukkan grup SBU+SKU pada SO memang memiliki transaksi dari lebih dari satu entity.
+- Contoh SO live:
+  - SAKA / PROMAG HERBAL 15ML: EPM BAC VALUE 56,504,312 (474 source rows), EPM LSE VALUE 55,824,421 (344 source rows).
+  - B7 / KOMIX OBH PE: EPM BAC 226,097,990 (197 rows), EPM LSE 466,290,355 (376 rows).
+  - B7 / EXTRA JOSS ACTIVE ISI 12 SACHET: EPM BAC 6,878,378,127 (981 rows), EPM LSE 2,594,241,261 (660 rows).
+- Code inspection of `page4BuildData_()` confirms map key is `SBU + SKU` and entity is currently assigned only when the group is first created. It is therefore dependent on FACT row order. This directly explains P4 parity mismatch at `rows[0].entity`; it is not a sales-value loss.
+- Existing code comment explicitly says SO Page 4 must NOT group by SUB_DIST; the intended output remains aggregated by SBU+SKU. Do not change aggregation grain to include entity.
+- Recommended deterministic presentation: track a Set of contributing entities per SBU+SKU group and output a stable sorted entity label. If one entity contributed, show that entity; if multiple contributed, show a combined label such as `EPM BAC + EPM LSE`. Entity filters are applied before aggregation, so the label naturally reflects only the selected entities.
+- Need user confirmation on display label convention before changing `Page4Service.gs`. No production or candidate writes; no publish. Once agreed, implement deterministic entity accumulation and rerun candidate parity.
+- SOO audit log was truncated in user's message; exact SOO entity combinations still need to be checked from a compact summary. The same multi-entity mechanism is plausible but should be verified separately.
+- P2 default and BEJO filtered parity now PASS after Page 2 latest-name rule; P3 metadata/default SOO PASS. Remaining parity failures are P4 SO and P4 SOO entity labels only.
+
 ## 2 Desember 2026 — Candidate parity terbaru: P2 dan P3 lulus, P4 masih perlu keputusan grain/entity
 
 ### Hasil audit runtime pengguna (17:31:37)
