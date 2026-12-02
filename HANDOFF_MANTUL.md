@@ -1,3 +1,28 @@
+## 2 Desember 2026 — In-place restore dan snapshot recovery rehearsal PASS penuh (22:40:29)
+
+### Bukti runtime terbaru dari pengguna
+- `verifyMantulInPlaceRestoreRehearsal()`: `INPLACE_RESTORE_CELL_VERIFY_PASS`; seluruh cell P2_OUTLET_FACT dan P34_EVENT_FACT pada target rehearsal cocok dengan backup produksi terverifikasi.
+- `verifyMantulInPlaceSnapshotRecovery()`: `SNAPSHOT_RECOVERY_CELL_VERIFY_PASS` pada 22:40:29; seluruh cell target kembali identik dengan snapshot pra-restore.
+- Target rehearsal: `1FaB6ReZm9eaA-m_KkjcEhSITaEj5GaddaTSWxVdKseI`.
+- Backup FACT terverifikasi: `1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc`.
+- Snapshot pra-restore: `1Hva8_uqnZEgyum7E8sMEMEMq70jRALiM-cUzyTfeDNc`.
+- P2_OUTLET_FACT: 91.380 data rows + header, 16 kolom; 91.381 baris diverifikasi.
+- P34_EVENT_FACT: 125.527 data rows + header, 19 kolom; 125.528 baris diverifikasi.
+- Total data cells yang dibandingkan per full verification: 3.847.093 (tidak termasuk header).
+- Sheet ID dipertahankan: P2 `1008150074`; P34 `1282003089`.
+- Verifikasi recovery terakhir membandingkan 19.528 baris pada batch final; elapsed 70.066 ms. Seluruh progress kedua FACT mencapai jumlah baris termasuk header.
+- Sebelum recovery snapshot, in-place restore dari backup juga lulus full-cell verification pada 21:47:34 dengan sheetId yang sama. Snapshot pra-restore sebelumnya lulus full-cell verification pada 21:02:07.
+- Kesimpulan: dua mekanisme pemulihan in-place telah diuji penuh pada workbook rehearsal terisolasi: restore dari backup dan recovery dari snapshot pra-restore. Tidak ada delete/recreate sheet selama penulisan in-place; sheetId tetap stabil.
+
+### Batas keselamatan dan status production
+- Semua runtime di atas hanya menulis ke target rehearsal; backup dan snapshot menjadi sumber baca.
+- Tidak ada perubahan pada production FACT/RAW/INDEX, selector, cache, Script Properties production, triggers, import/refresh/bootstrap/rebuild, publish, atau deployment.
+- Production restore tetap BLOCKED dan belum diimplementasikan. Preflight production masih menunjukkan 12.668.450 allocated cells; proyeksi staging replacement 18.308.084 melewati limit 10.000.000. Jangan membuat staging/replacement FACT di workbook production.
+- PASS rehearsal bukan persetujuan untuk restore production. Langkah berikutnya adalah review desain maintenance gate, quiescence request yang sedang berjalan, read-only preflight, snapshot live pra-restore, checkpoint/recovery, serta mekanisme membuka gate hanya setelah verifikasi dan metadata lengkap. Implementasi production dan eksekusi restore masing-masing memerlukan persetujuan eksplisit baru.
+- Jangan jalankan fungsi restore/publish production, refresh/import/bootstrap/rebuild, atau deploy Web App. User tetap melakukan deployment manual jika kelak memang disetujui.
+
+---
+
 ## 2 Desember 2026 — In-place restore rehearsal + snapshot recovery tooling (source-only)
 
 ### Implementasi test-only
