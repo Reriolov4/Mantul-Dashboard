@@ -824,3 +824,40 @@ Batas keselamatan: tidak ada Apps Script function dijalankan assistant; belum ad
 2. Buat adapter persistence + ScriptLock lease sebagai perubahan terpisah, dengan test mock; tidak mengaktifkan gate.
 3. Refactor trigger handler agar memiliki wrapper lease tanpa nested lease ketika dipanggil dari refresh/rebuild.
 4. Integrasikan read/write endpoint guard dan import-session admission setelah inventory lengkap.
+
+
+## 2 Desember 2026 — Maintenance gate core PASS; audit integrasi diperluas (23:08)
+
+### Hasil uji runtime pengguna
+Fungsi `testMantulMaintenanceGateStateMachine()` menghasilkan:
+- `ok: true`
+- `testOnly: true`
+- `tests: 13`
+- `failures: []`
+- `finalPhase: "OPEN"`
+
+Ini membuktikan 13 assertion pada pure state machine core lulus. Ini BUKAN pengujian ScriptLock, lease, concurrency, endpoint, cache, import, trigger, maupun production.
+
+### Audit source
+Meninjau `Code.gs`, `DataService.gs`, `Page2Service.gs`, `Page3Service.gs`, `Page4Service.gs`, dan `MaintenanceGateCore.gs`.
+1. Page 1 `getDashboardData()` memiliki jalur cache; gate wajib dicek sebelum cache lookup/return.
+2. Page 2 memiliki source fallback ke INDEX dan cache pada endpoint; maintenance gate harus menolak request sebelum fallback/cache.
+3. Page 3 memiliki fallback sumber; gate harus menutup endpoint, bukan hanya menandai FACT stale.
+4. Page 4 initial/filter endpoint harus dipagari pada entrypoint.
+5. Legacy import `beginSalesImport/appendSalesImportChunk/finishSalesImport` memakai sesi `SALES_IMPORT_*` lintas RPC.
+6. Monthly import `beginMonthlyDataImport/appendMonthlyDataImportChunk/finishMonthlyDataImport/abortMonthlyDataImport` memakai sesi `MANTUL_MONTHLY_IMPORT_*` lintas RPC.
+7. Build/refresh dan bootstrap/time-trigger di `Code.gs`, Page2, Page3 memakai ScriptLock internal masing-masing. Lease registration harus singkat dan tidak boleh memegang lock selama operasi.
+8. Daftar entrypoints masih perlu dicross-check dengan client HTML/JS untuk memastikan semua RPC callable sudah tercakup.
+
+### Keputusan dan batas keselamatan
+- State machine core: PASS; maintenance gate operasional: NOT READY.
+- Tidak ada integrasi endpoint atau adapter runtime yang dibuat/diaktifkan dalam tahap ini.
+- Tidak ada perubahan spreadsheet, Script Properties, cache, triggers, production data, refresh/import/build/restore, atau deployment.
+- Tidak mengulang backup/restore rehearsal yang sudah PASS.
+
+### Langkah berikutnya
+1. Lengkapi inventory server-callable RPC melalui pencarian seluruh file HTML/JS dan server Apps Script.
+2. Implementasikan adapter lease/persistence sebagai modul terpisah dengan dependency injection/mock test; belum dipasang pada endpoint.
+3. Uji aturan penting: atomic admission, close blocks new leases, active leases drain, import session blocks maintenance, release pada finally, dan lease tidak auto-expire.
+4. Setelah adapter lulus mock tests dan review, integrasikan endpoint bertahap; setiap jalur cache/fallback/import/build/trigger harus punya guard yang tepat.
+5. Production tetap tertutup dari tindakan berisiko sampai semua gate, snapshot, verifikasi, dan persetujuan eksplisit terpenuhi.
