@@ -23,7 +23,7 @@
 4. Jangan menghapus atau menggabungkan baris duplikat sebelum hasil diperiksa. Jika duplikat ditemukan, kita tentukan apakah benar duplikasi lintas batch dan rancang perbaikan agregasi dengan validasi ulang source rows, VAL, dan CARTON.
 
 ### Status saat catatan ini dibuat
-- Patch source dibuat di branch kerja perf/page2-single-pass; SHA commit akan dicatat setelah hasil GitHub dikonfirmasi.
+- Patch Code.gs: commit `7a8aacd1d7076fd58b65ef88b1b65efec0f0c4bd`. Pembaruan HANDOFF: commit `2887117743026ab64057505b6a880cdd9f312700`. Run GitHub Actions terbaru untuk HEAD tersebut: run `46818625564`, saat catatan diperbarui masih `in_progress`.
 - Belum diuji di Apps Script live. Pengguna tetap melakukan deployment Web App sendiri bila memang diperlukan; audit manual ini hanya membutuhkan source terbaru di Apps Script.
 - Data live tetap tidak disentuh.
 
