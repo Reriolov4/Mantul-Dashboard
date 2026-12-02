@@ -783,7 +783,8 @@ function page2ReadFiltered_(sheet, filters) {
 function getPage2DashboardData(filters) {
   const started = Date.now();
   const sourceResolveStarted = Date.now();
-  const sh = page2Source_();
+  const sourceResolveDetails = {};
+  const sh = page2Source_(sourceResolveDetails);
   const sourceResolveMs = Date.now() - sourceResolveStarted;
   const safeFilters = filters || {};
   const sourceVersionStarted = Date.now();
@@ -799,7 +800,7 @@ function getPage2DashboardData(filters) {
   if (cached) {
     try {
       const result = JSON.parse(cached);
-      result.diagnostics = {cacheHit:true,sourceResolveMs:sourceResolveMs,sourceVersionMs:sourceVersionMs,cacheKeyMs:cacheKeyMs,cacheLookupMs:cacheLookupMs,totalMs:Date.now()-started};
+      result.diagnostics = {cacheHit:true,sourceResolveMs:sourceResolveMs,sourceResolveDetails:sourceResolveDetails,sourceVersionMs:sourceVersionMs,cacheKeyMs:cacheKeyMs,cacheLookupMs:cacheLookupMs,totalMs:Date.now()-started};
       Logger.log('PAGE2 FILTER DIAGNOSTICS ' + JSON.stringify(result.diagnostics));
       return result;
     } catch (err) { cache.remove(key); cache.remove(key + '_manifest'); }
@@ -817,7 +818,7 @@ function getPage2DashboardData(filters) {
   try { if (json.length <= 90000) cache.put(key, json, 900); else page2CachePutChunked_(cache, key, json, 900); }
   catch (err) { /* Cache hanya optimasi, bukan dependensi. */ }
   const cacheWriteMs = Date.now() - cacheWriteStarted;
-  result.diagnostics = {cacheHit:false,source:sh.getName(),sourceRows:sourceRows.length,sourceResolveMs:sourceResolveMs,sourceVersionMs:sourceVersionMs,cacheKeyMs:cacheKeyMs,cacheLookupMs:cacheLookupMs,readMs:readMs,aggregateMs:aggregateMs,serializeMs:serializeMs,cacheWriteMs:cacheWriteMs,serializeBytes:json.length,totalMs:Date.now()-started};
+  result.diagnostics = {cacheHit:false,source:sh.getName(),sourceRows:sourceRows.length,sourceResolveMs:sourceResolveMs,sourceResolveDetails:sourceResolveDetails,sourceVersionMs:sourceVersionMs,cacheKeyMs:cacheKeyMs,cacheLookupMs:cacheLookupMs,readMs:readMs,aggregateMs:aggregateMs,serializeMs:serializeMs,cacheWriteMs:cacheWriteMs,serializeBytes:json.length,totalMs:Date.now()-started};
   Logger.log('PAGE2 FILTER DIAGNOSTICS ' + JSON.stringify(result.diagnostics));
   return result;
 }
@@ -856,7 +857,8 @@ function page2CacheGetChunked_(cache, key) {
 function getPage2InitialPayload() {
   const totalStarted = Date.now();
   const sourceResolveStarted = Date.now();
-  const sh = page2Source_();
+  const sourceResolveDetails = {};
+  const sh = page2Source_(sourceResolveDetails);
   const sourceResolveMs = Date.now() - sourceResolveStarted;
   const sourceVersionStarted = Date.now();
   const version = page2SourceVersion_(sh);
@@ -872,7 +874,7 @@ function getPage2InitialPayload() {
   const cacheLookupMs = Date.now() - cacheLookupStarted;
   if (cachedMeta && cachedData) {
     try {
-      const payload = {meta:JSON.parse(cachedMeta),data:JSON.parse(cachedData),diagnostics:{cacheHit:true,source:sh.getName(),sourceResolveMs:sourceResolveMs,sourceVersionMs:sourceVersionMs,cacheKeyMs:cacheKeyMs,cacheLookupMs:cacheLookupMs,totalMs:Date.now()-totalStarted}};
+      const payload = {meta:JSON.parse(cachedMeta),data:JSON.parse(cachedData),diagnostics:{cacheHit:true,source:sh.getName(),sourceResolveMs:sourceResolveMs,sourceResolveDetails:sourceResolveDetails,sourceVersionMs:sourceVersionMs,cacheKeyMs:cacheKeyMs,cacheLookupMs:cacheLookupMs,totalMs:Date.now()-totalStarted}};
       Logger.log('PAGE2 INITIAL DIAGNOSTICS ' + JSON.stringify(payload.diagnostics));
       return payload;
     } catch (err) { cache.remove(metaKey + '_manifest'); cache.remove(dataKey + '_manifest'); cache.remove(dataKey); }
@@ -901,7 +903,7 @@ function getPage2InitialPayload() {
     else page2CachePutChunked_(cache, dataKey, dataJson, 1800);
   } catch (err) { /* Cache hanya optimasi, bukan dependensi. */ }
   const cacheWriteMs = Date.now() - cacheWriteStarted;
-  const diagnostics = {cacheHit:false,source:sh.getName(),sourceRows:sourceRows.length,sourceResolveMs:sourceResolveMs,sourceVersionMs:sourceVersionMs,cacheKeyMs:cacheKeyMs,cacheLookupMs:cacheLookupMs,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,serializeMs:serializeMs,cacheWriteMs:cacheWriteMs,totalMs:Date.now()-totalStarted,metaBytes:metaJson.length,dataBytes:dataJson.length};
+  const diagnostics = {cacheHit:false,source:sh.getName(),sourceRows:sourceRows.length,sourceResolveMs:sourceResolveMs,sourceResolveDetails:sourceResolveDetails,sourceVersionMs:sourceVersionMs,cacheKeyMs:cacheKeyMs,cacheLookupMs:cacheLookupMs,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,serializeMs:serializeMs,cacheWriteMs:cacheWriteMs,totalMs:Date.now()-totalStarted,metaBytes:metaJson.length,dataBytes:dataJson.length};
   Logger.log('PAGE2 INITIAL DIAGNOSTICS ' + JSON.stringify(diagnostics));
   return {meta:meta,data:data,diagnostics:diagnostics};
 }
