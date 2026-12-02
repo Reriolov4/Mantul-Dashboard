@@ -322,6 +322,8 @@ function buildMantulReadIndex() {
         MANTUL_READ_INDEX_SOURCE_ID: ss.getId(),
         MANTUL_READ_INDEX_SOURCE_ROWS: String(rowCount),
         MANTUL_READ_INDEX_SOURCE_LASTROW: String(rawLastRow),
+        MANTUL_READ_INDEX_SOURCE_REVISION: mantulGetRawRevision_() || '1',
+        MANTUL_RAW_REVISION: mantulGetRawRevision_() || '1',
         MANTUL_READ_INDEX_VAL: String(indexValue),
         MANTUL_READ_INDEX_BUILT_AT: new Date().toISOString()
       });
@@ -459,6 +461,8 @@ function refreshMantulReadIndexMonthly_() {
     props.setProperties({
       MANTUL_READ_INDEX_STATUS:'COMPLETE',MANTUL_READ_INDEX_SOURCE_ID:ss.getId(),
       MANTUL_READ_INDEX_SOURCE_ROWS:String(rawLastRow-1),MANTUL_READ_INDEX_SOURCE_LASTROW:String(rawLastRow),
+       MANTUL_READ_INDEX_SOURCE_REVISION:mantulGetRawRevision_() || '1',
+       MANTUL_RAW_REVISION:mantulGetRawRevision_() || '1',
       MANTUL_READ_INDEX_VAL:String(totalValue),MANTUL_READ_INDEX_BUILT_AT:new Date().toISOString(),
       MANTUL_READ_INDEX_TAIL_START:String(tail.startRow),MANTUL_READ_INDEX_TAIL_PERIOD:tail.year+'-'+tail.month,
       MANTUL_READ_INDEX_TAIL_HASH:tail.hash,MANTUL_READ_INDEX_TAIL_VAL:String(tail.value)
@@ -527,7 +531,9 @@ function refreshMantulReadIndexIncremental_() {
         MANTUL_READ_INDEX_STATUS:'COMPLETE', MANTUL_READ_INDEX_SOURCE_ID:ss.getId(),
         MANTUL_READ_INDEX_SOURCE_ROWS:String(rawLastRow-1),
         MANTUL_READ_INDEX_SOURCE_LASTROW:String(rawLastRow),
-        MANTUL_READ_INDEX_VAL:String(totalValue), MANTUL_READ_INDEX_BUILT_AT:new Date().toISOString()
+         MANTUL_READ_INDEX_SOURCE_REVISION:mantulGetRawRevision_() || '1',
+         MANTUL_RAW_REVISION:mantulGetRawRevision_() || '1',
+         MANTUL_READ_INDEX_VAL:String(totalValue), MANTUL_READ_INDEX_BUILT_AT:new Date().toISOString()
       });
       return {ok:true,status:'APPENDED',sheet:MANTUL_READ_INDEX_SHEET_,rows:rawLastRow-1,
         columns:RAW_SALES_COLUMN_COUNT,appendedRows:appendCount,appendedValue:appendedValue,
@@ -542,6 +548,18 @@ function refreshMantulReadIndexIncremental_() {
   }
 }
 
+/** RAW revision advances only after a controlled RAW publish succeeds. */
+function mantulGetRawRevision_() {
+  const value = PropertiesService.getScriptProperties().getProperty('MANTUL_RAW_REVISION');
+  return /^\d+$/.test(String(value || '')) && Number(value) > 0 ? String(Number(value)) : '';
+}
+function mantulAdvanceRawRevision_() {
+  const props = PropertiesService.getScriptProperties();
+  const current = Number(props.getProperty('MANTUL_RAW_REVISION') || 0);
+  const next = (Number.isSafeInteger(current) && current >= 0 ? current : 0) + 1;
+  props.setProperty('MANTUL_RAW_REVISION', String(next));
+  return String(next);
+}
 function mantulGetReadyReadIndex_(trace) {
   const t0 = Date.now();
   const ss = getDatabase_();
@@ -556,20 +574,26 @@ function mantulGetReadyReadIndex_(trace) {
   const raw = ss.getSheetByName(RAW_DATA_SHEET_NAME);
   const index = ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
   if (trace) trace.sheetLookupMs = Date.now() - t2;
+  if (!raw || !index) return null;
+  const rawRevision = mantulGetRawRevision_();
+  const indexRevision = props.getProperty('MANTUL_READ_INDEX_SOURCE_REVISION') || '';
+  const t2 = Date.now();
+  const expectedLastRow = Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW'));
+  const indexLastRow = index.getLastRow();
+  const indexLastColumn = index.getLastColumn();
+  if (trace) trace.indexMetadataMs = Date.now() - t2;
+  if (indexLastRow !== expectedLastRow || indexLastColumn !== RAW_SALES_COLUMN_COUNT) return null;
+  if (rawRevision && indexRevision && rawRevision === indexRevision) {
+    if (trace) { trace.revisionFastPath = true; trace.rawBoundaryMs = 0; }
+    return index;
+  }
   const rawTrace = trace ? {} : null;
   const t3 = Date.now();
-  const rawLastRow = raw ? mantulRawLastDataRow_(raw, rawTrace) : 1;
-  if (trace) {
-    trace.rawBoundaryMs = Date.now() - t3;
-    trace.rawBoundaryDetails = rawTrace;
-  }
-  const t4 = Date.now();
-  const expectedLastRow = Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW'));
-  const indexLastRow = index ? index.getLastRow() : 0;
-  const indexLastColumn = index ? index.getLastColumn() : 0;
-  if (trace) trace.indexMetadataMs = Date.now() - t4;
-  if (!raw || !index || rawLastRow !== expectedLastRow ||
-      indexLastRow !== rawLastRow || indexLastColumn !== RAW_SALES_COLUMN_COUNT) return null;
+  const rawLastRow = mantulRawLastDataRow_(raw, rawTrace);
+  if (trace) { trace.rawBoundaryMs = Date.now() - t3; trace.rawBoundaryDetails = rawTrace; trace.revisionFastPath = false; }
+  if (rawLastRow !== expectedLastRow || indexLastRow !== rawLastRow) return null;
+  const seededRevision = rawRevision || '1';
+  props.setProperties({MANTUL_RAW_REVISION:seededRevision,MANTUL_READ_INDEX_SOURCE_REVISION:seededRevision});
   return index;
 }
 
@@ -987,6 +1011,8 @@ function mantulBootstrapIndexStep_(state, ss, raw) {
       MANTUL_READ_INDEX_SOURCE_ID:ss.getId(),
       MANTUL_READ_INDEX_SOURCE_ROWS:String(state.sourceRows),
       MANTUL_READ_INDEX_SOURCE_LASTROW:String(state.sourceLastRow),
+      MANTUL_READ_INDEX_SOURCE_REVISION:mantulGetRawRevision_() || '1',
+      MANTUL_RAW_REVISION:mantulGetRawRevision_() || '1',
       MANTUL_READ_INDEX_VAL:String(state.verifiedValue),
       MANTUL_READ_INDEX_BUILT_AT:new Date().toISOString()
     });
