@@ -1,4 +1,5 @@
 ## 2 Desember 2026 — Production FACT backup tooling ditambahkan (source only; belum dijalankan)
+- Review/fix source: manifest backup baru disembunyikan setelah kedua tab FACT berhasil dicopy, agar workbook tidak pernah berada dalam keadaan semua sheet tersembunyi. Fix commit: 24bd1710cbda941e8b0b09ac2fe092e92c1f4972.
 
 - File baru: `FactCompactionProductionBackup.gs`.
 - Fungsi:
