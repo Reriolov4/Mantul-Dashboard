@@ -1,3 +1,37 @@
+## 2 Desember 2026 — Restore rehearsal lulus penuh; gerbang backup produksi berikutnya
+
+### Hasil runtime pengguna (19:19:53)
+- Fungsi: `verifyMantulFactRestoreRehearsalOnCopy()`.
+- Hasil: `ok:true`, phase `RESTORE_CELL_VERIFY_PASS`, `testOnly:true`.
+- Target uji: `1iLs42vbGY4ocT4dZjMrOBiKalVpWOAmk7fmqbu-L5_8`.
+- Backup terverifikasi: `1pSqeHulRsnI2OA5S7tXEbSN3VjoclOk5LgsVGD6gSvs`.
+- P2_OUTLET_FACT: 91.380/91.380 baris, 16 kolom.
+- P34_EVENT_FACT: 125.527/125.527 baris, 19 kolom.
+- Total 216.907 baris; seluruh header, dimensi, dan cell hasil restore cocok dengan backup.
+- Salinan sebelum restore tetap dipertahankan (`preRestoreCopiesPreserved:true`).
+- Ini membuktikan backup dan restore pada workbook uji terisolasi. Bukan bukti backup/restore produksi telah dijalankan.
+
+### Status gerbang
+- Backup rehearsal: PASS.
+- Restore rehearsal: PASS.
+- Candidate P2/P34 dan dashboard parity: tetap lulus menurut preflight sebelumnya.
+- Production FACT, selector, cache, Script Properties, trigger, import, refresh, rebuild, publish, dan deployment: tidak disentuh.
+
+### Pekerjaan berikutnya — desain backup produksi (belum dijalankan)
+1. Rancang fungsi backup produksi yang hanya membaca P2/P34 dari spreadsheet produksi yang dikunci dan membuat salinan pada spreadsheet backup terpisah.
+2. Catat baseline identitas spreadsheet, sheetId, header, dimensi, source revision, timestamp, dan identitas backup dalam manifest di workbook backup; jangan menulis state ke production spreadsheet atau Script Properties.
+3. Verifikasi header, dimensi, dan seluruh cell secara resumable terhadap sumber produksi; hentikan bila source revision, sheetId, atau dimensi berubah.
+4. Rancang restore produksi sebagai operasi terpisah dengan preflight ketat, konfirmasi eksplisit, dan salinan pra-restore; jangan mengaktifkannya sebelum review.
+5. Setelah backup produksi diuji dan disetujui, baru desain gated publish kandidat. Publish tetap langkah terpisah dan memerlukan persetujuan eksplisit.
+
+### Batas keamanan lanjutan
+- Jangan jalankan fungsi produksi apa pun sekarang. Belum ada production backup, restore, atau publish.
+- Jangan ubah selector, cache, Script Properties, trigger, FACT, RAW, INDEX, atau sheet produksi.
+- Jangan deploy Web App. Pengguna tetap melakukan deployment manual.
+- Langkah aktif berikutnya adalah implementasi dan review source tooling backup produksi yang belum dieksekusi; setelah source push sukses, tinjau kode sebelum meminta pengguna menjalankan fungsi apa pun.
+
+---
+
 ## 2 Desember 2026 — Backup lulus; restore rehearsal test-only disiapkan
 
 ### Hasil runtime backup verification pengguna (18:39:10)
