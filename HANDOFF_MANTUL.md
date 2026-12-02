@@ -1,3 +1,16 @@
+## 2 Desember 2026 — Temuan dari log P2 identity audit (17:04)
+
+- Pengguna menjalankan `auditMantulP2CandidateIdentityDetails()`; log terpotong karena fungsi lama mencetak banyak sample multi-name groups.
+- Bagian yang terlihat: live dan candidate masing-masing memiliki 74 key SUBDIST+CUSTOMER CODE dengan lebih dari satu CUSTOMER NAME. Contoh key `DB MBO + BT51` memuat `ADEK ABANG` dan `ADEK ABANG KRUENG SABE`; firstRow live dan candidate berbeda akibat urutan fact berbeda.
+- Kode `page2BuildDashboardData_` (customerTrend) membentuk key `SUBDIST + CUSTOMER CODE`; saat key pertama kali ditemukan, nama pertama disimpan sebagai `item.name` dan tidak diganti oleh nama berikutnya. Candidate compaction mengubah urutan baris, sehingga label representatif bisa berbeda meskipun agregat nilai untuk key sama.
+- Ini mendukung hipotesis bahwa mismatch YASRIZAL vs DONI KURNIAWAN adalah pemilihan label first-seen akibat row order. Tetap perlu hasil target-only untuk membuktikan kedua nama berada pada key yang sama atau key berbeda.
+- Commit `6620be9788bdd704c7e2e0cb63e368cb066a518b` memangkas output `auditMantulP2CandidateIdentityDetails()`: kini hanya mencetak target rows YASRIZAL/DONI KURNIAWAN untuk default dan filter brand BEJO, termasuk SUBDIST, CUSTOMER CODE, firstRow, VALUE, LY VALUE. Menghindari log terpotong.
+- Tunggu Actions SUCCESS, lalu jalankan ulang hanya `auditMantulP2CandidateIdentityDetails()`. Jangan jalankan parity besar atau MERGE ulang.
+- Audit P4 entity details masih perlu dijalankan dan hasilnya belum diterima.
+- Tidak ada perubahan FACT, candidate output, import, refresh, rebuild, atau deployment.
+
+---
+
 ### Penajaman P2 diagnostic
 - Commit lanjutan `9d966e2c9602419ae2a5cf9c429151b7627537fe` menambahkan target rows khusus untuk nama yang mismatch, YASRIZAL dan DONI KURNIAWAN, baik pada default maupun filter BEJO. Output menampilkan SUBDIST, CUSTOMER CODE, firstRow, VALUE, dan LY VALUE per key/nama sehingga kasus dua nama dengan kode sama dapat dibedakan dari dua outlet berbeda yang kebetulan bernilai sama.
 - GitHub Actions run #? untuk commit ini: source push step sudah SUCCESS; tunggu run selesai penuh sebelum meminta pengguna menjalankan fungsi.
