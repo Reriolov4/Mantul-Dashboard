@@ -782,24 +782,28 @@ function page2ReadFiltered_(sheet, filters) {
 
 function getPage2DashboardData(filters) {
   const started = Date.now();
+  const sourceResolveStarted = Date.now();
   const sh = page2Source_();
+  const sourceResolveMs = Date.now() - sourceResolveStarted;
   const safeFilters = filters || {};
+  const sourceVersionStarted = Date.now();
   const version = page2SourceVersion_(sh);
+  const sourceVersionMs = Date.now() - sourceVersionStarted;
+  const cacheKeyStarted = Date.now();
   const key = page2CacheKey_('p2data_schema4', JSON.stringify(safeFilters), version);
+  const cacheKeyMs = Date.now() - cacheKeyStarted;
   const cache = CacheService.getScriptCache();
+  const cacheLookupStarted = Date.now();
   const cached = cache.get(key) || page2CacheGetChunked_(cache, key);
+  const cacheLookupMs = Date.now() - cacheLookupStarted;
   if (cached) {
     try {
       const result = JSON.parse(cached);
-      result.diagnostics = {cacheHit:true,totalMs:Date.now()-started};
+      result.diagnostics = {cacheHit:true,sourceResolveMs:sourceResolveMs,sourceVersionMs:sourceVersionMs,cacheKeyMs:cacheKeyMs,cacheLookupMs:cacheLookupMs,totalMs:Date.now()-started};
       Logger.log('PAGE2 FILTER DIAGNOSTICS ' + JSON.stringify(result.diagnostics));
       return result;
-    } catch (err) {
-      cache.remove(key);
-      cache.remove(key + '_manifest');
-    }
+    } catch (err) { cache.remove(key); cache.remove(key + '_manifest'); }
   }
-
   const readStarted = Date.now();
   const sourceRows = page2ReadFiltered_(sh, safeFilters);
   const readMs = Date.now() - readStarted;
@@ -810,16 +814,10 @@ function getPage2DashboardData(filters) {
   const json = JSON.stringify(result);
   const serializeMs = Date.now() - serializeStarted;
   const cacheWriteStarted = Date.now();
-  try {
-    if (json.length <= 90000) cache.put(key, json, 900);
-    else page2CachePutChunked_(cache, key, json, 900);
-  } catch (err) { /* Cache hanya optimasi, bukan dependensi. */ }
+  try { if (json.length <= 90000) cache.put(key, json, 900); else page2CachePutChunked_(cache, key, json, 900); }
+  catch (err) { /* Cache hanya optimasi, bukan dependensi. */ }
   const cacheWriteMs = Date.now() - cacheWriteStarted;
-  result.diagnostics = {
-    cacheHit:false,sourceRows:sourceRows.length,readMs:readMs,
-    aggregateMs:aggregateMs,serializeMs:serializeMs,
-    cacheWriteMs:cacheWriteMs,serializeBytes:json.length,totalMs:Date.now()-started
-  };
+  result.diagnostics = {cacheHit:false,source:sh.getName(),sourceRows:sourceRows.length,sourceResolveMs:sourceResolveMs,sourceVersionMs:sourceVersionMs,cacheKeyMs:cacheKeyMs,cacheLookupMs:cacheLookupMs,readMs:readMs,aggregateMs:aggregateMs,serializeMs:serializeMs,cacheWriteMs:cacheWriteMs,serializeBytes:json.length,totalMs:Date.now()-started};
   Logger.log('PAGE2 FILTER DIAGNOSTICS ' + JSON.stringify(result.diagnostics));
   return result;
 }
@@ -857,46 +855,41 @@ function page2CacheGetChunked_(cache, key) {
 
 function getPage2InitialPayload() {
   const totalStarted = Date.now();
+  const sourceResolveStarted = Date.now();
   const sh = page2Source_();
+  const sourceResolveMs = Date.now() - sourceResolveStarted;
+  const sourceVersionStarted = Date.now();
   const version = page2SourceVersion_(sh);
+  const sourceVersionMs = Date.now() - sourceVersionStarted;
+  const cacheKeyStarted = Date.now();
   const metaKey = page2CacheKey_('p2meta_schema4', 'initial', version);
   const dataKey = page2CacheKey_('p2initial_schema4', 'initial', version);
+  const cacheKeyMs = Date.now() - cacheKeyStarted;
   const cache = CacheService.getScriptCache();
+  const cacheLookupStarted = Date.now();
   const cachedMeta = page2CacheGetChunked_(cache, metaKey);
   const cachedData = cache.get(dataKey) || page2CacheGetChunked_(cache, dataKey);
+  const cacheLookupMs = Date.now() - cacheLookupStarted;
   if (cachedMeta && cachedData) {
     try {
-      return {
-        meta:JSON.parse(cachedMeta),
-        data:JSON.parse(cachedData),
-        diagnostics:{cacheHit:true,source:sh.getName(),totalMs:Date.now()-totalStarted}
-      };
+      const payload = {meta:JSON.parse(cachedMeta),data:JSON.parse(cachedData),diagnostics:{cacheHit:true,source:sh.getName(),sourceResolveMs:sourceResolveMs,sourceVersionMs:sourceVersionMs,cacheKeyMs:cacheKeyMs,cacheLookupMs:cacheLookupMs,totalMs:Date.now()-totalStarted}};
       Logger.log('PAGE2 INITIAL DIAGNOSTICS ' + JSON.stringify(payload.diagnostics));
       return payload;
-    } catch (err) {
-      cache.remove(metaKey + '_manifest');
-      cache.remove(dataKey + '_manifest');
-      cache.remove(dataKey);
-    }
+    } catch (err) { cache.remove(metaKey + '_manifest'); cache.remove(dataKey + '_manifest'); cache.remove(dataKey); }
   }
-
   const readStarted = Date.now();
   const sourceRows = page2Read_(sh);
   const readMs = Date.now() - readStarted;
-
   const metaStarted = Date.now();
   const meta = page2BuildMeta_(sourceRows);
   page2ApplySourceStats_(meta);
   const metaMs = Date.now() - metaStarted;
   const years = meta.years || [];
   const year = Number(years.indexOf('2026') >= 0 ? '2026' : years[years.length - 1]) || new Date().getFullYear();
-  // monthsByYear sudah dibangun dalam page2BuildMeta_; tidak perlu scan 132 ribu baris lagi.
   const initialMonths = (meta.monthsByYear || {})[String(year)] || [];
-
   const aggregateStarted = Date.now();
   const data = page2BuildDashboardData_({year:year,months:initialMonths}, sourceRows);
   const aggregateMs = Date.now() - aggregateStarted;
-
   const serializeStarted = Date.now();
   const metaJson = JSON.stringify(meta);
   const dataJson = JSON.stringify(data);
@@ -908,20 +901,7 @@ function getPage2InitialPayload() {
     else page2CachePutChunked_(cache, dataKey, dataJson, 1800);
   } catch (err) { /* Cache hanya optimasi, bukan dependensi. */ }
   const cacheWriteMs = Date.now() - cacheWriteStarted;
-
-  const diagnostics={
-    cacheHit:false,
-    source:sh.getName(),
-    sourceRows:sourceRows.length,
-    readMs:readMs,
-    metaMs:metaMs,
-    aggregateMs:aggregateMs,
-    serializeMs:serializeMs,
-    cacheWriteMs:cacheWriteMs,
-    totalMs:Date.now()-totalStarted,
-    metaBytes:metaJson.length,
-    dataBytes:dataJson.length
-  };
+  const diagnostics = {cacheHit:false,source:sh.getName(),sourceRows:sourceRows.length,sourceResolveMs:sourceResolveMs,sourceVersionMs:sourceVersionMs,cacheKeyMs:cacheKeyMs,cacheLookupMs:cacheLookupMs,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,serializeMs:serializeMs,cacheWriteMs:cacheWriteMs,totalMs:Date.now()-totalStarted,metaBytes:metaJson.length,dataBytes:dataJson.length};
   Logger.log('PAGE2 INITIAL DIAGNOSTICS ' + JSON.stringify(diagnostics));
   return {meta:meta,data:data,diagnostics:diagnostics};
 }
