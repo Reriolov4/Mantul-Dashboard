@@ -620,3 +620,20 @@ Review source rehearsal menemukan strategi lama menambahkan dua replacement seme
 Langkah berikutnya setelah workflow source-push untuk commit terbaru SUCCESS dan file terlihat di Apps Script editor: jalankan `startMantulProductionBackupRestoreRehearsalOnCopy()` satu kali, kirim log, lalu inspeksi target. Jangan menjalankan restore rehearsal sebelum target hasil START diperiksa. Jangan START ulang bila manifest backup sudah mencatat target.
 
 Batas keselamatan: tidak ada Apps Script function dijalankan assistant; belum ada rehearsal target baru atau snapshot pra-restore dibuat. FACT/RAW/INDEX produksi, backup terverifikasi, selector, cache, Script Properties, trigger, dan deployment tidak disentuh. Restore/promotion production belum diimplementasikan; kapasitas grid production FALSE tetap menjadi blocker untuk desain staging live.
+
+## 2 Desember 2026 — Production restore readiness dan pengamanan kapasitas rehearsal
+
+### Read-only preflight (20:03:29)
+- `inspectMantulProductionRestoreReadiness()`: `ok:true`, `readOnly:true`, phase `PRODUCTION_RESTORE_PREFLIGHT_READY_FOR_ISOLATED_REHEARSAL`.
+- Source produksi revision `controlled:02 Dec 2026 01:09:raw:1`; revisionStable true.
+- Backup `MANTUL PRODUCTION FACT BACKUP - 20261202-192755`, ID `1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc`, phase `PRODUCTION_BACKUP_CELL_VERIFY_PASS`.
+- Selector P2/P34 true. P2 91.380 × 16 dan P34 125.527 × 19; dimensionsMatch dan headersMatch true.
+- Workbook produksi sudah memakai 12.668.450 allocated cells. Dua replacement tambahan diproyeksikan menjadi 18.308.084 dibanding limit 10.000.000. Maka `productionStagingCapacityReady:false`. Ini blocker nyata untuk staging replacement di workbook produksi; jangan memaksa copy atau mengurangi grid produksi tanpa rencana dan persetujuan eksplisit.
+- Preflight tidak membuat backup pra-restore, tidak menyalin sheet ke production, dan tidak menjalankan restore.
+
+### Source guard untuk isolated rehearsal
+- Review `FactCompactionProductionRestore.gs` menemukan tab copy membawa 26 allocated columns, sedangkan schema FACT hanya 16 kolom (P2) dan 19 kolom (P34). Hal ini dapat membuat target rehearsal mengonsumsi grid berlebihan saat dua replacement disalin.
+- Commit `a103df0bd27e2e3902a854f03bb2a4a5dbf18e2b`: trim kolom ekstra pada salinan FACT awal dan replacement rehearsal; preflight projected allocated cells sebelum setiap replacement copy terhadap limit 10.000.000.
+- Perubahan hanya berlaku pada target rehearsal terisolasi. Tidak mengubah backup/source production. Syntax/runtime belum diverifikasi oleh Apps Script.
+- Setelah source-push workflow SUCCESS, jalankan `startMantulProductionBackupRestoreRehearsalOnCopy()` satu kali. Kirim log; jangan jalankan restore rehearsal sebelum START ditinjau. Jika START gagal setelah target dibuat, jangan ulangi START; inspect target ID yang dilaporkan.
+- Tidak ada restore produksi, publish, atau deployment.
