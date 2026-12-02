@@ -2081,3 +2081,12 @@ Jangan jalankan P34 sebelum hasil P2 ditinjau. Jangan jalankan START kedua kali 
 3. Kirim log START. Lanjutkan CONTINUE P2 sesuai phase dan kirim semua log sampai `MERGE_READY_FOR_REVIEW`.
 4. Tinjau angka candidate P2 sebelum memulai MERGE P34.
 5. Jangan jalankan fungsi produksi, import, rebuild, refresh, publish, atau deployment.
+
+
+## 2 Desember 2026 — Perbaikan preflight MERGE setelah START P2 terhenti
+
+- Pengguna menjalankan `startMantulP2MergeOnCopy()`; fungsi berhenti pada preflight dengan pesan `STOP: hasil verifikasi staging tidak konsisten`. Tidak ada output candidate yang dibuat dan tidak ada data FACT produksi disentuh.
+- Root cause terkonfirmasi dari source: `FactCompactionStaging.gs` menyimpan cursor verifikasi ke properti `verifyOffset`; field `verifiedRows` hanya nama properti pada objek log hasil, bukan bagian checkpoint. `FactCompactionMerge.gs` sebelumnya keliru membaca `state.verifiedRows`.
+- Perbaikan: preflight kini memeriksa `state.verifyOffset === state.sourceRows`, sambil tetap memeriksa `uniqueKeys + duplicateExtraRows === sourceRows` dan nilai duplicateGroups non-negatif.
+- Commit perbaikan: `5a1a15ff82c9039982db47664a0e081efa7d42b3`. Menunggu workflow source push selesai.
+- Setelah workflow sukses, pengguna boleh mencoba kembali `startMantulP2MergeOnCopy()` satu kali. Karena kegagalan sebelumnya terjadi sebelum sheet output dibuat, tidak ada candidate output yang harus dibersihkan. Tetap jangan jalankan P34 sebelum P2 selesai ditinjau.
