@@ -1,3 +1,15 @@
+## 2 Desember 2026 — Maintenance gate: koreksi CLOSE sebelum QUIESCE
+
+- Pengguna melaporkan pure state-machine test awal PASS: 13/13, `ok:true`, `failures:[]`, finalPhase `OPEN`. Hasil ini tidak membuktikan lock, lease, concurrency, endpoint, atau production.
+- Code review menemukan `CLOSE` sebelumnya ditolak jika ada active import session. Koreksi dilakukan agar admission baru dapat langsung ditutup: `OPEN → CLOSING`, sementara active import session menjadi blocker saat `QUIESCE`.
+- `QUIESCE` kini diuji untuk blocker active lease + import session, blocker import session saja, dan kondisi zero active work menuju `MAINTENANCE_READY`.
+- Test suite dinaikkan menjadi 14 checks. Source commit: `195c2efdf9c6b0ef1b0130bbfa51d981b7122506`.
+- Status runtime koreksi: menunggu source-push SUCCESS dan hasil tes 14 checks dari pengguna.
+- Sesi import lintas-RPC masih memerlukan kebijakan drain yang eksplisit. Jangan anggap counter session cukup sebelum adapter dapat membedakan admission baru, continuation sesi lama, dan sesi yang sudah selesai.
+- Tidak ada runtime Apps Script, akses tulis produksi, perubahan Script Properties/cache/trigger, refresh/import/build, atau deployment.
+
+---
+
 ## 2 Desember 2026 — In-place restore dan snapshot recovery rehearsal PASS penuh (22:40:29)
 
 ### Bukti runtime terbaru dari pengguna
