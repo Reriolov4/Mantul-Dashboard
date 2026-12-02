@@ -1,3 +1,18 @@
+## 2 Desember 2026 — P2 MERGE berhasil diverifikasi; P34 candidate diisolasi
+
+### P2 runtime result
+- Pengguna menjalankan continueMantulP2MergeOnCopy() sampai phase=MERGE_READY_FOR_REVIEW.
+- Output 91.333 baris / 91.333 unique keys; duplicate groups 0; duplicate extra rows 0.
+- Input dan output SOURCE ROWS sama-sama 131.066.
+- Input dan output VAL sama-sama 82.291.669.885,81012.
+- Rekonsiliasi 23 bulan lulus; sourceRowsMatch, valueMatch, uniqueKeysMatch true. P2 candidate tetap di workbook test copy dan belum dipublish.
+
+### P34 capacity solution
+- Karena ruang grid workbook benchmark tidak cukup untuk candidate P34 125.507 x 19, output P34 dipisahkan ke spreadsheet uji baru; sumber full-row stage dan checkpoint tetap di workbook benchmark.
+- FactCompactionMerge.gs menyimpan ID spreadsheet candidate P34 di checkpoint dan membuka output terpisah saat CONTINUE/INSPECT. P2 tetap menggunakan candidate di workbook benchmark.
+- Commit source: 7e7cccf67d76de1b3d600d2fe3528532000848ac.
+- Patch belum diuji runtime; tunggu GitHub Actions source push SUCCESS. Setelah itu START P34 satu kali lalu CONTINUE berdasarkan phase.
+- Tidak ada data produksi, FACT, import, rebuild, publish, atau deployment yang disentuh.
 # Jurnal Pekerjaan — Mantul Dashboard
 
 Jurnal ini mencatat pekerjaan, hasil pemeriksaan, keputusan, dan langkah lanjutan. Catatan berstatus **audit** tidak berarti data produksi telah diubah.
