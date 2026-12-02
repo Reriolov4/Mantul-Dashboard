@@ -157,15 +157,15 @@ function inspectMantulProductionRestoreReadiness() {
         source.getSheetByName('P34_EVENT_FACT').getLastRow()-1
   };
   const report = {
-    ok:revisionStable && selectors.p2 && selectors.p34 && gridHeadroom,
+    ok:revisionStable && selectors.p2 && selectors.p34,
     readOnly:true,
-    phase:revisionStable && selectors.p2 && selectors.p34 && gridHeadroom
+    phase:revisionStable && selectors.p2 && selectors.p34
       ? 'PRODUCTION_RESTORE_PREFLIGHT_READY_FOR_ISOLATED_REHEARSAL'
       : 'PRODUCTION_RESTORE_PREFLIGHT_BLOCKED',
     source:{id:source.getId(),name:source.getName(),revision:revision},
     backup:{id:ctx.backup.getId(),name:ctx.backup.getName(),
       phase:ctx.manifest.phase,verifiedAt:ctx.manifest.verifiedAt},
-    revisionStable:revisionStable,selectors:selectors,sheets:sheetResults,
+    revisionStable:revisionStable,selectors:selectors,sheets:sheetResults,\n    productionStagingCapacityReady:gridHeadroom,
     workbookGrid:{currentCells:currentGridCells,
       replacementCellsIfCopiedIntoProduction:replacementCells,
       projectedCellsIfBothReplacementsStaged:projectedGridCells,
