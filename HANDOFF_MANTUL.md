@@ -2151,3 +2151,34 @@ Jangan jalankan P34 sebelum hasil P2 ditinjau. Jangan jalankan START kedua kali 
 - Untuk P2: output 16 kolom dan 91.334 baris termasuk header. Dengan workbook capacity audit terakhir, ekspansi seharusnya muat setelah memangkas 10 kolom default; preflight tetap menjadi pengaman otoritatif sebelum perubahan grid.
 - Belum menjalankan START/CONTINUE dan belum mengubah workbook test maupun produksi. Setelah source push sukses, jalankan `startMantulP2MergeOnCopy()` satu kali; jika sukses, lanjutkan `continueMantulP2MergeOnCopy()` berulang sesuai phase. Jangan jalankan P34 karena ruang workbook belum cukup.
 - Setelah MERGE, wajib meninjau seluruh verifikasi source rows, VAL, monthly parity, key uniqueness; tidak ada publish otomatis. Production FACT tetap tidak disentuh.
+
+
+## 2 Desember 2026 — P34 MERGE candidate lulus verifikasi runtime Apps Script
+
+Pengguna menyelesaikan MERGE P34 pada workbook uji. Proses dijalankan bertahap dan checkpoint berhasil dilanjutkan:
+- START: `inputRows=125527`, `expectedUniqueKeys=125506`, output `__MANTUL_P34_MERGED`.
+- MERGE progress pertama: 51.000 dari 125.527 input rows; output 50.988.
+- MERGE mencapai VERIFY: seluruh 125.527 input rows diproses; output 125.506; inputSourceRows 131.066.
+- VERIFY pertama memeriksa 116.000 rows dan meminta pemanggilan berikutnya; VERIFY kedua lulus dengan `phase=MERGE_READY_FOR_REVIEW`.
+
+Hasil verifikasi final P34:
+- outputRows = uniqueKeys = 125.506.
+- duplicateGroups = 0; duplicateExtraRows = 0.
+- inputSourceRows = outputSourceRows = 131.066.
+- inputValue = outputValue = 82.291.669.885,81013.
+- inputCarton = 144.832,1370000017; outputCarton = 144.832,13700000168 (selisih floating-point sangat kecil, pemeriksaan `cartonMatch=true`).
+- Rekonsiliasi bulanan `ok=true`, 23 bulan.
+- sourceRowsMatch, valueMatch, cartonMatch, uniqueKeysMatch semuanya true.
+
+Candidate P34 berada pada spreadsheet terpisah:
+- Nama: `SALES PERFORMANCE DATABASE 2026 - P34 MERGE CANDIDATE`.
+- ID: `1eNX4t-NNWRzDdTEE2IwBo39H1S86nSqjxriw_7QStII`.
+- Sheet: `__MANTUL_P34_MERGED`, 125.506 data rows, 19 kolom.
+
+Status gabungan: P2 dan P34 kini sama-sama `MERGE_READY_FOR_REVIEW` pada workbook/candidate uji masing-masing. Tidak ada publish, perubahan FACT produksi, import, rebuild, refresh, atau deployment. READY hanya menyatakan verifikasi MERGE internal lulus, bukan izin publish.
+
+### Langkah berikutnya — review parity sebelum publish
+1. Buat/jalankan audit read-only yang membandingkan struktur/header candidate dengan FACT aktif dan memastikan key/grain serta kolom dimensi P2/P34 tetap kompatibel.
+2. Lakukan smoke test agregat dashboard Page 2, Page 3, Page 4 terhadap baseline dengan filter/tahun/periode identik; angka bisnis wajib sama.
+3. Audit source revision dan siapkan backup/rollback serta guard untuk bootstrap, incremental, dan monthly refresh agar duplikasi tidak muncul kembali.
+4. Tidak ada publish ke spreadsheet produksi sampai semua gerbang tersebut lulus dan pengguna memberi persetujuan eksplisit.
