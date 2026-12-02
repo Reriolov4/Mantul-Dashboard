@@ -1986,3 +1986,41 @@ No data or dashboard business logic changed by this audit step.
 4. Verifikasi zero duplicate groups, total source rows, VALUE, CARTON, rekonsiliasi bulanan, header, serta parity sebelum status READY.
 5. Uji crash/retry di batas copy, sort, merge, verify, dan checkpoint. Publish tetap terpisah, dengan backup/rollback dan persetujuan eksplisit.
 6. Jangan mengubah RAW_DATA_SALES, P2_EVENT_INDEX, P2_OUTLET_FACT, P34_EVENT_FACT, P1_FACT, TARGET/BE, atau menjalankan import/rebuild/publish dalam tahap berikutnya tanpa izin yang jelas.
+
+
+## 2 Desember 2026 — Full-row FACT staging gate ditambahkan (test copy only)
+
+### Source patch
+- File baru: `FactCompactionStaging.gs`.
+- Commit source: `0275c78057aa441b9e424fc7008dea79318efb5d`.
+- Tujuan tahap ini: membuktikan seluruh kolom FACT dapat disalin ke staging dan ikut diurutkan berdasarkan grain key, sebelum menambahkan streaming merge.
+- Target spreadsheet di-hardcode ke test copy ID `1gMcbmBN69U7LgDugVaOU5h8qNtYC1t6gmk54YV3rrAA`; nama workbook wajib persis `SALES PERFORMANCE DATABASE 2026 - SORT BENCHMARK`; production ID diblokir.
+- Tidak memakai Script Properties atau trigger. Checkpoint disimpan di hidden state sheet pada workbook test copy, sehingga tidak mengubah Script Properties Apps Script produksi.
+- Fungsi start menolak menimpa staging/state yang sudah ada. Fungsi continue melakukan copy deterministik per 1.000 row, checkpoint setelah setiap batch, sort seluruh row, lalu verifikasi bertahap dengan carry key.
+- P2 sort key A:N; P34 sort key A:N + Q:R. Semua kolom output disalin dan disortir bersama.
+- Tahap ini TIDAK merge, TIDAK publish, dan tidak menyentuh FACT sumber. Staging yang sudah siap dipertahankan untuk tahap streaming merge berikutnya.
+
+### Fungsi manual di Apps Script
+P2:
+1. `startMantulP2FullRowStageOnCopy()` — buat staging dan state pada workbook uji.
+2. Jalankan berulang `continueMantulP2FullRowStageOnCopy()` sampai log menunjukkan `phase:"STAGE_READY_FOR_MERGE"`.
+
+P34:
+1. `startMantulP34FullRowStageOnCopy()`.
+2. Jalankan berulang `continueMantulP34FullRowStageOnCopy()` sampai `STAGE_READY_FOR_MERGE`.
+
+Pemeriksaan status: `inspectMantulFullRowStageOnCopy("P2")` atau `inspectMantulFullRowStageOnCopy("P34")`.
+
+Jalankan P2 terlebih dahulu, kirim log lengkap, baru mulai P34. Jangan menghapus staging/state sheet. Jangan menjalankan fungsi pada spreadsheet produksi; kode hanya membuka test copy yang ID dan namanya dikunci.
+
+### Status
+- Source patch baru dibuat dan perlu menunggu GitHub Actions `clasp push --force` sukses sebelum fungsi tersedia di Apps Script.
+- Belum ada fungsi yang dijalankan oleh pengguna; belum ada staging sheet yang dibuat.
+- Tidak ada data produksi, RAW, INDEX, FACT live, P1_FACT, TARGET/BE, import, rebuild, compaction merge, publish, atau deployment yang disentuh.
+- Hasil benchmark key-only P2 dan P34 tetap PASS seperti catatan sebelumnya. Tahap full-row ini merupakan gerbang baru dan belum diuji runtime.
+
+### Batasan / perhatian
+- Full-row staging masih hanya fase COPY → SORT → VERIFY. Belum menguji merge agregat, source row/value/carton parity pascamerge, dashboard parity, maupun rollback publish.
+- State ada di workbook uji agar resume tidak bergantung pada Script Properties. Jika sumber berubah saat proses, fungsi berhenti.
+- Jika execution terhenti di tengah batch sebelum checkpoint, pemanggilan ulang menimpa rentang deterministik yang sama.
+- Jangan melanjutkan ke merge sebelum hasil P2 dan P34 full-row staging diperiksa.
