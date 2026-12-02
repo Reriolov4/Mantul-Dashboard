@@ -77,7 +77,20 @@ function mantulRunOneFactSortBenchmark_(ss, sourceName, scratchPrefix, expectedH
   const scratchName = '__' + scratchPrefix + '_' + runId;
   if (ss.getSheetByName(scratchName)) throw new Error('Scratch sheet sudah ada: ' + scratchName);
 
-  const scratch = ss.insertSheet(scratchName, sourceRows + 1, keyWidth);
+  // insertSheet(name, rows, columns) is not a valid Apps Script overload.
+  // Create with the default grid, then extend the row capacity explicitly.
+  const scratch = ss.insertSheet(scratchName);
+  const requiredRows = sourceRows + 1;
+  const currentMaxRows = scratch.getMaxRows();
+  if (currentMaxRows < requiredRows) {
+    scratch.insertRowsAfter(currentMaxRows, requiredRows - currentMaxRows);
+  }
+  if (scratch.getMaxColumns() < keyWidth) {
+    scratch.insertColumnsAfter(
+      scratch.getMaxColumns(),
+      keyWidth - scratch.getMaxColumns()
+    );
+  }
   scratch.getRange(1, 1, 1, keyWidth).setValues([expectedHeaders]);
 
   const copyStarted = Date.now();
