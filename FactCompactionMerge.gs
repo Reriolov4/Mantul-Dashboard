@@ -72,15 +72,42 @@ function mantulMergeEnsureRows_(sheet, requiredLastRow) {
     sheet.insertRowsAfter(sheet.getMaxRows(), requiredLastRow - sheet.getMaxRows());
   }
 }
+function mantulMergeEncodeDates_(value) {
+  if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value)) {
+    return { __MANTUL_DATE_ISO__: value.toISOString() };
+  }
+  if (Array.isArray(value)) return value.map(mantulMergeEncodeDates_);
+  if (value && typeof value === 'object') {
+    const out = {};
+    Object.keys(value).forEach(key => { out[key] = mantulMergeEncodeDates_(value[key]); });
+    return out;
+  }
+  return value;
+}
+function mantulMergeDecodeDates_(value) {
+  if (Array.isArray(value)) return value.map(mantulMergeDecodeDates_);
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value);
+    if (keys.length === 1 && keys[0] === '__MANTUL_DATE_ISO__') {
+      const date = new Date(value.__MANTUL_DATE_ISO__);
+      if (isNaN(date)) throw new Error('Checkpoint MERGE berisi Date tidak valid.');
+      return date;
+    }
+    const out = {};
+    keys.forEach(key => { out[key] = mantulMergeDecodeDates_(value[key]); });
+    return out;
+  }
+  return value;
+}
 function mantulMergeSave_(stateSheet, state) {
   state.updatedAt = new Date().toISOString();
-  stateSheet.getRange(2, 2).setValue(JSON.stringify(state));
+  stateSheet.getRange(2, 2).setValue(JSON.stringify(mantulMergeEncodeDates_(state)));
   SpreadsheetApp.flush();
 }
 function mantulMergeRead_(stateSheet) {
   const raw = stateSheet.getRange(2, 2).getValue();
   if (!raw) throw new Error('State compaction kosong.');
-  return JSON.parse(String(raw));
+  return mantulMergeDecodeDates_(JSON.parse(String(raw)));
 }
 function mantulMergeCheckStage_(ss, spec, state) {
   const stage = ss.getSheetByName(spec.stage);
