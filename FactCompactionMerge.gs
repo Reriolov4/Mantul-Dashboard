@@ -340,3 +340,53 @@ function mantulContinueMergeOnCopy_(kind) {
     message: 'Tidak ada pekerjaan lanjutan pada phase ini. Tidak ada publish.'
   };
 }
+
+/**
+ * No-argument inspection wrappers for the Apps Script editor Run menu.
+ * These functions are read-only and always target the locked test copy.
+ */
+function inspectMantulP2MergeOnCopy() {
+  return inspectMantulFactMergeOnCopy('P2');
+}
+function inspectMantulP34MergeOnCopy() {
+  return inspectMantulFactMergeOnCopy('P34');
+}
+
+/**
+ * Read-only workbook grid-capacity diagnostic for the isolated test copy.
+ * Reports allocated grid cells, not merely populated cells.
+ */
+function auditMantulCompactionWorkbookCapacityOnCopy() {
+  const ss = mantulCompactOpenTestCopy_();
+  const sheets = ss.getSheets().map(sheet => {
+    const maxRows = sheet.getMaxRows();
+    const maxColumns = sheet.getMaxColumns();
+    return {
+      name: sheet.getName(),
+      sheetId: sheet.getSheetId(),
+      maxRows: maxRows,
+      maxColumns: maxColumns,
+      allocatedCells: maxRows * maxColumns,
+      lastRow: sheet.getLastRow(),
+      lastColumn: sheet.getLastColumn(),
+      hidden: sheet.isSheetHidden()
+    };
+  });
+  const totalAllocatedCells = sheets.reduce((sum, sheet) => sum + sheet.allocatedCells, 0);
+  const limit = 20000000;
+  const result = {
+    ok: true,
+    readOnly: true,
+    spreadsheetName: ss.getName(),
+    spreadsheetId: ss.getId(),
+    cellLimit: limit,
+    totalAllocatedCells: totalAllocatedCells,
+    remainingCells: limit - totalAllocatedCells,
+    overLimit: totalAllocatedCells > limit,
+    candidateSheets: sheets.filter(sheet =>
+      sheet.name === '__MANTUL_P2_MERGED' || sheet.name === '__MANTUL_P34_MERGED'),
+    sheets: sheets
+  };
+  Logger.log('MANTUL COMPACTION WORKBOOK CAPACITY: ' + JSON.stringify(result));
+  return result;
+}
