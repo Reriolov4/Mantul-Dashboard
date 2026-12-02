@@ -1,3 +1,17 @@
+## 2 Desember 2026 — Publish preflight read-only disiapkan (belum dijalankan)
+
+- Candidate compaction P2/P34 sebelumnya sudah lulus MERGE verification dan audit parity dashboard 8/8. Status itu belum mengizinkan publish.
+- Ditambahkan `FactCompactionPublish.gs`, fungsi `prepareMantulFactPublishPreflight()`, sebagai gerbang read-only sebelum desain backup/publish.
+- Fungsi memeriksa database produksi yang dikunci, memastikan selector aktif benar-benar memakai `P2_OUTLET_FACT` dan `P34_EVENT_FACT`, membaca checkpoint P2/P34 yang harus berstatus `MERGE_READY_FOR_REVIEW` dengan `mergeVerification.ok=true`, lalu mengulang audit parity Page 2/3/4 (8 checks).
+- Fungsi juga membandingkan source revision sebelum/sesudah audit, total SOURCE ROWS live/candidate, dan jumlah output rows dengan unique keys/checkpoint.
+- Jika semua syarat lulus, hasil hanya `PUBLISH_PREFLIGHT_READY_FOR_BACKUP_DESIGN`. Ini bukan backup dan bukan publish.
+- Batas keamanan: fungsi tidak menulis sheet, Script Properties, cache, trigger, selector, atau candidate; tidak rename/menghapus/mengganti FACT. Tidak ada deploy.
+- Source commit preflight: 28086b1fee2145d89cd852332e087cd9386c4ffa.
+- **Belum dikerjakan:** jalankan fungsi preflight di Apps Script; tinjau log; rancang dan uji backup/rollback terpisah; implementasi publish hanya setelah mekanisme backup tervalidasi dan persetujuan eksplisit pengguna.
+- Jangan jalankan import, refresh, rebuild, atau publish selama tahap ini. Data produksi tetap belum berubah.
+
+---
+
 ## 2 Desember 2026 — Page 4 entity label dibuat deterministik (menunggu Actions dan parity runtime)
 
 - Keputusan pengguna: identitas outlet Page 2 tetap 2 kunci, SUBDIST + KODE CUSTOMER; tidak menambah nama toko/kode toko sebagai kunci outlet. Page 4 tetap satu baris per kombinasi SBU + SKU; tidak menambahkan nama toko atau kode toko ke grain SKU.
