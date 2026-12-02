@@ -1922,3 +1922,41 @@ No data or dashboard business logic changed by this audit step.
 - Diperbaiki di `SortBenchmark.gs` commit `3d62dce72ef17bffa090acc52b460637e4349113`: buat scratch sheet dengan `ss.insertSheet(scratchName)`, lalu perluas kapasitas baris memakai `insertRowsAfter` dan kolom memakai `insertColumnsAfter` hanya bila diperlukan.
 - Error terjadi sebelum penyalinan dan sort; belum ada bukti scratch sheet terbentuk, belum ada pengurutan, dan belum ada perubahan pada FACT sumber atau workbook produksi.
 - Push koreksi ke Apps Script masih harus dipastikan melalui GitHub Actions. Setelah workflow sukses, pengguna dapat mengulang `runMantulP2SortBenchmarkOnCopy()`. Jika lolos, kirim log utuh. Jangan jalankan P34 sebelum P2 selesai diperiksa.
+
+
+## 2 Desember 2026 — Benchmark Range.sort P2_OUTLET_FACT berhasil
+
+### Lingkungan dan batas keselamatan
+- Benchmark dijalankan manual oleh pengguna pada workbook salinan: `SALES PERFORMANCE DATABASE 2026 - SORT BENCHMARK`.
+- Spreadsheet ID salinan: `1gMcbmBN69U7LgDugVaOU5h8qNtYC1t6gmk54YV3rrAA`.
+- ID produksi diblokir oleh fungsi benchmark. Sheet sumber `P2_OUTLET_FACT` hanya dibaca; key disalin ke scratch sheet.
+- Fungsi yang dijalankan: `runMantulP2SortBenchmarkOnCopy()`.
+- Hasil sukses: `ok:true`, `scratchRetained:false`; scratch sheet berhasil dibersihkan setelah validasi.
+- Tidak ada perubahan data produksi, FACT sumber pada workbook salinan, import, rebuild, atau deployment.
+
+### Hasil log aktual
+| Metrik | Hasil |
+|---|---:|
+| sourceRows / sortedRowsChecked | 91.380 / 91.380 |
+| keyColumns | 14 (A:N) |
+| uniqueKeys | 91.333 |
+| duplicateGroups | 47 |
+| duplicateExtraRows | 47 |
+| adjacentDuplicateExtraRows | 47 |
+| nonContiguousDuplicateGroups | 0 |
+| copyMs | 102.220 |
+| sortMs | 2.147 |
+| verifyMs | 16.307 |
+
+### Kesimpulan
+- Range.sort() berhasil mengurutkan seluruh key grain P2 secara global; semua 47 grup duplikat menjadi bersebelahan.
+- Tidak ditemukan duplikat non-contiguous setelah sort. Ini membuktikan pendekatan sort layak untuk tahap pengelompokan global P2 pada workbook uji.
+- Sort hanya memerlukan sekitar 2,15 detik; biaya dominan benchmark adalah menyalin key ke scratch (sekitar 102,22 detik), lalu verifikasi (16,31 detik).
+- Benchmark ini belum membuktikan total waktu compaction end-to-end, termasuk copy data lengkap, merge, validasi agregat, checkpoint/resume, dan publish.
+- Hasil P2 tidak boleh dianggap sebagai hasil P34. P34 masih harus diuji terpisah.
+
+### Langkah berikutnya
+1. Jalankan `runMantulP34SortBenchmarkOnCopy()` pada workbook salinan yang sama, setelah P2 dinilai lulus.
+2. Evaluasi hasil P34: semua baris terperiksa, duplicate adjacency, non-contiguous groups = 0, dan waktu copy/sort/verify.
+3. Jika P34 juga layak, lanjutkan implementasi compaction bertahap pada staging terisolasi dengan checkpoint/resume, verifikasi SOURCE ROWS/VAL/CARTON, keunikan key, rekonsiliasi bulanan, backup, dan rollback.
+4. Jangan mengubah FACT live atau melakukan publish sebelum hasil staging diverifikasi dan pengguna menyetujui.
