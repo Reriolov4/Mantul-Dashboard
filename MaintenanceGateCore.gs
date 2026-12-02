@@ -48,9 +48,9 @@ function mantulGateTransition_(currentState, action, facts) {
 
   if (op === 'CLOSE') {
     if (phase !== 'OPEN') return {ok:false,state:state,error:'CLOSE_REQUIRES_OPEN'};
-    if (activeImportSessions > 0) {
-      return {ok:false,state:state,error:'ACTIVE_IMPORT_SESSION',blockers:['activeImportSessions='+activeImportSessions]};
-    }
+    // Close admission immediately. Existing import sessions are drained during
+    // QUIESCING; they must not prevent the gate from rejecting new work.
+    if (activeImportSessions > 0) blockers.push('activeImportSessions='+activeImportSessions);
     nextPhase = 'CLOSING';
   } else if (op === 'QUIESCE') {
     if (phase !== 'CLOSING' && phase !== 'QUIESCING') {
@@ -120,12 +120,16 @@ function testMantulMaintenanceGateStateMachine() {
   };
   const apply = (action, facts) => mantulGateTransition_(state,action,facts);
 
-  let result = apply('CLOSE',{activeImportSessions:0});
-  check('OPEN_TO_CLOSING',result.ok && result.state.phase==='CLOSING',result);
+  let result = apply('CLOSE',{activeImportSessions:1});
+  check('CLOSE_ADMISSION_WITH_ACTIVE_IMPORT',result.ok && result.state.phase==='CLOSING' && result.blockers.length===1,result);
   if (result.ok) state=result.state;
 
-  result = apply('QUIESCE',{activeLeases:2,activeImportSessions:0});
-  check('ACTIVE_LEASE_BLOCKS_QUIESCENCE',result.ok && result.state.phase==='QUIESCING' && result.blockers.length===1,result);
+  result = apply('QUIESCE',{activeLeases:2,activeImportSessions:1});
+  check('ACTIVE_LEASE_AND_IMPORT_BLOCK_QUIESCENCE',result.ok && result.state.phase==='QUIESCING' && result.blockers.length===2,result);
+  if (result.ok) state=result.state;
+
+  result = apply('QUIESCE',{activeLeases:0,activeImportSessions:1});
+  check('ACTIVE_IMPORT_BLOCKS_MAINTENANCE_READY',result.ok && result.state.phase==='QUIESCING' && result.blockers.length===1,result);
   if (result.ok) state=result.state;
 
   result = apply('QUIESCE',{activeLeases:0,activeImportSessions:0});
@@ -158,9 +162,6 @@ function testMantulMaintenanceGateStateMachine() {
   check('EXPLICIT_OPEN',result.ok && result.state.phase==='OPEN',result);
   if (result.ok) state=result.state;
 
-  result = mantulGateTransition_(state,'CLOSE',{activeImportSessions:1});
-  check('ACTIVE_IMPORT_BLOCKS_CLOSE',!result.ok && result.error==='ACTIVE_IMPORT_SESSION',result);
-
   let failedState = mantulGateTransition_(Object.assign({},state,{phase:'RESTORING'}),'FAIL',{});
   check('FAIL_CLOSED',failedState.ok && failedState.state.phase==='RECOVERY_REQUIRED',failedState);
   if (failedState.ok) {
@@ -173,7 +174,7 @@ function testMantulMaintenanceGateStateMachine() {
   const report = {
     ok:failures.length===0,
     testOnly:true,
-    tests:13,
+    tests:14,
     failures:failures,
     finalPhase:state.phase,
     message:failures.length===0
