@@ -41,7 +41,7 @@ function analyticsGetReadySheet_(analyticsSheetName, sourceSheetName, phase) {
   return sheet.getLastRow() - 1 === expected ? sheet : null;
 }
 
-function mantulRawLastDataRow_(sheet) {
+function mantulRawLastDataRow_(sheet, trace) {
   if (!sheet) return 1;
 
   // YEAR (column A) defines the transaction boundary. Do not delegate to
@@ -50,11 +50,21 @@ function mantulRawLastDataRow_(sheet) {
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return 1;
 
+  const readStarted = Date.now();
   const years = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+  if (trace) {
+    trace.yearColumnReadMs = Date.now() - readStarted;
+    trace.yearCellsRead = years.length;
+  }
+  const scanStarted = Date.now();
   for (let i = years.length - 1; i >= 0; i--) {
     const value = years[i][0];
-    if (value !== null && String(value).trim() !== '') return i + 2;
+    if (value !== null && String(value).trim() !== '') {
+      if (trace) trace.reverseScanMs = Date.now() - scanStarted;
+      return i + 2;
+    }
   }
+  if (trace) trace.reverseScanMs = Date.now() - scanStarted;
   return 1;
 }
 
@@ -532,16 +542,34 @@ function refreshMantulReadIndexIncremental_() {
   }
 }
 
-function mantulGetReadyReadIndex_() {
+function mantulGetReadyReadIndex_(trace) {
+  const t0 = Date.now();
   const ss = getDatabase_();
+  if (trace) trace.databaseOpenMs = Date.now() - t0;
+  const t1 = Date.now();
   const props = PropertiesService.getScriptProperties();
-  if (props.getProperty('MANTUL_READ_INDEX_STATUS') !== 'COMPLETE' ||
-      props.getProperty('MANTUL_READ_INDEX_SOURCE_ID') !== ss.getId()) return null;
+  const status = props.getProperty('MANTUL_READ_INDEX_STATUS');
+  const sourceId = props.getProperty('MANTUL_READ_INDEX_SOURCE_ID');
+  if (trace) trace.propertiesMs = Date.now() - t1;
+  if (status !== 'COMPLETE' || sourceId !== ss.getId()) return null;
+  const t2 = Date.now();
   const raw = ss.getSheetByName(RAW_DATA_SHEET_NAME);
   const index = ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
-  const rawLastRow=raw?mantulRawLastDataRow_(raw):1;
-  if (!raw || !index || rawLastRow !== Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW')) ||
-      index.getLastRow() !== rawLastRow || index.getLastColumn() !== RAW_SALES_COLUMN_COUNT) return null;
+  if (trace) trace.sheetLookupMs = Date.now() - t2;
+  const rawTrace = trace ? {} : null;
+  const t3 = Date.now();
+  const rawLastRow = raw ? mantulRawLastDataRow_(raw, rawTrace) : 1;
+  if (trace) {
+    trace.rawBoundaryMs = Date.now() - t3;
+    trace.rawBoundaryDetails = rawTrace;
+  }
+  const t4 = Date.now();
+  const expectedLastRow = Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW'));
+  const indexLastRow = index ? index.getLastRow() : 0;
+  const indexLastColumn = index ? index.getLastColumn() : 0;
+  if (trace) trace.indexMetadataMs = Date.now() - t4;
+  if (!raw || !index || rawLastRow !== expectedLastRow ||
+      indexLastRow !== rawLastRow || indexLastColumn !== RAW_SALES_COLUMN_COUNT) return null;
   return index;
 }
 
