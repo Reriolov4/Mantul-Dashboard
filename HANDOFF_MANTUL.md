@@ -1,3 +1,68 @@
+## 2 Desember 2026 — Inventaris jalur admission, read/cache, write, refresh, dan trigger
+
+### Hasil audit source statis (branch `perf/page2-single-pass`)
+Audit dilakukan dengan membaca source GitHub saja; tidak menjalankan Apps Script dan tidak mengakses/mengubah data produksi.
+
+#### A. Web entry dan pembacaan Page 1–4
+- `doGet()` langsung merender `Index`; belum ada maintenance admission check.
+- Page 1 RPC: `getDashboardData()`. Fungsi membaca cache setelah menentukan sumber P1_FACT/DATA_SALES; gate harus dicek sebelum cache lookup/return.
+- Page 2 RPC: `getPage2InitialPayload()`, `getPage2DashboardData(filters)`, `page2GetMeta()`, `getPage2CustomerTrendCarton(filters)`. `page2Cached_()`, cache chunked, dan cache hit di initial/filter endpoint harus berada setelah admission.
+- Page 2 source resolver `page2Source_()` memilih P2_OUTLET_FACT jika siap, jika tidak fallback ke P2_EVENT_INDEX. Fallback tidak boleh melewati maintenance gate.
+- Page 3 RPC: `getPage3InitialPayload(mode)`, `getPage3OutletData(filters)`; keduanya melalui `page34ReadEventIndex_()`.
+- Page 4 RPC: `getPage4InitialPayload(mode)`, `getPage4BothSkuData(filtersByMode)`, `getPage4SkuData(filters)`; source melalui `page4ReadSource_()` → `page34ReadEventIndex_()`.
+- Page 3/4 resolver `page34ReadEventIndex_()` memilih P34_EVENT_FACT jika siap, fallback ke P2_EVENT_INDEX jika FACT belum siap. Gate harus lebih luar dari resolver dan semua cache/response.
+
+#### B. Import lintas-RPC (critical writes)
+- Full import: `beginSalesImport`, `appendSalesImportChunk`, `finishSalesImport`; token disimpan pada `SALES_IMPORT_TOKEN` dan metadata `SALES_IMPORT_EXPECTED/WRITTEN/STARTED/FILENAME`. `abortSalesImport` tidak tampak pada daftar fungsi di source saat ini; jangan mengasumsikan tersedia.
+- Monthly import: `beginMonthlyDataImport`, `appendMonthlyDataImportChunk`, `finishMonthlyDataImport`, `abortMonthlyDataImport`; sesi menggunakan prefix `MANTUL_MONTHLY_IMPORT_`.
+- Lock saat ini bersifat per-RPC, bukan sepanjang sesi upload. Gate harus menolak begin baru setelah CLOSING, tetapi mengizinkan continuation/finish/abort hanya untuk token sesi yang sudah terdaftar dan masih sah, sesuai kebijakan drain yang akan dirancang.
+- `finishSalesImport` melakukan publish staging ke live; `finishMonthlyDataImport` melakukan penggantian partisi live P1/RAW dengan backup dan rollback. Finish/publish harus dianggap critical section.
+- `cacheDashboardData_()` memperbarui cache Page 1; tidak boleh dipakai untuk mengembalikan akses selama gate tertutup.
+
+#### C. Refresh, build, dan maintenance writes
+- `refreshMantulDashboard()` adalah orchestrator refresh bulanan; dapat memperbarui INDEX/FACT, memulai/resume bootstrap, memperbarui timestamp, menghapus stale marker, dan menulis cache.
+- INDEX writers: `buildMantulReadIndex()`, `refreshMantulReadIndexMonthly_()`, `refreshMantulReadIndexIncremental_()`.
+- P2 FACT writers: `buildPage2OutletFact()`, `refreshPage2OutletFactIncremental_()`, `refreshPage2OutletFactMonthly_()`.
+- P34 FACT writers: `buildPage34EventFact()`, `refreshPage34EventFactIncremental_()`, `refreshPage34EventFactMonthly_()`.
+- Bootstrap/build: `rebuildMantulAllIndexesVerified()`, `mantulStartOrResumeBootstrap_()`, `mantulContinueDashboardBuild()`, private worker `mantulContinueDashboardBuild_()`, serta langkah INDEX/P2/P34 dan finalize.
+- Wrapper publik dan worker privat sama-sama perlu guard yang tepat. Jangan hanya mengunci menu/manual entrypoint karena refresh bisa memanggil worker internal dan trigger memanggil continuation langsung.
+- `buildMantulReadIndex()` dan bootstrap melakukan staging, sheet create/delete/rename, dan update Script Properties; semuanya maintenance/write class, bukan sekadar read.
+
+#### D. Trigger
+- Handler yang dipasang: `mantulContinueDashboardBuild_` melalui `MANTUL_BOOTSTRAP_TRIGGER_`; time-based setiap 1 menit.
+- Handler tersebut saat ini adalah worker `mantulContinueDashboardBuild_()` yang mengambil ScriptLock, membaca checkpoint, memproses batch, publish final state, dan menghapus trigger saat selesai/gagal.
+- Trigger yang terlihat melalui `auditMantulProjectTriggersReadOnly()` hanya trigger milik akun pelaksana. Audit statis tidak membuktikan trigger milik akun lain tidak ada.
+- Gate harus dicek oleh trigger worker sendiri sebelum mulai batch; jika tertutup, trigger tidak boleh meneruskan write. Perlu desain aman agar trigger tidak terus-menerus membuat retry loop atau menghapus checkpoint.
+
+#### E. Cache and response admission
+- Page 1 `getDashboardData()`: cache hit dapat return sebelum data rows dibaca.
+- Page 2 meta/filter/initial: cache hit dan chunked-cache return paths.
+- Page 3/4 saat ini tidak memakai response cache eksplisit pada endpoint utama, tetapi source resolver dapat fallback.
+- Admission check harus menjadi lapisan pertama pada setiap RPC publik, sebelum cache read, fallback, source resolution, atau response. `doGet()` juga perlu mengarahkan pengguna ke halaman maintenance ketika gate ditutup, tetapi doGet check tidak menggantikan guard RPC.
+- Untuk race antara gate close dan request baru, admission harus atomik dengan lease registration memakai ScriptLock singkat; jangan menahan ScriptLock sepanjang proses baca.
+
+### Temuan desain yang belum diputuskan
+1. Import session: token sesi harus didaftarkan sebagai long-lived session record saat begin; continuation lama saat CLOSING hanya boleh memakai token terdaftar. Definisikan apakah maintenance menunggu finish atau meminta abort terkontrol. Jangan auto-expire lease/session tanpa rekonsiliasi.
+2. Request lease: tiap RPC read/ordinary write mendapat lease per-RPC; gate CLOSING mencegah lease baru. Lease dilepas dalam `finally`.
+3. Critical writes: finish/publish, refresh, build, bootstrap, dan trigger harus mendapat admission class khusus; tidak boleh dimulai saat CLOSING.
+4. Gate close: transisi `OPEN → CLOSING` atomik; setelah itu wait/poll quiescence sampai active RPC leases dan import sessions nol. Lock hanya untuk state/lease mutations.
+5. Recovery failure: gate tetap tertutup dalam `RECOVERY_REQUIRED`; tidak ada auto-open.
+
+### Status
+- State machine pure: runtime PASS 14/14 dari pengguna.
+- Audit import/read/cache/refresh/build/trigger: selesai tahap inventaris statis awal.
+- Belum ada adapter ScriptLock/persistent lease; belum ada endpoint integration; belum ada production change.
+- Source commit terbaru sebelum catatan ini tetap core correction; catatan ini dokumentasi audit saja.
+
+### Next
+1. Rancang data model lease/session dan kebijakan import drain secara eksplisit.
+2. Buat adapter terpisah dari dashboard routes, dengan injected lock/store/clock untuk fake tests.
+3. Tambahkan skenario interleaving: begin vs close, append continuation vs close, finish vs close, read vs close, lease release vs quiesce, trigger tick vs close, stale lease recovery.
+4. Review adapter + fake tests sebelum menyentuh endpoint. Jangan menjalankan ScriptLock dari project production-bound untuk rehearsal.
+5. Integrasi setelah semua jalur publik dan internal terpetakan; produksi tetap tidak disentuh tanpa otorisasi eksplisit.
+
+---
+
 ## 2 Desember 2026 — Maintenance gate: state machine 14/14 PASS dan audit import-session
 
 ### Bukti runtime terbaru dari pengguna
