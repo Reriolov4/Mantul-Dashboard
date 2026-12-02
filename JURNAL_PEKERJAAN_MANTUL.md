@@ -210,3 +210,12 @@ Jurnal ini mencatat pekerjaan, hasil pemeriksaan, keputusan, dan langkah lanjuta
 - Untuk P2: output 16 kolom dan 91.334 baris termasuk header. Dengan workbook capacity audit terakhir, ekspansi seharusnya muat setelah memangkas 10 kolom default; preflight tetap menjadi pengaman otoritatif sebelum perubahan grid.
 - Belum menjalankan START/CONTINUE dan belum mengubah workbook test maupun produksi. Setelah source push sukses, jalankan `startMantulP2MergeOnCopy()` satu kali; jika sukses, lanjutkan `continueMantulP2MergeOnCopy()` berulang sesuai phase. Jangan jalankan P34 karena ruang workbook belum cukup.
 - Setelah MERGE, wajib meninjau seluruh verifikasi source rows, VAL, monthly parity, key uniqueness; tidak ada publish otomatis. Production FACT tetap tidak disentuh.
+
+
+## 2 Desember 2026 — P34 MERGE runtime berhasil
+
+P34 full-row staging berhasil diproses melalui START → MERGE → VERIFY pada workbook uji. START mencatat 125.527 input rows dan target 125.506 unique keys. MERGE berjalan lintas beberapa pemanggilan, menyelesaikan seluruh input (131.066 source rows) dan menghasilkan 125.506 output rows. VERIFY pertama memeriksa 116.000 baris dan meminta kelanjutan; pemanggilan berikutnya menyelesaikan verifikasi dan menghasilkan `MERGE_READY_FOR_REVIEW`.
+
+Hasil final: 125.506 output rows = 125.506 unique keys; 0 duplicate groups dan 0 duplicate extra rows; SOURCE ROWS input/output sama-sama 131.066; VAL input/output sama-sama 82.291.669.885,81013; CARTON input/output cocok (144.832,137 dengan perbedaan floating-point di digit akhir); rekonsiliasi 23 bulan lulus; semua flag `sourceRowsMatch`, `valueMatch`, `cartonMatch`, `uniqueKeysMatch` true.
+
+Output P34 berada di spreadsheet candidate terpisah `SALES PERFORMANCE DATABASE 2026 - P34 MERGE CANDIDATE` (ID `1eNX4t-NNWRzDdTEE2IwBo39H1S86nSqjxriw_7QStII`), sheet `__MANTUL_P34_MERGED`. Bersama P2 candidate yang sebelumnya lulus, kedua FACT candidate kini READY_FOR_REVIEW. Belum ada perubahan pada FACT produksi. Tahap selanjutnya adalah audit kompatibilitas struktur/grain dan smoke test parity Page 2–4, kemudian audit guard jalur pembentukan FACT serta rancangan backup/rollback. Publish tetap memerlukan persetujuan eksplisit.
