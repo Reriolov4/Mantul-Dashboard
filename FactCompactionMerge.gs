@@ -346,10 +346,14 @@ function mantulContinueMergeOnCopy_(kind) {
  * These functions are read-only and always target the locked test copy.
  */
 function inspectMantulP2MergeOnCopy() {
-  return inspectMantulFactMergeOnCopy('P2');
+  const result = inspectMantulFactMergeOnCopy('P2');
+  Logger.log('MANTUL P2 MERGE INSPECTION: ' + JSON.stringify(result));
+  return result;
 }
 function inspectMantulP34MergeOnCopy() {
-  return inspectMantulFactMergeOnCopy('P34');
+  const result = inspectMantulFactMergeOnCopy('P34');
+  Logger.log('MANTUL P34 MERGE INSPECTION: ' + JSON.stringify(result));
+  return result;
 }
 
 /**
