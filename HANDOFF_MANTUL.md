@@ -1689,3 +1689,32 @@ No data or dashboard business logic changed by this audit step.
 - Inspected the exact `page2BuildDashboardData_()` return schema. It exposes `kpi`, `monthly`, `daily`, `donut`, `sbu`, `byTeam`, `customerTrend`, and `updatedAt`; it does **not** expose `pareto`. The diagnostics helper incorrectly attempted `data.pareto.length`, causing the exception. This was a diagnostics-only bug, not evidence of revision-marker failure or data corruption.
 - Patched `testPage2FullDiagnostics()` to report existing schema fields (`byTeamRows`, `customerTrendRows`) and safely count optional arrays. Commit: `dd9b9157a2388abeaef6863c3fc7a9a6b424a8c4`.
 - No spreadsheet data, cache, import, rebuild, or deployment was changed. Next: wait for GitHub Actions push success, then rerun `testPage2FullDiagnostics()` once and inspect its log. Continue with controlled import invalidation tests only after diagnostics pass.
+
+
+## 2 Desember 2026 — Hasil MANTUL BOOTSTRAP READ-ONLY AUDIT (12:16)
+
+### Hasil runtime yang dikirim pengguna
+- Fungsi audit selesai normal (Eksekusi dimulai 12:16:23; Eksekusi selesai 12:16:36).
+- readOnly: true; tidak ada perubahan data atau proses build yang dijalankan.
+- Spreadsheet: SALES PERFORMANCE DATABASE 2026.
+- checkpoint: null; daftar triggers: [].
+- Status properties: MANTUL_READ_INDEX_STATUS = COMPLETE; PAGE2_FACT_STATUS = COMPLETE; PAGE34_FACT_STATUS = COMPLETE.
+- Ukuran sheet (lastRow mencakup header): RAW_DATA_SALES lastRow 131,067 (25 kolom); P2_EVENT_INDEX lastRow 131,067 (25 kolom); P2_OUTLET_FACT lastRow 91,381 (16 kolom); P34_EVENT_FACT lastRow 125,528 (19 kolom).
+- Tidak ada sheet staging/build yang tertinggal: P2_EVENT_INDEX_BUILD, P2_OUTLET_FACT_BUILD, P2_OUTLET_FACT_PACK, P34_EVENT_FACT_BUILD, dan P34_EVENT_FACT_PACK semuanya tidak ada.
+- Sheet live yang dilaporkan semuanya visible.
+
+### Interpretasi dan batas kesimpulan
+- Checkpoint null + status COMPLETE + tidak ada trigger menunjukkan bootstrap tidak sedang berjalan dan read model dilaporkan selesai.
+- lastError masih menyimpan exception Spreadsheet service timeout lama di mantulBootstrapNewSheet_ → mantulBootstrapFactInit_ → mantulBootstrapP34Step_ → mantulContinueDashboardBuild_. Karena audit selesai dan checkpoint null, ini adalah catatan error tersimpan; bukan bukti bahwa eksekusi audit saat ini timeout atau bootstrap masih aktif.
+- Jumlah baris fisik saat ini berbeda dari snapshot audit lama pada P2_OUTLET_FACT (91.380 data rows) dan P34_EVENT_FACT (125.097 data rows). Jangan menyimpulkan ada masalah hanya dari perbedaan snapshot; perlu parity/reconciliation yang sesuai dengan RAW live saat ini.
+- Audit bootstrap ini hanya memeriksa checkpoint, status, dimensi sheet, dan keberadaan staging. Ini belum membuktikan parity isi INDEX dengan RAW, keunikan grain FACT, atau akurasi agregat P2/P34.
+
+### Keputusan / larangan
+- Jangan jalankan bootstrap/rebuild ulang hanya karena lastError lama masih tersimpan.
+- Jangan hapus sheet, ubah checkpoint/property secara manual, atau jalankan import sebagai bagian dari audit ini.
+- Langkah berikutnya adalah audit read-only yang terarah: (1) validasi RAW ↔ P2_EVENT_INDEX per baris/kolom dan revision marker, (2) audit duplikasi grain serta total VAL pada P2_OUTLET_FACT, (3) audit grain/total VAL pada P34_EVENT_FACT. Gunakan fungsi audit yang tidak menulis data dan pecah proses jika berisiko timeout.
+- File sumber 29–30 Nov tetap belum dianggap terimpor hanya berdasarkan hasil audit ini; status sumber/import harus diverifikasi terpisah.
+
+### Perubahan sesi ini
+- Hanya HANDOFF_MANTUL.md yang diperbarui untuk mencatat hasil audit dan langkah berikutnya.
+- Tidak ada source code Apps Script, spreadsheet, import, rebuild, cache, atau deployment yang diubah.
