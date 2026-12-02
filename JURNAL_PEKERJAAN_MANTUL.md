@@ -185,3 +185,13 @@ Jurnal ini mencatat pekerjaan, hasil pemeriksaan, keputusan, dan langkah lanjuta
 - Perubahan hanya observability. Inspeksi tetap read-only dan terkunci ke workbook test copy. Tidak membuat/menghapus/mengubah sheet, tidak mengubah checkpoint, staging, candidate, FACT, atau workbook produksi.
 - Pengguna belum menjalankan inspeksi P2; status checkpoint MERGE masih belum diketahui. Jangan menjalankan START/CONTINUE P2/P34 sampai hasil inspeksi P2 ditinjau.
 - Langkah berikutnya setelah GitHub Actions source push sukses: jalankan `inspectMantulP2MergeOnCopy()` tanpa argumen dan kirim baris log `MANTUL P2 MERGE INSPECTION`.
+
+
+## 2 Desember 2026 — P2 MERGE candidate recovery dan kapasitas grid
+
+- Pengguna menjalankan `inspectMantulP2MergeOnCopy()`: `phase=STAGE_READY_FOR_MERGE`, `outputExists=true`, candidate `__MANTUL_P2_MERGED` kosong (`outputRows=0`, `outputColumns=0`), `verification=null`.
+- Artinya START MERGE sebelumnya gagal saat menambah baris sebelum checkpoint MERGE diinisialisasi. Staging P2 tetap READY dan tidak perlu COPY/SORT ulang. Candidate kosong sudah ada; START lama menolak semua candidate yang sudah ada.
+- Perbaikan `FactCompactionMerge.gs`: START sekarang boleh memakai ulang candidate yang sudah ada hanya jika benar-benar kosong. Grid dipreflight terhadap batas 20 juta sel, kolom dipangkas ke lebar output FACT terlebih dahulu, baru baris diperluas. Candidate berisi data tetap ditolak. Tidak ada penghapusan staging atau data FACT.
+- Untuk P2: output 16 kolom dan 91.334 baris termasuk header. Dengan workbook capacity audit terakhir, ekspansi seharusnya muat setelah memangkas 10 kolom default; preflight tetap menjadi pengaman otoritatif sebelum perubahan grid.
+- Belum menjalankan START/CONTINUE dan belum mengubah workbook test maupun produksi. Setelah source push sukses, jalankan `startMantulP2MergeOnCopy()` satu kali; jika sukses, lanjutkan `continueMantulP2MergeOnCopy()` berulang sesuai phase. Jangan jalankan P34 karena ruang workbook belum cukup.
+- Setelah MERGE, wajib meninjau seluruh verifikasi source rows, VAL, monthly parity, key uniqueness; tidak ada publish otomatis. Production FACT tetap tidak disentuh.
