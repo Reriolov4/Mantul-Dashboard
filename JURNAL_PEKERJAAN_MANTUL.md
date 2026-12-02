@@ -882,3 +882,20 @@ Meninjau `Code.gs`, `DataService.gs`, `Page2Service.gs`, `Page3Service.gs`, `Pag
 - RPC eksplisit Page 4: `getPage4InitialPayload`, `getPage4SkuData`, `getPage4BothSkuData`.
 - Page 1 memakai helper dinamis `gasCall(fn,arg)`; daftar pemanggilan literal yang terdeteksi: beginMonthlyDataImport, appendMonthlyDataImportChunk, finishMonthlyDataImport, refreshMantulDashboard, abortMonthlyDataImport, getDashboardData. Fungsi upload melalui helper ini berarti audit server-side tetap harus mencakup seluruh begin/chunk/finish/abort import, bukan hanya nama yang terlihat pada satu call-site.
 - Ini cross-check parsial client call-site, bukan bukti semua RPC telah ditemukan; event delegation/dynamic function names masih perlu diperiksa dan dicocokkan dengan seluruh deklarasi fungsi server.
+
+
+## 2 Desember 2026 — Lease adapter mock-first (source-only; belum terintegrasi)
+
+### Source baru
+- File `MaintenanceGateAdapter.gs` ditambahkan, lalu satu koreksi dilakukan pada isolasi skenario test.
+- Adapter menyediakan dependency-injected helpers untuk acquire/release lease, wrapper `try/finally`, close admission, quiesce, dan status.
+- Runtime dependency wrapper menggunakan ScriptProperties + ScriptLock hanya ketika fungsi adapter runtime dipanggil. Tidak ada fungsi dashboard/trigger/import/cache yang memanggil adapter ini; belum ada admission gate operasional.
+- Lease dicatat sebagai property individual dengan prefix `MANTUL_MAINTENANCE_LEASE_`; tidak ada TTL/auto-expiry. Close memeriksa token sesi legacy `SALES_IMPORT_TOKEN` dan monthly `MANTUL_MONTHLY_IMPORT_TOKEN`.
+- Mock test `testMantulMaintenanceGateLeaseAdapter()` menguji admission OPEN, close, penolakan lease baru saat CLOSING, quiescence saat lease aktif, MAINTENANCE_READY saat lease nol, blokir close saat import session aktif, release dalam finally, no-auto-expiry, dan status counts.
+
+### Batas dan catatan review
+- Mock test belum dijalankan pengguna; hasil belum boleh disebut PASS.
+- Mock lock bersifat sinkron dan tidak membuktikan contention/concurrency ScriptLock Apps Script sesungguhnya.
+- Adapter belum memiliki wrapper untuk seluruh transisi restore/snapshot/recovery; belum ada fungsi operator close/open lengkap.
+- Belum ada integrasi endpoint, cache, import, refresh/build, atau trigger. Jangan jalankan fungsi runtime `mantulGateAcquireLease_`, `mantulGateCloseAdmission_`, `mantulGateQuiesce_`, atau `mantulGateStatus_` pada project production sekarang; khususnya jangan close gate.
+- Sebelum integrasi, perlu review race boundary, import begin/chunk/finish semantics, dan nested RPC/internal calls. Adapter belum boleh dianggap proteksi production.
