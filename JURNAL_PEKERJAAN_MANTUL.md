@@ -1,3 +1,24 @@
+## 2 Desember 2026 — Aturan nama terbaru outlet Page 2 disepakati dan diterapkan di source
+
+### Keputusan bisnis pengguna
+- Jika satu identitas outlet yang sama (SUBDIST + CUSTOMER CODE) memiliki beberapa CUSTOMER NAME, seluruh transaksi tetap digabung sebagai satu outlet.
+- Nama yang ditampilkan harus mengikuti nama paling baru berdasarkan tanggal transaksi terakhir.
+- Jika ada nama yang lebih baru pada periode mendatang, nama tampilan ikut berubah ke nama tersebut.
+- RAW_DATA_SALES tetap menyimpan nama pada masing-masing transaksi; tidak ada normalisasi atau penghapusan riwayat nama.
+- Contoh konteks: YASRIZAL digantikan DONI KURNIAWAN sebagai canvaser; perubahan nama toko karena variasi penulisan atau administrasi pajak tidak otomatis membentuk outlet baru.
+- Kunci outlet tetap SUBDIST + CUSTOMER CODE; alamat tidak dijadikan kunci karena dapat berubah mengikuti identitas administrasi.
+
+### Implementasi source Page 2
+- Page2Service.gs diperbarui pada agregasi customerTrend: setiap grup outlet memperbarui name saat menemukan transaksi dengan tanggal lebih baru.
+- Tanggal pembanding dibentuk dari TAHUN + BULAN + DD, sehingga pemilihan nama tidak bergantung pada urutan baris FACT atau urutan hasil compaction.
+- Jika beberapa nama muncul pada tanggal transaksi paling akhir yang sama, tie-breaker alfabetis berdasarkan locale id membuat hasil deterministik.
+- Nilai VALUE, LY VALUE, agregasi bulanan, key outlet, AO/EC, dan RAW tidak diubah oleh aturan pemilihan label.
+- Commit source: 8b62d39094b978103a6da6201cebf2a8c5136e19.
+- Patch belum dianggap tersinkron sampai GitHub Actions push selesai SUCCESS; setelah itu ulangi audit parity kandidat untuk memeriksa P2 default dan filter BEJO.
+- Audit P4 entity masih terpisah dan belum diselesaikan. Jangan publish candidate, mengubah FACT produksi, refresh, rebuild, import, atau deploy.
+- Catatan implementasi: filter customer Page 2 masih memakai nama customer sesuai rancangan yang sudah ada; perubahan ini khusus label outlet pada customerTrend dan tidak mengubah mekanisme filter.
+
+---
 ## 2 Desember 2026 — Hasil parsial P2 identity audit (17:04)
 
 - Log `auditMantulP2CandidateIdentityDetails()` terpotong; bagian terlihat menunjukkan 74 key multi-name pada live dan 74 pada candidate.
