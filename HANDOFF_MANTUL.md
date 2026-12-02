@@ -1,3 +1,29 @@
+# HANDOFF UPDATE — 2 DESEMBER 2026, P2 MERGE LULUS / P34 ISOLATED CANDIDATE
+
+## Hasil runtime P2 dari pengguna
+- continueMantulP2MergeOnCopy() menyelesaikan MERGE: 91.380 input stage rows menjadi 91.333 output rows.
+- VERIFY berhasil pada 16:07:51 dengan phase=MERGE_READY_FOR_REVIEW.
+- verification.ok=true: 91.333 output rows dan unique keys; 0 duplicate groups / 0 duplicate extra rows.
+- SOURCE ROWS input/output sama-sama 131.066; VAL input/output sama-sama 82.291.669.885,81012.
+- Rekonsiliasi bulanan monthly.ok=true untuk 23 bulan; sourceRowsMatch, valueMatch, uniqueKeysMatch true. CARTON tidak berlaku untuk P2.
+- Candidate __MANTUL_P2_MERGED hanya berada di workbook benchmark, belum dipublikasikan. Tidak ada FACT produksi yang diubah.
+
+## Perbaikan lanjutan untuk P34
+- Kapasitas workbook benchmark terakhir hanya menyisakan 1.613.916 grid cells sebelum candidate P2; setelah candidate P2 dibuat, ruang tersisa jauh di bawah kebutuhan candidate P34 (125.507 baris x 19 kolom).
+- FactCompactionMerge.gs diperbarui agar candidate P34 dibuat di spreadsheet uji terpisah bernama SALES PERFORMANCE DATABASE 2026 - P34 MERGE CANDIDATE. Full-row P34 stage dan checkpoint tetap berada di workbook benchmark asli; proses merge membaca stage di sana dan menulis output terisolasi di spreadsheet candidate.
+- ID/nama spreadsheet output P34 disimpan di checkpoint mergeOutputSpreadsheetId / mergeOutputSpreadsheetName sebelum persiapan grid sehingga proses bisa melanjutkan pada pemanggilan berikutnya jika kandidat sudah dibuat.
+- Inspeksi P34 sekarang melaporkan spreadsheet output terpisah beserta ID-nya. P2 tetap menggunakan candidate pada workbook benchmark yang sama.
+- Candidate P34 terpisah bukan production dan tidak memiliki jalur publish. Tidak mengubah/menyalin/menghapus FACT produksi.
+- Perubahan source commit 7e7cccf67d76de1b3d600d2fe3528532000848ac. Status workflow push harus diperiksa; jangan menjalankan P34 sebelum Actions untuk commit ini SUCCESS.
+- Patch baru ini belum diuji runtime Apps Script. Setelah push sukses, jalankan startMantulP34MergeOnCopy() sekali; kemudian continueMantulP34MergeOnCopy() sesuai phase sampai MERGE_READY_FOR_REVIEW. Periksa log. Jangan START ulang bila phase sudah MERGE; lanjutkan dengan CONTINUE.
+
+## Batasan yang tetap berlaku
+- Tidak ada publish, swap sheet, import, rebuild, refresh, atau deployment Web App.
+- Jangan menghapus/mengubah __MANTUL_P2_MERGED, staging/state P2/P34, atau FACT sumber.
+- Setelah P34 lulus, lakukan audit perbandingan candidate dan desain publish/backup/rollback terpisah. Publish tetap memerlukan persetujuan eksplisit; instruksi lanjutkan untuk pekerjaan teknis tidak dianggap izin untuk mengubah production FACT.
+- Apps Script execution harus tetap dijalankan dari akun pengguna karena sesi ini tidak memiliki konektor untuk menjalankan fungsi Apps Script langsung. Semua source changes dilakukan melalui GitHub branch workflow; deployment Web App tetap manual oleh pengguna.
+
+---
 
 
 ## 2 Desember 2026 — Hasil audit keunikan grain FACT
