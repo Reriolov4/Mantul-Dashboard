@@ -1,4 +1,31 @@
-# MANTUL DASHBOARD — HANDOFF TERBARU (1 DESEMBER 2026)
+# MANTUL DASHBOARD — HANDOFF TERBARU (2 DESEMBER 2026)
+
+## 2 Desember 2026 — Diagnostik Page 2: akar masalah ditemukan dan pencatatan diperbaiki
+
+### Temuan audit source setelah push diagnostik sebelumnya
+- Commit `f8e7982` memang sudah menghitung `serializeMs` dan `cacheWriteMs` di `getPage2DashboardData()` dan `getPage2InitialPayload()`.
+- Namun, kedua fungsi hanya mengembalikan angka tersebut dalam objek `diagnostics`; tidak ada `Logger.log()` untuk menuliskannya ke Apps Script execution log.
+- `Page2Scripts.html` menerima objek diagnostik, tetapi status browser hanya menampilkan `readMs`, `aggregateMs`, dan jumlah byte serialisasi. `serializeMs` serta `cacheWriteMs` memang tidak dirender.
+- Kesimpulan: angka tidak tertutup CSS dan tidak ada bukti benturan data. Jalur pencatatan server dan presentasi status memang belum lengkap. Karena itu pengujian sebelumnya tidak bisa menunjukkan dua angka tersebut.
+
+### Patch diagnostik lanjutan
+- `Page2Service.gs` kini menulis `PAGE2 INITIAL DIAGNOSTICS` dan `PAGE2 FILTER DIAGNOSTICS` sebagai JSON ke execution log, termasuk jalur cache hit maupun cache miss.
+- `Page2Scripts.html` kini menampilkan waktu serialisasi dan tulis cache pada status initial load dan Apply, selain read, metadata/agregasi, total, dan ukuran payload yang relevan.
+- Perubahan hanya observability; tidak mengubah filter, KPI/AO/EC, rumus, sumber data, cache key/TTL, sheet, atau isi data. Tidak perlu rebuild fact/index.
+
+### Pengujian setelah push dan deployment
+1. Pastikan GitHub Actions `clasp push --force` untuk commit patch berstatus `success`.
+2. Pemilik Apps Script pilih versi Web App terbaru di Manage deployments.
+3. Buka Page 2 dan kirim satu baris log `PAGE2 INITIAL DIAGNOSTICS` dari execution log. Jika cache hit, catat `cacheHit:true`; waktu serialize/cache write hanya terukur pada cache miss.
+4. Terapkan filter Brand `Komix Herbal`, lalu kirim `PAGE2 FILTER DIAGNOSTICS`. Catat `cacheHit`, `readMs`, `aggregateMs`, `serializeMs`, `cacheWriteMs`, `serializeBytes`, dan `totalMs`.
+5. Bandingkan `totalMs` dengan komponen waktunya. Baru setelah itu putuskan apakah bottleneck tersisa ada pada read, agregasi, serialisasi, cache write, atau overhead lain.
+
+### Langkah kerja berikutnya
+1. Selesaikan uji diagnostik Page 2 di atas; jangan ubah arsitektur sebelum data timing lengkap tersedia.
+2. Sesudah Page 2 terukur, audit kontrak dan performa Page 3/4 secara terpisah. Pembacaan `P34_EVENT_FACT` penuh masih menjadi bottleneck yang teridentifikasi; desain partisi V2 tetap rencana, belum implementasi.
+3. Implementasi V2 hanya setelah kontrak SOO/SO/Page 4 diverifikasi, dan validasi source rows, VAL, CARTON serta agregat lama-vs-baru disiapkan.
+4. Pertahankan `RAW_DATA_SALES`, `P2_EVENT_INDEX`, `P2_OUTLET_FACT`, `P34_EVENT_FACT`, `P1_FACT`, TARGET/BE. Jangan rebuild/import data untuk pekerjaan diagnostik ini.
+5. Setelah uji selesai, update handoff dengan angka aktual dan keputusan langkah berikutnya.
 
 > Bagian ini adalah status operasional terbaru dan **mengungguli catatan lama di bawahnya jika ada perbedaan**. Branch kerja: `perf/page2-single-pass`. Repo: https://github.com/Reriolov4/Mantul-Dashboard
 
