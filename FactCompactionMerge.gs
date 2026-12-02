@@ -206,6 +206,14 @@ function mantulContinueMergeOnCopy_(kind) {
   }
 
   if (state.mergePhase === 'VERIFY') {
+    if (output.getLastRow() !== state.mergeOutputRows + 1 ||
+        output.getLastColumn() !== spec.headers.length) {
+      throw new Error('STOP: ukuran output candidate tidak cocok dengan checkpoint MERGE.');
+    }
+    const outputHeaders = output.getRange(1, 1, 1, spec.headers.length).getDisplayValues()[0].map(String);
+    if (outputHeaders.some((v, i) => v !== spec.headers[i])) {
+      throw new Error('STOP: header output candidate berubah.');
+    }
     while (state.mergeVerifyOffset < state.mergeOutputRows && Date.now() - started < MANTUL_MERGE_SLICE_MS_) {
       const offset = state.mergeVerifyOffset;
       const count = Math.min(MANTUL_MERGE_BATCH_, state.mergeOutputRows - offset);
