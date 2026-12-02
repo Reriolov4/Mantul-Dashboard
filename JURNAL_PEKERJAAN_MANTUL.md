@@ -1,3 +1,12 @@
+## 2 Desember 2026 — Hasil parsial P2 identity audit (17:04)
+
+- Log `auditMantulP2CandidateIdentityDetails()` terpotong; bagian terlihat menunjukkan 74 key multi-name pada live dan 74 pada candidate.
+- Contoh `DB MBO + BT51` memiliki dua label `ADEK ABANG` dan `ADEK ABANG KRUENG SABE`. Urutan firstRow berbeda antara live/candidate.
+- Source `Page2Service.gs` menunjukkan customerTrend mengelompokkan berdasarkan SUBDIST+CUSTOMER CODE dan menyimpan nama dari baris pertama yang ditemukan. Karena candidate disortir/diurutkan berbeda, label terpilih dapat berubah tanpa perubahan total nilai agregat.
+- Commit `6620be9788bdd704c7e2e0cb63e368cb066a518b` menyederhanakan diagnostic agar hanya mengeluarkan detail YASRIZAL/DONI KURNIAWAN (default + BEJO) supaya log tidak terpotong. Tunggu Actions SUCCESS lalu jalankan ulang fungsi P2 identity saja.
+- Belum ada kesimpulan final apakah dua nama mismatch memiliki customer key yang sama sampai target rows terlihat. Audit P4 belum diterima.
+- Tidak ada write/publish/refresh/rebuild/import/deploy; FACT dan candidate tidak berubah.
+
 - Penajaman tambahan commit `9d966e2c9602419ae2a5cf9c429151b7627537fe`: P2 diagnostic kini mengeluarkan target rows khusus YASRIZAL dan DONI KURNIAWAN, termasuk SUBDIST, CUSTOMER CODE, firstRow, VALUE, dan LY VALUE, agar identitas sama vs outlet berbeda dapat dipastikan.
 
 ## 2 Desember 2026 — Penambahan diagnostik terfokus P2/P4
