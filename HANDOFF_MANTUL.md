@@ -1,3 +1,42 @@
+## 2 Desember 2026 — Hasil diagnosis candidate parity (runtime 16:52)
+
+### Status source push
+- GitHub Actions #907 untuk commit `d409cdcd69e193f44806fcb4827448396a32df76` berstatus SUCCESS.
+- Penyebab #906: syntax error pada `FactCompactionReview.gs` baris 239; teks literal `\n` tersisip di antara properti `checks` dan `diagnostics`.
+- Perbaikan hanya memisahkan properti menjadi dua baris JavaScript yang valid. Tidak mengubah algoritma agregasi, FACT, candidate, atau data produksi.
+
+### Hasil audit candidate terbaru dari pengguna
+- Fungsi: `auditMantulCompactionCandidateParity()`; runtime 16:52:21; `ok:false`, `readOnly:true`, phase `CANDIDATE_PARITY_MISMATCH`.
+- Production source tetap `P2_OUTLET_FACT` dan `P34_EVENT_FACT`.
+- Candidate P2: 91.333 rows; candidate P34: 125.506 rows.
+- Source row totals live/candidate: P2 131.066 dan P34 131.066.
+- Periode: P2/P3 2026 JAN–NOV; P4 2026; brand filter BEJO.
+- Lulus: `p2Meta`, `p3Meta`, `p3DefaultSOO`, `p4Meta`.
+- Belum lulus: `p2Default`, `p2Filtered`, `p4SO`, `p4SOO`.
+
+### Diagnosis Page 2 — temuan nama, bukan perbedaan nominal
+- Pada P2 default, posisi `customerTrend.topValue[5]`:
+  - Live: YASRIZAL / DB MBO / VALUE 429.440.553 / LY VALUE 444.609.035 / CTR 1,477115...
+  - Candidate: DONI KURNIAWAN / DB MBO / VALUE 429.440.553 / LY VALUE 444.609.035 / CTR 1,477115...
+- Pada P2 filter BEJO, mismatch nama terjadi di posisi `customerTrend.topValue[2]`; bagian diagnostics yang terlihat menunjukkan YASRIZAL pada live dengan VALUE 72.451.873. Output log terpotong sebelum pasangan candidate dan sisa detail.
+- Bukti default menunjukkan nominal dan CTR identik tetapi nama berbeda. Ini mengarah pada perbedaan label/representative name atau tie/order pada customerTrend; belum membuktikan penyebab persis. Jangan menyimpulkan alias data atau mengubah aturan nama sebelum menelusuri key/customer code dan comparator.
+- Nilai floating point lain yang tampak berbeda hanya pada digit desimal terakhir, masih dalam toleransi audit; bukan mismatch yang dilaporkan pertama.
+
+### Diagnosis Page 4 — belum cukup bukti rinci
+- P4 SO mismatch pertama: `rows[0].entity`, live EPM LSE vs candidate EPM BAC.
+- P4 SOO mismatch pertama: `rows[0].entity`, live GMP LSE vs candidate EPM BAC.
+- Log pengguna terpotong sebelum rincian diagnostics P4 (sample rows, entity conflicts, entity mismatches) terlihat. Penyebab belum dapat dipastikan.
+- Hipotesis statis yang perlu diuji: Page4 mengelompokkan SBU+SKU dan entity diambil dari baris pertama yang masuk; pengurutan candidate dapat mengubah entity representative bila satu SBU+SKU memiliki beberapa entity. Ini masih hipotesis, bukan kesimpulan.
+
+### Keputusan dan langkah berikutnya
+- Candidate tetap `MERGE_READY_FOR_REVIEW` tetapi parity dashboard belum lulus; **jangan publish**.
+- Jangan mengubah production FACT, melakukan refresh/rebuild/import, atau deploy Web App.
+- Langkah diagnosis berikutnya: keluarkan diagnostics secara terpisah dan ringkas agar tidak terpotong (P2 customer key/name mapping + ranking/tie; P4 konflik entity per SBU+SKU untuk SO dan SOO). Bandingkan customer code/key serta seluruh entity yang berkontribusi pada grup, bukan hanya label output.
+- Tidak perlu mengulang MERGE; candidate yang ada dipertahankan.
+- Commit syntax fix: `d409cdcd69e193f44806fcb4827448396a32df76`; Actions #907 SUCCESS.
+
+---
+
 ## 2 Desember 2026 — Candidate parity mismatch dan diagnosis lanjutan
 
 ### Runtime audit pengguna
