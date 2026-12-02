@@ -2198,3 +2198,8 @@ Karakteristik keselamatan:
 Setelah GitHub Actions source-push sukses, pengguna menjalankan satu fungsi dari Apps Script editor: `auditMantulCompactionCandidateParity()`. Target semua 8 checks bernilai true. Bila mismatch, jangan publish; kirim log lengkap untuk analisis. Perkiraan runtime beberapa menit karena membaca dan mengagregasi seluruh FACT aktif serta candidate.
 
 Status saat ini: P2/P34 MERGE candidate sudah READY_FOR_REVIEW; parity audit dashboard baru ditambahkan dan belum dijalankan. Candidate tetap terisolasi; produksi tidak berubah.
+
+
+### Catatan presisi audit parity (2 Desember 2026)
+
+Pembanding di `FactCompactionReview.gs` memakai perbandingan rekursif dengan toleransi numerik `max(1e-7, abs(reference)*1e-14)`, bukan kesamaan string JSON mutlak. Ini menghindari false mismatch akibat urutan penjumlahan floating-point yang berubah setelah compaction. String, null, struktur object, panjang/urutan array tetap harus sama. Commit patch: `352c7d1c8c18bd40f573e7c4800e6dde18155797`.
