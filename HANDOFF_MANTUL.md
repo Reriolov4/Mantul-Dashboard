@@ -1873,3 +1873,29 @@ No data or dashboard business logic changed by this audit step.
 4. Implementasi awal harus berupa fungsi staging-only / candidate builder; tidak boleh publish otomatis.
 5. Pertahankan guard bahwa bootstrap, incremental, dan monthly refresh tidak boleh menandai FACT COMPLETE jika uniqueness global belum terbukti.
 6. Publish ke FACT live hanya setelah persetujuan eksplisit pengguna dan seluruh validasi + dashboard parity lulus.
+
+## 2 Desember 2026 — Tahap A fixture test compaction
+
+### Pengujian lokal
+- Menjalankan fixture JavaScript terisolasi untuk key P2 A:N dan P34 A:N + Q:R, mengikuti serialisasi `JSON.stringify` builder yang ada.
+- 8 input rows menjadi 6 output rows unik pada kedua pola key.
+- Duplicate groups setelah merge: 0 untuk P2 dan P34.
+- Total VAL tetap 55; CARTON tetap 14; SOURCE ROWS tetap 8.
+- Grup yang terpotong batas batch tetap tergabung karena carry key/agregat dipertahankan antarbatch.
+- Retry setelah output write sukses tetapi checkpoint belum tersimpan menulis ulang offset deterministik yang sama; tidak menghasilkan row duplikat.
+- Simulasi checkpoint committed dan restart dari cursor tersimpan juga menghasilkan output yang benar dan transisi ke VERIFY.
+- Semantik key lulus: number 123 berbeda dari string "123"; null berbeda dari string kosong; delimiter dan Unicode tidak menimbulkan collision.
+- Date JavaScript dan string ISO yang sama menghasilkan key JSON identik karena JSON.stringify(Date) menjadi string ISO. Ini adalah semantik builder saat ini dan wajib dipertahankan, bukan dianggap sebagai perbedaan tipe.
+
+### Artefak dan batasan
+- Laporan: FACT_COMPACTION_FIXTURE_TEST.md, commit `46faff9ddefefdb7d7dc721c507938249782b1dc`.
+- Uji hanya pada JavaScript terisolasi; bukan runtime Apps Script atau Google Sheets.
+- Belum ada source code Apps Script yang diubah.
+- Tidak ada fungsi Apps Script yang dijalankan dan tidak ada perubahan spreadsheet, Script Properties, cache, trigger, atau deployment.
+- Belum ada bukti performa Range.sort() atau stabilitas checkpoint terhadap fault runtime nyata.
+
+### Keputusan / langkah berikutnya
+1. Lanjutkan fault-injection test model untuk crash pada write/checkpoint/phase boundary, termasuk validasi staging saat resume.
+2. Tetapkan helper-key encoding yang aman untuk sel Google Sheets dan tetap identik terhadap key JSON.stringify saat ini.
+3. Benchmark Range.sort() hanya pada salinan workbook; jangan pada spreadsheet produksi.
+4. Setelah test model dan benchmark lulus, baru buat candidate builder staging-only. Publish tetap memerlukan persetujuan eksplisit pengguna.
