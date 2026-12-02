@@ -72,6 +72,42 @@ function mantulMergeEnsureRows_(sheet, requiredLastRow) {
     sheet.insertRowsAfter(sheet.getMaxRows(), requiredLastRow - sheet.getMaxRows());
   }
 }
+
+/**
+ * Prepare the candidate grid without exceeding the Google Sheets workbook
+ * cell limit. The output width is reduced BEFORE row expansion.
+ * Existing candidate is reusable only when completely empty.
+ */
+function mantulMergePrepareOutputGrid_(ss, output, spec, requiredRows) {
+  const width = spec.headers.length;
+  const currentRows = output.getMaxRows();
+  const currentColumns = output.getMaxColumns();
+  if (output.getLastRow() > 0 || output.getLastColumn() > 0) {
+    throw new Error('STOP: candidate tidak kosong; grid tidak boleh diubah otomatis.');
+  }
+  const allocated = ss.getSheets().reduce((sum, sheet) =>
+    sum + sheet.getMaxRows() * sheet.getMaxColumns(), 0);
+  const currentCells = currentRows * currentColumns;
+  const targetCells = requiredRows * width;
+  const projected = allocated - currentCells + targetCells;
+  const limit = 20000000;
+  if (projected > limit) {
+    throw new Error('STOP: kapasitas workbook tidak cukup untuk candidate ' +
+      width + ' kolom x ' + requiredRows + ' baris. Projected=' + projected +
+      ', limit=' + limit + '. Tidak ada ekspansi dilakukan.');
+  }
+
+  // Important: remove unused default columns first, then expand rows.
+  if (currentColumns > width) {
+    output.deleteColumns(width + 1, currentColumns - width);
+  } else if (currentColumns < width) {
+    output.insertColumnsAfter(currentColumns, width - currentColumns);
+  }
+  mantulMergeEnsureRows_(output, requiredRows);
+  if (output.getMaxColumns() !== width || output.getMaxRows() < requiredRows) {
+    throw new Error('STOP: ukuran grid candidate setelah persiapan tidak sesuai.');
+  }
+}
 function mantulMergeEncodeDates_(value) {
   if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value)) {
     return { __MANTUL_DATE_ISO__: value.toISOString() };
@@ -142,13 +178,16 @@ function mantulStartMergeOnCopy_(kind) {
     throw new Error('STOP: MERGE sudah pernah dimulai. Gunakan continue, jangan START ulang.');
   }
   const outputName = mantulMergeOutputName_(kind);
-  if (ss.getSheetByName(outputName)) throw new Error('STOP: output candidate sudah ada; tidak akan ditimpa.');
+  let output = ss.getSheetByName(outputName);
+  if (output && (output.getLastRow() > 0 || output.getLastColumn() > 0)) {
+    throw new Error('STOP: output candidate sudah berisi data; tidak akan ditimpa.');
+  }
   mantulMergeCheckStage_(ss, spec, {
     stageSheetId: stage.getSheetId(),
     sourceRows: state.sourceRows
   });
-  const output = ss.insertSheet(outputName);
-  mantulMergeEnsureRows_(output, state.uniqueKeys + 1);
+  if (!output) output = ss.insertSheet(outputName);
+  mantulMergePrepareOutputGrid_(ss, output, spec, state.uniqueKeys + 1);
   output.getRange(1, 1, 1, spec.headers.length).setValues([spec.headers]);
   output.setFrozenRows(1);
 
