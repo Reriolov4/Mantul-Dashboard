@@ -1,3 +1,37 @@
+
+
+## 2 Desember 2026 — Audit keunikan grain FACT (fungsi read-only ditambahkan)
+
+### Alasan
+- Audit RAW ↔ P2_EVENT_INDEX lulus cell-for-cell: 131.066 baris, 3.276.650 sel, tanpa perbedaan.
+- Audit sinkronisasi bulanan RAW ↔ INDEX ↔ P2_OUTLET_FACT ↔ P34_EVENT_FACT lulus: seluruh 22 bulan cocok; seluruh FACT mewakili 131.066 source rows dan VAL Rp82.291.669.885,81.
+- Dua audit tersebut belum menguji keunikan key agregasi di dalam FACT. Builder melakukan grouping per batch 2.500 source rows, lalu mengemas hasil batch secara berurutan. Karena Map hanya berlaku dalam satu batch, key yang sama berpotensi muncul kembali pada batch berikutnya.
+
+### Perubahan source
+- Menambahkan fungsi auditMantulFactGrainReadOnly() di Code.gs.
+- Key P2 mengikuti builder: kolom A:N.
+- Key P34 mengikuti builder: kolom A:N ditambah Q:R.
+- Audit membaca FACT bertahap 2.000 baris, menghitung jumlah key unik, grup key duplikat, extra duplicate rows, SOURCE ROWS, VAL, CARTON (P34), validitas header, dan maksimal 20 contoh duplikasi.
+- Contoh hanya menampilkan hash key dan nomor baris FACT, bukan nilai customer/item yang membentuk key.
+- Batch asal diinferensikan dari akumulasi SOURCE ROWS dan ukuran batch bootstrap 2.500. Ini indikator diagnostik, bukan metadata batch yang tersimpan eksplisit.
+- Fungsi tidak menulis sheet, Script Properties, cache, atau trigger. Tidak ada import/rebuild/deployment yang dilakukan.
+
+### Cara verifikasi setelah source tersinkron ke Apps Script
+1. Pastikan GitHub Actions untuk commit patch berstatus success (workflow melakukan clasp push --force, bukan deploy).
+2. Di Apps Script jalankan manual auditMantulFactGrainReadOnly().
+3. Kirim log MANTUL FACT GRAIN AUDIT READ-ONLY secara utuh. Bila log terpotong, kirim bagian facts untuk P2 dan P34.
+4. Jangan menghapus atau menggabungkan baris duplikat sebelum hasil diperiksa. Jika duplikat ditemukan, kita tentukan apakah benar duplikasi lintas batch dan rancang perbaikan agregasi dengan validasi ulang source rows, VAL, dan CARTON.
+
+### Status saat catatan ini dibuat
+- Patch source dibuat di branch kerja perf/page2-single-pass; SHA commit akan dicatat setelah hasil GitHub dikonfirmasi.
+- Belum diuji di Apps Script live. Pengguna tetap melakukan deployment Web App sendiri bila memang diperlukan; audit manual ini hanya membutuhkan source terbaru di Apps Script.
+- Data live tetap tidak disentuh.
+
+### Langkah berikutnya
+- Verifikasi workflow push dan jalankan audit grain read-only.
+- Setelah hasil grain diketahui, audit semantik agregasi dan aturan bisnis FACT sebelum mempertimbangkan perubahan builder.
+- Tetap pertahankan P1_FACT, TARGET/BE, RAW A:Y, INDEX, P2 FACT, dan P34 FACT selama tahap audit.
+
 # STATUS IMPLEMENTASI REVISION MARKER — 2 DESEMBER 2026
 
 ## Perubahan source yang baru dibuat
