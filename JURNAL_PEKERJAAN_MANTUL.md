@@ -1,3 +1,18 @@
+## 2 Desember 2026 — Inventaris menyeluruh jalur maintenance gate
+
+- Audit source statis pada `Code.gs`, `DataService.gs`, `Page2Service.gs`, `Page3Service.gs`, `Page4Service.gs`, dan client scripts Page 1–4.
+- Read RPC inventory: Page 1 `getDashboardData`; Page 2 `getPage2InitialPayload/getPage2DashboardData/page2GetMeta/getPage2CustomerTrendCarton`; Page 3 `getPage3InitialPayload/getPage3OutletData`; Page 4 `getPage4InitialPayload/getPage4BothSkuData/getPage4SkuData`.
+- Page 2/3/4 fallback chain: P2 FACT → P2_EVENT_INDEX dan P34 FACT → P2_EVENT_INDEX. Semua resolver harus tetap tunduk pada gate.
+- Cache inventory: Page 1 cache hit; Page 2 metadata/filter/initial termasuk chunked cache. Gate harus diperiksa sebelum cache lookup/return.
+- Write inventory: full import dan monthly import lintas-RPC; INDEX/P2/P34 build & refresh; dashboard refresh orchestrator; bootstrap staging/publish/finalize.
+- Trigger inventory: time-based `mantulContinueDashboardBuild_` tiap 1 menit. Handler internal wajib mengecek gate sebelum batch write. Audit trigger hanya melihat milik akun pelaksana.
+- `doGet()` belum memiliki maintenance response. Namun guard RPC tetap wajib karena halaman yang sudah terbuka masih dapat memanggil server.
+- Belum dibuat adapter dan belum ada source integration. Tidak ada Apps Script runtime, produksi, Script Properties, cache, trigger, import/refresh/build, atau deployment yang disentuh.
+- State machine 14/14 PASS sudah diterima dari pengguna; bukti ini hanya pure state transitions.
+- Next: definisikan import-session drain policy + lease data model, lalu adapter dengan fake lock/store dan interleaving tests.
+
+---
+
 ## 2 Desember 2026 — Maintenance gate state machine 14/14 PASS; audit import-session
 
 - Pengguna mengirim hasil `testMantulMaintenanceGateStateMachine()` pukul 23:14:16: `ok:true`, 14 checks, `failures:[]`, `finalPhase:"OPEN"`.
