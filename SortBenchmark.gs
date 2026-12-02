@@ -72,9 +72,14 @@ function mantulRunOneFactSortBenchmark_(ss, sourceName, scratchPrefix, expectedH
   const sourceRows = Math.max(0, sourceLastRow - 1);
   if (sourceRows < 1) throw new Error(sourceName + ' tidak memiliki data untuk benchmark.');
 
-  const actualHeaders = source.getRange(1, 1, 1, expectedHeaders.length).getDisplayValues()[0];
-  if (actualHeaders.some((value, i) => String(value) !== expectedHeaders[i])) {
-    throw new Error('Header ' + sourceName + ' tidak cocok dengan kontrak grain benchmark.');
+  const actualHeaders = [];
+  sourceBlocks.forEach(block => {
+    const blockHeaders = source.getRange(1, block.startColumn, 1, block.width).getDisplayValues()[0];
+    blockHeaders.forEach(value => actualHeaders.push(String(value)));
+  });
+  if (actualHeaders.length !== expectedHeaders.length ||
+      actualHeaders.some((value, i) => value !== expectedHeaders[i])) {
+    throw new Error('Header ' + sourceName + ' tidak cocok dengan kontrak grain benchmark. Terbaca: ' + actualHeaders.join(' | '));
   }
 
   const runId = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss');
@@ -82,10 +87,7 @@ function mantulRunOneFactSortBenchmark_(ss, sourceName, scratchPrefix, expectedH
   if (ss.getSheetByName(scratchName)) throw new Error('Scratch sheet sudah ada: ' + scratchName);
 
   const scratch = ss.insertSheet(scratchName, sourceRows + 1, keyWidth);
-  const scratchHeaders = sourceBlocks.length === 1
-    ? expectedHeaders
-    : expectedHeaders;
-  scratch.getRange(1, 1, 1, keyWidth).setValues([scratchHeaders]);
+  scratch.getRange(1, 1, 1, keyWidth).setValues([expectedHeaders]);
 
   const copyStarted = Date.now();
   for (let offset = 0; offset < sourceRows; offset += MANTUL_SORT_BENCHMARK_BATCH_SIZE_) {
