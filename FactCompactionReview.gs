@@ -92,6 +92,49 @@ function mantulReviewPage4Source_(rows, baseline) {
   };
 }
 
+
+function mantulReviewP2TrendSamples_(liveData, candidateData) {
+  const pick = data => (data.customerTrend && data.customerTrend.topValue || []).slice(0, 12)
+    .map(x => ({name:x.name,subdist:x.subdist,value:x.value,lyValue:x.lyValue,ctr:x.ctr}));
+  return {live:pick(liveData),candidate:pick(candidateData)};
+}
+function mantulReviewP4RowSamples_(liveData, candidateData) {
+  const pick = data => (data.rows || []).slice(0, 12).map(x => ({
+    sbu:x.sbu,sku:x.sku,entity:x.entity,totalValue:x.totalValue,avg3:x.avg3,avg6:x.avg6
+  }));
+  return {live:pick(liveData),candidate:pick(candidateData)};
+}
+function mantulReviewP4EntityConflicts_(rows, mode, year) {
+  const groups = new Map(), c = {
+    year:rows.map(r=>r[0]), month:rows.map(r=>r[1]), subdist:rows.map(r=>r[5]),
+    sbu:rows.map(r=>r[10]), salesType:rows.map(r=>r[11]), sku:rows.map(r=>r[16])
+  };
+  for (let i=0;i<rows.length;i++) {
+    if (Number(c.year[i])!==year) continue;
+    if (mode==='SOO' && page2Key_(c.salesType[i])!=='SOO') continue;
+    const entity=mode==='SO'?page2Key_(page2Text_(c.subdist[i])):page34Entity_([null,null,null,null,null,c.subdist[i]],mode);
+    if (mode==='SO' && !['EPM BAC','EPM LSE'].includes(entity)) continue;
+    const sku=page2Text_(c.sku[i]),sbu=page2Text_(c.sbu[i])||'LAINNYA';
+    if(!sku||!entity)continue;
+    const key=sbu+'|'+page2Key_(sku);
+    if(!groups.has(key))groups.set(key,{sbu:sbu,sku:sku,entities:new Set()});
+    groups.get(key).entities.add(entity);
+  }
+  const conflicts=Array.from(groups.values()).filter(x=>x.entities.size>1)
+    .map(x=>({sbu:x.sbu,sku:x.sku,entities:Array.from(x.entities).sort()}));
+  return {skuGroups:groups.size,conflictGroups:conflicts.length,samples:conflicts.slice(0,20)};
+}
+function mantulReviewP4EntityMismatches_(liveData,candidateData) {
+  const key=x=>String(x.sbu||'')+'|'+page2Key_(x.sku);
+  const index=data=>new Map((data.rows||[]).map(x=>[key(x),x]));
+  const a=index(liveData),b=index(candidateData),out=[];
+  a.forEach((x,k)=>{const y=b.get(k);if(y&&x.entity!==y.entity)out.push({
+    sbu:x.sbu,sku:x.sku,liveEntity:x.entity,candidateEntity:y.entity,
+    liveValue:x.totalValue,candidateValue:y.totalValue,valueDelta:(Number(y.totalValue)||0)-(Number(x.totalValue)||0)
+  });});
+  return {mismatchGroups:out.length,samples:out.slice(0,20)};
+}
+
 /** Run once from Apps Script editor. Read-only; expected runtime may be several minutes. */
 function auditMantulCompactionCandidateParity() {
   const started = Date.now();
@@ -159,6 +202,24 @@ function auditMantulCompactionCandidateParity() {
     p4SO: mantulReviewEqual_(p4SoLive, p4SoCandidate),
     p4SOO: mantulReviewEqual_(p4SooLive, p4SooCandidate)
   };
+  // Supplemental diagnostics: identify ordering-only P2 differences and
+  // determine whether Page 4 entity labels are ambiguous for SBU+SKU groups.
+  const diagnostics = {
+    p2DefaultTopValue: mantulReviewP2TrendSamples_(p2DefaultLive, p2DefaultCandidate),
+    p2FilteredTopValue: mantulReviewP2TrendSamples_(p2FilteredLive, p2FilteredCandidate),
+    p4SO: {
+      liveEntityConflicts: mantulReviewP4EntityConflicts_(p34Live.rows, 'SO', p4Year),
+      candidateEntityConflicts: mantulReviewP4EntityConflicts_(p34CandidateRows, 'SO', p4Year),
+      rowEntityMismatches: mantulReviewP4EntityMismatches_(p4SoLive, p4SoCandidate),
+      liveRows: mantulReviewP4RowSamples_(p4SoLive, p4SoCandidate)
+    },
+    p4SOO: {
+      liveEntityConflicts: mantulReviewP4EntityConflicts_(p34Live.rows, 'SOO', p4Year),
+      candidateEntityConflicts: mantulReviewP4EntityConflicts_(p34CandidateRows, 'SOO', p4Year),
+      rowEntityMismatches: mantulReviewP4EntityMismatches_(p4SooLive, p4SooCandidate),
+      liveRows: mantulReviewP4RowSamples_(p4SooLive, p4SooCandidate)
+    }
+  };
   const allOk = Object.keys(checks).every(k => checks[k].ok);
   const report = {
     ok: allOk, readOnly: true, phase: allOk ? 'CANDIDATE_PARITY_PASS' : 'CANDIDATE_PARITY_MISMATCH',
@@ -175,7 +236,7 @@ function auditMantulCompactionCandidateParity() {
     },
     periods: { p2Year: p2Year, p2Months: p2Months, p3Year: p3Year, p3Months: p3Months, p4Year: p4Year },
     p2FilteredBrand: p2Brand,
-    checks: checks,
+    checks: checks,\n    diagnostics: diagnostics,
     elapsedMs: Date.now() - started,
     message: allOk
       ? 'Seluruh metadata dan agregasi Page 2/3/4 identik antara FACT aktif dan candidate. Tidak ada publish.'
