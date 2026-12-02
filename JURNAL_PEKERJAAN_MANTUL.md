@@ -1,3 +1,26 @@
+## 2 Desember 2026 — Candidate parity terbaru: P2 dan P3 lulus, P4 masih perlu keputusan grain/entity
+
+### Hasil audit runtime pengguna (17:31:37)
+- Fungsi `auditMantulCompactionCandidateParity()` tetap read-only; `ok:false`, phase `CANDIDATE_PARITY_MISMATCH`.
+- Candidate tetap P2 91.333 rows dan P34 125.506 rows; source row totals live/candidate tetap 131.066 untuk keduanya.
+- PASS: `p2Meta`, `p2Default`, `p2Filtered` (BEJO), `p3Meta`, `p3DefaultSOO`, `p4Meta`.
+- FAIL tersisa hanya: `p4SO` dan `p4SOO`, keduanya mismatch pertama pada `$.rows[0].entity`.
+- P2 topValue kini konsisten: posisi yang sebelumnya YASRIZAL vs DONI sekarang menampilkan DONI KURNIAWAN di live dan candidate; VALUE, LY VALUE dan CTR sama. Implementasi nama terbaru berbasis tanggal transaksi menyelesaikan mismatch Page 2.
+- P3 default SOO tetap cocok. Perbedaan serialisasi/byte length bukan kegagalan jika comparator memberi `ok:true`; numeric tolerance tetap digunakan.
+
+### Analisis Page 4
+- `Page4Service.gs` saat ini membentuk key agregasi hanya dari `SBU + SKU` (baris 84), tetapi menyimpan `entity` dari baris pertama yang ditemui (baris 85).
+- Untuk SO, entity berasal dari SUBDIST dan hanya EPM BAC/EPM LSE yang disertakan. Untuk SOO, entity berasal dari SUBDIST yang termasuk PAGE34_ENTITIES_.
+- Karena FACT candidate tersortir dan urutan baris berbeda dari live, jika satu kombinasi SBU+SKU memang memiliki kontribusi dari lebih dari satu entity, label entity baris hasil dapat berubah meskipun total agregasi SBU+SKU sama. Ini penjelasan teknis yang paling mungkin, tetapi jumlah dan contoh konflik harus dikonfirmasi dari audit khusus.
+- Catatan desain penting: comment Page4 menyatakan SO tidak dikelompokkan berdasarkan SUB_DIST. Karena itu jangan langsung menambahkan entity ke aggregation key atau memilih entity arbitrer sebelum memeriksa daftar konflik dan memastikan arti tabel dengan pengguna.
+- Fungsi read-only yang tersedia: `auditMantulP4CandidateEntityDetails()`. Output membandingkan grup SBU+SKU multi-entity pada live dan candidate untuk SO dan SOO, dengan VALUE dan SOURCE ROWS per entity. Jalankan fungsi ini saja dari Apps Script editor dan kirim log lengkap; output dibatasi maksimal 20 grup per mode.
+- Setelah daftar konflik diperiksa, tentukan aturan presentasi/agregasi Page4 (mis. pisahkan per entity, pertahankan agregat lintas entity dengan label MULTI ENTITY, atau aturan bisnis lain). Jangan mengubah builder sebelum keputusan tersebut jelas.
+
+### Batasan/status
+- Tidak perlu MERGE ulang; candidate tetap dipertahankan.
+- Tidak ada perubahan FACT produksi, candidate output, import, refresh, rebuild, atau deployment.
+- Jangan publish sampai P4 SO dan SOO parity diselesaikan dan audit keseluruhan lulus.
+
 ## 2 Desember 2026 — Aturan nama terbaru outlet Page 2 disepakati dan diterapkan di source
 
 ### Keputusan bisnis pengguna
