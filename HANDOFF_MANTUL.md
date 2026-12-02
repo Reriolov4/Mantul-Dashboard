@@ -2396,3 +2396,26 @@ Status saat ini: P2/P34 MERGE candidate sudah READY_FOR_REVIEW; parity audit das
 ### Catatan presisi audit parity (2 Desember 2026)
 
 Pembanding di `FactCompactionReview.gs` memakai perbandingan rekursif dengan toleransi numerik `max(1e-7, abs(reference)*1e-14)`, bukan kesamaan string JSON mutlak. Ini menghindari false mismatch akibat urutan penjumlahan floating-point yang berubah setelah compaction. String, null, struktur object, panjang/urutan array tetap harus sama. Commit patch: `352c7d1c8c18bd40f573e7c4800e6dde18155797`.
+
+## 2 Desember 2026 — Perbaikan pengiriman dan backup rehearsal FACT
+
+Temuan:
+- FactCompactionBackup.gs memang sudah ditambahkan ke repository pada commit 72368278e671b2cd6bdad619e428cb851d231ae6, setelah workflow run #936 yang hanya mengirim commit dokumentasi sebelumnya. Karena itu keberhasilan #936 tidak membuktikan file backup sudah masuk ke Apps Script.
+- Workflow sebelumnya hanya workflow_dispatch dan masih memiliki langkah clasp deploy. Ini tidak sesuai kontrak proyek: workflow harus push source saja; deployment Web App dilakukan manual oleh pemilik.
+
+Perbaikan:
+- FactCompactionBackup.gs diperbaiki pada commit 0cc5a98af5b0ffcaf7242323f965df2da00e8879.
+- Header P2/P34 sekarang didefinisikan lokal di file backup; tidak bergantung pada konstanta global PAGE2_FACT_HEADERS_ / PAGE34_FACT_HEADERS_ yang tidak didefinisikan sebagai global bersama.
+- Verifikasi cell backup dibuat resumable: checkpoint disimpan setiap batch 1.000 baris; setiap pemanggilan dibatasi sekitar 150 detik. Bila belum selesai, jalankan fungsi verifikasi yang sama lagi. Tidak perlu mengulang proses copy.
+- Workflow .github/workflows/deploy-apps-script.yml diperbaiki pada commit 7d1de253c6cf6003efdfe0664cfcc63072b4b4c1: trigger push pada branch kerja ditambahkan, workflow_dispatch tetap tersedia, dan langkah clasp deploy dihapus. Workflow hanya menjalankan clasp push --force.
+
+Fungsi Apps Script setelah source-push sukses:
+1. startMantulFactBackupRehearsalOnCopy() — jalankan satu kali untuk membuat backup test.
+2. inspectMantulFactBackupRehearsalOnCopy() — pemeriksaan status read-only.
+3. verifyMantulFactBackupRehearsalOnCopy() — jalankan berulang sampai phase=BACKUP_CELL_VERIFY_PASS; setiap pemanggilan melanjutkan checkpoint.
+
+Peringatan:
+- Jangan jalankan fungsi sebelum workflow push untuk commit terbaru berstatus SUCCESS dan file terlihat di Apps Script editor.
+- Jangan menjalankan import, refresh, rebuild, publish, atau restore.
+- Seluruh rehearsal ini hanya memakai workbook benchmark test; belum merupakan backup produksi dan belum membuktikan restore produksi.
+- FACT produksi, RAW_DATA_SALES, Page 1/P1_FACT, deployment Web App tidak diubah oleh patch ini.
