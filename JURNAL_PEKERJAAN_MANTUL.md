@@ -478,3 +478,20 @@ Status saat ini: P2/P34 MERGE candidate sudah READY_FOR_REVIEW; parity audit das
 ### Catatan presisi audit parity (2 Desember 2026)
 
 Pembanding di `FactCompactionReview.gs` memakai perbandingan rekursif dengan toleransi numerik `max(1e-7, abs(reference)*1e-14)`, bukan kesamaan string JSON mutlak. Ini menghindari false mismatch akibat urutan penjumlahan floating-point yang berubah setelah compaction. String, null, struktur object, panjang/urutan array tetap harus sama. Commit patch: `352c7d1c8c18bd40f573e7c4800e6dde18155797`.
+
+## 2 Desember 2026 — Production FACT backup START berhasil; verifikasi belum selesai
+
+Pada 19:28:15 pengguna menjalankan `startMantulProductionFactBackup()`. Fungsi berhasil membuat backup terpisah dengan phase `COPIED_AWAITING_CELL_VERIFY`:
+- Backup: `MANTUL PRODUCTION FACT BACKUP - 20261202-192755`
+- Spreadsheet ID: `1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc`
+- P2_OUTLET_FACT: 91.380 data rows, 16 kolom.
+- P34_EVENT_FACT: 125.527 data rows, 19 kolom.
+
+Backup belum lulus verifikasi cell. Percobaan menjalankan fungsi berparameter `inspectMantulProductionFactBackup(backupSpreadsheetId)` dari menu Run gagal karena argumen tidak diberikan; ini bukan kegagalan backup dan tidak memicu operasi data.
+
+Ditambahkan wrapper editor tanpa argumen:
+- `inspectMantulProductionFactBackupCurrent()` untuk inspeksi read-only.
+- `verifyMantulProductionFactBackupCurrent()` untuk verifikasi cell resumable.
+Keduanya diarahkan ke backup ID yang tercatat di atas; bila backup baru dibuat, wrapper wajib diperbarui. Verifikasi menulis checkpoint hanya di manifest workbook backup, tidak ke production.
+
+Urutan berikutnya setelah source push sukses: jalankan inspect wrapper dan kirim log; setelah ditinjau, jalankan verify wrapper berulang sampai `PRODUCTION_BACKUP_CELL_VERIFY_PASS`. Jangan jalankan START lagi. Tidak ada restore, publish, atau deployment produksi.
