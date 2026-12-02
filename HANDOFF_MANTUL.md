@@ -1521,3 +1521,29 @@ No data or dashboard business logic changed by this audit step.
 - Important source audit correction: Code.gs already accepts the optional trace in mantulGetReadyReadIndex_(trace) and mantulRawLastDataRow_(sheet, trace), but the branch's page2Source_() was still declared without a parameter and called mantulGetReadyReadIndex_() without passing the trace. Therefore sourceResolveDetails stayed empty. Earlier statement that nested trace was already flowing through was incorrect; do not ask user to retest that broken wiring.
 - Corrective commit changes only page2Source_(trace) to time database open and fact lookup, pass an indexTrace into mantulGetReadyReadIndex_, and attach nested details. No business logic, data, cache keys, source validation conditions, or fact read behavior changed.
 - After workflow success and a New version deployment, verify logs include non-empty sourceResolveDetails.indexDetails, especially rawBoundaryDetails.yearColumnReadMs, yearCellsRead, reverseScanMs, plus database/property/sheet/index metadata timings. Then compare initial and filter. Do not optimize or remove boundary validation until these measurements identify the dominant sub-step.
+
+## 2 Dec 2026 — Nested Page 2 timings prove RAW YEAR-column scan is the bottleneck
+
+### Latest user-provided logs (09:14:19 initial; 09:15:03 filter)
+- Initial: cacheHit=false; source=P2_OUTLET_FACT; sourceRows=91,380; sourceResolveMs=27,108; databaseOpenMs=288; factLookupMs=2; indexResolveMs=26,429; indexDetails.databaseOpenMs=10; propertiesMs=38; sheetLookupMs=3; rawBoundaryMs=26,187; rawBoundaryDetails.yearColumnReadMs=26,102; yearCellsRead=131,066; reverseScanMs=0; indexMetadataMs=190; sourceVersionMs=421; readMs=7,677; metaMs=183; aggregateMs=465; serializeMs=3; cacheWriteMs=442; totalMs=36,393.
+- Filter: cacheHit=false; source=P2_OUTLET_FACT; sourceRows=91,380; sourceResolveMs=25,836; databaseOpenMs=598; factLookupMs=5; indexResolveMs=24,764; indexDetails.databaseOpenMs=43; propertiesMs=70; sheetLookupMs=3; rawBoundaryMs=24,441; rawBoundaryDetails.yearColumnReadMs=24,350; yearCellsRead=131,066; reverseScanMs=0; indexMetadataMs=206; sourceVersionMs=461; readMs=8,323; aggregateMs=294; serializeMs=2; cacheWriteMs=448; totalMs=35,466.
+
+### Confirmed diagnosis
+- The dominant delay is now isolated: every Page 2 request calls page2Source_() -> mantulGetReadyReadIndex_() -> mantulRawLastDataRow_(), which reads all 131,066 YEAR cells using getRange(2,1,lastRow-1,1).getValues().
+- YEAR-column read takes 26,102 ms initial and 24,350 ms filter; reverseScan is 0 ms. Thus almost all sourceResolve/indexResolve time is the Spreadsheet read call, not JavaScript scanning, Drive revision, cache key, cache lookup, metadata, aggregation, serialization, or cache write.
+- Initial total 36,393 ms; filter total 35,466 ms. Source resolution accounts for ~74.5% and ~72.9% of total respectively. The YEAR read alone is ~71.7% and ~68.7% of total.
+- Page 2 reads P2_OUTLET_FACT for its data payload (source=P2_OUTLET_FACT, readMs 7.7–8.3s); the 24–26s delay is a separate readiness validation read from RAW_DATA_SALES column A. It is not reading P2_EVENT_INDEX transaction rows for the Page 2 payload.
+
+### Important architecture/safety constraint before optimizing
+- Do NOT simply remove mantulRawLastDataRow_() or replace it with getLastRow() without proving the boundary contract. The helper intentionally uses YEAR column A because helper columns Z:AC and historical blank/trailing-row behavior can make generic last-row/navigation methods unsafe.
+- getDatabaseRevision_() / DriveApp.getLastUpdated() is currently used in Page2 source versioning and took only ~421–461ms in these samples. It may be useful as a conservative invalidation signal, but it is workbook-wide, not RAW-sheet-specific; edits to derived sheets can also change the spreadsheet file timestamp. It is not yet proven to be a safe drop-in replacement for the RAW boundary validation.
+- Next work is an audit-only pass of every RAW_DATA_SALES mutation path: monthly importer, refresh functions, bootstrap/build functions, append/replace helpers, and any manual-edit expectations. Determine which paths can update a RAW-specific generation/revision marker atomically and whether manual edits are supported. Then design a constant-time readiness check with safe fallback to the existing full YEAR scan whenever revision/boundary state is unknown or stale.
+- Consider an installable onEdit trigger only for manual edits if appropriate, but do not assume it catches script/API writes; controlled script mutation paths must update the marker explicitly. Do not install triggers or change data behavior until all mutation paths are audited.
+- No performance optimization or data mutation has been made based on these logs yet. The next patch should first add/validate a RAW-specific revision protocol or another proven freshness mechanism, then benchmark. Keep existing full scan as fallback/rollback until parity and stale-data tests pass.
+
+### Next test plan
+1. Audit all RAW write functions and triggers, document each write type (manual edit, monthly replace/import, bootstrap, scripted append/repair).
+2. Design a RAW-specific revision token and stored read-index source token; ensure all controlled RAW writes invalidate/update it, and unknown states force the current full validation.
+3. Test append, same-row value edit, row deletion/clear, monthly partition replacement, and unrelated derived-sheet update; verify no stale index can be accepted.
+4. Only after those tests pass, replace the per-request 131k-cell read with a constant-time validation path; retain an explicit read-only audit function for deep parity checks.
+5. Re-run Page 2 initial/filter diagnostics and compare numbers; then evaluate partitioned reads separately. Do not rebuild RAW/INDEX/FACT or touch Page 1/P1_FACT/TARGET/BE.
