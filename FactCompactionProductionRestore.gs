@@ -280,6 +280,7 @@ function inspectMantulProductionBackupRestoreRehearsalTarget(targetSpreadsheetId
     target:{id:target.getId(),name:target.getName()},
     backup:{id:ctx.backup.getId(),name:ctx.backup.getName()},
     verification:{sheetIndex:manifest.verifySheetIndex,nextRow:manifest.verifyNextRow},
+    preRestoreSnapshot:{id:manifest.preRestoreSnapshotId||null,name:manifest.preRestoreSnapshotName||null},
     sheets:manifest.sheets.map(meta=>{
       const sh=target.getSheetByName(meta.name);
       return {name:meta.name,rows:meta.dataRows,verifiedRows:meta.verifiedRows||0,
