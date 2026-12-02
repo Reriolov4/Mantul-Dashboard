@@ -680,7 +680,16 @@ function page2BuildDashboardData_(filters, sourceRows) {
     allCustomerNames.add(name);
     if(selectedCustomers.size&&!selectedCustomers.has(page2Key_(name)))return;
     const key=page2ExactCompositeKey_([subdist,code]);let item=customerMap.get(key);
-    if(!item){item={name:name,subdist:subdist,monthly:{},lyMonthly:{},value:0,lyValue:0};customerMap.set(key,item);}
+    if(!item){item={name:name,subdist:subdist,latestNameDate:-1,monthly:{},lyMonthly:{},value:0,lyValue:0};customerMap.set(key,item);}
+    // Nama outlet adalah atribut yang dapat berubah. Pilih nama dari tanggal
+    // transaksi paling baru, bukan nama dari baris pertama yang kebetulan dibaca.
+    // Jika beberapa nama muncul pada tanggal yang sama, gunakan urutan alfabetis
+    // sebagai tie-breaker agar hasil konsisten meskipun FACT diurutkan berbeda.
+    const nameDay=Number(day)||0,nameMonthIndex=PAGE2_MONTHS_.indexOf(month);
+    const nameDate=nameDay>0&&nameMonthIndex>=0?rowYear*10000+(nameMonthIndex+1)*100+nameDay:-1;
+    if(nameDate>item.latestNameDate||(nameDate===item.latestNameDate&&name.localeCompare(item.name,'id')<0)){
+      item.name=name;item.latestNameDate=nameDate;
+    }
     const bucket=rowYear===year?item.monthly:item.lyMonthly;
     if(!bucket[month])bucket[month]={value:0};
     bucket[month].value+=Number(r[14])||0;
