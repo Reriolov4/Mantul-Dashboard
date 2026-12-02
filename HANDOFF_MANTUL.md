@@ -1672,3 +1672,12 @@ No data or dashboard business logic changed by this audit step.
 
 ### No data changes
 - This was a source/handoff audit only. No import was run, no RAW/P1/INDEX/FACT sheets were changed, and no deployment was made.
+
+## 2 Dec 2026 — Fix deployment blocker in revision-marker readiness code
+
+- GitHub Actions #841 and #842 both failed in `clasp push --force`, not because of credentials or authorization.
+- Exact Apps Script compiler error: `SyntaxError: Identifier 't2' has already been declared line: 582 file: Code.gs`.
+- Root cause: `mantulGetReadyReadIndex_()` declared `const t2` once for sheet lookup timing and again for index metadata timing in the same function scope.
+- Fixed the second timer variable to `tMeta` and updated the corresponding `indexMetadataMs` duration calculation.
+- Code-only change committed as `d246757117b0ef7ea9dc6fc04f0ac6bc4a27d3f8`; no spreadsheet data, import session, rebuild, or deployment was touched.
+- Next: verify the new GitHub Actions run. If Apps Script reports another syntax/runtime validation issue, inspect that exact error before making any further edits. Do not deploy manually or run import/rebuild until the push succeeds and source is reviewed.
