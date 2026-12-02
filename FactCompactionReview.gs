@@ -26,31 +26,34 @@ function mantulReviewEqual_(a, b) {
     if (mismatch) return;
     if (typeof left === 'number' && typeof right === 'number') {
       const tolerance = Math.max(1e-7, Math.abs(left) * 1e-14);
-      if (Math.abs(left - right) > tolerance) mismatch = { path: path, left: left, right: right, tolerance: tolerance };
+      if (Math.abs(left - right) > tolerance) mismatch = {path:path,left:left,right:right,tolerance:tolerance};
       return;
     }
     if (left === right) return;
     if (left == null || right == null || typeof left !== typeof right) {
-      mismatch = { path: path, left: left, right: right }; return;
+      mismatch = {path:path,left:left,right:right}; return;
     }
     if (Array.isArray(left) || Array.isArray(right)) {
       if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) {
-        mismatch = { path: path, leftLength: left && left.length, rightLength: right && right.length }; return;
+        mismatch = {path:path,leftLength:left && left.length,rightLength:right && right.length}; return;
       }
-      for (let i = 0; i < left.length && !mismatch; i++) walk(left[i], right[i], path + '[' + i + ']');
+      for (let i=0; i<left.length && !mismatch; i++) walk(left[i],right[i],path+'['+i+']');
       return;
     }
     if (typeof left === 'object') {
       const lk = Object.keys(left).sort(), rk = Object.keys(right).sort();
-      if (JSON.stringify(lk) !== JSON.stringify(rk)) {
-        mismatch = { path: path, leftKeys: lk, rightKeys: rk }; return;
-      }
-      for (let i = 0; i < lk.length && !mismatch; i++) walk(left[lk[i]], right[rk[i]], path + '.' + lk[i]);
+      if (JSON.stringify(lk) !== JSON.stringify(rk)) { mismatch={path:path,leftKeys:lk,rightKeys:rk}; return; }
+      for (let i=0; i<lk.length && !mismatch; i++) walk(left[lk[i]],right[rk[i]],path+'.'+lk[i]);
       return;
     }
-    mismatch = { path: path, left: left, right: right };
+    mismatch = {path:path,left:left,right:right};
   };
-  walk(a, b, '
+  walk(a,b,'$');
+  const leftJson = JSON.stringify(mantulReviewStable_(a));
+  const rightJson = JSON.stringify(mantulReviewStable_(b));
+  return {ok:!mismatch,leftBytes:leftJson.length,rightBytes:rightJson.length,mismatch:mismatch,
+    numericTolerance:'max(1e-7, abs(reference)*1e-14)'};
+}
 function mantulReviewReadCandidate_(spreadsheetId, expectedName, sheetName, headers) {
   const ss = SpreadsheetApp.openById(spreadsheetId);
   if (ss.getName() !== expectedName) throw new Error('STOP: nama spreadsheet candidate tidak cocok: ' + ss.getName());
