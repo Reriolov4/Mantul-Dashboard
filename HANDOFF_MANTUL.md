@@ -9,6 +9,41 @@
   - Nama: `MANTUL PRODUCTION FACT BACKUP - 20261202-192755`.
   - Gate manifest: `PRODUCTION_BACKUP_CELL_VERIFY_PASS`; verifikasi seluruh 216.907 baris FACT sudah dilaporkan pengguna PASS pada 19:47:04.
 - Fungsi:
+  - `inspectMantulProductionRestoreReadiness()`: read-only; memvalidasi backup manifest/PASS, identitas source, source revision, sheetId, header, dimensi, dan selector P2/P34. Juga melaporkan estimasi grid cells untuk dua replacement jika kelak ditahap di production; `productionStagingCapacityReady` adalah flag terpisah dan tidak menghalangi rehearsal di workbook lain.
+  - `startMantulProductionBackupRestoreRehearsalOnCopy()`: membuat workbook target rehearsal terpisah dari backup produksi; sengaja merusak empat cell hanya di target.
+  - `inspectMantulProductionBackupRestoreRehearsalOnCopy()`: inspeksi target rehearsal berdasarkan pointer yang disimpan pada hidden manifest backup.
+  - `restoreMantulProductionBackupRehearsalOnCopy()`: restore kedua FACT hanya pada target rehearsal, mempertahankan sheet pra-restore dengan prefix `__MANTUL_PROD_PRE_RESTORE_`.
+  - `verifyMantulProductionBackupRestoreRehearsalOnCopy()`: verifikasi header, dimensi, dan seluruh cell secara resumable (1.000 baris/batch, slice maks. 150 detik).
+- START rehearsal menambahkan metadata pointer target ke hidden manifest backup; tidak mengubah data tab P2/P34 pada backup. Tidak menulis ke production spreadsheet, Script Properties production, cache, selector, trigger, RAW, INDEX, atau deployment.
+- Pemeriksaan sintaks JavaScript source terakhir: PASS. Belum ada fungsi Apps Script yang dijalankan.
+- Source commits: `588fad7957f32ac6d7acb359bee138c5aeae22b7`, `97cfaa74657ef79db8f82e9f632362e6237d2d58`, `c7a5ae561fccfcd9050da68121ab4d7e362b60d4`, `da74676497d0c8203619e0f4e24b5d62f4540f1c`, `1483396577d0bc4b7faaf32275f5c92414737f10`, `1bc0a61070930af7989e2a84ecdb440d23782b9a`, `1e4ef34399d95fcc106dfc551b52c73b80372db5`.
+- Status GitHub Actions source-push: belum terkonfirmasi. Jangan menyatakan source sudah tersinkron ke Apps Script sampai workflow push menunjukkan SUCCESS.
+
+### Urutan runtime berikutnya (setelah source-push SUCCESS)
+1. Jalankan hanya `inspectMantulProductionRestoreReadiness()` dan kirim log lengkap. Ini read-only.
+2. Jika `ok:true`, jalankan `startMantulProductionBackupRestoreRehearsalOnCopy()` satu kali saja. Catat target ID dan phase. Flag grid capacity tetap dicatat untuk desain promosi production nanti; rehearsal target berada di workbook terpisah.
+3. Setelah phase `CORRUPTED_AWAITING_RESTORE`, jalankan `restoreMantulProductionBackupRehearsalOnCopy()`.
+4. Setelah `RESTORE_COMPLETE_AWAITING_VERIFY`, jalankan `verifyMantulProductionBackupRestoreRehearsalOnCopy()` berulang sampai `RESTORE_CELL_VERIFY_PASS`.
+5. Jangan menjalankan fungsi restore/publish produksi. Production restore belum diimplementasikan pada file ini.
+
+### Gerbang sebelum production restore
+- Setelah rehearsal di atas lulus, implementasikan dan verifikasi backup pra-restore baru dari FACT live (jangan mengandalkan backup lama sebagai pengganti snapshot pra-restore).
+- Review kapasitas grid, strategi promosi sheet, perubahan sheetId, kesiapan selector/cache, serta jalur recovery jika promosi satu tab berhasil dan tab lain gagal.
+- Baru setelah semua gerbang itu lulus, siapkan production restore sebagai fungsi terpisah yang memerlukan persetujuan eksplisit baru. Tidak ada restore/publish/deploy otomatis.
+
+---
+
+## 2 Desember 2026 — Production-backup restore preflight dan rehearsal terisolasi disiapkan (source only)
+
+### Source baru
+- File: `FactCompactionProductionRestore.gs`.
+- Tujuan tahap ini: memvalidasi backup produksi yang sudah PASS dan menguji mekanisme restore memakai salinan target baru yang terisolasi. Tidak ada fungsi yang menulis ke spreadsheet production.
+- Backup produksi yang dipatok:
+  - Source: `1I8gESqZUkgpn-9yvQpWOmTFGWkW-3E06SG94a7UiZjI`.
+  - Backup: `1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc`.
+  - Nama: `MANTUL PRODUCTION FACT BACKUP - 20261202-192755`.
+  - Gate manifest: `PRODUCTION_BACKUP_CELL_VERIFY_PASS`; verifikasi seluruh 216.907 baris FACT sudah dilaporkan pengguna PASS pada 19:47:04.
+- Fungsi:
   - `inspectMantulProductionRestoreReadiness()`: read-only; memvalidasi backup manifest/PASS, identitas source, source revision, sheetId, header, dimensi, selector P2/P34, dan estimasi grid cells bila dua replacement ditahap di production. Preflight dinyatakan blocked bila projected grid melebihi 10 juta cells.
   - `startMantulProductionBackupRestoreRehearsalOnCopy()`: membuat workbook target rehearsal terpisah dari backup produksi; sengaja merusak empat cell hanya di target.
   - `inspectMantulProductionBackupRestoreRehearsalOnCopy()`: inspeksi target rehearsal berdasarkan pointer yang disimpan pada manifest backup.
