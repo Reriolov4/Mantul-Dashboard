@@ -199,9 +199,6 @@ function startMantulProductionBackupRestoreRehearsalOnCopy() {
     backupName:ctx.backup.getName(),targetId:target.getId(),
     targetName:target.getName(),sheets:[],verifySheetIndex:0,verifyNextRow:2
   };
-  ctx.manifest.restoreRehearsal = {phase:'CREATING_TARGET',targetId:target.getId(),
-    targetName:target.getName(),createdAt:manifest.createdAt};
-  mantulProdRestoreSaveBackupManifest_(ctx.backup,ctx.manifest);
   try {
     const defaultSheet = target.getSheets()[0];
     defaultSheet.setName(MANTUL_PROD_RESTORE_TEST_MANIFEST_);
@@ -209,6 +206,9 @@ function startMantulProductionBackupRestoreRehearsalOnCopy() {
       ['MANTUL_PRODUCTION_BACKUP_RESTORE_REHEARSAL','JSON'],
       ['MANIFEST',JSON.stringify(manifest)]
     ]);
+    ctx.manifest.restoreRehearsal = {phase:'CREATING_TARGET',targetId:target.getId(),
+      targetName:target.getName(),createdAt:manifest.createdAt};
+    mantulProdRestoreSaveBackupManifest_(ctx.backup,ctx.manifest);
     MANTUL_PROD_RESTORE_SHEETS_.forEach(spec => {
       const backupSheet = ctx.backup.getSheetByName(spec.name);
       const copied = backupSheet.copyTo(target);
@@ -330,7 +330,7 @@ function restoreMantulProductionBackupRehearsalOnCopy() {
     targetId:target.getId(),backupId:ctx.backup.getId(),
     preRestoreCopiesPreserved:true,
     sheets:manifest.sheets.map(s=>({sheet:s.name,rows:s.dataRows,columns:s.lastColumn})),
-    message:'Restore hanya pada target rehearsal. Jalankan verifyMantulProductionBackupRestoreRehearsalOnCopy(targetId).'};
+    message:'Restore hanya pada target rehearsal. Jalankan verifyMantulProductionBackupRestoreRehearsalOnCopy() untuk verifikasi resumable.'};
   Logger.log('MANTUL PRODUCTION BACKUP RESTORE REHEARSAL RESTORE\n'+JSON.stringify(report,null,2));
   return report;
 }
