@@ -151,3 +151,12 @@ Jurnal ini mencatat pekerjaan, hasil pemeriksaan, keputusan, dan langkah lanjuta
 2. Lanjutkan `continueMantulP2MergeOnCopy()` sampai `MERGE_READY_FOR_REVIEW`; kirim seluruh log untuk ditinjau.
 3. Jangan mulai P34 sampai hasil P2 ditinjau.
 4. Jangan jalankan START ulang, jangan hapus staging/state/candidate, dan jangan jalankan fungsi produksi.
+
+
+## 2 Desember 2026 — Fix MERGE preflight cursor mismatch
+
+- Runtime START P2 gagal aman pada preflight; tidak ada candidate output yang dibuat dan tidak ada publish.
+- Root cause: staging state menggunakan `verifyOffset`, sementara merge preflight membaca field yang tidak disimpan (`verifiedRows`). Log verifikasi sebelumnya memang menampilkan `verifiedRows`, tetapi itu bukan nama field checkpoint.
+- Mengubah preflight agar membaca `state.verifyOffset`. Konsistensi jumlah key + duplicate extra rows tetap diperiksa.
+- Commit: `5a1a15ff82c9039982db47664a0e081efa7d42b3`.
+- Next: tunggu source push sukses, ulangi `startMantulP2MergeOnCopy()` sekali pada test copy; kirim log. Tidak perlu menghapus stage atau state.
