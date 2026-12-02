@@ -1914,3 +1914,11 @@ No data or dashboard business logic changed by this audit step.
 - Status saat handoff diperbarui: kode sudah berada di branch GitHub; belum ada bukti Actions push sukses dan belum ada fungsi benchmark yang dijalankan di Apps Script. Jangan mengklaim sort sudah terukur.
 - Setelah source push berhasil, buka Apps Script project yang terhubung ke workflow, pilih dan jalankan `runMantulP2SortBenchmarkOnCopy()`, lalu `runMantulP34SortBenchmarkOnCopy()`. Kirim dua log `MANTUL FACT SORT ...` secara utuh.
 - Jangan jalankan kedua fungsi pada workbook produksi. Jangan menjalankan compaction, merge, rebuild, refresh, import, atau publish sebagai bagian dari benchmark.
+
+### Koreksi setelah eksekusi P2 pertama gagal
+
+- Pengguna menjalankan `runMantulP2SortBenchmarkOnCopy()` dan mendapat error `Exception: Argumen tak valid: options. Seharusnya bertipe: Map` pada pemanggilan `ss.insertSheet(scratchName, sourceRows + 1, keyWidth)`.
+- Penyebab: overload `insertSheet` Apps Script tidak menerima jumlah baris dan kolom sebagai argumen kedua/ketiga dengan bentuk tersebut.
+- Diperbaiki di `SortBenchmark.gs` commit `3d62dce72ef17bffa090acc52b460637e4349113`: buat scratch sheet dengan `ss.insertSheet(scratchName)`, lalu perluas kapasitas baris memakai `insertRowsAfter` dan kolom memakai `insertColumnsAfter` hanya bila diperlukan.
+- Error terjadi sebelum penyalinan dan sort; belum ada bukti scratch sheet terbentuk, belum ada pengurutan, dan belum ada perubahan pada FACT sumber atau workbook produksi.
+- Push koreksi ke Apps Script masih harus dipastikan melalui GitHub Actions. Setelah workflow sukses, pengguna dapat mengulang `runMantulP2SortBenchmarkOnCopy()`. Jika lolos, kirim log utuh. Jangan jalankan P34 sebelum P2 selesai diperiksa.
