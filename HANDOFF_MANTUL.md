@@ -1577,3 +1577,37 @@ No data or dashboard business logic changed by this audit step.
 - Therefore there is currently no visible installable edit trigger that would invalidate a RAW revision marker after manual edits. Do not implement marker-based fast validation until the user's policy on manual RAW edits is confirmed and any other owner/editor trigger inventory is checked if relevant.
 - Outstanding user decision: confirm whether RAW_DATA_SALES A:Y will continue to be edited directly by hand, or whether all future changes will be made only through controlled import functions. If manual edits remain, design an explicit, reliable invalidation approach; otherwise document/guard the controlled-write-only contract and update marker in both full and monthly import success paths. Keep full YEAR scan as fallback until implemented and tested.
 - No code or data changes made in response to this audit result.
+
+## 2 Dec 2026 — User confirms controlled-import-only RAW policy
+
+### User decision
+- User explicitly confirms: going forward, all changes to `RAW_DATA_SALES` will be made through an import process; direct manual edits are not part of the intended operating procedure.
+- User reminds that raw source files are already prepared in the shared Google Drive folder and were audited previously. Folder: `https://drive.google.com/drive/folders/1QGkja3fEuTvFVn5C1Yw09JlfmqsuCCjU?usp=sharing`. Do not ask user to upload/re-audit the same files without a specific gap.
+- Preserve prior source audit findings and unresolved blockers: DB BAC mismatch through 28 Nov; GMP LGS/LSE differences on 28 Nov; EPM Daily 29–30 Nov rows and DB MBO 65 later rows require reconciliation; EPM Monthly replaces EPM Daily for the same subdist-period; 164 OTHERSB blank metric rows remain blank; transaction detail dedupe must not use TRX_NUMBER alone; keep negative/return/adjustment rows.
+
+### Critical distinction: files prepared vs importer capability
+- The user has prepared source files and their formats/content were audited. This does NOT mean a production source-aware importer already exists.
+- Existing `finishSalesImport(payload)` full importer and `finishMonthlyDataImport(payload)` monthly importer still expect standardized staging/workbook data (P1_FACT + RAW_DATA_SALES). They are not yet proven to parse the raw EPM/GMP/DB source workbooks directly.
+- Therefore do not claim raw-source import is ready. The audited raw-source ingestion workflow (inventory/normalization/mapping/reconciliation/preview/approval/backup/rollback/commit/incremental read-model refresh/validation) remains to be implemented.
+
+### Page 2 optimization decision
+- Controlled-import-only policy makes a RAW revision marker feasible, provided every successful live RAW mutation path updates it atomically at the commit boundary and rollback restores the prior marker.
+- Full import path: `finishSalesImport(payload)` publishes staged RAW by sheet rename and has backup/rollback. Add marker update only after successful publish of the new RAW and restore prior marker in rollback.
+- Monthly import path: `finishMonthlyDataImport(payload)` replaces one year/month A:Y partition and marks INDEX/FACT STALE. Add marker update only after RAW + P1 commit and validations succeed; preserve prior marker on rollback.
+- Stage writes, backup writes, INDEX/FACT rebuilds, audits, and status reads must NOT increment the RAW revision.
+- Record the RAW revision consumed by a completed `P2_EVENT_INDEX` build. Page 2 fast readiness should compare the lightweight RAW revision with the index source revision and existing COMPLETE/source metadata; it must not perform the 131k-cell YEAR scan on every request.
+- Keep deep `mantulRawLastDataRow_()` validation for explicit audits/bootstrap/recovery. Do not globally replace it.
+- Before coding, audit exact rollback/catch blocks and the exact INDEX completion point/property semantics. Add a safe legacy fallback if revision properties are absent or inconsistent. Test same-row-count content change, full import success/failure rollback, monthly import success/failure rollback, and no revision change for stage/index-only writes.
+
+### Next implementation sequence
+1. Finish source audit of full/monthly importer rollback boundaries and INDEX build completion metadata.
+2. Design property names/version contract for `RAW_CONTENT_REVISION` and `MANTUL_READ_INDEX_SOURCE_REVISION` (or align with existing version properties if suitable).
+3. Implement revision updates/restoration only in the two successful live RAW import commit paths.
+4. Persist source revision on successful INDEX build; retain deep validation for explicit audit/recovery.
+5. Switch only Page 2 source readiness to lightweight revision comparison with conservative fallback.
+6. Push code and handoff; wait for Actions success; owner deploys Web App manually if runtime code changed.
+7. Test controlled-import marker behavior and Page 2 diagnostics; only then consider fact partitioning/cache follow-ups.
+
+### Safety
+- No raw source files were imported by this decision. No database data changed.
+- No source code change made in this step; this is a policy/handoff update only.
