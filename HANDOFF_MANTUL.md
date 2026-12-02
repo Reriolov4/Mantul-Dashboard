@@ -1,3 +1,30 @@
+## 2 Desember 2026 — Maintenance gate: koreksi urutan CLOSE lalu QUIESCE
+
+### Checkpoint runtime dari pengguna
+- `testMantulMaintenanceGateStateMachine()` sebelumnya PASS: `ok:true`, 13 tests, 0 failures, finalPhase `OPEN`.
+- Bukti ini hanya mencakup pure state machine; tidak menguji ScriptLock, lease persisten, concurrency, endpoint, atau production.
+
+### Review dan koreksi desain
+- Review menemukan versi core sebelumnya menolak `CLOSE` ketika masih ada active import session. Ini keliru untuk admission gate: sistem harus bisa menutup admission baru walaupun ada pekerjaan lama yang masih perlu dikuras.
+- Core dikoreksi: `CLOSE` selalu berpindah dari `OPEN` ke `CLOSING`; active import session dicatat sebagai blocker, bukan alasan menolak penutupan admission.
+- `QUIESCE` tetap menahan transisi ke `MAINTENANCE_READY` selama active lease atau active import session masih ada.
+- Test diperluas dari 13 menjadi 14 checks untuk menguji close-with-active-import, blocker lease+import, blocker import saja, dan quiescence setelah semua kosong.
+- Source commit: `195c2efdf9c6b0ef1b0130bbfa51d981b7122506`.
+
+### Status dan batas
+- Perubahan ini baru koreksi pure state machine; belum ada adapter ScriptLock/lease, belum ada integrasi endpoint, import, refresh, build, atau trigger.
+- Semantik drain/continuation untuk sesi import lintas-RPC masih harus dirancang di adapter: admission sesi baru ditolak saat CLOSING; sesi yang sudah dimulai harus selesai/ditutup secara aman sebelum MAINTENANCE_READY.
+- Test 14 pemeriksaan BELUM dijalankan setelah koreksi. Tunggu source-push workflow SUCCESS sebelum meminta runtime test.
+- Tidak ada fungsi Apps Script yang dijalankan; tidak ada perubahan production spreadsheet, Script Properties, cache, trigger, import/refresh/build, deployment, atau data.
+
+### Next
+1. Verifikasi source-push workflow untuk commit koreksi.
+2. Setelah SUCCESS, jalankan hanya `testMantulMaintenanceGateStateMachine()`; target `ok:true`, `tests:14`, `failures:[]`.
+3. Setelah itu rancang adapter lease/ScriptLock dengan injected dependencies dan uji fake lock/store terlebih dahulu. Jangan menguji ScriptLock dari project production-bound karena berpotensi berbagi lock dengan request produksi.
+4. Integrasi endpoint tetap ditunda sampai adapter dan kebijakan import-session drain lulus review.
+
+---
+
 ## 2 Desember 2026 — In-place restore dan snapshot recovery rehearsal PASS penuh (22:40:29)
 
 ### Bukti runtime terbaru dari pengguna
