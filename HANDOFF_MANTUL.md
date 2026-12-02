@@ -1611,3 +1611,34 @@ No data or dashboard business logic changed by this audit step.
 ### Safety
 - No raw source files were imported by this decision. No database data changed.
 - No source code change made in this step; this is a policy/handoff update only.
+
+## 2 Dec 2026 — Audit import commit/rollback and INDEX completion boundary
+
+### Full import (`DataService.gs: finishSalesImport`)
+- Validates both staging sheets and headers before touching live sheets.
+- Publish sequence renames current DATA and RAW to backup names, then renames staging sheets to canonical names. A catch block rolls both sheets back as a pair if publish rename fails.
+- The rollback catch currently covers the rename/publish sequence only. After successful rename, code writes `SALES_LAST_UPDATED` and `PAGE2_RAW_UPDATED`, logs success, clears import session, and refreshes dashboard cache. These post-publish operations are outside the publish rollback catch; cache/log failures are mostly caught, but `cacheDashboardData_()` is not caught.
+- Revision marker must be committed immediately after both canonical sheet names are successfully published, before post-publish side effects. If marker write itself fails, either rollback both sheets and restore prior marker, or leave derived read models explicitly STALE and force fallback; do not falsely claim import rolled back when the live RAW has already changed.
+
+### Monthly import (`DataService.gs: finishMonthlyDataImport`)
+- Captures prior P1 and RAW period rows and writes backups before live mutation.
+- Captures old timestamps and stale/read-index/fact status properties. In the try block it replaces the RAW A:Y period and P1 period, validates RAW headers, writes timestamps and marks read INDEX/P2/P34 facts STALE.
+- Its catch restores both P1 and RAW period rows and restores captured timestamps/status properties. This is the clearest transaction boundary for a RAW revision update: save old revision before try; set new revision only after both replacements and header validation succeed; restore old revision inside rollback.
+- `monthlyImportAppendRows_()` writes only A:Y; preserve Z:AC helper columns.
+
+### INDEX completion metadata
+- `mantulGetReadyReadIndex_()` currently checks `MANTUL_READ_INDEX_STATUS=COMPLETE`, source spreadsheet ID, `MANTUL_READ_INDEX_SOURCE_LASTROW`, physical INDEX last row and column width, then performs the expensive full RAW YEAR scan to compare the true RAW boundary.
+- Current readiness metadata does not contain a RAW content revision. A row-count/last-row token alone cannot detect same-row-count content replacement.
+- Source search confirms the index completion metadata writes `MANTUL_READ_INDEX_STATUS`, `MANTUL_READ_INDEX_SOURCE_ID`, and `MANTUL_READ_INDEX_SOURCE_LASTROW`; need preserve those checks and add an explicit source revision captured from RAW at the moment the index build has fully completed.
+- The read-index completion point is the only safe place to stamp INDEX source revision COMPLETE; do not stamp at bootstrap start, staging initialization, or partial chunk writes.
+
+### Implementation decision / next patch
+- User has explicitly confirmed all future RAW content changes go through controlled import; direct manual RAW editing is not intended.
+- Implement a monotonic RAW revision token using Script Properties. For full import, advance only after paired DATA+RAW publish succeeds. For monthly import, advance only after RAW+P1 partition replacement and header validation succeeds; restore previous revision in monthly rollback.
+- When RAW revision advances, mark `MANTUL_READ_INDEX_STATUS`, `PAGE2_FACT_STATUS`, and `PAGE34_FACT_STATUS` STALE (or ensure index source revision mismatch makes all dependent models unready). The import process must never leave old INDEX/FACT marked COMPLETE against new RAW.
+- When a read-index build completes successfully, store `MANTUL_READ_INDEX_SOURCE_REVISION` equal to current RAW revision alongside existing source ID/last row metadata. Partial/failed builds must not update it.
+- Fast Page 2 readiness: if revision properties exist, are valid and match, preserve existing source ID/status/physical index dimensions and skip only `mantulRawLastDataRow_()`. If properties are absent/malformed/mismatch, use existing deep boundary validation or reject index and trigger normal refresh path. Keep deep audit helper unchanged.
+- Before committing code, inspect exact index completion code blocks and all status transitions one more time, then implement a small atomic helper for revision advancement and index revision stamping.
+
+### No data changes
+- This was a source/handoff audit only. No import was run, no RAW/P1/INDEX/FACT sheets were changed, and no deployment was made.
