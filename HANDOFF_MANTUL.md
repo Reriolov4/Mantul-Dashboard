@@ -1,3 +1,33 @@
+# STATUS IMPLEMENTASI REVISION MARKER — 2 DESEMBER 2026
+
+## Perubahan source yang baru dibuat
+
+- `Code.gs`: menambahkan `MANTUL_RAW_REVISION` (monotonik) dan `MANTUL_READ_INDEX_SOURCE_REVISION`.
+- `mantulGetReadyReadIndex_()` memakai fast path ketika revision RAW dan revision sumber index sama, setelah tetap memeriksa status COMPLETE, spreadsheet ID, last row/column index, dan metadata struktural. Pada migrasi pertama atau metadata revision belum ada, fungsi menjalankan pemeriksaan batas RAW lama lalu men-seed revision `1`.
+- Bila kedua revision tersedia tetapi berbeda, index langsung dianggap stale (mengembalikan null); tidak boleh diberi stempel baru hanya karena jumlah baris masih sama.
+- Full build, incremental append, monthly-tail refresh, dan bootstrap bertahap mencatat `MANTUL_READ_INDEX_SOURCE_REVISION` ketika index dipublikasikan/ditandai COMPLETE.
+- `finishSalesImport()` menaikkan RAW revision setelah DATA+RAW berhasil dipublikasikan dan menandai INDEX/P2/P34 stale.
+- `finishMonthlyDataImport()` menaikkan revision setelah penggantian P1+RAW dan memulihkan revision lama jika jalur publish masuk rollback.
+- `getDatabaseRevision_()` memakai token `SALES_LAST_UPDATED + MANTUL_RAW_REVISION` setelah revision tersedia; Drive last-updated tetap menjadi fallback legacy sebelum revision pertama ter-seed.
+
+## Batasan dan asumsi
+
+- Tidak ada perubahan data Spreadsheet, import, rebuild, deployment, atau penghapusan sheet.
+- Revision hanya valid jika semua perubahan RAW dilakukan melalui controlled import. Kebijakan pengguna ke depan adalah tidak mengedit RAW secara manual.
+- Revision tidak mendeteksi perubahan manual/eksternal yang melewati importer. Jika hal itu terjadi, lakukan audit/read-index rebuild terkontrol; jangan sekadar menaikkan property secara manual.
+- Perubahan source belum diuji di Apps Script live. Keberhasilan runtime, workflow push, dan deployment masih harus diverifikasi terpisah.
+- Index lama akan menjalani satu kali jalur validasi legacy saat revision belum ada. Setelah revision ditanam dan cocok, permintaan berikutnya dapat melewati full scan kolom YEAR RAW.
+
+## Rencana verifikasi wajib sebelum mengandalkan fast path
+
+1. Pastikan Actions untuk commit ini sukses melakukan `clasp push --force`; deployment Web App tetap dilakukan pemilik project.
+2. Jalankan fungsi read-only yang memanggil `mantulGetReadyReadIndex_()`/diagnostik Page 2; pastikan log menunjukkan `revisionFastPath:false` pada migrasi awal (bila belum ada marker), lalu `true` pada pemanggilan berikutnya.
+3. Pastikan `MANTUL_RAW_REVISION` sama dengan `MANTUL_READ_INDEX_SOURCE_REVISION` dan status index tetap COMPLETE.
+4. Uji pada salinan/test environment: controlled monthly import berhasil menaikkan revision satu tingkat; simulasi rollback mengembalikan revision sebelumnya; full import berhasil menaikkan revision dan menandai read models STALE.
+5. Uji perubahan konten dengan jumlah baris tetap melalui controlled importer: revision harus berubah, `mantulGetReadyReadIndex_()` harus menolak index lama, dan refresh harus membangun/menyegarkan read models.
+6. Ulangi Page 2 initial + filter dan bandingkan `sourceResolveMs`, `sourceVersionMs`, totalMs, serta konsistensi payload. Targetnya menghilangkan scan kolom YEAR dan Drive metadata call dari jalur fast path; tidak menjanjikan seluruh total response otomatis di bawah 5 detik.
+
+---
 # MANTUL DASHBOARD — HANDOFF TERBARU (2 DESEMBER 2026)
 
 
