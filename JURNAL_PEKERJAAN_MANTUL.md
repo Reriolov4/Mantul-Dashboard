@@ -68,3 +68,29 @@ Jurnal ini mencatat pekerjaan, hasil pemeriksaan, keputusan, dan langkah lanjuta
 3. Bila hasil P34 memadai, implementasikan compaction hanya pada staging dengan checkpoint/resume.
 4. Verifikasi uniqueness, SOURCE ROWS, VALUE, CARTON, rekonsiliasi bulanan, dan parity.
 5. Lakukan publish hanya setelah staging lulus dan ada persetujuan eksplisit. Siapkan backup serta rollback sebelum publish.
+
+
+## 2 Desember 2026 — Benchmark Range.sort P34_EVENT_FACT berhasil
+
+### Hasil aktual dari execution log pengguna
+- Fungsi: `runMantulP34SortBenchmarkOnCopy()`.
+- Workbook uji: `SALES PERFORMANCE DATABASE 2026 - SORT BENCHMARK`.
+- Spreadsheet ID: `1gMcbmBN69U7LgDugVaOU5h8qNtYC1t6gmk54YV3rrAA`.
+- Hasil: `ok:true`; 125.527 source rows diperiksa; 16 kolom key (A:N + Q:R).
+- Unique keys: 125.506.
+- Duplicate groups: 21; duplicate extra rows: 21.
+- Adjacent duplicate extra rows: 21; non-contiguous duplicate groups: 0.
+- Durasi: copy 201.601 ms; sort 4.681 ms; verify 28.332 ms.
+- Scratch sheet dibersihkan (`scratchRetained:false`).
+
+### Kesimpulan gabungan benchmark
+- P2 lulus: 91.380 baris; 14 kolom key; 47 grup duplikat; seluruhnya adjacent; 0 non-contiguous; copy 102.220 ms, sort 2.147 ms, verify 16.307 ms.
+- P34 lulus: 125.527 baris; 16 kolom key; 21 grup duplikat; seluruhnya adjacent; 0 non-contiguous; copy 201.601 ms, sort 4.681 ms, verify 28.332 ms.
+- Range.sort layak untuk mengelompokkan key secara global pada workbook uji. Sort relatif cepat; copy dan verifikasi lebih dominan.
+- Benchmark ini hanya mengurutkan scratch key dan memverifikasi adjacency. Belum menguji copy seluruh data, merge agregat, checkpoint/resume Apps Script, quota, end-to-end runtime, maupun publish.
+
+### Keamanan dan keputusan
+- Kedua benchmark dilakukan pada workbook salinan; sheet FACT sumber hanya dibaca.
+- Tidak ada perubahan data produksi, import, rebuild, compaction, publish, atau deployment.
+- Langkah berikutnya adalah membangun dan menguji candidate compaction staging-only dengan checkpoint/resume, merge berdasarkan key P2 A:N dan P34 A:N + Q:R, serta validasi SOURCE ROWS, VALUE, CARTON, uniqueness, dan rekonsiliasi bulanan.
+- Publish harus menjadi langkah terpisah setelah seluruh staging lulus, backup/rollback siap, dan pengguna memberi persetujuan eksplisit.
