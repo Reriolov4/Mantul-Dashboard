@@ -1,37 +1,20 @@
 /**
  * MANTUL FACT SORT BENCHMARK — COPY ONLY.
  *
- * Reads P2_OUTLET_FACT and P34_EVENT_FACT from the explicitly named test copy,
- * copies only their grain columns into fresh scratch sheets, sorts those keys
- * with Range.sort(), and checks that equal JSON.stringify keys are adjacent.
+ * Runs each FACT in a separate execution to stay within Apps Script runtime.
+ * Reads the copied FACT, writes only its grain columns to a temporary scratch
+ * sheet, sorts with Range.sort(), and checks JSON.stringify-key adjacency.
  *
- * It never writes to the source FACT sheets and refuses the production ID.
- * Scratch sheets are intentionally retained for inspection after the run.
+ * Source FACT sheets are read-only. Successful scratch sheets are deleted;
+ * failed scratch sheets are retained for diagnosis. Production ID is blocked.
  */
 const MANTUL_SORT_BENCHMARK_SPREADSHEET_ID_ = '1gMcbmBN69U7LgDugVaOU5h8qNtYC1t6gmk54YV3rrAA';
 const MANTUL_SORT_BENCHMARK_PRODUCTION_ID_ = '1I8gESqZUkgpn-9yvQpWOmTFGWkW-3E06SG94a7UiZjI';
 const MANTUL_SORT_BENCHMARK_EXPECTED_NAME_ = 'SALES PERFORMANCE DATABASE 2026 - SORT BENCHMARK';
 const MANTUL_SORT_BENCHMARK_BATCH_SIZE_ = 2500;
 
-function runMantulFactSortBenchmarkOnCopy() {
-  const started = Date.now();
-  const targetId = MANTUL_SORT_BENCHMARK_SPREADSHEET_ID_;
-  if (!targetId || targetId === MANTUL_SORT_BENCHMARK_PRODUCTION_ID_) {
-    throw new Error('STOP: target spreadsheet ID kosong atau sama dengan ID produksi.');
-  }
-
-  const ss = SpreadsheetApp.openById(targetId);
-  const actualName = ss.getName();
-  if (actualName !== MANTUL_SORT_BENCHMARK_EXPECTED_NAME_) {
-    throw new Error(
-      'STOP: nama workbook tidak cocok. Diharapkan "' +
-      MANTUL_SORT_BENCHMARK_EXPECTED_NAME_ + '", terbaca "' + actualName +
-      '". Tidak ada sheet yang dibuat atau diubah.'
-    );
-  }
-
-  const p2 = mantulRunOneFactSortBenchmark_(
-    ss,
+function runMantulP2SortBenchmarkOnCopy() {
+  return mantulRunFactSortBenchmarkEntry_(
     'P2_OUTLET_FACT',
     'P2_SORT_KEYS',
     ['YEAR','MONTH','DD','SUB BRAND','BRAND','CUSTOMER NAME','PIC','SALES TYPE',
@@ -39,9 +22,10 @@ function runMantulFactSortBenchmarkOnCopy() {
     [{startColumn:1, width:14}],
     14
   );
+}
 
-  const p34 = mantulRunOneFactSortBenchmark_(
-    ss,
+function runMantulP34SortBenchmarkOnCopy() {
+  return mantulRunFactSortBenchmarkEntry_(
     'P34_EVENT_FACT',
     'P34_SORT_KEYS',
     ['YEAR','MONTH','DD','CUSTOMER CODE','CUSTOMER NAME','SUBDIST','PIC','BRAND',
@@ -49,18 +33,26 @@ function runMantulFactSortBenchmarkOnCopy() {
     [{startColumn:1, width:14},{startColumn:17, width:2}],
     16
   );
+}
 
-  const result = {
-    ok: p2.ok && p34.ok,
-    readOnlySourceFacts: true,
-    productionSpreadsheetTouched: false,
-    spreadsheetName: actualName,
-    spreadsheetId: targetId,
-    batchSize: MANTUL_SORT_BENCHMARK_BATCH_SIZE_,
-    p2: p2,
-    p34: p34,
-    totalElapsedMs: Date.now() - started
-  };
+function mantulRunFactSortBenchmarkEntry_(sourceName, scratchPrefix, expectedHeaders, sourceBlocks, keyWidth) {
+  const targetId = MANTUL_SORT_BENCHMARK_SPREADSHEET_ID_;
+  if (!targetId || targetId === MANTUL_SORT_BENCHMARK_PRODUCTION_ID_) {
+    throw new Error('STOP: target spreadsheet ID kosong atau sama dengan ID produksi.');
+  }
+  const ss = SpreadsheetApp.openById(targetId);
+  const actualName = ss.getName();
+  if (actualName !== MANTUL_SORT_BENCHMARK_EXPECTED_NAME_) {
+    throw new Error('STOP: nama workbook tidak cocok. Diharapkan "' +
+      MANTUL_SORT_BENCHMARK_EXPECTED_NAME_ + '", terbaca "' + actualName +
+      '". Tidak ada sheet yang dibuat atau diubah.');
+  }
+
+  const result = mantulRunOneFactSortBenchmark_(
+    ss, sourceName, scratchPrefix, expectedHeaders, sourceBlocks, keyWidth
+  );
+  result.spreadsheetName = actualName;
+  result.spreadsheetId = targetId;
   Logger.log('MANTUL FACT RANGE.SORT BENCHMARK: ' + JSON.stringify(result));
   return result;
 }
@@ -68,18 +60,17 @@ function runMantulFactSortBenchmarkOnCopy() {
 function mantulRunOneFactSortBenchmark_(ss, sourceName, scratchPrefix, expectedHeaders, sourceBlocks, keyWidth) {
   const source = ss.getSheetByName(sourceName);
   if (!source) throw new Error('Sheet sumber tidak ditemukan: ' + sourceName);
-  const sourceLastRow = source.getLastRow();
-  const sourceRows = Math.max(0, sourceLastRow - 1);
+  const sourceRows = Math.max(0, source.getLastRow() - 1);
   if (sourceRows < 1) throw new Error(sourceName + ' tidak memiliki data untuk benchmark.');
 
   const actualHeaders = [];
   sourceBlocks.forEach(block => {
-    const blockHeaders = source.getRange(1, block.startColumn, 1, block.width).getDisplayValues()[0];
-    blockHeaders.forEach(value => actualHeaders.push(String(value)));
+    source.getRange(1, block.startColumn, 1, block.width)
+      .getDisplayValues()[0].forEach(value => actualHeaders.push(String(value)));
   });
   if (actualHeaders.length !== expectedHeaders.length ||
       actualHeaders.some((value, i) => value !== expectedHeaders[i])) {
-    throw new Error('Header ' + sourceName + ' tidak cocok dengan kontrak grain benchmark. Terbaca: ' + actualHeaders.join(' | '));
+    throw new Error('Header ' + sourceName + ' tidak cocok. Terbaca: ' + actualHeaders.join(' | '));
   }
 
   const runId = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss');
@@ -92,13 +83,13 @@ function mantulRunOneFactSortBenchmark_(ss, sourceName, scratchPrefix, expectedH
   const copyStarted = Date.now();
   for (let offset = 0; offset < sourceRows; offset += MANTUL_SORT_BENCHMARK_BATCH_SIZE_) {
     const count = Math.min(MANTUL_SORT_BENCHMARK_BATCH_SIZE_, sourceRows - offset);
-    const keyRows = new Array(count);
     const firstSourceRow = offset + 2;
-    const firstBlock = source.getRange(firstSourceRow, sourceBlocks[0].startColumn, count, sourceBlocks[0].width).getValues();
-    let secondBlock = null;
-    if (sourceBlocks.length > 1) {
-      secondBlock = source.getRange(firstSourceRow, sourceBlocks[1].startColumn, count, sourceBlocks[1].width).getValues();
-    }
+    const firstBlock = source.getRange(firstSourceRow, sourceBlocks[0].startColumn,
+      count, sourceBlocks[0].width).getValues();
+    const secondBlock = sourceBlocks.length > 1
+      ? source.getRange(firstSourceRow, sourceBlocks[1].startColumn, count, sourceBlocks[1].width).getValues()
+      : null;
+    const keyRows = new Array(count);
     for (let r = 0; r < count; r++) {
       keyRows[r] = secondBlock ? firstBlock[r].concat(secondBlock[r]) : firstBlock[r];
     }
@@ -139,8 +130,6 @@ function mantulRunOneFactSortBenchmark_(ss, sourceName, scratchPrefix, expectedH
     }
   }
   const verifyMs = Date.now() - verifyStarted;
-  const duplicateExtraRows = checkedRows - seen.size;
-
   const result = {
     ok: checkedRows === sourceRows && nonContiguousDuplicateKeys.size === 0,
     sourceSheet: sourceName,
@@ -150,15 +139,15 @@ function mantulRunOneFactSortBenchmark_(ss, sourceName, scratchPrefix, expectedH
     keyColumns: keyWidth,
     uniqueKeys: seen.size,
     duplicateGroups: duplicateKeys.size,
-    duplicateExtraRows: duplicateExtraRows,
+    duplicateExtraRows: checkedRows - seen.size,
+    adjacentDuplicateExtraRows: adjacentDuplicateRows,
     nonContiguousDuplicateGroups: nonContiguousDuplicateKeys.size,
-    sortMs: sortMs,
     copyMs: copyMs,
+    sortMs: sortMs,
     verifyMs: verifyMs,
     scratchRetained: !(checkedRows === sourceRows && nonContiguousDuplicateKeys.size === 0)
   };
-  // Free the temporary grid cells after a successful run. If validation fails,
-  // keep the scratch sheet so its ordering can be inspected manually.
+  Logger.log('MANTUL FACT SORT ' + sourceName + ': ' + JSON.stringify(result));
   if (result.ok) ss.deleteSheet(scratch);
   return result;
 }
