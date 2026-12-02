@@ -121,3 +121,33 @@ Jurnal ini mencatat pekerjaan, hasil pemeriksaan, keputusan, dan langkah lanjuta
 3. Jangan mulai P34 atau hapus staging sebelum hasil P2 ditinjau.
 4. Setelah P2 lulus, jalankan urutan yang sama untuk P34.
 5. Baru setelah full-row P2/P34 lulus, implementasikan streaming merge candidate dengan carry lintas batch dan verifikasi SOURCE ROWS, VAL, CARTON, uniqueness, serta parity bulanan.
+
+
+## 2 Desember 2026 — Implementasi MERGE candidate setelah staging P2/P34 lulus
+
+### Hasil staging yang diterima
+- P2: 91.380 rows, 91.333 unique keys, 47 duplicate groups / 47 extra rows; sort 2.671 ms; `STAGE_READY_FOR_MERGE`.
+- P34: 125.527 rows, 125.506 unique keys, 21 duplicate groups / 21 extra rows; sort 2.146 ms; `STAGE_READY_FOR_MERGE`.
+- Kedua staging dilakukan di workbook test copy; tidak ada perubahan FACT produksi.
+
+### Perubahan source
+- Menambahkan `FactCompactionMerge.gs` dengan fungsi START, CONTINUE, dan INSPECT untuk P2/P34.
+- Merge streaming berdasarkan key yang sama dengan definisi builder existing. Carry grup terakhir dipertahankan lintas batch.
+- Agregasi: P2 VAL + SOURCE ROWS; P34 VAL + CARTON + SOURCE ROWS.
+- Output candidate ditulis ke sheet terpisah pada workbook test copy. Tidak ada jalur publish/rename FACT live.
+- Checkpoint menggunakan offset deterministik; output ditulis dan di-flush sebelum checkpoint diperbarui.
+- Verifikasi candidate mencakup header/ukuran, uniqueness, source rows, VAL, CARTON P34, dan rekonsiliasi per bulan.
+- Date object di dalam carry di-encode/decode secara eksplisit agar tipe tanggal tetap terjaga setelah resume.
+- Commit terakhir `5311e13ae04a58a3cafb5a844a4c52a6824bef8e`; Actions #874 SUCCESS: https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/46837512354.
+- Workflow melakukan `clasp push --force`, bukan Web App deployment.
+
+### Status
+- Source push sukses; belum ada uji runtime MERGE Apps Script.
+- Belum ada import, rebuild, refresh, publish, deployment, atau perubahan data produksi.
+- Candidate `MERGE_READY_FOR_REVIEW` bukan izin publish.
+
+### Langkah berikutnya
+1. Jalankan `startMantulP2MergeOnCopy()` satu kali pada workbook test copy.
+2. Lanjutkan `continueMantulP2MergeOnCopy()` sampai `MERGE_READY_FOR_REVIEW`; kirim seluruh log untuk ditinjau.
+3. Jangan mulai P34 sampai hasil P2 ditinjau.
+4. Jangan jalankan START ulang, jangan hapus staging/state/candidate, dan jangan jalankan fungsi produksi.
