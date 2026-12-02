@@ -1,3 +1,38 @@
+## 2 Desember 2026 — Backup lulus; restore rehearsal test-only disiapkan
+
+### Hasil runtime backup verification pengguna (18:39:10)
+- `verifyMantulFactBackupRehearsalOnCopy()` menghasilkan `ok:true`, phase `BACKUP_CELL_VERIFY_PASS`.
+- P2_OUTLET_FACT: 91.380/91.380 baris terverifikasi, 16 kolom.
+- P34_EVENT_FACT: 125.527/125.527 baris terverifikasi, 19 kolom.
+- Total 216.907 baris dibandingkan; seluruh header, dimensi, dan cell cocok.
+- Backup test: ID `1pSqeHulRsnI2OA5S7tXEbSN3VjoclOk5LgsVGD6gSvs`, nama `MANTUL FACT BACKUP REHEARSAL - TEST ONLY - 20261202-182826`.
+- Ini membuktikan salinan backup identik dengan sumber benchmark pada saat verifikasi; belum membuktikan kemampuan restore.
+
+### Implementasi restore rehearsal terisolasi
+- Ditambahkan `FactCompactionRestoreRehearsal.gs`, commit `b28e8ad58ec203d6247799abb7b3b163d7683317`; source push GitHub Actions #941 SUCCESS (run ID 46874020491).
+- Workflow hanya menjalankan `clasp push --force` pada langkah “Push source to Apps Script”; tidak menjalankan deployment Web App.
+- `startMantulFactRestoreRehearsalOnCopy()`: membuat spreadsheet target baru dari backup terverifikasi, lalu sengaja mengubah empat cell data pada target saja (P2 A2/O2 dan P34 A2/O2). Sumber benchmark dan backup tidak dimodifikasi.
+- `restoreMantulFactBackupRehearsalOnCopy()`: menyalin kedua tab backup ke nama sementara, mengganti tab yang rusak di workbook target, dan mempertahankan tab sebelum restore dengan prefix `__MANTUL_PRE_RESTORE_` sampai verifikasi selesai.
+- `verifyMantulFactRestoreRehearsalOnCopy()`: membandingkan header, dimensi, dan seluruh cell hasil restore dengan backup secara bertahap/resumable.
+- `inspectMantulFactRestoreRehearsalOnCopy()`: membaca status target dan progress.
+- State restore dicatat pada manifest di workbook benchmark test yang sudah dipakai rehearsal; tidak memakai Script Properties produksi.
+- File lulus pemeriksaan sintaks JavaScript lokal sebelum source push.
+
+### Langkah runtime berikutnya
+1. Pengguna jalankan `startMantulFactRestoreRehearsalOnCopy()` satu kali dan kirim log lengkap.
+2. Jika fase `CORRUPTED_AWAITING_RESTORE`, jalankan `restoreMantulFactBackupRehearsalOnCopy()`.
+3. Jika fase `RESTORE_COMPLETE_AWAITING_VERIFY`, jalankan `verifyMantulFactRestoreRehearsalOnCopy()` berulang sampai `RESTORE_CELL_VERIFY_PASS`.
+4. Jangan jalankan START dua kali; bila fungsi terhenti, gunakan inspect dan lanjutkan fungsi sesuai phase.
+5. Workbook target harus terpisah dari sumber benchmark dan backup. Semua manipulasi restore hanya terjadi pada target baru.
+
+### Batas keamanan
+- Restore rehearsal belum dijalankan; belum ada bukti runtime bahwa restore berhasil.
+- Tidak ada perubahan FACT produksi, selector, cache, Script Properties produksi, trigger, import, refresh, rebuild, publish, atau deployment.
+- Jangan mulai desain/penerapan backup produksi atau publish sampai restore rehearsal lulus dan pengguna memberi persetujuan eksplisit.
+- Bagian handoff/jurnal lama yang menyebut restore belum dirancang adalah catatan historis dan digantikan oleh status terbaru ini.
+
+---
+
 ## 2 Desember 2026 — Preflight lulus; backup rehearsal test-only disiapkan
 
 ### Hasil runtime preflight pengguna (18:00:51)
