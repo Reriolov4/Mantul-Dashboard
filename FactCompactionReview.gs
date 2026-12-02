@@ -312,25 +312,18 @@ function auditMantulP2CandidateIdentityDetails() {
   const meta=page2BuildMeta_(live),year=Number(meta.years.includes('2026')?'2026':meta.years[meta.years.length-1]);
   const months=(meta.monthsByYear||{})[String(year)]||[];
   const brand=(meta.brands||[])[0]||'';
-  const liveAll=mantulReviewP2IdentityGroups_(live,year,months,'');
-  const candAll=mantulReviewP2IdentityGroups_(candidate,year,months,'');
-  const liveBrand=mantulReviewP2IdentityGroups_(live,year,months,brand);
-  const candBrand=mantulReviewP2IdentityGroups_(candidate,year,months,brand);
   const targets=['YASRIZAL','DONI KURNIAWAN'];
+  const liveDefault=mantulReviewP2NamedIdentityRows_(live,year,months,'',targets);
+  const candidateDefault=mantulReviewP2NamedIdentityRows_(candidate,year,months,'',targets);
+  const liveFiltered=mantulReviewP2NamedIdentityRows_(live,year,months,brand,targets);
+  const candidateFiltered=mantulReviewP2NamedIdentityRows_(candidate,year,months,brand,targets);
   const report={ok:true,readOnly:true,year:year,months:months,filteredBrand:brand,
-    default:{liveMultiNameKeys:liveAll.length,candidateMultiNameKeys:candAll.length,
-      liveSamples:liveAll.slice(0,12),candidateSamples:candAll.slice(0,12),
-      liveTargetRows:mantulReviewP2NamedIdentityRows_(live,year,months,'',targets),
-      candidateTargetRows:mantulReviewP2NamedIdentityRows_(candidate,year,months,'',targets)},
-    filtered:{liveMultiNameKeys:liveBrand.length,candidateMultiNameKeys:candBrand.length,
-      liveSamples:liveBrand.slice(0,12),candidateSamples:candBrand.slice(0,12),
-      liveTargetRows:mantulReviewP2NamedIdentityRows_(live,year,months,brand,targets),
-      candidateTargetRows:mantulReviewP2NamedIdentityRows_(candidate,year,months,brand,targets)},
-    note:'firstRow adalah urutan baris pada masing-masing FACT; targetRows menelusuri customer code/subdist dan kontribusi VALUE/LY VALUE khusus nama yang mismatch.'};
-  Logger.log('MANTUL P2 CANDIDATE IDENTITY DETAILS\\n'+JSON.stringify(report,null,2));
+    default:{liveTargetRows:liveDefault,candidateTargetRows:candidateDefault},
+    filtered:{liveTargetRows:liveFiltered,candidateTargetRows:candidateFiltered},
+    note:'Output dibatasi pada dua nama yang mismatch. Cocokkan SUBDIST + CUSTOMER CODE; firstRow menunjukkan urutan masing-masing FACT.'};
+  Logger.log('MANTUL P2 TARGET IDENTITY ONLY\\n'+JSON.stringify(report,null,2));
   return report;
 }
-
 /**
  * Compact read-only P4 diagnostic: list SBU+SKU groups represented by more
  * than one entity, with per-entity VALUE and source-row totals in live/candidate.
