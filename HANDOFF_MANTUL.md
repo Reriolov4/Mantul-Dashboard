@@ -1461,3 +1461,33 @@ Dokumen audit: `SOURCE_IMPORT_AUDIT.md`. Tidak ada implementasi/deployment dilak
 5. Baru setelah angka lengkap, tentukan optimasi yang tepat. Pertahankan P2_OUTLET_FACT dan read model lama sebagai sumber rollback.
 
 Belum ada perubahan source atau data yang dilakukan untuk audit fungsi ini. Catatan ini hanya memperbarui handoff.
+
+
+## 2 Dec 2026 — Hasil timing Page 2 dan instrumentasi tahap pra-pembacaan
+
+### Hasil uji pengguna setelah diagnostik serialisasi/cache
+- Initial load: 128.187 baris SOO; server 57.804 ms; read 13.724 ms; metadata 390 ms; agregasi 942 ms; serialisasi 5 ms; cache write 752 ms.
+- Filter Brand Komix Herbal: 34.113 baris; server 49.758 ms; read 14.744 ms; agregasi 263 ms; serialisasi 2 ms; cache write 540 ms; payload 221.430 byte.
+- Filter Komix Herbal + GMP LSE: 6.124 baris; server 58.443 ms; read 16.278 ms; agregasi 418 ms; serialisasi 2 ms; cache write 407 ms; payload 132.390 byte.
+- Sampel filter merupakan cache miss. Komponen terukur sekitar 15,5–17,1 detik, menyisakan gap sekitar 34,2–41,3 detik.
+- Serialisasi dan cache write bukan bottleneck utama pada sampel ini. page2ReadFiltered_() masih membaca seluruh P2_OUTLET_FACT sebelum agregasi menerapkan filter; ini menjelaskan biaya read, tetapi belum gap pra-read.
+
+### Audit fungsi pada dropdown Apps Script
+- testPage2FullDiagnostics() read-only dan memprofilkan isi P2_OUTLET_FACT, tetapi membaca seluruh source dan tidak mengukur page2Source_(), page2SourceVersion_(), atau cache lookup secara terpisah.
+- getPage2DashboardData() adalah jalur request filter; page2GetMeta() dan getPage2InitialPayload() membantu metadata/initial load.
+- buildPage2OutletFact() adalah pembangun read model; jangan jalankan untuk uji performa karena tidak diperlukan dan berpotensi membangun ulang fact.
+
+### Perubahan diagnostik berikutnya
+- Menambahkan sourceResolveMs (page2Source_), sourceVersionMs (page2SourceVersion_), cacheKeyMs (pembuatan key), dan cacheLookupMs (pemeriksaan cache) pada getPage2DashboardData() serta getPage2InitialPayload().
+- Memperbaiki log cache-hit initial agar ditulis sebelum return; sebelumnya Logger.log berada setelah return dan tidak pernah dieksekusi pada cabang cache hit.
+- readMs, metaMs, aggregateMs, serializeMs, cacheWriteMs, dan totalMs tetap diukur.
+- Patch hanya diagnostik; tidak mengubah filter, AO/EC, schema, data sheet, cache TTL, atau invalidasi.
+
+### Langkah uji berikutnya
+1. Tunggu GitHub Actions clasp push berhasil; setelah itu edit deployment Web App menjadi New version.
+2. Uji Page 2 initial load dan kirim PAGE2 INITIAL DIAGNOSTICS.
+3. Uji Brand Komix Herbal dan kemudian tambah GMP LSE; kirim kedua PAGE2 FILTER DIAGNOSTICS.
+4. Catat cacheHit, sourceResolveMs, sourceVersionMs, cacheKeyMs, cacheLookupMs, readMs, aggregateMs, serializeMs, cacheWriteMs, dan totalMs.
+5. Jika sourceResolveMs dominan, pecah pengukuran page2Source_() (openById, getSheetByName, getLastRow, header reads, readiness checks). Jika sourceVersionMs dominan, audit DriveApp.getFileById().getLastUpdated() dan fingerprint tanpa melemahkan invalidasi cache. Jika readMs dominan, rancang filter/range partition read dan validasi parity.
+
+Belum ada optimasi performa atau perubahan data/read model pada patch diagnostik ini.
