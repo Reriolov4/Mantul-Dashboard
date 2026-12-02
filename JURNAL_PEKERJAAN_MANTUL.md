@@ -1,3 +1,20 @@
+## 2 Desember 2026 — Production FACT backup tooling ditambahkan (source only; belum dijalankan)
+
+- File baru: `FactCompactionProductionBackup.gs`.
+- Fungsi:
+  - `startMantulProductionFactBackup()`: membaca P2/P34 dari production spreadsheet ID yang dikunci, memvalidasi header/dimensi, membuat spreadsheet backup terpisah, menyalin kedua tab, dan menulis manifest di spreadsheet backup.
+  - `inspectMantulProductionFactBackup(backupSpreadsheetId)`: inspeksi read-only manifest dan dimensi/progress backup.
+  - `verifyMantulProductionFactBackup(backupSpreadsheetId)`: verifikasi header, identitas sheet, dimensi, dan seluruh cell secara resumable (batch 1.000 baris; slice maks. 150 detik), dengan pemeriksaan source revision sebelum/sesudah copy dan setiap sesi verifikasi.
+- Manifest/checkpoint disimpan hanya di spreadsheet backup. Tidak ada penulisan ke production spreadsheet, Script Properties, cache, selector, trigger, RAW, atau INDEX.
+- Tidak ada restore atau publish function dalam file ini. File tidak mengeksekusi apa pun saat dimuat.
+- Commit source: 43f7af153c44527053b9a6865266ca3ce897e640.
+- **Belum dijalankan oleh pengguna.** Belum ada backup produksi yang dibuat atau diverifikasi. Sebelum runtime, lakukan review file dan pastikan Apps Script Actions source-push sukses.
+- Setelah push sukses, minta pengguna menjalankan START satu kali saja dan menyimpan backupId; lanjut inspect/verify sesuai phase. Jika START error setelah spreadsheet dibuat, jangan ulangi START; gunakan backupId yang tercantum pada error untuk inspeksi.
+- Keterbatasan: validasi revision bergantung pada `getDatabaseRevision_()` yang tersedia pada proyek. Pemeriksaan semua cell membandingkan snapshot hasil copy dengan isi live saat verifikasi; perubahan manual yang tidak menaikkan source revision tetap akan terdeteksi pada batch yang dibandingkan, tetapi perubahan setelah suatu batch lewat tidak dapat dianggap sebagai snapshot transaksional. Karena itu, jalankan saat tidak ada proses update data dan hentikan jika revision/dimensi berubah.
+- Batas keamanan tetap berlaku: jangan menjalankan backup produksi sebelum pengguna meninjau dan memberi persetujuan eksplisit; jangan jalankan restore/publish; jangan deploy Web App.
+
+---
+
 ## 2 Desember 2026 — Restore rehearsal lulus penuh; gerbang backup produksi berikutnya
 
 ### Hasil runtime pengguna (19:19:53)
