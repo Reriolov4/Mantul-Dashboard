@@ -1,3 +1,13 @@
+## 2 Desember 2026 — Candidate parity mismatch dan patch diagnosis
+
+- Audit pengguna menemukan 4/8 checks lulus: P2 metadata, P3 metadata, P3 SOO, P4 metadata. P2 default/filter BEJO dan P4 SO/SOO belum lulus.
+- Source rows live/candidate sama-sama 131.066 untuk P2/P34. Kandidat P2 91.333 rows dan P34 125.506 rows.
+- P2 mismatch ada di posisi `customerTrend.topValue`; belum diketahui apakah hanya urutan akibat tie/precision atau nilai agregasi berbeda.
+- P4 mismatch ada pada field `entity`. Page4 saat ini mengelompokkan dengan key SBU+SKU, tetapi label entity diambil dari baris pertama; jika SKU berada di beberapa entity, urutan input bisa memengaruhi label.
+- Commit `ce43805d7eba4f9f78402f53ce164cbccaed2968` menambah diagnosis read-only: sampel topValue P2, sampel row P4, konflik entity per SBU+SKU pada SO/SOO, dan mismatch entity antara live/candidate.
+- Belum ada perubahan pada builder dashboard atau data produksi/candidate. Tidak ada publish/refresh/rebuild/import.
+- Berikutnya: tunggu Actions SUCCESS, jalankan ulang `auditMantulCompactionCandidateParity()`, kirim log lengkap termasuk bagian `diagnostics`. Gunakan hasil itu untuk menetapkan perbaikan yang tepat, bukan mengabaikan mismatch.
+
 ## 2 Desember 2026 — P2 MERGE berhasil diverifikasi; P34 candidate diisolasi
 
 ### P2 runtime result
