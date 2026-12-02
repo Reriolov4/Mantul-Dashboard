@@ -173,7 +173,7 @@ function testMantulMaintenanceGateStateMachine() {
   const report = {
     ok:failures.length===0,
     testOnly:true,
-    tests:12,
+    tests:13,
     failures:failures,
     finalPhase:state.phase,
     message:failures.length===0
