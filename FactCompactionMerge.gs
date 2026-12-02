@@ -19,12 +19,16 @@ function inspectMantulFactMergeOnCopy(kind) {
   const ss = mantulCompactOpenTestCopy_();
   const stateSheet = ss.getSheetByName(spec.state);
   const outputName = mantulMergeOutputName_(String(kind || '').toUpperCase());
-  const output = ss.getSheetByName(outputName);
   const state = stateSheet ? mantulMergeRead_(stateSheet) : null;
+  const outputSs = state && state.mergeOutputSpreadsheetId
+    ? SpreadsheetApp.openById(state.mergeOutputSpreadsheetId) : ss;
+  const output = outputSs.getSheetByName(outputName);
   return {
     ok: true,
     testSpreadsheet: ss.getName(),
     spreadsheetId: ss.getId(),
+    outputSpreadsheet: outputSs.getName(),
+    outputSpreadsheetId: outputSs.getId(),
     kind: String(kind || '').toUpperCase(),
     phase: state ? state.mergePhase || state.phase : null,
     outputExists: !!output,
@@ -178,16 +182,37 @@ function mantulStartMergeOnCopy_(kind) {
     throw new Error('STOP: MERGE sudah pernah dimulai. Gunakan continue, jangan START ulang.');
   }
   const outputName = mantulMergeOutputName_(kind);
-  let output = ss.getSheetByName(outputName);
-  if (output && (output.getLastRow() > 0 || output.getLastColumn() > 0)) {
-    throw new Error('STOP: output candidate sudah berisi data; tidak akan ditimpa.');
+  let outputSs = ss;
+  let output;
+  if (kind === 'P34') {
+    // P34's full-size candidate cannot fit beside the source, stage, and P2
+    // candidate in the 20M-cell test workbook. Keep its candidate in a
+    // dedicated, isolated spreadsheet; source stage/state remain in test copy.
+    if (state.mergeOutputSpreadsheetId) {
+      outputSs = SpreadsheetApp.openById(state.mergeOutputSpreadsheetId);
+    } else {
+      outputSs = SpreadsheetApp.create('SALES PERFORMANCE DATABASE 2026 - P34 MERGE CANDIDATE');
+      state.mergeOutputSpreadsheetId = outputSs.getId();
+      state.mergeOutputSpreadsheetName = outputSs.getName();
+      mantulMergeSave_(stateSheet, state);
+    }
+    output = outputSs.getSheetByName(outputName) || outputSs.getSheets()[0];
+    if (output.getName() !== outputName) output.setName(outputName);
+  } else {
+    output = ss.getSheetByName(outputName);
+    if (!output) output = ss.insertSheet(outputName);
+  }
+  if (output.getLastRow() > 0 || output.getLastColumn() > 0) {
+    // A candidate with only a blank grid is reusable; any populated cell is not.
+    if (output.getLastRow() > 0 || output.getLastColumn() > 0) {
+      throw new Error('STOP: output candidate sudah berisi data; tidak akan ditimpa.');
+    }
   }
   mantulMergeCheckStage_(ss, spec, {
     stageSheetId: stage.getSheetId(),
     sourceRows: state.sourceRows
   });
-  if (!output) output = ss.insertSheet(outputName);
-  mantulMergePrepareOutputGrid_(ss, output, spec, state.uniqueKeys + 1);
+  mantulMergePrepareOutputGrid_(outputSs, output, spec, state.uniqueKeys + 1);
   output.getRange(1, 1, 1, spec.headers.length).setValues([spec.headers]);
   output.setFrozenRows(1);
 
@@ -195,6 +220,8 @@ function mantulStartMergeOnCopy_(kind) {
   state.stageSheetId = stage.getSheetId();
   state.outputSheetId = output.getSheetId();
   state.outputSheet = outputName;
+  state.mergeOutputSpreadsheetId = outputSs.getId();
+  state.mergeOutputSpreadsheetName = outputSs.getName();
   state.mergeOffset = 0;
   state.mergeOutputRows = 0;
   state.mergeCarry = null;
@@ -227,7 +254,9 @@ function mantulContinueMergeOnCopy_(kind) {
     throw new Error('State MERGE tidak cocok atau belum dimulai.');
   }
   const stage = mantulMergeCheckStage_(ss, spec, state);
-  const output = ss.getSheetByName(state.outputSheet);
+  const outputSs = state.mergeOutputSpreadsheetId
+    ? SpreadsheetApp.openById(state.mergeOutputSpreadsheetId) : ss;
+  const output = outputSs.getSheetByName(state.outputSheet);
   if (!output || output.getSheetId() !== state.outputSheetId) {
     throw new Error('STOP: output candidate hilang/berubah; checkpoint tidak boleh dilanjutkan.');
   }
