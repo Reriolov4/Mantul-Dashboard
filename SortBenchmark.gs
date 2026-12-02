@@ -141,7 +141,7 @@ function mantulRunOneFactSortBenchmark_(ss, sourceName, scratchPrefix, expectedH
   const verifyMs = Date.now() - verifyStarted;
   const duplicateExtraRows = checkedRows - seen.size;
 
-  return {
+  const result = {
     ok: checkedRows === sourceRows && nonContiguousDuplicateKeys.size === 0,
     sourceSheet: sourceName,
     scratchSheet: scratchName,
@@ -155,6 +155,10 @@ function mantulRunOneFactSortBenchmark_(ss, sourceName, scratchPrefix, expectedH
     sortMs: sortMs,
     copyMs: copyMs,
     verifyMs: verifyMs,
-    scratchRetained: true
+    scratchRetained: !(checkedRows === sourceRows && nonContiguousDuplicateKeys.size === 0)
   };
+  // Free the temporary grid cells after a successful run. If validation fails,
+  // keep the scratch sheet so its ordering can be inspected manually.
+  if (result.ok) ss.deleteSheet(scratch);
+  return result;
 }
