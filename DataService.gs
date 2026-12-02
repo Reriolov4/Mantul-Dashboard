@@ -329,6 +329,9 @@ function finishSalesImport(payload) {
     const formatted = Utilities.formatDate(now, Session.getScriptTimeZone(), 'dd MMM yyyy HH:mm');
     props.setProperty('SALES_LAST_UPDATED', formatted);
     props.setProperty('PAGE2_RAW_UPDATED', formatted);
+    // Both live sheets have been published; invalidate read models and advance RAW revision.
+    mantulAdvanceRawRevision_();
+    props.setProperties({MANTUL_READ_INDEX_STATUS:'STALE',PAGE2_FACT_STATUS:'STALE',PAGE34_FACT_STATUS:'STALE'});
     try {
       const log = getOrCreateSheet_(IMPORT_LOG_SHEET_NAME);
       if (log.getLastRow() === 0) log.appendRow(['WAKTU', 'FILE', 'BARIS DATA_SALES', 'BARIS RAW_DATA_SALES', 'UPLOADER', 'STATUS']);
@@ -760,13 +763,15 @@ function finishMonthlyDataImport(payload) {
       oldStale=props.getProperty('MANTUL_V2_DATA_STALE')||'',
       oldIndexStatus=props.getProperty('MANTUL_READ_INDEX_STATUS'),
       oldP2FactStatus=props.getProperty('PAGE2_FACT_STATUS'),
-      oldP34FactStatus=props.getProperty('PAGE34_FACT_STATUS');
+      oldP34FactStatus=props.getProperty('PAGE34_FACT_STATUS'),
+      oldRawRevision=props.getProperty('MANTUL_RAW_REVISION');
     try{
       Object.keys(live).forEach(key=>key==='raw'?monthlyImportClearPeriodValues_(live[key],year,month,widths[key]):monthlyImportDeletePeriod_(live[key],year,month));
       Object.keys(live).forEach(key=>monthlyImportAppendRows_(live[key],newRows[key],widths[key]));
       mantulV2AssertRawHeaders_(live.raw);
       const now=new Date(),formatted=Utilities.formatDate(now,Session.getScriptTimeZone(),'dd MMM yyyy HH:mm');
       props.setProperty('SALES_LAST_UPDATED',formatted);props.setProperty('PAGE2_RAW_UPDATED',formatted);
+      mantulAdvanceRawRevision_();
       // The source partition was replaced; invalidate all read models so refresh cannot serve an old same-row-count snapshot.
       props.setProperties({MANTUL_READ_INDEX_STATUS:'STALE',PAGE2_FACT_STATUS:'STALE',PAGE34_FACT_STATUS:'STALE'});
       props.deleteProperty('MANTUL_V2_DATA_STALE');
@@ -786,6 +791,7 @@ function finishMonthlyDataImport(payload) {
         Object.keys(live).forEach(key=>key==='raw'?monthlyImportClearPeriodValues_(live[key],year,month,widths[key]):monthlyImportDeletePeriod_(live[key],year,month));
         Object.keys(live).forEach(key=>monthlyImportAppendRows_(live[key],oldRows[key],widths[key]));
         props.setProperty('SALES_LAST_UPDATED',oldSales);props.setProperty('PAGE2_RAW_UPDATED',oldP2);
+        if(oldRawRevision===null)props.deleteProperty('MANTUL_RAW_REVISION');else props.setProperty('MANTUL_RAW_REVISION',oldRawRevision);
         if(oldStale)props.setProperty('MANTUL_V2_DATA_STALE',oldStale);else props.deleteProperty('MANTUL_V2_DATA_STALE');
         [['MANTUL_READ_INDEX_STATUS',oldIndexStatus],['PAGE2_FACT_STATUS',oldP2FactStatus],['PAGE34_FACT_STATUS',oldP34FactStatus]].forEach(([key,value])=>value===null?props.deleteProperty(key):props.setProperty(key,value));
         if(typeof cacheDashboardData_==='function')cacheDashboardData_();
