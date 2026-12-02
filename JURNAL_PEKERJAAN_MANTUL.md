@@ -603,3 +603,20 @@ Urutan berikutnya setelah source push sukses: jalankan inspect wrapper dan kirim
 - Setiap batch yang berhasil dibandingkan sudah menyimpan `verifyNextRow` dan `verifiedRows` ke manifest workbook backup sebelum laporan akhir dibuat. Karena itu, progress batch dapat dipertahankan meski log akhir gagal. Belum boleh diasumsikan berapa banyak baris yang tersimpan atau apakah phase sudah PASS.
 - Setelah source-push SUCCESS, jalankan dahulu `inspectMantulProductionFactBackupCurrent()` untuk membaca phase dan checkpoint. Kirim lognya sebelum menjalankan verify lagi. Jika phase sudah `PRODUCTION_BACKUP_CELL_VERIFY_PASS`, jangan panggil verify lagi; jika masih `COPIED_AWAITING_CELL_VERIFY` atau `VERIFYING_CELLS`, lanjutkan dengan `verifyMantulProductionFactBackupCurrent()`.
 - Jangan jalankan START ulang. Error ini bukan bukti mismatch cell dan tidak mengubah FACT produksi. Checkpoint hanya berada di workbook backup.
+
+
+## 2 Desember 2026 — Production restore preflight dan patch grid-safe rehearsal
+
+Pukul 20:03:29 pengguna menjalankan `inspectMantulProductionRestoreReadiness()`. Pemeriksaan read-only berhasil dengan phase `PRODUCTION_RESTORE_PREFLIGHT_READY_FOR_ISOLATED_REHEARSAL`:
+- Production source `1I8gESqZUkgpn-9yvQpWOmTFGWkW-3E06SG94a7UiZjI`, revision `controlled:02 Dec 2026 01:09:raw:1`, stabil terhadap revision backup.
+- Backup `1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc` berstatus `PRODUCTION_BACKUP_CELL_VERIFY_PASS`.
+- Selector P2/P34 true; P2_OUTLET_FACT 91.380 × 16 dan P34_EVENT_FACT 125.527 × 19; header dan dimensi match.
+- Grid production saat ini 12.668.450 cells; replacement dua FACT 5.639.634 cells; proyeksi staging 18.308.084 cells, melampaui batas 10 juta. Tidak ada staging/restore yang dijalankan.
+
+Review source rehearsal menemukan strategi lama menambahkan dua replacement sementara sebelum promosi. Dengan footprint tersebut, strategi ini juga berpotensi melampaui batas grid di target rehearsal. Source diperbaiki:
+- Commit `73af9e14c05b08ba2ff7fcebb8aec95d58438c18`: snapshot pra-restore dibuat di workbook terpisah; target rehearsal menghapus tab FACT rusak dan menyalin replacement satu per satu, menghindari duplikasi dua set FACT di workbook target.
+- Commit `71fb41cd2bc2e516a3f799627873f7961a5094dd`: inspector menampilkan identitas workbook snapshot pra-restore.
+
+Langkah berikutnya setelah workflow source-push untuk commit terbaru SUCCESS dan file terlihat di Apps Script editor: jalankan `startMantulProductionBackupRestoreRehearsalOnCopy()` satu kali, kirim log, lalu inspeksi target. Jangan menjalankan restore rehearsal sebelum target hasil START diperiksa. Jangan START ulang bila manifest backup sudah mencatat target.
+
+Batas keselamatan: tidak ada Apps Script function dijalankan assistant; belum ada rehearsal target baru atau snapshot pra-restore dibuat. FACT/RAW/INDEX produksi, backup terverifikasi, selector, cache, Script Properties, trigger, dan deployment tidak disentuh. Restore/promotion production belum diimplementasikan; kapasitas grid production FALSE tetap menjadi blocker untuk desain staging live.
