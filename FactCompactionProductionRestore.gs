@@ -455,3 +455,304 @@ function verifyMantulProductionBackupRestoreRehearsalOnCopy() {
  * 3) production grid/copy strategy and selector/cache consequences are reviewed;
  * 4) the user separately approves a specific production restore operation.
  */
+
+
+/* ========================================================================
+ * GRID-SAFE IN-PLACE RESTORE REHEARSAL — ISOLATED WORKBOOKS ONLY
+ *
+ * These functions create a fresh test target copied from the verified
+ * production backup. They never write to the production spreadsheet or the
+ * verified backup. A pre-restore snapshot is copied to a separate workbook,
+ * cell-verified, and only then used as the rehearsal's recovery source.
+ * ====================================================================== */
+
+const MANTUL_INPLACE_TEST_PREFIX_='MANTUL IN-PLACE RESTORE REHEARSAL - TEST ONLY - ';
+const MANTUL_INPLACE_SNAPSHOT_PREFIX_='MANTUL IN-PLACE PRE-RESTORE SNAPSHOT - TEST ONLY - ';
+const MANTUL_INPLACE_MANIFEST_='__MANTUL_INPLACE_RESTORE_MANIFEST';
+const MANTUL_INPLACE_BATCH_ROWS_=500;
+const MANTUL_INPLACE_SLICE_MS_=120000;
+
+function mantulInPlaceReadManifest_(ss) {
+  const sh=ss.getSheetByName(MANTUL_INPLACE_MANIFEST_);
+  if(!sh||sh.getLastRow()<2)throw new Error('Manifest in-place rehearsal tidak ditemukan.');
+  const m=JSON.parse(String(sh.getRange(2,2).getValue()));
+  if(m.kind!=='MANTUL_INPLACE_RESTORE_REHEARSAL'||m.targetId!==ss.getId()||
+     m.backupId!==MANTUL_PROD_RESTORE_BACKUP_ID_||
+     m.backupName!==MANTUL_PROD_RESTORE_BACKUP_NAME_)
+    throw new Error('STOP: identitas manifest in-place rehearsal tidak cocok.');
+  return m;
+}
+function mantulInPlaceSaveManifest_(ss,m) {
+  const sh=ss.getSheetByName(MANTUL_INPLACE_MANIFEST_);
+  if(!sh)throw new Error('Manifest in-place rehearsal hilang.');
+  m.updatedAt=new Date().toISOString();
+  sh.getRange(1,1,2,2).setValues([
+    ['MANTUL_INPLACE_RESTORE_REHEARSAL','JSON'],['MANIFEST',JSON.stringify(m)]
+  ]);
+  SpreadsheetApp.flush();
+}
+function mantulInPlaceOpenTarget_() {
+  const ctx=mantulProdRestoreReadBackup_();
+  const id=ctx.manifest.inPlaceRestoreRehearsal&&ctx.manifest.inPlaceRestoreRehearsal.targetId;
+  if(!id)throw new Error('In-place rehearsal belum dimulai.');
+  if(id===MANTUL_PROD_RESTORE_SOURCE_ID_||id===ctx.backup.getId())
+    throw new Error('STOP: target ID menunjuk production/backup.');
+  const target=SpreadsheetApp.openById(String(id));
+  const m=mantulInPlaceReadManifest_(target);
+  return {ctx:ctx,target:target,manifest:m};
+}
+
+/** One-time creation of a fresh isolated target. No production writes. */
+function startMantulInPlaceRestoreRehearsal() {
+  const ctx=mantulProdRestoreReadBackup_();
+  if(ctx.manifest.inPlaceRestoreRehearsal)
+    throw new Error('STOP: in-place rehearsal sudah tercatat. Jangan START ulang; inspect target yang ada.');
+  const target=SpreadsheetApp.create(MANTUL_INPLACE_TEST_PREFIX_+
+    Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyyMMdd-HHmmss'));
+  const m={version:1,kind:'MANTUL_INPLACE_RESTORE_REHEARSAL',
+    phase:'CREATING_TARGET',createdAt:new Date().toISOString(),
+    sourceId:ctx.manifest.sourceId,backupId:ctx.backup.getId(),
+    backupName:ctx.backup.getName(),targetId:target.getId(),targetName:target.getName(),
+    sheets: MANTUL_PROD_RESTORE_SHEETS_.map(s=>({kind:s.kind,name:s.name,
+      lastRow:ctx.backup.getSheetByName(s.name).getLastRow(),
+      lastColumn:s.headers.length,dataRows:ctx.backup.getSheetByName(s.name).getLastRow()-1,
+      headers:s.headers,restoreSheetIndex:0,restoreNextRow:1,
+      verifyRows:0,snapshotVerifyRows:0})),
+    snapshotId:null,restoreSheetIndex:0,restoreNextRow:1,
+    verifySheetIndex:0,verifyNextRow:1,
+    snapshotVerifySheetIndex:0,snapshotVerifyNextRow:1};
+  try {
+    const def=target.getSheets()[0];
+    def.setName(MANTUL_INPLACE_MANIFEST_);
+    def.getRange(1,1,2,2).setValues([
+      ['MANTUL_INPLACE_RESTORE_REHEARSAL','JSON'],['MANIFEST',JSON.stringify(m)]
+    ]);
+    ctx.manifest.inPlaceRestoreRehearsal={phase:'CREATING_TARGET',targetId:target.getId(),
+      targetName:target.getName(),createdAt:m.createdAt};
+    mantulProdRestoreSaveBackupManifest_(ctx.backup,ctx.manifest);
+    MANTUL_PROD_RESTORE_SHEETS_.forEach(spec=>{
+      const b=ctx.backup.getSheetByName(spec.name),copy=b.copyTo(target);
+      copy.setName(spec.name);
+      mantulProdRestoreTrimExtraColumns_(copy,spec.headers.length);
+      if(copy.getLastRow()!==b.getLastRow()||copy.getLastColumn()!==spec.headers.length)
+        throw new Error('Dimensi initial copy tidak cocok: '+spec.name);
+    });
+    m.sheets.forEach(meta=>{meta.targetSheetId=target.getSheetByName(meta.name).getSheetId();});
+    mantulInPlaceSaveManifest_(target,m);
+    target.getSheetByName('P2_OUTLET_FACT').getRange(2,1).setValue('__INPLACE_TEST_CORRUPTED_P2__');
+    target.getSheetByName('P2_OUTLET_FACT').getRange(2,15).setValue('__INPLACE_TEST_CORRUPTED_VAL_P2__');
+    target.getSheetByName('P34_EVENT_FACT').getRange(2,1).setValue('__INPLACE_TEST_CORRUPTED_P34__');
+    target.getSheetByName('P34_EVENT_FACT').getRange(2,15).setValue('__INPLACE_TEST_CORRUPTED_VAL_P34__');
+    m.phase='CORRUPTED_AWAITING_SNAPSHOT';
+    m.corruptedAt=new Date().toISOString();
+    mantulInPlaceSaveManifest_(target,m);
+  } catch(e) {
+    throw new Error('Target in-place mungkin sudah terbentuk; jangan START ulang. Target ID: '+
+      target.getId()+'. Detail: '+e.message);
+  }
+  const report={ok:true,testOnly:true,phase:m.phase,targetId:target.getId(),
+    targetName:target.getName(),backupId:ctx.backup.getId(),
+    deliberatelyCorrupted:['P2_OUTLET_FACT!A2','P2_OUTLET_FACT!O2',
+      'P34_EVENT_FACT!A2','P34_EVENT_FACT!O2'],
+    message:'Hanya workbook target rehearsal baru yang diubah. Production dan backup sumber read-only.'};
+  Logger.log('MANTUL IN-PLACE RESTORE REHEARSAL START\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
+/** Copies the deliberately corrupted target FACTs to a separate workbook. */
+function createMantulInPlaceRestorePreSnapshot() {
+  const x=mantulInPlaceOpenTarget_(),target=x.target,m=x.manifest;
+  if(m.snapshotId)throw new Error('Snapshot sudah tercatat. Jangan buat snapshot kedua; jalankan inspect.');
+  if(m.phase!=='CORRUPTED_AWAITING_SNAPSHOT')
+    throw new Error('Phase tidak valid untuk snapshot: '+m.phase);
+  const snapshot=SpreadsheetApp.create(MANTUL_INPLACE_SNAPSHOT_PREFIX_+
+    Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyyMMdd-HHmmss'));
+  try {
+    const sh=snapshot.getSheets()[0];sh.setName('__MANTUL_INPLACE_SNAPSHOT_MANIFEST');
+    sh.getRange(1,1,2,2).setValues([
+      ['MANTUL_INPLACE_PRE_RESTORE_SNAPSHOT','JSON'],
+      ['MANIFEST',JSON.stringify({kind:'MANTUL_INPLACE_PRE_RESTORE_SNAPSHOT',
+        testOnly:true,targetId:target.getId(),backupId:x.ctx.backup.getId(),
+        createdAt:new Date().toISOString()})]
+    ]);
+    MANTUL_PROD_RESTORE_SHEETS_.forEach(spec=>{
+      const live=target.getSheetByName(spec.name);
+      const copy=live.copyTo(snapshot);copy.setName(spec.name);
+      mantulProdRestoreTrimExtraColumns_(copy,spec.headers.length);
+      if(copy.getLastRow()!==live.getLastRow()||copy.getLastColumn()!==live.getLastColumn())
+        throw new Error('Dimensi snapshot tidak cocok: '+spec.name);
+    });
+    m.snapshotId=snapshot.getId();m.snapshotName=snapshot.getName();
+    m.snapshotCreatedAt=new Date().toISOString();
+    m.phase='SNAPSHOT_AWAITING_VERIFY';
+    mantulInPlaceSaveManifest_(target,m);
+  } catch(e) {
+    throw new Error('Snapshot mungkin sudah terbentuk; jangan ulangi create. Target: '+
+      target.getId()+', snapshot: '+snapshot.getId()+'. Detail: '+e.message);
+  }
+  const report={ok:true,testOnly:true,phase:m.phase,targetId:target.getId(),
+    snapshotId:snapshot.getId(),snapshotName:snapshot.getName(),
+    message:'Snapshot terpisah dibuat. Verifikasi seluruh cell snapshot terhadap target sebelum restore.'};
+  Logger.log('MANTUL IN-PLACE PRE-SNAPSHOT START\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
+/** Resumable full-cell verification of the pre-restore snapshot vs target. */
+function verifyMantulInPlaceRestorePreSnapshot() {
+  const started=Date.now(),x=mantulInPlaceOpenTarget_(),target=x.target,m=x.manifest;
+  if(!m.snapshotId)throw new Error('Snapshot belum dibuat.');
+  if(m.phase==='SNAPSHOT_CELL_VERIFY_PASS')throw new Error('Snapshot sudah PASS.');
+  if(!['SNAPSHOT_AWAITING_VERIFY','SNAPSHOT_VERIFYING'].includes(m.phase))
+    throw new Error('Phase tidak valid untuk verifikasi snapshot: '+m.phase);
+  const snap=SpreadsheetApp.openById(String(m.snapshotId));
+  const sm=snap.getSheetByName('__MANTUL_INPLACE_SNAPSHOT_MANIFEST');
+  if(!sm||JSON.parse(String(sm.getRange(2,2).getValue())).targetId!==target.getId())
+    throw new Error('Identitas snapshot tidak cocok.');
+  m.phase='SNAPSHOT_VERIFYING';let compared=0;
+  while(m.snapshotVerifySheetIndex<MANTUL_PROD_RESTORE_SHEETS_.length&&
+        Date.now()-started<MANTUL_INPLACE_SLICE_MS_) {
+    const spec=MANTUL_PROD_RESTORE_SHEETS_[m.snapshotVerifySheetIndex];
+    const a=target.getSheetByName(spec.name),b=snap.getSheetByName(spec.name);
+    const meta=m.sheets.find(s=>s.name===spec.name);
+    if(!a||!b||a.getLastRow()!==meta.lastRow||b.getLastRow()!==meta.lastRow||
+       a.getLastColumn()!==spec.headers.length||b.getLastColumn()!==spec.headers.length)
+      throw new Error('Dimensi snapshot tidak cocok: '+spec.name);
+    if(m.snapshotVerifyNextRow>meta.lastRow) {
+      m.snapshotVerifySheetIndex++;m.snapshotVerifyNextRow=1;
+      mantulInPlaceSaveManifest_(target,m);continue;
+    }
+    const row=m.snapshotVerifyNextRow,count=Math.min(MANTUL_INPLACE_BATCH_ROWS_,meta.lastRow-row+1);
+    const av=a.getRange(row,1,count,spec.headers.length).getValues();
+    const bv=b.getRange(row,1,count,spec.headers.length).getValues();
+    for(let i=0;i<count;i++)if(JSON.stringify(av[i])!==JSON.stringify(bv[i]))
+      throw new Error('Snapshot mismatch '+spec.name+' row '+(row+i));
+    m.snapshotVerifyNextRow=row+count;meta.snapshotVerifyRows+=count;compared+=count;
+    mantulInPlaceSaveManifest_(target,m);
+  }
+  if(m.snapshotVerifySheetIndex>=MANTUL_PROD_RESTORE_SHEETS_.length) {
+    m.phase='SNAPSHOT_CELL_VERIFY_PASS';m.snapshotVerifiedAt=new Date().toISOString();
+    mantulInPlaceSaveManifest_(target,m);
+  }
+  const report={ok:m.phase==='SNAPSHOT_CELL_VERIFY_PASS',testOnly:true,phase:m.phase,
+    targetId:target.getId(),snapshotId:m.snapshotId,comparedRowsThisRun:compared,
+    progress:m.sheets.map(s=>({sheet:s.name,verifiedRows:s.snapshotVerifyRows,
+      rows:s.dataRows,columns:s.lastColumn})),elapsedMs:Date.now()-started,
+    message:m.phase==='SNAPSHOT_CELL_VERIFY_PASS'
+      ? 'Snapshot pra-restore cocok pada seluruh cell target yang rusak disengaja.'
+      : 'Verifikasi resumable belum selesai; jalankan fungsi ini lagi.'};
+  Logger.log('MANTUL IN-PLACE SNAPSHOT VERIFY\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
+/** Writes backup values into existing target tabs; no delete/copy/rename. */
+function restoreMantulInPlaceRehearsalFromBackup() {
+  const started=Date.now(),x=mantulInPlaceOpenTarget_(),target=x.target,m=x.manifest;
+  if(m.phase==='INPLACE_RESTORE_CELL_VERIFY_PASS')throw new Error('In-place rehearsal sudah PASS.');
+  if(!['SNAPSHOT_CELL_VERIFY_PASS','INPLACE_RESTORE_WRITING'].includes(m.phase))
+    throw new Error('STOP: snapshot belum PASS atau phase restore tidak valid: '+m.phase);
+  const snap=SpreadsheetApp.openById(String(m.snapshotId));
+  if(!snap.getSheetByName('P2_OUTLET_FACT')||!snap.getSheetByName('P34_EVENT_FACT'))
+    throw new Error('Snapshot FACT tidak lengkap.');
+  m.phase='INPLACE_RESTORE_WRITING';mantulInPlaceSaveManifest_(target,m);
+  let written=0;
+  while(m.restoreSheetIndex<MANTUL_PROD_RESTORE_SHEETS_.length&&
+        Date.now()-started<MANTUL_INPLACE_SLICE_MS_) {
+    const spec=MANTUL_PROD_RESTORE_SHEETS_[m.restoreSheetIndex];
+    const dest=target.getSheetByName(spec.name),source=x.ctx.backup.getSheetByName(spec.name);
+    const meta=m.sheets.find(s=>s.name===spec.name);
+    if(!dest||!source||dest.getSheetId()!==meta.targetSheetId&&meta.targetSheetId)
+      throw new Error('Identitas tab target berubah: '+spec.name);
+    if(dest.getLastRow()!==meta.lastRow||dest.getLastColumn()!==spec.headers.length||
+       source.getLastRow()!==meta.lastRow||source.getLastColumn()!==spec.headers.length)
+      throw new Error('Dimensi in-place restore tidak cocok: '+spec.name);
+    if(m.restoreNextRow>meta.lastRow) {
+      m.restoreSheetIndex++;m.restoreNextRow=1;mantulInPlaceSaveManifest_(target,m);continue;
+    }
+    const row=m.restoreNextRow,count=Math.min(MANTUL_INPLACE_BATCH_ROWS_,meta.lastRow-row+1);
+    const values=source.getRange(row,1,count,spec.headers.length).getValues();
+    dest.getRange(row,1,count,spec.headers.length).setValues(values);
+    SpreadsheetApp.flush();
+    m.restoreNextRow=row+count;written+=count;
+    mantulInPlaceSaveManifest_(target,m);
+  }
+  if(m.restoreSheetIndex>=MANTUL_PROD_RESTORE_SHEETS_.length) {
+    m.phase='INPLACE_RESTORE_AWAITING_VERIFY';m.restoredAt=new Date().toISOString();
+    m.verifySheetIndex=0;m.verifyNextRow=1;m.sheets.forEach(s=>s.verifyRows=0);
+    mantulInPlaceSaveManifest_(target,m);
+  }
+  const report={ok:true,testOnly:true,phase:m.phase,targetId:target.getId(),
+    backupId:x.ctx.backup.getId(),snapshotId:m.snapshotId,
+    rowsWrittenThisRun:written,nextSheetIndex:m.restoreSheetIndex,
+    nextRow:m.restoreNextRow,elapsedMs:Date.now()-started,
+    sheetIdsPreserved:m.sheets.map(s=>({sheet:s.name,sheetId:s.targetSheetId})),
+    message:m.phase==='INPLACE_RESTORE_AWAITING_VERIFY'
+      ? 'Penulisan in-place selesai. Sheet tidak dihapus/dibuat ulang; lanjutkan full-cell verify.'
+      : 'Penulisan in-place resumable; jalankan fungsi yang sama lagi untuk melanjutkan checkpoint.'};
+  Logger.log('MANTUL IN-PLACE RESTORE WRITE\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
+/** Resumable full-cell verification after in-place restore. */
+function verifyMantulInPlaceRestoreRehearsal() {
+  const started=Date.now(),x=mantulInPlaceOpenTarget_(),target=x.target,m=x.manifest;
+  if(m.phase==='INPLACE_RESTORE_CELL_VERIFY_PASS')throw new Error('In-place restore sudah PASS.');
+  if(!['INPLACE_RESTORE_AWAITING_VERIFY','INPLACE_RESTORE_VERIFYING'].includes(m.phase))
+    throw new Error('Restore in-place belum selesai: '+m.phase);
+  m.phase='INPLACE_RESTORE_VERIFYING';let compared=0;
+  while(m.verifySheetIndex<MANTUL_PROD_RESTORE_SHEETS_.length&&
+        Date.now()-started<MANTUL_INPLACE_SLICE_MS_) {
+    const spec=MANTUL_PROD_RESTORE_SHEETS_[m.verifySheetIndex];
+    const expected=x.ctx.backup.getSheetByName(spec.name),actual=target.getSheetByName(spec.name);
+    const meta=m.sheets.find(s=>s.name===spec.name);
+    if(!expected||!actual||actual.getSheetId()!==meta.targetSheetId||
+       expected.getLastRow()!==meta.lastRow||actual.getLastRow()!==meta.lastRow||
+       expected.getLastColumn()!==spec.headers.length||actual.getLastColumn()!==spec.headers.length)
+      throw new Error('Dimensi/identitas restore berbeda: '+spec.name);
+    if(m.verifyNextRow>meta.lastRow) {
+      m.verifySheetIndex++;m.verifyNextRow=1;mantulInPlaceSaveManifest_(target,m);continue;
+    }
+    const row=m.verifyNextRow,count=Math.min(MANTUL_INPLACE_BATCH_ROWS_,meta.lastRow-row+1);
+    const a=expected.getRange(row,1,count,spec.headers.length).getValues();
+    const b=actual.getRange(row,1,count,spec.headers.length).getValues();
+    for(let i=0;i<count;i++)if(JSON.stringify(a[i])!==JSON.stringify(b[i]))
+      throw new Error('In-place restore mismatch '+spec.name+' row '+(row+i));
+    m.verifyNextRow=row+count;meta.verifyRows+=count;compared+=count;
+    mantulInPlaceSaveManifest_(target,m);
+  }
+  if(m.verifySheetIndex>=MANTUL_PROD_RESTORE_SHEETS_.length) {
+    m.phase='INPLACE_RESTORE_CELL_VERIFY_PASS';m.verifiedAt=new Date().toISOString();
+    mantulInPlaceSaveManifest_(target,m);
+  }
+  const report={ok:m.phase==='INPLACE_RESTORE_CELL_VERIFY_PASS',testOnly:true,
+    phase:m.phase,targetId:target.getId(),backupId:x.ctx.backup.getId(),
+    snapshotId:m.snapshotId,comparedRowsThisRun:compared,
+    progress:m.sheets.map(s=>({sheet:s.name,rows:s.dataRows,
+      verifiedRows:s.verifyRows,columns:s.lastColumn})),
+    sheetIdsPreserved:m.sheets.map(s=>({sheet:s.name,sheetId:s.targetSheetId})),
+    elapsedMs:Date.now()-started,
+    message:m.phase==='INPLACE_RESTORE_CELL_VERIFY_PASS'
+      ? 'Seluruh cell cocok dengan backup dan sheetId FACT target tetap sama. Test-only.'
+      : 'Verifikasi resumable belum selesai; jalankan fungsi ini lagi.'};
+  Logger.log('MANTUL IN-PLACE RESTORE VERIFY\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
+/** Read-only status for the isolated in-place rehearsal. */
+function inspectMantulInPlaceRestoreRehearsal() {
+  const x=mantulInPlaceOpenTarget_(),target=x.target,m=x.manifest;
+  return {ok:true,readOnly:true,testOnly:true,phase:m.phase,
+    target:{id:target.getId(),name:target.getName()},
+    backup:{id:x.ctx.backup.getId(),name:x.ctx.backup.getName()},
+    snapshot:{id:m.snapshotId||null,name:m.snapshotName||null,
+      verified:m.phase!=='CORRUPTED_AWAITING_SNAPSHOT'&&
+        m.snapshotVerifySheetIndex>=MANTUL_PROD_RESTORE_SHEETS_.length},
+    checkpoints:{snapshotSheetIndex:m.snapshotVerifySheetIndex,
+      snapshotNextRow:m.snapshotVerifyNextRow,restoreSheetIndex:m.restoreSheetIndex,
+      restoreNextRow:m.restoreNextRow,verifySheetIndex:m.verifySheetIndex,
+      verifyNextRow:m.verifyNextRow},
+    sheets:m.sheets.map(s=>({sheet:s.name,sheetId:s.targetSheetId||null,
+      rows:s.dataRows,columns:s.lastColumn,
+      actualSheetId:target.getSheetByName(s.name)?.getSheetId()||null,
+      actualRows:target.getSheetByName(s.name)?.getLastRow()||0,
+      actualColumns:target.getSheetByName(s.name)?.getLastColumn()||0}))};
+}
