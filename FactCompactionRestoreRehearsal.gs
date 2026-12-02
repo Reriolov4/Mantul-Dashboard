@@ -222,7 +222,7 @@ function verifyMantulFactRestoreRehearsalOnCopy() {
   const started = Date.now();
   const ctx = mantulRestoreReadContext_();
   const restore = ctx.manifest.restoreRehearsal;
-  if (!restore || !['RESTORE_COMPLETE_AWAITING_VERIFY','RESTORE_VERIFYING'].includes(restore.phase)) {
+  if (!restore || !['RESTORE_COMPLETE_AWAITING_VERIFY','RESTORE_VERIFYING','RESTORE_CELL_VERIFY_PASS'].includes(restore.phase)) {
     throw new Error('STOP: restore belum selesai disiapkan untuk verifikasi.');
   }
   if (restore.phase === 'RESTORE_CELL_VERIFY_PASS') {
