@@ -2182,3 +2182,19 @@ Status gabungan: P2 dan P34 kini sama-sama `MERGE_READY_FOR_REVIEW` pada workboo
 2. Lakukan smoke test agregat dashboard Page 2, Page 3, Page 4 terhadap baseline dengan filter/tahun/periode identik; angka bisnis wajib sama.
 3. Audit source revision dan siapkan backup/rollback serta guard untuk bootstrap, incremental, dan monthly refresh agar duplikasi tidak muncul kembali.
 4. Tidak ada publish ke spreadsheet produksi sampai semua gerbang tersebut lulus dan pengguna memberi persetujuan eksplisit.
+
+
+## 2 Desember 2026 — Read-only dashboard parity audit untuk FACT candidate
+
+Ditambahkan `FactCompactionReview.gs` (commit `042b308d6cfeb513829b3731c7e4a0b69b3a0c31`) untuk membandingkan candidate hasil MERGE dengan FACT aktif produksi melalui agregator dashboard yang sama. Fungsi utama: `auditMantulCompactionCandidateParity()`.
+
+Karakteristik keselamatan:
+- Hanya membaca P2 candidate di workbook test copy dan P34 candidate di spreadsheet candidate terpisah, serta read model FACT aktif produksi.
+- Memastikan sumber aktif benar-benar `P2_OUTLET_FACT` dan `P34_EVENT_FACT`; bila selector fallback ke INDEX, audit berhenti agar hasil tidak menyesatkan.
+- Memeriksa header/dimensi candidate sesuai schema FACT.
+- Menjalankan perbandingan hasil agregasi Page 2 (metadata, default, filter brand), Page 3 (metadata dan SOO), Page 4 (metadata, SO, SOO) menggunakan master SKU aktif yang sama.
+- Tidak menulis sheet, Script Properties, cache, checkpoint, selector, atau data produksi; tidak ada publish.
+
+Setelah GitHub Actions source-push sukses, pengguna menjalankan satu fungsi dari Apps Script editor: `auditMantulCompactionCandidateParity()`. Target semua 8 checks bernilai true. Bila mismatch, jangan publish; kirim log lengkap untuk analisis. Perkiraan runtime beberapa menit karena membaca dan mengagregasi seluruh FACT aktif serta candidate.
+
+Status saat ini: P2/P34 MERGE candidate sudah READY_FOR_REVIEW; parity audit dashboard baru ditambahkan dan belum dijalankan. Candidate tetap terisolasi; produksi tidak berubah.
