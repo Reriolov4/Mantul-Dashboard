@@ -2521,3 +2521,12 @@ Peringatan:
 - Langkah berikutnya setelah source-push workflow SUCCESS: jalankan `inspectMantulProductionFactBackupCurrent()` satu kali dan kirim log. Setelah status/manifest ditinjau, jalankan `verifyMantulProductionFactBackupCurrent()` berulang sampai phase `PRODUCTION_BACKUP_CELL_VERIFY_PASS`.
 - **JANGAN jalankan `startMantulProductionFactBackup()` lagi.** Backup yang sudah ada harus diverifikasi; jangan membuat salinan kedua.
 - Belum ada restore atau publish produksi. FACT, RAW, INDEX, selector, cache, Script Properties, trigger, import, refresh, rebuild, dan deployment tidak disentuh.
+
+## 2 Desember 2026 — Fix ReferenceError pada laporan verifikasi production backup
+
+- Pengguna menjalankan `verifyMantulProductionFactBackupCurrent()` pada 19:40:35. Eksekusi mencapai pembuatan objek laporan lalu gagal dengan `ReferenceError: comparedRowsThisRun is not defined`.
+- Root cause terkonfirmasi: counter lokal bernama `comparedThisRun`, tetapi properti laporan menggunakan shorthand `comparedRowsThisRun` yang tidak dideklarasikan.
+- Fix source: properti laporan kini eksplisit `comparedRowsThisRun: comparedThisRun`. Tidak mengubah algoritma pembandingan cell atau checkpoint.
+- Setiap batch yang berhasil dibandingkan sudah menyimpan `verifyNextRow` dan `verifiedRows` ke manifest workbook backup sebelum laporan akhir dibuat. Karena itu, progress batch dapat dipertahankan meski log akhir gagal. Belum boleh diasumsikan berapa banyak baris yang tersimpan atau apakah phase sudah PASS.
+- Setelah source-push SUCCESS, jalankan dahulu `inspectMantulProductionFactBackupCurrent()` untuk membaca phase dan checkpoint. Kirim lognya sebelum menjalankan verify lagi. Jika phase sudah `PRODUCTION_BACKUP_CELL_VERIFY_PASS`, jangan panggil verify lagi; jika masih `COPIED_AWAITING_CELL_VERIFY` atau `VERIFYING_CELLS`, lanjutkan dengan `verifyMantulProductionFactBackupCurrent()`.
+- Jangan jalankan START ulang. Error ini bukan bukti mismatch cell dan tidak mengubah FACT produksi. Checkpoint hanya berada di workbook backup.
