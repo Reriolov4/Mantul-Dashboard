@@ -7,7 +7,7 @@
 - Backup: `1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc`, nama `MANTUL PRODUCTION FACT BACKUP - 20261202-192755`.
 - P2_OUTLET_FACT: 91.380/91.380 baris terverifikasi, 16 kolom.
 - P34_EVENT_FACT: 125.527/125.527 baris terverifikasi, 19 kolom.
-- Total: 216.907 baris data, 3.840.333 cell data (tidak termasuk header); seluruh header, dimensi, dan cell cocok pada saat verifikasi.
+- Total: 216.907 baris data, 3.847.093 cell data (tidak termasuk header); seluruh header, dimensi, dan cell cocok pada saat verifikasi.
 - Batch terakhir: 17.527 baris, 26.972 ms. Verifikasi selesai setelah checkpoint sebelumnya.
 - Backup kini valid sebagai salinan FACT produksi terverifikasi. Ini bukan restore, bukan publish, dan bukan bukti snapshot transaksional di luar batas pemeriksaan source revision yang dijelaskan di bawah.
 
