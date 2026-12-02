@@ -10,7 +10,7 @@
 
 ### Implementasi source Page 2
 - Page2Service.gs diperbarui pada agregasi customerTrend: setiap grup outlet memperbarui name saat menemukan transaksi dengan tanggal lebih baru.
-- Tanggal pembanding dibentuk dari TAHUN + BULAN + DD, sehingga pemilihan nama tidak bergantung pada urutan baris FACT atau urutan hasil compaction.
+- Nama terbaru ditentukan melalui pemindaian seluruh baris SOO pada FACT, terlepas dari filter brand/tanggal yang sedang dipilih atau periode dashboard. Tanggal pembanding dibentuk dari TAHUN + BULAN + DD, sehingga pemilihan nama tidak bergantung pada urutan baris FACT atau urutan hasil compaction.
 - Jika beberapa nama muncul pada tanggal transaksi paling akhir yang sama, tie-breaker alfabetis berdasarkan locale id membuat hasil deterministik.
 - Nilai VALUE, LY VALUE, agregasi bulanan, key outlet, AO/EC, dan RAW tidak diubah oleh aturan pemilihan label.
 - Commit source: 8b62d39094b978103a6da6201cebf2a8c5136e19.
