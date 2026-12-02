@@ -1,3 +1,26 @@
+## 2 Desember 2026 — Preflight lulus; backup rehearsal test-only disiapkan
+
+### Hasil runtime preflight pengguna (18:00:51)
+- `prepareMantulFactPublishPreflight()` menghasilkan `ok:true`, `readOnly:true`, phase `PUBLISH_PREFLIGHT_READY_FOR_BACKUP_DESIGN`.
+- Production selectors tetap tepat: P2 `P2_OUTLET_FACT`, P34 `P34_EVENT_FACT`.
+- Baseline production saat preflight: P2 sheetId 410354605, 91.380 data rows (lastRow 91.381), 16 kolom; P34 sheetId 1881504974, 125.527 data rows (lastRow 125.528), 19 kolom.
+- Source revision sebelum/sesudah audit sama: `controlled:02 Dec 2026 01:09:raw:1`.
+- P2 candidate 91.333 rows / 91.333 unique keys; P34 candidate 125.506 rows / 125.506 unique keys; duplicate groups 0.
+- Kedua candidate mewakili 131.066 SOURCE ROWS. P2/P34 VAL cocok; P34 CARTON cocok dalam toleransi; rekonsiliasi bulanan 23 bulan lulus.
+- Dashboard parity `CANDIDATE_PARITY_PASS`, 8 dari 8 pemeriksaan lulus. Runtime 247.603 ms.
+- Preflight tidak mengubah data produksi, candidate, selector, cache, properties, atau trigger.
+
+### Implementasi tahap backup rehearsal
+- Ditambahkan `FactCompactionBackup.gs`, commit `72368278e671b2cd6bdad619e428cb851d231ae6`.
+- Fungsi `startMantulFactBackupRehearsalOnCopy()` menyalin P2_OUTLET_FACT dan P34_EVENT_FACT dari workbook benchmark test yang dikunci ke spreadsheet backup baru yang terpisah.
+- Fungsi `verifyMantulFactBackupRehearsalOnCopy()` membandingkan dimensi, header, dan setiap cell per batch dengan sumber test copy. Manifest/state hanya disimpan di workbook test copy.
+- Fungsi `inspectMantulFactBackupRehearsalOnCopy()` membaca status rehearsal.
+- Semua fungsi menolak ID produksi sebagai sumber. Ini rehearsal di test copy, bukan backup produksi. Tidak ada fungsi publish/restore.
+- **Belum dijalankan:** backup rehearsal start dan cell verification di Apps Script. Setelah itu baru rancang restore rehearsal pada workbook uji terisolasi.
+- **Belum dikerjakan:** desain backup produksi, uji rollback/restore, gated publish tooling, dan persetujuan eksplisit sebelum menyentuh production FACT.
+- Jangan jalankan import, refresh, rebuild, atau publish. FACT produksi tetap belum berubah.
+
+---
 ## 2 Desember 2026 — Publish preflight read-only disiapkan (belum dijalankan)
 
 - Candidate compaction P2/P34 sebelumnya sudah lulus MERGE verification dan audit parity dashboard 8/8. Status itu belum mengizinkan publish.
