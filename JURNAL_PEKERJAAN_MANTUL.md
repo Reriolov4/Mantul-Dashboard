@@ -160,3 +160,19 @@ Jurnal ini mencatat pekerjaan, hasil pemeriksaan, keputusan, dan langkah lanjuta
 - Mengubah preflight agar membaca `state.verifyOffset`. Konsistensi jumlah key + duplicate extra rows tetap diperiksa.
 - Commit: `5a1a15ff82c9039982db47664a0e081efa7d42b3`.
 - Next: tunggu source push sukses, ulangi `startMantulP2MergeOnCopy()` sekali pada test copy; kirim log. Tidak perlu menghapus stage atau state.
+
+## 2 Desember 2026 — Wrapper inspeksi MERGE dan audit kapasitas workbook
+
+- Pengguna mencoba menjalankan `inspectMantulFactMergeOnCopy(kind)` langsung dari menu Run Apps Script; karena editor tidak mengirim argumen, `kind` menjadi kosong dan helper menolak dengan `Jenis FACT tidak dikenal`. Ini bukan bukti staging rusak.
+- Ditambahkan wrapper tanpa argumen yang aman untuk menu Run:
+  - `inspectMantulP2MergeOnCopy()`
+  - `inspectMantulP34MergeOnCopy()`
+- Ditambahkan `auditMantulCompactionWorkbookCapacityOnCopy()`, fungsi read-only yang membuka workbook uji terkunci (ID dan nama yang sama dengan staging), menghitung grid cells teralokasi per sheet, total workbook, sisa terhadap batas 20.000.000, serta menampilkan apakah candidate P2/P34 sudah ada dan dimensinya.
+- Source commit: `60704255c31674e71306ec07f8479697eccd6a73`. Commit ini belum boleh dianggap sudah tersinkron sampai GitHub Actions source-push menunjukkan SUCCESS.
+- Inspeksi dan audit kapasitas tidak mengubah sheet, tidak menghapus staging/candidate, tidak mengubah FACT, dan tidak menyentuh workbook produksi.
+- Penyebab error sebelumnya saat START P2: pembuatan/pelebaran output candidate memicu batas total 20 juta sel. Jangan START ulang. Candidate sheet mungkin sudah tercipta dengan ukuran default sebelum pelebaran gagal; wajib diperiksa.
+- Setelah workflow push sukses, jalankan hanya fungsi read-only berikut dari Apps Script editor (tanpa argumen):
+  1. `inspectMantulP2MergeOnCopy()`
+  2. `auditMantulCompactionWorkbookCapacityOnCopy()`
+- Kirim kedua log lengkap. Jangan jalankan CONTINUE, START ulang, P34, dan jangan menghapus sheet apa pun. Keputusan desain berikutnya bergantung pada total grid cells aktual.
+- Tidak ada publish, deployment Web App, import, rebuild, refresh, atau perubahan data produksi.
