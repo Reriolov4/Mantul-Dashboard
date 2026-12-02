@@ -1,20 +1,16 @@
 name: Push Mantul Dashboard source to Apps Script
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - perf/page2-single-pass
-
-concurrency:
-  group: mantul-apps-script-deploy
-  cancel-in-progress: true
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  deploy:
+  push:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -43,4 +39,3 @@ jobs:
 
       - name: Push source to Apps Script
         run: clasp push --force
-
