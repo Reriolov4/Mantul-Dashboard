@@ -2629,3 +2629,14 @@ Peringatan:
 - Setiap batch yang berhasil dibandingkan sudah menyimpan `verifyNextRow` dan `verifiedRows` ke manifest workbook backup sebelum laporan akhir dibuat. Karena itu, progress batch dapat dipertahankan meski log akhir gagal. Belum boleh diasumsikan berapa banyak baris yang tersimpan atau apakah phase sudah PASS.
 - Setelah source-push SUCCESS, jalankan dahulu `inspectMantulProductionFactBackupCurrent()` untuk membaca phase dan checkpoint. Kirim lognya sebelum menjalankan verify lagi. Jika phase sudah `PRODUCTION_BACKUP_CELL_VERIFY_PASS`, jangan panggil verify lagi; jika masih `COPIED_AWAITING_CELL_VERIFY` atau `VERIFYING_CELLS`, lanjutkan dengan `verifyMantulProductionFactBackupCurrent()`.
 - Jangan jalankan START ulang. Error ini bukan bukti mismatch cell dan tidak mengubah FACT produksi. Checkpoint hanya berada di workbook backup.
+
+## 2 Desember 2026 — Production restore preflight lulus; kapasitas produksi diblokir
+
+- Pengguna menjalankan `inspectMantulProductionRestoreReadiness()` pukul 20:03:29. Hasil read-only: `ok:true`, phase `PRODUCTION_RESTORE_PREFLIGHT_READY_FOR_ISOLATED_REHEARSAL`.
+- Backup produksi `1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc` terverifikasi `PRODUCTION_BACKUP_CELL_VERIFY_PASS`; revision stabil; selector P2/P34 COMPLETE; dimensi dan header kedua FACT cocok.
+- Kapasitas workbook produksi: 12.668.450 allocated cells; penambahan dua replacement diproyeksikan menjadi 18.308.084, melewati limit 10.000.000. Karena itu production staging capacity FALSE. Jangan copy/stage replacement ke workbook produksi dan jangan implementasikan jalur promotion/restore live sebelum desain kapasitas baru disetujui.
+- Tahap aman berikutnya hanya isolated rehearsal pada workbook baru, bukan production. Rehearsal START/restore/verify harus diuji penuh dan tetap tidak mengubah live FACT.
+- Review source menemukan salinan tab backup membawa 26 allocated columns meskipun schema FACT hanya 16/19 kolom. Source diperbaiki agar tab FACT pada target rehearsal dipangkas ke lebar schema, dan setiap replacement copy dipreflight terhadap 10M grid limit target sebelum dibuat.
+- Source fix commit: `a103df0bd27e2e3902a854f03bb2a4a5dbf18e2b`. Belum dianggap tersinkron sampai GitHub Actions source-push SUCCESS.
+- Setelah push sukses, jalankan hanya `startMantulProductionBackupRestoreRehearsalOnCopy()` satu kali. Kirim log. Jika fungsi gagal setelah target dibuat, jangan START ulang; gunakan target ID pada pesan error untuk inspect dan laporkan.
+- Jangan jalankan restore rehearsal sampai START log ditinjau. Tidak ada production write, restore, publish, atau deployment.
