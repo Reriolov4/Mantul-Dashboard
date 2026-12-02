@@ -1,5 +1,41 @@
 # MANTUL DASHBOARD — HANDOFF TERBARU (2 DESEMBER 2026)
 
+
+## 2 Desember 2026 — Hasil uji diagnostik Page 2 (Versi 296)
+
+### Data aktual dari execution log pengguna
+
+| Pengujian | totalMs | readMs | metaMs | aggregateMs | serializeMs | cacheWriteMs | serializeBytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Initial payload | 57.804 | 13.724 | 390 | 942 | 5 | 752 | metaBytes 9.697; dataBytes 341.158 |
+| Filter Brand Komix Herbal | 49.758 | 14.744 | — | 263 | 2 | 540 | 221.430 |
+| Tambah filter GMP LSE | 58.443 | 16.278 | — | 418 | 2 | 407 | 132.390 |
+
+- Filter response browser: Komix Herbal 52,7 detik; Komix Herbal + GMP LSE 60,4 detik.
+- Ketiga filter execution mempunyai `cacheHit:false` dan `sourceRows:91380`. Artinya seluruh P2_OUTLET_FACT dibaca pada setiap filter Apply; penyaringan terjadi setelah read di `page2BuildDashboardData_()`.
+- Initial: komponen terukur 15.813 ms, selisih dari total 41.991 ms.
+- Komix Herbal: komponen terukur 15.549 ms, selisih 34.209 ms.
+- Komix Herbal + GMP LSE: komponen terukur 17.105 ms, selisih 41.338 ms.
+- Serialisasi (2–5 ms) dan cache write (407–752 ms) bukan bottleneck utama. Pembacaan sheet 13.724–16.278 ms mahal tetapi tidak menjelaskan total server 49.758–58.443 ms.
+
+### Petunjuk kode untuk selisih waktu
+- `getPage2DashboardData()` memulai `totalMs` sebelum `page2Source_()`, `page2SourceVersion_()`, pembuatan cache key, dan cache lookup. `readMs` baru dimulai setelah seluruh langkah itu selesai. Jadi selisih besar kemungkinan berada pada fase pre-read/cache lookup atau aktivitas lain yang belum dipisahkan.
+- `page2SourceVersion_()` memanggil `getDatabaseRevision_()`.
+- `DataService.gs:getDatabaseRevision_()` menjalankan `DriveApp.getFileById(getDatabase_().getId()).getLastUpdated().getTime()`, sehingga request Page 2 membuka Spreadsheet lagi dan meminta metadata file Drive pada setiap request. Ini kandidat kuat untuk diuji, tetapi belum boleh dinyatakan sebagai penyebab pasti sebelum timing per tahap tersedia.
+- `page2Source_()` juga membuka database, memeriksa kesiapan fact/index, memanggil beberapa `getLastRow()`, dan membaca header. Durasi masing-masing belum diukur.
+
+### Kesimpulan dan larangan sementara
+- Diagnostik utama berhasil; CSS bukan penyebab hilangnya angka.
+- Jangan mengubah definisi filter/KPI, jangan rebuild read model, dan jangan mengubah sumber data.
+- Jangan menghapus pemeriksaan versi atau fingerprint sebelum mekanisme invalidasi cache pengganti dibuktikan aman. Fingerprint saat ini dimaksudkan untuk mencegah cache stale saat isi spreadsheet berubah walau jumlah baris tetap.
+
+### Langkah berikutnya
+1. Tambahkan timing terpisah di `getPage2DashboardData()` dan `getPage2InitialPayload()` untuk: `sourceResolveMs` (`page2Source_`), `sourceVersionMs` (`page2SourceVersion_` termasuk Drive revision), `cacheKeyMs`, `cacheLookupMs`, `readMs`, `aggregateMs`, `serializeMs`, dan `cacheWriteMs`.
+2. Tambahkan timing internal opsional di `page2Source_()` untuk `openDatabaseMs`, `fact/index status checks`, `getLastRow` dan header validation; serta di `getDatabaseRevision_()` untuk Drive metadata lookup. Hindari logging data sensitif.
+3. Jalankan ulang tiga skenario yang sama. Pastikan total sub-tahap mendekati `totalMs`; baru simpulkan penyebab.
+4. Setelah pre-read overhead diketahui, evaluasi cache revision yang lebih ringan/aman dan partisi filter agar Apply tidak membaca 91.380 baris setiap kali. Setiap perubahan harus menjaga invalidasi cache saat edit/paste dengan jumlah baris sama.
+5. Update handoff dengan hasil pengukuran baru sebelum implementasi optimasi besar.
+
 ## 2 Desember 2026 — Diagnostik Page 2: akar masalah ditemukan dan pencatatan diperbaiki
 
 ### Temuan audit source setelah push diagnostik sebelumnya
