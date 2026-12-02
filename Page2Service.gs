@@ -17,11 +17,21 @@ const PAGE2_FACT_HEADERS_ = [
   'SUBDIST','TEAM','SALESMAN','CATEGORY','SBU','CUSTOMER CODE','VAL','SOURCE ROWS'
 ];
 
-function page2Source_() {
+function page2Source_(trace) {
+  const t0 = Date.now();
   const ss = getDatabase_();
+  if (trace) trace.databaseOpenMs = Date.now() - t0;
+  const t1 = Date.now();
   const props = PropertiesService.getScriptProperties();
   const fact = ss.getSheetByName(PAGE2_FACT_SHEET_);
-  const raw = mantulGetReadyReadIndex_();
+  if (trace) trace.factLookupMs = Date.now() - t1;
+  const indexTrace = trace ? {} : null;
+  const t2 = Date.now();
+  const raw = mantulGetReadyReadIndex_(indexTrace);
+  if (trace) {
+    trace.indexResolveMs = Date.now() - t2;
+    trace.indexDetails = indexTrace;
+  }
   const sourceRows = raw ? raw.getLastRow() - 1 : 0;
   const factReady = fact && fact.getLastRow() > 1 &&
     props.getProperty('PAGE2_FACT_STATUS') === 'COMPLETE' &&
