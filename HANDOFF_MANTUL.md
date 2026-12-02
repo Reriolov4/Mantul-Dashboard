@@ -1,3 +1,15 @@
+## 2 Desember 2026 — Diagnostik terfokus parity P2/P4 ditambahkan
+
+- Commit source `66731dd504d7a7ebfe3ee56b8122ac567460ce4a` menambahkan dua fungsi audit terpisah di `FactCompactionReview.gs` agar bagian diagnostik tidak terpotong oleh log audit besar.
+- `auditMantulP2CandidateIdentityDetails()`: read-only, membandingkan P2 live vs candidate pada 2026 dan bulan yang tersedia di metadata. Mengeluarkan grup identitas `SUBDIST + CUSTOMER CODE` yang memiliki lebih dari satu CUSTOMER NAME, termasuk urutan baris pertama dan kontribusi VALUE/LY VALUE per nama; juga versi filter brand pertama (BEJO sesuai audit terakhir). Tujuannya memastikan apakah YASRIZAL dan DONI KURNIAWAN merupakan label berbeda untuk outlet key yang sama atau key berbeda.
+- `auditMantulP4CandidateEntityDetails()`: read-only, membandingkan grup `SBU + SKU` multi-entity pada P34 live vs candidate untuk SO (entity EPM BAC/EPM LSE) dan SOO (SALES TYPE=SOO). Melaporkan VALUE dan SOURCE ROWS per entity.
+- Fungsi hanya membaca P2_OUTLET_FACT, P34_EVENT_FACT, dan candidate; tidak menulis FACT/candidate, properties, cache, checkpoint, selector, trigger, atau sheet.
+- Patch belum dianggap valid sampai GitHub Actions untuk commit source SUCCESS; belum diuji runtime Apps Script.
+- Setelah Actions SUCCESS, pengguna jalankan dua fungsi diagnostik secara terpisah dan kirim output masing-masing. Jangan ulangi `auditMantulCompactionCandidateParity()` dahulu, tidak perlu MERGE ulang.
+- Candidate tetap tidak boleh dipublish sampai semua parity checks lulus dan aturan label/entity dipastikan.
+
+---
+
 ## 2 Desember 2026 — Hasil diagnosis candidate parity (runtime 16:52)
 
 ### Status source push
