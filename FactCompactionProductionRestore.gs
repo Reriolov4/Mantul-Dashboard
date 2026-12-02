@@ -502,6 +502,15 @@ function mantulInPlaceOpenTarget_() {
   return {ctx:ctx,target:target,manifest:m};
 }
 
+
+function mantulInPlaceAssertGridRoom_(target,sourceSheet) {
+  const current=target.getSheets().reduce((n,s)=>n+s.getMaxRows()*s.getMaxColumns(),0);
+  const projected=current+sourceSheet.getMaxRows()*sourceSheet.getMaxColumns();
+  if(projected>10000000)throw new Error('STOP: target rehearsal grid limit guard. Current='+current+
+    ', incoming='+sourceSheet.getMaxRows()*sourceSheet.getMaxColumns()+
+    ', projected='+projected+', limit=10000000.');
+}
+
 /** One-time creation of a fresh isolated target. No production writes. */
 function startMantulInPlaceRestoreRehearsal() {
   const ctx=mantulProdRestoreReadBackup_();
@@ -531,7 +540,9 @@ function startMantulInPlaceRestoreRehearsal() {
       targetName:target.getName(),createdAt:m.createdAt};
     mantulProdRestoreSaveBackupManifest_(ctx.backup,ctx.manifest);
     MANTUL_PROD_RESTORE_SHEETS_.forEach(spec=>{
-      const b=ctx.backup.getSheetByName(spec.name),copy=b.copyTo(target);
+      const b=ctx.backup.getSheetByName(spec.name);
+      mantulInPlaceAssertGridRoom_(target,b);
+      const copy=b.copyTo(target);
       copy.setName(spec.name);
       mantulProdRestoreTrimExtraColumns_(copy,spec.headers.length);
       if(copy.getLastRow()!==b.getLastRow()||copy.getLastColumn()!==spec.headers.length)
