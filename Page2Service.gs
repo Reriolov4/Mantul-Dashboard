@@ -670,6 +670,21 @@ function page2BuildDashboardData_(filters, sourceRows) {
   const selectedCustomers=new Set(page2FilterList_(filters.customers).map(page2Key_));
   const allCustomerNames=new Set();
   const customerMap=new Map();
+  // Resolve the current display name globally from all SOO source rows, outside
+  // dashboard filters and selected period, so brand/date filters cannot revive
+  // an older alias. Identity remains SUBDIST + CUSTOMER CODE.
+  const latestCustomerNames=new Map();
+  all.forEach(r=>{
+    if(page2Key_(r[7])!=='SOO')return;
+    const name=page2Text_(r[5]),subdist=page2Text_(r[8]),code=page2Key_(r[13]);
+    if(!name||!subdist||!code||code==='0'||code==='OTHERSB'||code==='#VALUE!')return;
+    const month=page2Month_(r[1]),day=page2Day_(r[2]),monthIndex=PAGE2_MONTHS_.indexOf(month);
+    const date=day&&monthIndex>=0?Number(r[0])*10000+(monthIndex+1)*100+Number(day):-1;
+    const key=page2ExactCompositeKey_([subdist,code]),prior=latestCustomerNames.get(key);
+    if(!prior||date>prior.date||(date===prior.date&&name.localeCompare(prior.name,'id')<0)){
+      latestCustomerNames.set(key,{name:name,date:date});
+    }
+  });
   all.forEach(r=>{
     if(!matches(r))return;
     const rowYear=Number(r[0]);if(rowYear!==year&&rowYear!==year-1)return;
@@ -680,16 +695,7 @@ function page2BuildDashboardData_(filters, sourceRows) {
     allCustomerNames.add(name);
     if(selectedCustomers.size&&!selectedCustomers.has(page2Key_(name)))return;
     const key=page2ExactCompositeKey_([subdist,code]);let item=customerMap.get(key);
-    if(!item){item={name:name,subdist:subdist,latestNameDate:-1,monthly:{},lyMonthly:{},value:0,lyValue:0};customerMap.set(key,item);}
-    // Nama outlet adalah atribut yang dapat berubah. Pilih nama dari tanggal
-    // transaksi paling baru, bukan nama dari baris pertama yang kebetulan dibaca.
-    // Jika beberapa nama muncul pada tanggal yang sama, gunakan urutan alfabetis
-    // sebagai tie-breaker agar hasil konsisten meskipun FACT diurutkan berbeda.
-    const nameDay=Number(day)||0,nameMonthIndex=PAGE2_MONTHS_.indexOf(month);
-    const nameDate=nameDay>0&&nameMonthIndex>=0?rowYear*10000+(nameMonthIndex+1)*100+nameDay:-1;
-    if(nameDate>item.latestNameDate||(nameDate===item.latestNameDate&&name.localeCompare(item.name,'id')<0)){
-      item.name=name;item.latestNameDate=nameDate;
-    }
+    if(!item){item={name:(latestCustomerNames.get(key)||{}).name||name,subdist:subdist,monthly:{},lyMonthly:{},value:0,lyValue:0};customerMap.set(key,item);}
     const bucket=rowYear===year?item.monthly:item.lyMonthly;
     if(!bucket[month])bucket[month]={value:0};
     bucket[month].value+=Number(r[14])||0;
