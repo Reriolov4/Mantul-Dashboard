@@ -1428,3 +1428,36 @@ Dokumen audit: `SOURCE_IMPORT_AUDIT.md`. Tidak ada implementasi/deployment dilak
 3. Metadata Page 3/4 perlu dipisahkan dari pembacaan transaksi dan disimpan sebagai metadata read model/versioned cache agar tidak dipindai ulang pada setiap Apply.
 4. Page 2: setelah hasil timing baru diterima, tentukan apakah gap berada di serialisasi atau cache write. Berikutnya optimalkan pembacaan terpartisi dan hasil cache; jangan mengasumsikan penyebab sebelum timing.
 5. Jangan rebuild RAW/INDEX/FACT yang sudah parity, jangan sentuh P1_FACT/TARGET/BE, dan jangan deploy sampai pengujian hasil lama vs V2 lolos.
+
+## 2 Dec 2026 — Review fungsi diagnostik Page 2 dan hasil timing terbaru
+
+### Log terbaru dari pengguna
+- Initial load: 128.187 baris SOO; sumber P2_OUTLET_FACT; RAW 131.066 baris; server 57.804 ms; baca 13.724 ms; metadata 390 ms; agregasi 942 ms; serialisasi 5 ms; tulis cache 752 ms.
+- Filter Brand Komix Herbal: 34.113 baris; server 49.758 ms; baca 14.744 ms; agregasi 263 ms; serialisasi 2 ms; tulis cache 540 ms; payload 221.430 byte.
+- Filter Komix Herbal + GMP LSE: 6.124 baris; server 58.443 ms; baca 16.278 ms; agregasi 418 ms; serialisasi 2 ms; tulis cache 407 ms; payload 132.390 byte.
+- Serialisasi dan cache write bukan bottleneck utama berdasarkan angka terukur. Masih ada selisih besar antara totalMs dan komponen yang tercatat; penyebabnya belum terbukti sampai tahapan sebelum readStarted diukur. Jangan langsung menyimpulkan satu fungsi tertentu sebagai penyebab.
+
+### Audit fungsi yang terlihat pada dropdown Apps Script
+- `testPage2FullDiagnostics()`: read-only; memanggil page2Source_(), page2Read_() untuk seluruh sumber, membangun metadata dan dashboard data, lalu menulis ringkasan ke Logger. Berguna untuk audit isi/validitas data, bukan untuk mengisolasi gap waktu request.
+- `testPage2SourceSchema()`: read-only; membaca seluruh sumber dan membangun metadata/KPI untuk memeriksa schema dan ringkasan.
+- `page2GetMeta()`: mengambil metadata; jika cache belum ada, membaca seluruh sumber untuk membangun metadata.
+- `getPage2DashboardData(filters)`: endpoint filter aktual. Tahap source resolve/version/cache key/cache lookup terjadi sebelum readStarted, sehingga saat ini belum masuk rincian readMs.
+- `getPage2InitialPayload()`: endpoint initial load. Pada cache-hit branch, Logger.log berada setelah return object sehingga tidak terjangkau; logging initial cache hit perlu diperbaiki.
+- `testPage2CustomerNameCounts()`: diagnostik alternatif berbasis CUSTOMER_NAME, bukan definisi AO/EC resmi; jangan gunakan sebagai validasi angka resmi.
+- `getPage2CustomerTrendCarton()`: menghitung Customer Trend karton dengan membaca P34_EVENT_FACT; bukan prioritas audit performa utama.
+- `buildPage2OutletFact()`: menulis sheet staging, memvalidasi, dan mengganti P2_OUTLET_FACT. Jangan jalankan saat ini; tidak diperlukan untuk diagnostik.
+
+### Temuan implementasi
+- `page2ReadFiltered_()` saat ini hanya memanggil `page2Read_()` dan belum menerapkan filter di level pembacaan sheet. Pembacaan seluruh fact tetap terjadi pada setiap cache miss.
+- `getPage2DashboardData()` mengukur total dari awal, tetapi readMs baru dimulai setelah page2Source_(), page2SourceVersion_(), cache key, dan cache lookup. Instrumentasikan setiap tahap tersebut terpisah.
+- `getPage2InitialPayload()` cache-hit branch memiliki Logger.log setelah return yang unreachable. Pindahkan logging sebelum return dengan payload diagnostics yang telah dibuat.
+- Jangan menganggap getDatabaseRevision_()/DriveApp sebagai penyebab pasti; ukur page2Source_(), page2SourceVersion_(), cache-key creation, dan cache lookup satu per satu.
+
+### Langkah berikutnya yang disetujui untuk audit
+1. Tidak menjalankan `buildPage2OutletFact()`, rebuild, reset, atau perubahan data.
+2. Patch diagnostik kecil pada Page2Service.gs untuk mengukur sourceResolveMs, sourceVersionMs, cacheKeyMs, cacheLookupMs, readMs, aggregateMs, serializeMs, cacheWriteMs, dan totalMs pada jalur initial dan filter, termasuk cache hit/miss.
+3. Pastikan log initial cache hit benar-benar tercatat; hindari perubahan pada rumus, filter, cache key semantics, atau output bisnis.
+4. Sinkronkan melalui GitHub Actions, pengguna menerbitkan New version deployment, lalu ulangi initial, Komix Herbal, dan Komix Herbal + GMP LSE.
+5. Baru setelah angka lengkap, tentukan optimasi yang tepat. Pertahankan P2_OUTLET_FACT dan read model lama sebagai sumber rollback.
+
+Belum ada perubahan source atau data yang dilakukan untuk audit fungsi ini. Catatan ini hanya memperbarui handoff.
