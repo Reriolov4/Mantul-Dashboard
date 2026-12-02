@@ -227,15 +227,12 @@ function testMantulMaintenanceGateLeaseAdapter() {
   const ready = mantulGateQuiesceWithDeps_(deps);
   check('ZERO_LEASES_REACH_MAINTENANCE_READY', ready.ok && ready.ready && ready.phase === 'MAINTENANCE_READY', ready);
 
-  const freshPropsData = {};
-  const savedData = Object.assign({}, data);
-  Object.keys(data).forEach(key => delete data[key]);
+  props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
   props.setProperty('MANTUL_MONTHLY_IMPORT_TOKEN', 'active-token');
   const importBlocked = mantulGateCloseWithDeps_(deps);
   check('IMPORT_SESSION_BLOCKS_CLOSE', !importBlocked.ok && importBlocked.error === 'ACTIVE_IMPORT_SESSION', importBlocked);
   props.deleteProperty('MANTUL_MONTHLY_IMPORT_TOKEN');
-  Object.keys(data).forEach(key => delete data[key]);
-  Object.keys(savedData).forEach(key => { data[key] = savedData[key]; });
+  props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
 
   let finallyReleased = false;
   try {
