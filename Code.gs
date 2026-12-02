@@ -1450,3 +1450,96 @@ function auditMantulDashboardSyncCompact() {
   Logger.log('MANTUL COMPACT SYNC AUDIT ' + JSON.stringify(report));
   return report;
 }
+
+
+/**
+ * Read-only audit of aggregate FACT grain uniqueness.
+ * Uses exactly the grouping keys used by the bootstrap builders:
+ * P2: A:N; P34: A:N + Q:R.
+ * Does not write sheets, properties, cache, or triggers.
+ */
+function auditMantulFactGrainReadOnly() {
+  const started = Date.now();
+  const ss = getDatabase_();
+  const specs = [
+    {name:PAGE2_FACT_SHEET_,width:PAGE2_FACT_HEADERS_.length,headers:PAGE2_FACT_HEADERS_,
+      keyIndexes:Array.from({length:14},(_,i)=>i),valueIndex:14,countIndex:15},
+    {name:PAGE34_FACT_SHEET_,width:PAGE34_FACT_HEADERS_.length,headers:PAGE34_FACT_HEADERS_,
+      keyIndexes:Array.from({length:14},(_,i)=>i).concat([16,17]),valueIndex:14,countIndex:18,cartonIndex:15}
+  ];
+
+  function hashKey_(value) {
+    let hash=2166136261;
+    for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
+    return ('00000000'+(hash>>>0).toString(16)).slice(-8);
+  }
+
+  function auditSheet_(spec) {
+    const sheet=ss.getSheetByName(spec.name);
+    if(!sheet)return {exists:false,sheet:spec.name};
+    const lastRow=sheet.getLastRow();
+    const headerValues=sheet.getRange(1,1,1,spec.width).getDisplayValues()[0];
+    const expectedHeaders=spec.headers.map(page2HeaderKey_);
+    const actualHeaders=headerValues.map(page2HeaderKey_);
+    const headerDifferences=[];
+    for(let i=0;i<spec.width;i++){
+      if(actualHeaders[i]!==expectedHeaders[i])headerDifferences.push({column:i+1,expected:String(spec.headers[i]),actual:String(headerValues[i])});
+    }
+
+    const seen=new Map(),samples=[];
+    let uniqueKeys=0,duplicateKeyGroups=0,duplicateExtraRows=0;
+    let sourceRows=0,totalValue=0,totalCarton=0,invalidSourceCountRows=0,cumulativeSourceRows=0;
+    const batchSize=2000;
+    for(let start=2;start<=lastRow;start+=batchSize){
+      const count=Math.min(batchSize,lastRow-start+1);
+      const rows=sheet.getRange(start,1,count,spec.width).getValues();
+      for(let i=0;i<rows.length;i++){
+        const row=rows[i],key=JSON.stringify(spec.keyIndexes.map(index=>row[index]));
+        const countValue=Number(row[spec.countIndex]);
+        const representedRows=isFinite(countValue)&&countValue>0?countValue:0;
+        const value=Number(row[spec.valueIndex])||0;
+        const carton=spec.cartonIndex===undefined?0:(Number(row[spec.cartonIndex])||0);
+        const factRow=start+i;
+        const inferredBatch=Math.floor(cumulativeSourceRows/MANTUL_BOOTSTRAP_BATCH_);
+        if(!representedRows)invalidSourceCountRows++;
+        sourceRows+=representedRows;totalValue+=value;totalCarton+=carton;
+        const previous=seen.get(key);
+        if(previous){
+          previous.occurrences++;duplicateExtraRows++;
+          if(previous.occurrences===2)duplicateKeyGroups++;
+          if(samples.length<20)samples.push({
+            keyHash:hashKey_(key),firstFactRow:previous.firstFactRow,repeatedFactRow:factRow,
+            firstInferredBatch:previous.inferredBatch,repeatedInferredBatch:inferredBatch,
+            likelyAcrossBootstrapBatches:previous.inferredBatch!==inferredBatch,
+            firstSourceRows:previous.representedRows,repeatedSourceRows:representedRows,
+            firstValue:previous.value,repeatedValue:value
+          });
+        }else{
+          seen.set(key,{firstFactRow:factRow,inferredBatch:inferredBatch,representedRows:representedRows,value:value,occurrences:1});
+          uniqueKeys++;
+        }
+        cumulativeSourceRows+=representedRows;
+      }
+    }
+    return {
+      exists:true,sheet:spec.name,physicalRows:Math.max(0,lastRow-1),uniqueKeys,
+      duplicateKeyGroups,duplicateExtraRows,sourceRows,
+      totalValue:Math.round(totalValue*100)/100,
+      totalCarton:spec.cartonIndex===undefined?null:Math.round(totalCarton*100)/100,
+      invalidSourceCountRows,headerOk:headerDifferences.length===0,headerDifferences,sampleDuplicates:samples
+    };
+  }
+
+  const reports=specs.map(auditSheet_);
+  const allExist=reports.every(x=>x.exists);
+  const headersOk=allExist&&reports.every(x=>x.headerOk);
+  const report={
+    ok:allExist&&headersOk,readOnly:true,audit:'FACT_GRAIN_UNIQUENESS',
+    bootstrapBatchSize:MANTUL_BOOTSTRAP_BATCH_,elapsedMs:Date.now()-started,
+    noDuplicateKeys:allExist&&reports.every(x=>x.duplicateKeyGroups===0&&x.duplicateExtraRows===0),
+    headersOk,facts:reports,
+    note:'Batch ID diinferensikan dari akumulasi SOURCE ROWS dalam urutan FACT hasil packing. Duplikasi dihitung memakai key penuh, bukan hash.'
+  };
+  Logger.log('MANTUL FACT GRAIN AUDIT READ-ONLY: '+JSON.stringify(report));
+  return report;
+}
