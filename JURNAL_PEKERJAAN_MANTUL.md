@@ -94,3 +94,30 @@ Jurnal ini mencatat pekerjaan, hasil pemeriksaan, keputusan, dan langkah lanjuta
 - Tidak ada perubahan data produksi, import, rebuild, compaction, publish, atau deployment.
 - Langkah berikutnya adalah membangun dan menguji candidate compaction staging-only dengan checkpoint/resume, merge berdasarkan key P2 A:N dan P34 A:N + Q:R, serta validasi SOURCE ROWS, VALUE, CARTON, uniqueness, dan rekonsiliasi bulanan.
 - Publish harus menjadi langkah terpisah setelah seluruh staging lulus, backup/rollback siap, dan pengguna memberi persetujuan eksplisit.
+
+
+## 2 Desember 2026 — Implementasi awal full-row FACT staging (test copy only)
+
+### Source
+- Menambahkan `FactCompactionStaging.gs`, commit `0275c78057aa441b9e424fc7008dea79318efb5d`.
+- Target dikunci ke workbook uji `SALES PERFORMANCE DATABASE 2026 - SORT BENCHMARK`, ID `1gMcbmBN69U7LgDugVaOU5h8qNtYC1t6gmk54YV3rrAA`; ID produksi diblokir.
+- Staging/state hanya dibuat pada workbook test copy. Tidak menggunakan Script Properties/trigger dan tidak menyentuh FACT sumber.
+- Copy seluruh kolom dilakukan per 1.000 baris dengan checkpoint deterministik pada hidden state sheet. Sort dilakukan atas seluruh row berdasarkan key P2 A:N atau P34 A:N + Q:R. Verifikasi adjacency dilakukan bertahap.
+- Fungsi yang disediakan:
+  - P2: `startMantulP2FullRowStageOnCopy()`, `continueMantulP2FullRowStageOnCopy()`.
+  - P34: `startMantulP34FullRowStageOnCopy()`, `continueMantulP34FullRowStageOnCopy()`.
+  - Inspect: `inspectMantulFullRowStageOnCopy("P2"|"P34")`.
+- Tahap ini berhenti di `STAGE_READY_FOR_MERGE`; belum ada merge atau publish.
+
+### Status dan keselamatan
+- Source baru dibuat; tunggu workflow GitHub Actions `clasp push --force` success sebelum menjalankan fungsi.
+- Belum dijalankan di Apps Script dan belum ada staging sheet yang dibuat.
+- Tidak ada data produksi/FACT live/RAW/INDEX/P1_FACT/TARGET/BE yang diubah. Tidak ada import, rebuild, merge, publish, atau deployment.
+- Hasil full-row staging runtime masih belum diketahui. Uji P2 dahulu, tinjau log, lalu P34.
+
+### Instruksi kelanjutan
+1. Setelah push sukses, jalankan `startMantulP2FullRowStageOnCopy()` satu kali.
+2. Jalankan `continueMantulP2FullRowStageOnCopy()` berulang sampai `STAGE_READY_FOR_MERGE`; kirim seluruh log.
+3. Jangan mulai P34 atau hapus staging sebelum hasil P2 ditinjau.
+4. Setelah P2 lulus, jalankan urutan yang sama untuk P34.
+5. Baru setelah full-row P2/P34 lulus, implementasikan streaming merge candidate dengan carry lintas batch dan verifikasi SOURCE ROWS, VAL, CARTON, uniqueness, serta parity bulanan.
