@@ -801,3 +801,26 @@ Batas keselamatan: tidak ada Apps Script function dijalankan assistant; belum ad
 3. Review batasan pengujian concurrency Apps Script; jangan membuat user membangun dashboard/proyek baru. Bila perlu runtime lock test, buat harness kecil terisolasi sebagai opsi teknis, bukan rebuild.
 4. Integrasikan gate ke endpoint satu kelompok pada satu waktu, lalu jalankan pemeriksaan sintaks/CI dan source-push workflow.
 5. Tidak ada gate activation, restore, refresh/import/rebuild production, atau deployment tanpa persetujuan eksplisit pengguna.
+
+
+## 2 Desember 2026 — Pure maintenance gate state machine core (belum terintegrasi)
+
+### Source
+- File baru: `MaintenanceGateCore.gs`.
+- Commit awal: `ac7300c32fbda8b5fceb9157c5f01faf4ceef8d9`; koreksi jumlah test: `e62caf34a02b4878a67c38311fffb3b5f19acab9`.
+- Isi: pure transition function tanpa akses SpreadsheetApp, PropertiesService, LockService, CacheService, ScriptApp, atau resource production.
+- State transition yang dimodelkan: OPEN → CLOSING → QUIESCING → MAINTENANCE_READY → SNAPSHOT_VERIFIED → RESTORING → VERIFYING → READY_TO_OPEN → OPEN; jalur gagal menuju RECOVERY_REQUIRED dan memerlukan recovery verification sebelum READY_TO_OPEN.
+- Aturan inti: import session aktif menolak CLOSE; active lease/import session menahan QUIESCE; restore mensyaratkan snapshot terverifikasi + preflight; READY_TO_OPEN tidak dapat dibuka tanpa explicit approval; recovery tidak dapat langsung membuka gate.
+- Test function: `testMantulMaintenanceGateStateMachine()`, 13 assertion checks, pure/test-only.
+
+### Batas status
+- Ini baru **state-machine core**, bukan maintenance gate operasional. Belum ada persistence, lock/lease adapter, endpoint guard, cache guard, import guard, trigger guard, atau fungsi close/open produksi.
+- File belum dijalankan pada Apps Script runtime. Tidak ada runtime test yang diklaim PASS.
+- Commit source terbaru belum memiliki GitHub Actions run/status yang terdeteksi saat catatan dibuat. Jangan anggap source sudah tersinkron ke Apps Script sampai workflow source-push menunjukkan SUCCESS.
+- Tidak ada Spreadsheet/Script Properties/cache/trigger production yang diubah; tidak ada refresh/import/rebuild/restore/deploy yang dijalankan.
+
+### Next
+1. Review core dan jalankan pure test function secara manual setelah source-push SUCCESS; hasil harus `ok:true` dengan 13 checks.
+2. Buat adapter persistence + ScriptLock lease sebagai perubahan terpisah, dengan test mock; tidak mengaktifkan gate.
+3. Refactor trigger handler agar memiliki wrapper lease tanpa nested lease ketika dipanggil dari refresh/rebuild.
+4. Integrasikan read/write endpoint guard dan import-session admission setelah inventory lengkap.
