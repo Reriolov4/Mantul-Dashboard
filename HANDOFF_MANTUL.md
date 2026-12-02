@@ -2024,3 +2024,60 @@ Jalankan P2 terlebih dahulu, kirim log lengkap, baru mulai P34. Jangan menghapus
 - State ada di workbook uji agar resume tidak bergantung pada Script Properties. Jika sumber berubah saat proses, fungsi berhenti.
 - Jika execution terhenti di tengah batch sebelum checkpoint, pemanggilan ulang menimpa rentang deterministik yang sama.
 - Jangan melanjutkan ke merge sebelum hasil P2 dan P34 full-row staging diperiksa.
+
+
+## 2 Desember 2026 — Full-row staging P2/P34 lulus; implementasi MERGE candidate (test copy)
+
+### Hasil runtime yang dilaporkan pengguna
+Kedua proses full-row staging dijalankan pada workbook uji `SALES PERFORMANCE DATABASE 2026 - SORT BENCHMARK` (ID `1gMcbmBN69U7LgDugVaOU5h8qNtYC1t6gmk54YV3rrAA`), bukan workbook produksi.
+
+| Pemeriksaan | P2 | P34 |
+|---|---:|---:|
+| Baris sumber/staging | 91.380 | 125.527 |
+| Kolom lengkap | 16 | 19 |
+| Kolom key | 14 | 16 |
+| Unique keys | 91.333 | 125.506 |
+| Duplicate groups | 47 | 21 |
+| Duplicate extra rows | 47 | 21 |
+| Sort | 2.671 ms | 2.146 ms |
+| Status | STAGE_READY_FOR_MERGE | STAGE_READY_FOR_MERGE |
+
+Tidak ada merge atau publish pada saat hasil tersebut dilaporkan. Seluruh row staging tetap utuh.
+
+### Implementasi MERGE yang ditambahkan
+- File baru: `FactCompactionMerge.gs`.
+- Commit terakhir: `5311e13ae04a58a3cafb5a844a4c52a6824bef8e`.
+- GitHub Actions run #874: https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/46837512354 — SUCCESS.
+- Workflow hanya menjalankan sinkronisasi source `clasp push --force`; tidak menjalankan Web App deployment.
+- Seluruh fungsi MERGE mengunci target melalui ID dan nama workbook test yang sudah ditetapkan di `FactCompactionStaging.gs`; production ID ditolak oleh pembuka workbook test.
+- Candidate output terpisah: `__MANTUL_P2_MERGED` dan `__MANTUL_P34_MERGED`. Tidak ada rename FACT aktif, update Script Properties production, atau publish.
+- MERGE memakai streaming batch + carry key lintas batch. Output batch ditulis ke offset deterministik, lalu checkpoint disimpan setelah write/flush agar retry menimpa rentang yang sama.
+- P2 menjumlahkan kolom O (VAL) dan P (SOURCE ROWS). P34 menjumlahkan O (VAL), P (CARTON), dan S (SOURCE ROWS). Key tetap P2 A:N dan P34 A:N + Q:R; tidak ada normalisasi key.
+- VERIFY memeriksa output row count, header, key uniqueness, total SOURCE ROWS, VAL, CARTON P34, serta rekonsiliasi per bulan.
+- Checkpoint meng-encode Date sebagai tagged ISO lalu mengembalikannya sebagai Date object saat resume. Ini mencegah tanggal berubah menjadi teks setelah checkpoint.
+- Fungsi inspect read-only: `inspectMantulFactMergeOnCopy("P2")` / `inspectMantulFactMergeOnCopy("P34")`.
+
+### Fungsi manual yang tersedia setelah source push
+P2:
+1. `startMantulP2MergeOnCopy()` — buat candidate output kosong dan checkpoint MERGE.
+2. Ulangi `continueMantulP2MergeOnCopy()` sampai fase `MERGE_READY_FOR_REVIEW`.
+
+P34:
+1. `startMantulP34MergeOnCopy()`.
+2. Ulangi `continueMantulP34MergeOnCopy()` sampai `MERGE_READY_FOR_REVIEW`.
+
+Jangan jalankan P34 sebelum hasil P2 ditinjau. Jangan jalankan START kedua kali setelah output/state MERGE dibuat; lanjutkan dengan CONTINUE. Bila error, jangan hapus sheet candidate/state; kirim log dan gunakan fungsi inspect.
+
+### Status dan batas pengujian
+- Implementasi source sudah tersinkron ke Apps Script melalui Actions #874.
+- Belum ada runtime MERGE Apps Script yang dijalankan. Uji fixture sebelumnya adalah simulasi lokal, bukan bukti runtime Google Sheets.
+- Belum ada publish, deployment Web App, import, rebuild, atau perubahan FACT produksi.
+- Candidate READY hanya berarti candidate lolos verifikasi internal MERGE; belum menjadi izin publish.
+- Sebelum mempertimbangkan publish, masih wajib dilakukan pembandingan candidate terhadap P2_EVENT_INDEX/rekonsiliasi baseline dan smoke test angka dashboard Page 2–4, serta pemeriksaan backup/rollback dan guard semua jalur bootstrap/incremental/monthly refresh.
+
+### Langkah berikutnya
+1. Pastikan source file terbaru sudah tersedia di Apps Script setelah Actions #874.
+2. Jalankan `startMantulP2MergeOnCopy()` satu kali pada project Apps Script yang sama; target sudah hardcoded ke workbook test copy.
+3. Kirim log START. Lanjutkan CONTINUE P2 sesuai phase dan kirim semua log sampai `MERGE_READY_FOR_REVIEW`.
+4. Tinjau angka candidate P2 sebelum memulai MERGE P34.
+5. Jangan jalankan fungsi produksi, import, rebuild, refresh, publish, atau deployment.
