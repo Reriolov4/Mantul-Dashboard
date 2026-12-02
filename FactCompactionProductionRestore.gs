@@ -67,6 +67,24 @@ function mantulProdRestoreReadBackup_() {
   return {backup:backup,manifest:manifest};
 }
 
+function mantulProdRestoreSaveBackupManifest_(backup, manifest) {
+  const sh=backup.getSheetByName(MANTUL_PROD_RESTORE_BACKUP_MANIFEST_);
+  if(!sh)throw new Error('Manifest backup produksi hilang.');
+  manifest.updatedAt=new Date().toISOString();
+  sh.getRange(1,1,2,2).setValues([
+    ['MANTUL_PRODUCTION_FACT_BACKUP_MANIFEST','JSON'],
+    ['MANIFEST',JSON.stringify(manifest)]
+  ]);
+  SpreadsheetApp.flush();
+}
+
+function mantulProdRestoreCurrentTestTargetId_() {
+  const ctx=mantulProdRestoreReadBackup_();
+  const rehearsal=ctx.manifest.restoreRehearsal;
+  if(!rehearsal||!rehearsal.targetId)throw new Error('Rehearsal belum dimulai. Jalankan startMantulProductionBackupRestoreRehearsalOnCopy() satu kali.');
+  return String(rehearsal.targetId);
+}
+
 function mantulProdRestoreSaveTestManifest_(target, manifest) {
   const sh = target.getSheetByName(MANTUL_PROD_RESTORE_TEST_MANIFEST_);
   if (!sh) throw new Error('Manifest rehearsal hilang.');
@@ -151,7 +169,7 @@ function inspectMantulProductionRestoreReadiness() {
       replacementCellsIfCopiedIntoProduction:replacementCells,
       projectedCellsIfBothReplacementsStaged:projectedGridCells,
       googleSheetsCellLimit:10000000,
-      enoughHeadroomForTwoStagedReplacements:projectedGridCells<=10000000},
+      enoughHeadroomForTwoStagedReplacements:gridHeadroom},
     elapsedMs:Date.now()-started,
     message:'Read-only preflight saja. Belum membuat pra-restore backup, belum menyalin tab ke production, dan belum melakukan restore.'
   };
