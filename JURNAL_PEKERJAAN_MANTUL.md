@@ -1,3 +1,28 @@
+## 2 Desember 2026 — Production backup restore rehearsal PASS penuh (20:24:55)
+
+### Hasil runtime pengguna
+- Fungsi: `verifyMantulProductionBackupRestoreRehearsalOnCopy()`.
+- Hasil: `ok:true`, `testOnly:true`, phase `RESTORE_CELL_VERIFY_PASS`.
+- Target rehearsal: `1hGwzz2_Mlw5aX_V7x5P9YuOGPfB7jTTv2LJu2pZupgc`.
+- Backup produksi terverifikasi: `1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc`.
+- Pre-restore snapshot terpisah: `11EP1ZridlMZZbYwkJj6fIP7FxlohFsPJ5MhEVLmyFVc`; `preRestoreCopiesPreserved:true`.
+- P2_OUTLET_FACT: 91.380/91.380 baris terverifikasi, 16 kolom.
+- P34_EVENT_FACT: 125.527/125.527 baris terverifikasi, 19 kolom.
+- Total 216.907 baris; seluruh header, dimensi, dan cell hasil restore cocok dengan backup.
+- Batch terakhir membandingkan 66.527 baris; elapsed 132.990 ms. Verifikasi resumable selesai dengan PASS.
+- Ini membuktikan restore pada workbook rehearsal terisolasi, bukan restore production.
+
+### Kesimpulan dan gerbang berikutnya
+- Production backup cell verification: PASS.
+- Production-backup restore rehearsal: PASS.
+- Pre-restore snapshot rehearsal: tersimpan pada workbook terpisah.
+- Production FACT/RAW/INDEX, selector, cache, Script Properties, trigger, import/refresh/rebuild, publish, dan deployment: tidak disentuh oleh rehearsal ini.
+- **Production restore tetap BLOCKED / belum diimplementasikan.** Preflight sebelumnya menunjukkan production workbook memakai 12.668.450 allocated cells; proyeksi staging dua replacement 18.308.084, melewati limit 10.000.000. Jangan menyalin replacement/staging ke workbook production dengan strategi yang sama.
+- Tahap berikutnya adalah review arsitektur pemulihan production yang tidak membutuhkan staging dua FACT di dalam workbook production, termasuk promosi satu per satu, sheetId/selector, checkpoint, dan recovery parsial. Sebelum ada perubahan production wajib ada backup pra-restore FACT live yang baru dan terverifikasi serta persetujuan eksplisit pengguna.
+- Tidak ada instruksi untuk menjalankan fungsi Apps Script berikutnya saat ini. Jangan jalankan fungsi restore/publish production dan jangan deploy Web App.
+
+---
+
 ## 2 Desember 2026 — Production-backup restore preflight dan rehearsal terisolasi disiapkan (source only)
 
 ### Source baru
