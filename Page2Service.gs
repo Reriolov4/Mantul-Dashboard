@@ -792,6 +792,7 @@ function getPage2DashboardData(filters) {
     try {
       const result = JSON.parse(cached);
       result.diagnostics = {cacheHit:true,totalMs:Date.now()-started};
+      Logger.log('PAGE2 FILTER DIAGNOSTICS ' + JSON.stringify(result.diagnostics));
       return result;
     } catch (err) {
       cache.remove(key);
@@ -819,6 +820,7 @@ function getPage2DashboardData(filters) {
     aggregateMs:aggregateMs,serializeMs:serializeMs,
     cacheWriteMs:cacheWriteMs,serializeBytes:json.length,totalMs:Date.now()-started
   };
+  Logger.log('PAGE2 FILTER DIAGNOSTICS ' + JSON.stringify(result.diagnostics));
   return result;
 }
 
@@ -869,6 +871,8 @@ function getPage2InitialPayload() {
         data:JSON.parse(cachedData),
         diagnostics:{cacheHit:true,source:sh.getName(),totalMs:Date.now()-totalStarted}
       };
+      Logger.log('PAGE2 INITIAL DIAGNOSTICS ' + JSON.stringify(payload.diagnostics));
+      return payload;
     } catch (err) {
       cache.remove(metaKey + '_manifest');
       cache.remove(dataKey + '_manifest');
@@ -905,23 +909,21 @@ function getPage2InitialPayload() {
   } catch (err) { /* Cache hanya optimasi, bukan dependensi. */ }
   const cacheWriteMs = Date.now() - cacheWriteStarted;
 
-  return {
-    meta:meta,
-    data:data,
-    diagnostics:{
-      cacheHit:false,
-      source:sh.getName(),
-      sourceRows:sourceRows.length,
-      readMs:readMs,
-      metaMs:metaMs,
-      aggregateMs:aggregateMs,
-      serializeMs:serializeMs,
-      cacheWriteMs:cacheWriteMs,
-      totalMs:Date.now()-totalStarted,
-      metaBytes:metaJson.length,
-      dataBytes:dataJson.length
-    }
+  const diagnostics={
+    cacheHit:false,
+    source:sh.getName(),
+    sourceRows:sourceRows.length,
+    readMs:readMs,
+    metaMs:metaMs,
+    aggregateMs:aggregateMs,
+    serializeMs:serializeMs,
+    cacheWriteMs:cacheWriteMs,
+    totalMs:Date.now()-totalStarted,
+    metaBytes:metaJson.length,
+    dataBytes:dataJson.length
   };
+  Logger.log('PAGE2 INITIAL DIAGNOSTICS ' + JSON.stringify(diagnostics));
+  return {meta:meta,data:data,diagnostics:diagnostics};
 }
 
 /**
