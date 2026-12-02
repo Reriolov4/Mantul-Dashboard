@@ -1,3 +1,32 @@
+## 2 Desember 2026 — Production FACT backup terverifikasi penuh; gerbang rollback berikutnya
+
+### Hasil runtime pengguna (19:47:04)
+- Fungsi: `verifyMantulProductionFactBackupCurrent()`.
+- Hasil: `ok:true`, phase `PRODUCTION_BACKUP_CELL_VERIFY_PASS`.
+- Source production: `1I8gESqZUkgpn-9yvQpWOmTFGWkW-3E06SG94a7UiZjI`.
+- Backup: `1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc`, nama `MANTUL PRODUCTION FACT BACKUP - 20261202-192755`.
+- P2_OUTLET_FACT: 91.380/91.380 baris terverifikasi, 16 kolom.
+- P34_EVENT_FACT: 125.527/125.527 baris terverifikasi, 19 kolom.
+- Total: 216.907 baris data, 3.840.333 cell data (tidak termasuk header); seluruh header, dimensi, dan cell cocok pada saat verifikasi.
+- Batch terakhir: 17.527 baris, 26.972 ms. Verifikasi selesai setelah checkpoint sebelumnya.
+- Backup kini valid sebagai salinan FACT produksi terverifikasi. Ini bukan restore, bukan publish, dan bukan bukti snapshot transaksional di luar batas pemeriksaan source revision yang dijelaskan di bawah.
+
+### Status keselamatan
+- Pembuatan dan verifikasi backup hanya membaca FACT produksi; manifest/checkpoint berada di workbook backup.
+- Tidak ada restore produksi, publish, penggantian selector, perubahan cache/Script Properties/trigger, import, refresh, rebuild, atau deployment.
+- Jangan jalankan START backup lagi; backup terverifikasi yang dipakai untuk tahapan berikutnya adalah ID di atas.
+- Jangan jalankan fungsi restore/publish produksi sampai desain, review source, dan persetujuan eksplisit terpisah.
+- Keterbatasan snapshot: pemeriksaan membandingkan semua cell berdasarkan batch dan memeriksa source revision; perubahan manual yang tidak menaikkan revision setelah batch tertentu lewat tidak dapat dijamin sebagai snapshot transaksional. Operasi perubahan FACT harus dilakukan saat tidak ada update berjalan.
+
+### Pekerjaan berikutnya
+1. Rancang tooling restore/rollback produksi terpisah, dengan backup terverifikasi di atas sebagai sumber.
+2. Sebelum restore, wajib membuat dan memverifikasi salinan pra-restore dari FACT live; validasi source/backup ID, nama, sheetId, header, dimensi, revision, dan phase.
+3. Restore harus memiliki preflight read-only, gerbang konfirmasi eksplisit, checkpoint/resume, staging replacement untuk kedua FACT, promosi terkendali, dan verifikasi penuh hasil restore. Jangan menghapus salinan pra-restore.
+4. Implementasi source restore tidak boleh mengeksekusi apa pun saat file dimuat. Uji alur hanya pada workbook terisolasi terlebih dahulu; jangan meminta pengguna menjalankan restore produksi tanpa review dan persetujuan eksplisit.
+5. Gated publish candidate tetap langkah terpisah setelah rollback tooling lulus; tidak ada publish otomatis.
+
+---
+
 ## 2 Desember 2026 — Production FACT backup tooling ditambahkan (source only; belum dijalankan)
 - Review/fix source: manifest backup baru disembunyikan setelah kedua tab FACT berhasil dicopy, agar workbook tidak pernah berada dalam keadaan semua sheet tersembunyi. Fix commit: 24bd1710cbda941e8b0b09ac2fe092e92c1f4972.
 
