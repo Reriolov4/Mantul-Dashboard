@@ -59,10 +59,16 @@ function getOrCreateSheet_(name) {
  * ikut berubah saat user paste/replace isi sheet dengan jumlah baris yang sama.
  */
 function getDatabaseRevision_() {
+  // Controlled import timestamps cover DATA/P1 updates; RAW revision covers
+  // same-row-count replacements that Drive metadata alone cannot identify safely.
+  const rawRevision = PropertiesService.getScriptProperties().getProperty('MANTUL_RAW_REVISION') || '';
+  const updatedAt = getLastUpdated_() || '';
+  if (rawRevision) return 'controlled:' + updatedAt + ':raw:' + rawRevision;
+  // One-time legacy fallback until the first verified read-index migration seeds revision 1.
   try {
     return String(DriveApp.getFileById(getDatabase_().getId()).getLastUpdated().getTime());
   } catch (err) {
-    return String(getLastUpdated_() || 'revision-unavailable');
+    return String(updatedAt || 'revision-unavailable');
   }
 }
 
