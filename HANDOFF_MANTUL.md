@@ -2506,3 +2506,18 @@ Peringatan:
 - Jangan menjalankan import, refresh, rebuild, publish, atau restore.
 - Seluruh rehearsal ini hanya memakai workbook benchmark test; belum merupakan backup produksi dan belum membuktikan restore produksi.
 - FACT produksi, RAW_DATA_SALES, Page 1/P1_FACT, deployment Web App tidak diubah oleh patch ini.
+
+## 2 Desember 2026 — Production FACT backup dibuat; menunggu verifikasi cell
+
+- Pengguna menjalankan `startMantulProductionFactBackup()` pada 19:28:15. Hasil: `ok:true`, phase `COPIED_AWAITING_CELL_VERIFY`.
+- Backup terpisah: `MANTUL PRODUCTION FACT BACKUP - 20261202-192755`, ID `1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc`.
+- P2_OUTLET_FACT: 91.380 baris data × 16 kolom; P34_EVENT_FACT: 125.527 baris data × 19 kolom.
+- Backup sudah dibuat, tetapi BELUM dinyatakan valid karena verifikasi seluruh cell belum berjalan.
+- Percobaan menjalankan `inspectMantulProductionFactBackup()` dari menu Run menghasilkan error parameter kosong. Ini hanya karena fungsi lama memerlukan argumen backup ID; tidak ada proses backup/restore/publish yang berjalan akibat error tersebut.
+- Ditambahkan wrapper tanpa argumen untuk Apps Script Editor:
+  - `inspectMantulProductionFactBackupCurrent()` — inspeksi read-only manifest/dimensi/progress.
+  - `verifyMantulProductionFactBackupCurrent()` — verifikasi seluruh cell secara bertahap; checkpoint hanya ditulis pada workbook backup.
+- Kedua wrapper dikunci ke backup ID di atas. Jika backup baru dibuat, wrapper harus diperbarui sebelum digunakan. Wrapper tidak menjalankan START dan tidak menulis ke production.
+- Langkah berikutnya setelah source-push workflow SUCCESS: jalankan `inspectMantulProductionFactBackupCurrent()` satu kali dan kirim log. Setelah status/manifest ditinjau, jalankan `verifyMantulProductionFactBackupCurrent()` berulang sampai phase `PRODUCTION_BACKUP_CELL_VERIFY_PASS`.
+- **JANGAN jalankan `startMantulProductionFactBackup()` lagi.** Backup yang sudah ada harus diverifikasi; jangan membuat salinan kedua.
+- Belum ada restore atau publish produksi. FACT, RAW, INDEX, selector, cache, Script Properties, trigger, import, refresh, rebuild, dan deployment tidak disentuh.
