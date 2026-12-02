@@ -577,6 +577,8 @@ function mantulGetReadyReadIndex_(trace) {
   if (!raw || !index) return null;
   const rawRevision = mantulGetRawRevision_();
   const indexRevision = props.getProperty('MANTUL_READ_INDEX_SOURCE_REVISION') || '';
+  // A known revision mismatch means the index is stale; never bless it via row-count checks.
+  if (rawRevision && indexRevision && rawRevision !== indexRevision) return null;
   const t2 = Date.now();
   const expectedLastRow = Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW'));
   const indexLastRow = index.getLastRow();
