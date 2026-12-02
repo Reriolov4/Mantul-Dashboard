@@ -176,3 +176,12 @@ Jurnal ini mencatat pekerjaan, hasil pemeriksaan, keputusan, dan langkah lanjuta
   2. `auditMantulCompactionWorkbookCapacityOnCopy()`
 - Kirim kedua log lengkap. Jangan jalankan CONTINUE, START ulang, P34, dan jangan menghapus sheet apa pun. Keputusan desain berikutnya bergantung pada total grid cells aktual.
 - Tidak ada publish, deployment Web App, import, rebuild, refresh, atau perubahan data produksi.
+
+
+## 2 Desember 2026 — Perbaikan log wrapper inspeksi MERGE
+
+- Screenshot execution pengguna menunjukkan `inspectMantulP34MergeOnCopy` selesai, tetapi panel Log cloud menampilkan “Tidak ada log yang tersedia”. Fungsi sebelumnya hanya mengembalikan objek; wrapper tidak menulis hasil ke Logger.
+- Memperbaiki wrapper tanpa argumen `inspectMantulP2MergeOnCopy()` dan `inspectMantulP34MergeOnCopy()` agar menulis JSON hasil inspeksi dengan prefix `MANTUL P2 MERGE INSPECTION` / `MANTUL P34 MERGE INSPECTION` ke execution log, lalu tetap mengembalikan objek hasil.
+- Perubahan hanya observability. Inspeksi tetap read-only dan terkunci ke workbook test copy. Tidak membuat/menghapus/mengubah sheet, tidak mengubah checkpoint, staging, candidate, FACT, atau workbook produksi.
+- Pengguna belum menjalankan inspeksi P2; status checkpoint MERGE masih belum diketahui. Jangan menjalankan START/CONTINUE P2/P34 sampai hasil inspeksi P2 ditinjau.
+- Langkah berikutnya setelah GitHub Actions source push sukses: jalankan `inspectMantulP2MergeOnCopy()` tanpa argumen dan kirim baris log `MANTUL P2 MERGE INSPECTION`.
