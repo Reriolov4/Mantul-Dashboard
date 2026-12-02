@@ -280,6 +280,24 @@ function mantulReviewP2IdentityGroups_(rows, year, months, brand) {
   }));
 }
 
+function mantulReviewP2NamedIdentityRows_(rows, year, months, brand, targetNames) {
+  const monthSet=new Set(months.map(page2Month_)),targets=new Set(targetNames.map(page2Key_)),out=new Map();
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i],name=page2Text_(r[5]),nameKey=page2Key_(name);
+    if(!targets.has(nameKey)||page2Key_(r[7])!=='SOO')continue;
+    if(brand&&page2Key_(r[4])!==page2Key_(brand))continue;
+    const y=Number(r[0]),m=page2Month_(r[1]);
+    if((y!==year&&y!==year-1)||!monthSet.has(m))continue;
+    const subdist=page2Text_(r[8]),code=page2Key_(r[13]);
+    if(!subdist||!code||['0','OTHERSB','#VALUE!'].includes(code))continue;
+    const key=page2ExactCompositeKey_([nameKey,subdist,code]);
+    let x=out.get(key);
+    if(!x){x={name:name,subdist:subdist,customerCode:code,firstRow:i+1,value:0,lyValue:0};out.set(key,x);}
+    const value=Number(r[14])||0;if(y===year)x.value+=value;else x.lyValue+=value;
+  }
+  return Array.from(out.values());
+}
+
 /** Run from Apps Script editor; compact output, read-only, no production writes. */
 function auditMantulP2CandidateIdentityDetails() {
   const liveSheet=page2Source_();
@@ -298,13 +316,17 @@ function auditMantulP2CandidateIdentityDetails() {
   const candAll=mantulReviewP2IdentityGroups_(candidate,year,months,'');
   const liveBrand=mantulReviewP2IdentityGroups_(live,year,months,brand);
   const candBrand=mantulReviewP2IdentityGroups_(candidate,year,months,brand);
-  const compact=(a,b)=>({
-    liveMultiNameKeys:a.length,candidateMultiNameKeys:b.length,
-    liveSamples:a.slice(0,12),candidateSamples:b.slice(0,12)
-  });
+  const targets=['YASRIZAL','DONI KURNIAWAN'];
   const report={ok:true,readOnly:true,year:year,months:months,filteredBrand:brand,
-    default:compact(liveAll,candAll),filtered:compact(liveBrand,candBrand),
-    note:'firstRow adalah urutan baris pada masing-masing FACT; perbedaan firstRow dapat menjelaskan label yang terpilih oleh customerTrend.'};
+    default:{liveMultiNameKeys:liveAll.length,candidateMultiNameKeys:candAll.length,
+      liveSamples:liveAll.slice(0,12),candidateSamples:candAll.slice(0,12),
+      liveTargetRows:mantulReviewP2NamedIdentityRows_(live,year,months,'',targets),
+      candidateTargetRows:mantulReviewP2NamedIdentityRows_(candidate,year,months,'',targets)},
+    filtered:{liveMultiNameKeys:liveBrand.length,candidateMultiNameKeys:candBrand.length,
+      liveSamples:liveBrand.slice(0,12),candidateSamples:candBrand.slice(0,12),
+      liveTargetRows:mantulReviewP2NamedIdentityRows_(live,year,months,brand,targets),
+      candidateTargetRows:mantulReviewP2NamedIdentityRows_(candidate,year,months,brand,targets)},
+    note:'firstRow adalah urutan baris pada masing-masing FACT; targetRows menelusuri customer code/subdist dan kontribusi VALUE/LY VALUE khusus nama yang mismatch.'};
   Logger.log('MANTUL P2 CANDIDATE IDENTITY DETAILS\\n'+JSON.stringify(report,null,2));
   return report;
 }
