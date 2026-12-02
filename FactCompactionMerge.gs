@@ -14,6 +14,27 @@ function startMantulP34MergeOnCopy() { return mantulStartMergeOnCopy_('P34'); }
 function continueMantulP2MergeOnCopy() { return mantulContinueMergeOnCopy_('P2'); }
 function continueMantulP34MergeOnCopy() { return mantulContinueMergeOnCopy_('P34'); }
 
+function inspectMantulFactMergeOnCopy(kind) {
+  const spec = mantulCompactSpec_(kind);
+  const ss = mantulCompactOpenTestCopy_();
+  const stateSheet = ss.getSheetByName(spec.state);
+  const outputName = mantulMergeOutputName_(String(kind || '').toUpperCase());
+  const output = ss.getSheetByName(outputName);
+  const state = stateSheet ? mantulMergeRead_(stateSheet) : null;
+  return {
+    ok: true,
+    testSpreadsheet: ss.getName(),
+    spreadsheetId: ss.getId(),
+    kind: String(kind || '').toUpperCase(),
+    phase: state ? state.mergePhase || state.phase : null,
+    outputExists: !!output,
+    outputSheet: outputName,
+    outputRows: output ? Math.max(0, output.getLastRow() - 1) : 0,
+    outputColumns: output ? output.getLastColumn() : 0,
+    verification: state ? state.mergeVerification || null : null
+  };
+}
+
 function mantulMergeOutputName_(kind) {
   return kind === 'P2' ? '__MANTUL_P2_MERGED' : '__MANTUL_P34_MERGED';
 }
