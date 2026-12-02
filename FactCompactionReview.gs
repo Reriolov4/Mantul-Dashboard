@@ -236,7 +236,8 @@ function auditMantulCompactionCandidateParity() {
     },
     periods: { p2Year: p2Year, p2Months: p2Months, p3Year: p3Year, p3Months: p3Months, p4Year: p4Year },
     p2FilteredBrand: p2Brand,
-    checks: checks,\n    diagnostics: diagnostics,
+    checks: checks,
+    diagnostics: diagnostics,
     elapsedMs: Date.now() - started,
     message: allOk
       ? 'Seluruh metadata dan agregasi Page 2/3/4 identik antara FACT aktif dan candidate. Tidak ada publish.'
