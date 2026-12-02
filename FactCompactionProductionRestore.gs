@@ -296,55 +296,81 @@ function restoreMantulProductionBackupRehearsalOnCopy() {
       targetSpreadsheetId === MANTUL_PROD_RESTORE_BACKUP_ID_) {
     throw new Error('STOP: target rehearsal ID menunjuk source/backup.');
   }
-  const ctx = mantulProdRestoreReadBackup_();
-  const target = SpreadsheetApp.openById(String(targetSpreadsheetId));
-  const manifest = mantulProdRestoreReadTestManifest_(target);
-  if (manifest.targetId !== target.getId() || manifest.targetName !== target.getName() ||
-      manifest.backupId !== ctx.backup.getId()) {
+  const ctx=mantulProdRestoreReadBackup_();
+  const target=SpreadsheetApp.openById(String(targetSpreadsheetId));
+  const manifest=mantulProdRestoreReadTestManifest_(target);
+  if(manifest.targetId!==target.getId()||manifest.targetName!==target.getName()||
+     manifest.backupId!==ctx.backup.getId()) {
     throw new Error('STOP: identitas target rehearsal tidak cocok.');
   }
-  if (manifest.phase === 'RESTORE_CELL_VERIFY_PASS') {
+  if(manifest.phase==='RESTORE_CELL_VERIFY_PASS')
     throw new Error('Rehearsal sudah PASS; tidak perlu restore ulang.');
-  }
-  if (manifest.phase === 'RESTORE_COMPLETE_AWAITING_VERIFY') {
+  if(manifest.phase==='RESTORE_COMPLETE_AWAITING_VERIFY')
     return inspectMantulProductionBackupRestoreRehearsalTarget(target.getId());
-  }
-  if (!['CORRUPTED_AWAITING_RESTORE','RESTORE_IN_PROGRESS'].includes(manifest.phase)) {
+  if(!['CORRUPTED_AWAITING_RESTORE','RESTORE_IN_PROGRESS',
+       'PRE_RESTORE_SNAPSHOT_READY'].includes(manifest.phase))
     throw new Error('Phase tidak valid untuk restore rehearsal: '+manifest.phase);
-  }
-  manifest.phase = 'RESTORE_IN_PROGRESS';
-  mantulProdRestoreSaveTestManifest_(target,manifest);
 
-  // Stage both replacements before promoting either canonical sheet.
-  MANTUL_PROD_RESTORE_SHEETS_.forEach(spec=>{
-    const tempName=MANTUL_PROD_RESTORE_TEST_NEW_PREFIX_+spec.kind;
-    const oldTemp=target.getSheetByName(tempName);
-    if(oldTemp)target.deleteSheet(oldTemp);
-    const backupSheet=ctx.backup.getSheetByName(spec.name);
-    const projectedCells=target.getSheets().reduce(
-      (sum,sh)=>sum+sh.getMaxRows()*sh.getMaxColumns(),0
-    )+backupSheet.getMaxRows()*backupSheet.getMaxColumns();
-    if(projectedCells>10000000) {
-      throw new Error('STOP: kapasitas grid target rehearsal tidak cukup untuk replacement '+spec.name+
-        '; projectedCells='+projectedCells);
+  // Keep the corrupted pre-restore FACTs in a SEPARATE workbook. This avoids
+  // doubling the ~5.64M-cell FACT footprint inside the rehearsal target.
+  if(!manifest.preRestoreSnapshotId) {
+    const snapshot=SpreadsheetApp.create(
+      'MANTUL PROD RESTORE PRE-RESTORE SNAPSHOT - TEST ONLY - '+
+      Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyyMMdd-HHmmss')
+    );
+    try {
+      const defaultSheet=snapshot.getSheets()[0];
+      defaultSheet.setName('__MANTUL_PRE_RESTORE_MANIFEST');
+      defaultSheet.getRange(1,1,2,2).setValues([
+        ['MANTUL_PRODUCTION_RESTORE_PRE_SNAPSHOT','JSON'],
+        ['MANIFEST',JSON.stringify({
+          kind:'MANTUL_PRODUCTION_RESTORE_PRE_SNAPSHOT',
+          testOnly:true,targetId:target.getId(),backupId:ctx.backup.getId(),
+          createdAt:new Date().toISOString()
+        })]
+      ]);
+      MANTUL_PROD_RESTORE_SHEETS_.forEach(spec=>{
+        const current=target.getSheetByName(spec.name);
+        if(!current)throw new Error('FACT target hilang sebelum snapshot: '+spec.name);
+        const copied=current.copyTo(snapshot);
+        copied.setName(spec.name);
+        if(copied.getLastRow()!==current.getLastRow()||
+           copied.getLastColumn()!==current.getLastColumn())
+          throw new Error('Dimensi snapshot pra-restore berbeda: '+spec.name);
+      });
+      manifest.preRestoreSnapshotId=snapshot.getId();
+      manifest.preRestoreSnapshotName=snapshot.getName();
+      manifest.preRestoreSnapshotAt=new Date().toISOString();
+      manifest.phase='PRE_RESTORE_SNAPSHOT_READY';
+      mantulProdRestoreSaveTestManifest_(target,manifest);
+    } catch(err) {
+      throw new Error('Snapshot pra-restore mungkin sudah terbentuk; jangan hapus/ulang START. Target: '+
+        target.getId()+', snapshot: '+snapshot.getId()+'. Detail: '+err.message);
     }
-    const replacement=backupSheet.copyTo(target);
-    replacement.setName(tempName);
-    mantulProdRestoreTrimExtraColumns_(replacement,spec.headers.length);
-    if(replacement.getLastRow()!==manifest.sheets.find(s=>s.name===spec.name).lastRow||
-       replacement.getLastColumn()!==spec.headers.length) {
-      throw new Error('Replacement rehearsal tidak cocok: '+spec.name);
-    }
-  });
+  }
+
+  // Replace one canonical FACT at a time: delete the corrupted tab first,
+  // then copy its verified backup tab into the freed grid capacity.
+  manifest.phase='RESTORE_IN_PROGRESS';
+  mantulProdRestoreSaveTestManifest_(target,manifest);
   MANTUL_PROD_RESTORE_SHEETS_.forEach(spec=>{
-    const temp=target.getSheetByName(MANTUL_PROD_RESTORE_TEST_NEW_PREFIX_+spec.kind);
     const canonical=target.getSheetByName(spec.name);
-    const preName=MANTUL_PROD_RESTORE_TEST_PRE_PREFIX_+spec.name;
-    const pre=target.getSheetByName(preName);
-    if(canonical&&!pre)canonical.setName(preName);
-    else if(canonical&&pre)target.deleteSheet(canonical);
-    temp.setName(spec.name);
+    if(canonical)target.deleteSheet(canonical);
+    const tempName=MANTUL_PROD_RESTORE_TEST_NEW_PREFIX_+spec.kind;
+    const stale=target.getSheetByName(tempName);
+    if(stale)target.deleteSheet(stale);
+    const replacement=ctx.backup.getSheetByName(spec.name).copyTo(target);
+    replacement.setName(spec.name);
+    const meta=manifest.sheets.find(s=>s.name===spec.name);
+    if(!meta||replacement.getLastRow()!==meta.lastRow||
+       replacement.getLastColumn()!==spec.headers.length)
+      throw new Error('Replacement rehearsal tidak cocok: '+spec.name);
+    manifest.restoredSheets=manifest.restoredSheets||[];
+    if(!manifest.restoredSheets.includes(spec.name))
+      manifest.restoredSheets.push(spec.name);
+    mantulProdRestoreSaveTestManifest_(target,manifest);
   });
+
   manifest.phase='RESTORE_COMPLETE_AWAITING_VERIFY';
   manifest.restoredAt=new Date().toISOString();
   manifest.verifySheetIndex=0;manifest.verifyNextRow=2;
@@ -352,9 +378,10 @@ function restoreMantulProductionBackupRehearsalOnCopy() {
   mantulProdRestoreSaveTestManifest_(target,manifest);
   const report={ok:true,testOnly:true,phase:manifest.phase,
     targetId:target.getId(),backupId:ctx.backup.getId(),
+    preRestoreSnapshotId:manifest.preRestoreSnapshotId,
     preRestoreCopiesPreserved:true,
     sheets:manifest.sheets.map(s=>({sheet:s.name,rows:s.dataRows,columns:s.lastColumn})),
-    message:'Restore hanya pada target rehearsal. Jalankan verifyMantulProductionBackupRestoreRehearsalOnCopy() untuk verifikasi resumable.'};
+    message:'Restore hanya pada target rehearsal. Salinan pra-restore disimpan di workbook terpisah untuk menghindari batas 10 juta cell. Jalankan verifyMantulProductionBackupRestoreRehearsalOnCopy() untuk verifikasi resumable.'};
   Logger.log('MANTUL PRODUCTION BACKUP RESTORE REHEARSAL RESTORE\n'+JSON.stringify(report,null,2));
   return report;
 }
