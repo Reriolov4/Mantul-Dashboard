@@ -1,5 +1,43 @@
 
 
+## 2 Desember 2026 — Hasil audit keunikan grain FACT
+
+### Hasil audit live oleh pengguna
+Fungsi `auditMantulFactGrainReadOnly()` berhasil dijalankan. Output menyatakan `ok:true`, `readOnly:true`, header valid, elapsed 49.304 ms, ukuran bootstrap batch 2.500.
+- P2_OUTLET_FACT: 91.380 baris fisik; 91.333 key unik; 47 grup duplikat / 47 extra rows; 131.066 source rows; VAL Rp82.291.669.885,81; 0 baris SOURCE COUNT invalid.
+- P34_EVENT_FACT: 125.527 baris fisik; 125.506 key unik; 21 grup duplikat / 21 extra rows; 131.066 source rows; VAL Rp82.291.669.885,81; CARTON 144.832,14; 0 baris SOURCE COUNT invalid.
+- Header kedua FACT valid tanpa perbedaan.
+- Semua contoh yang terlihat menunjukkan pasangan key sama pada inferred batch yang bersebelahan. Ini konsisten dengan implementasi bootstrap yang melakukan grouping menggunakan Map secara lokal per batch 2.500 baris lalu mengemas output setiap batch secara berurutan. Batch ID dalam audit diinferensikan dari cumulative SOURCE ROWS; bukan kolom metadata eksplisit.
+- Log pengguna terpotong oleh batas Apps Script, tetapi agregat hitungan dan sampel yang terlihat sudah cukup memastikan ada duplikasi grain. Belum ada tindakan koreksi data.
+
+### Dampak pada pembacaan dashboard — inspeksi statis source
+- Page 2 memakai Set untuk AO/EC dan Set per grup dimensi; duplikasi key agregat tidak menaikkan hitungan outlet unik/active outlet-days. Nilai VALUE ditambahkan, sehingga split row dengan key sama tetap dijumlahkan.
+- Page 3 menggabungkan ulang baris FACT ke Map dengan key `SUBDIST + CUSTOMER`; VALUE dan CARTON dijumlahkan ke bucket yang sama, dan AO dihitung dari customer map yang unik.
+- Page 4 menggabungkan ulang baris FACT ke Map dengan key `SBU + SKU`; nilai bulanan dan total VALUE dijumlahkan.
+- Dengan demikian, dari source yang diperiksa, duplikasi FACT tidak terlihat menyebabkan hitungan AO/EC atau jumlah customer/SKU menjadi ganda; agregasi downstream menggabungkan baris berdasarkan key dashboard. Ini adalah inspeksi statis kode, bukan pengganti smoke test angka live untuk semua filter.
+- Duplikasi tetap merupakan cacat kualitas materialized FACT: row count membengkak 47 baris P2 dan 21 baris P34, meningkatkan kerja baca, dan bisa berisiko bagi konsumen baru yang mengasumsikan key FACT unik.
+
+### Akar masalah yang terkonfirmasi pada builder
+- Bootstrap P2 dan P34 membangun Map baru untuk setiap batch 2.500 source rows, kemudian menyalin hasil batch ke PACK tanpa global merge.
+- Key P2 = A:N. Key P34 = A:N + Q:R. Jika kombinasi yang sama muncul di dua batch, key tersimpan sebagai dua baris FACT.
+- Validasi bootstrap yang lama hanya memastikan SOURCE ROWS dan VALUE (serta CARTON untuk P34) sama, sehingga tidak mendeteksi key duplikat.
+- Fungsi full builder lain yang memakai satu Map untuk seluruh dataset tidak menunjukkan pola batch-local yang sama; jangan jalankan builder itu sebagai cara perbaikan sebelum desain dan biaya eksekusi dinilai.
+
+### Keputusan / tindakan
+- Tidak mengubah atau menghapus baris FACT live.
+- Tidak menjalankan rebuild, import, reset, atau deployment.
+- Perbaikan yang disarankan adalah mengubah proses bootstrap/packing agar hasil agregat lintas batch di-merge secara global atau menggunakan tahap merge kedua yang bounded dan aman untuk Apps Script. Tambahkan verifikasi uniqueness sebelum publish, selain SOURCE ROWS/VAL/CARTON parity.
+- Sebelum implementasi, desain perlu mempertimbangkan batas waktu, memori, kuota Spreadsheet, checkpoint/resume, dan rollback. Jangan mengandalkan satu Map seluruh 131 ribu source rows tanpa pengukuran.
+- Incremental/monthly refresh juga harus ditinjau agar tidak mengintroduksi ulang duplicate key saat mengganti partisi bulan; validasi uniqueness perlu dilakukan pada hasil final atau pada partisi yang dibangun.
+
+### Langkah berikutnya
+1. Rancang perbaikan builder bootstrap P2/P34 dengan merge lintas batch yang dapat dilanjutkan (checkpointed), tanpa mengubah FACT live.
+2. Tambahkan audit/guard uniqueness sebelum publish dan audit pascapublish.
+3. Uji pada staging terpisah dengan source rows, VAL, CARTON, key uniqueness, serta parity bulanan.
+4. Setelah staging lulus, minta persetujuan sebelum proses publish ke FACT live. P1_FACT, TARGET/BE, RAW_DATA_SALES, dan P2_EVENT_INDEX tetap dilindungi.
+
+
+
 ## 2 Desember 2026 — Audit keunikan grain FACT (fungsi read-only ditambahkan)
 
 ### Alasan
