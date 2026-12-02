@@ -1,3 +1,5 @@
+- Penajaman tambahan commit `9d966e2c9602419ae2a5cf9c429151b7627537fe`: P2 diagnostic kini mengeluarkan target rows khusus YASRIZAL dan DONI KURNIAWAN, termasuk SUBDIST, CUSTOMER CODE, firstRow, VALUE, dan LY VALUE, agar identitas sama vs outlet berbeda dapat dipastikan.
+
 ## 2 Desember 2026 — Penambahan diagnostik terfokus P2/P4
 
 - Commit source `66731dd504d7a7ebfe3ee56b8122ac567460ce4a` menambahkan dua audit read-only terpisah di `FactCompactionReview.gs`:
