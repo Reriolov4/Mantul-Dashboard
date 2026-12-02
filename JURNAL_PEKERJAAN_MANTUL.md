@@ -1,0 +1,70 @@
+# Jurnal Pekerjaan — Mantul Dashboard
+
+Jurnal ini mencatat pekerjaan, hasil pemeriksaan, keputusan, dan langkah lanjutan. Catatan berstatus **audit** tidak berarti data produksi telah diubah.
+
+## 2 Desember 2026 — Audit integritas dan persiapan compaction FACT
+
+### 1. Pemeriksaan RAW_DATA_SALES ↔ P2_EVENT_INDEX
+- Fungsi: `auditMantulRawIndexParity()`.
+- Hasil: PASS, read-only.
+- RAW dan INDEX masing-masing 131.066 baris data, 25 kolom A:Y.
+- Membandingkan 3.276.650 sel; `differentRows: 0`, `differentCells: 0`, `unpairedRows: 0`.
+- Rekonsiliasi jumlah baris dan VALUE per bulan cocok.
+- Keputusan: tidak ada alasan untuk rebuild P2_EVENT_INDEX berdasarkan audit ini.
+
+### 2. Rekonsiliasi RAW ↔ INDEX ↔ FACT
+- Fungsi: `auditMantulDashboardSyncCompact()`.
+- Hasil: PASS, read-only.
+- Source rows: 131.066.
+- Total VALUE: Rp82.291.669.885,81.
+- Latest date yang terbaca: 2026-11-28.
+- P2_OUTLET_FACT: 91.380 baris fisik; mewakili 131.066 source rows; VALUE cocok.
+- P34_EVENT_FACT: 125.527 baris fisik; mewakili 131.066 source rows; VALUE cocok.
+- Semua bulan 2025-01 s.d. 2026-11 cocok.
+- Catatan: kesamaan jumlah dan total belum membuktikan key FACT unik.
+
+### 3. Audit keunikan grain FACT
+- Fungsi: `auditMantulFactGrainReadOnly()`.
+- Hasil: audit berhasil dijalankan, tetapi pemeriksaan uniqueness menemukan duplikat.
+- P2_OUTLET_FACT: 91.380 baris fisik, 91.333 key unik, 47 grup duplikat, 47 extra rows.
+- P34_EVENT_FACT: 125.527 baris fisik, 125.506 key unik, 21 grup duplikat, 21 extra rows.
+- Header valid; source rows dan total VALUE tetap cocok.
+- Keputusan: jangan menghapus atau menggabungkan baris live secara manual.
+
+### 4. Penelusuran akar masalah
+- Bootstrap P2/P34 membuat Map baru pada setiap batch 2.500 source rows.
+- Hasil batch dikemas berurutan tanpa global merge, sehingga key sama yang berada di batch berbeda dapat muncul sebagai beberapa baris FACT.
+- Validasi lama mengecek source rows dan total agregat, bukan keunikan key global.
+- Monthly refresh juga perlu guard uniqueness terhadap hasil akhir; jangan menganggap refresh bulanan otomatis membersihkan duplikat historis.
+- Desain compaction aman telah disiapkan terpisah: staging, checkpoint/resume, global merge, verify, READY, lalu publish terpisah dengan backup/rollback.
+
+### 5. Uji fixture algoritma merge
+- Fixture lokal (simulasi JavaScript, bukan runtime Apps Script): 8 baris input menjadi 6 key unik.
+- VALUE dan CARTON tetap terjaga; source rows tetap 8; tidak ada duplicate groups.
+- Uji cross-batch carry, retry deterministik, number/string, null/empty, delimiter/unicode.
+- Status: lulus untuk fixture simulasi; belum merupakan uji kapasitas Apps Script.
+
+### 6. Benchmark Range.sort — P2_OUTLET_FACT
+- Fungsi dijalankan pengguna: `runMantulP2SortBenchmarkOnCopy()`.
+- Workbook uji: `SALES PERFORMANCE DATABASE 2026 - SORT BENCHMARK`.
+- Spreadsheet ID: `1gMcbmBN69U7LgDugVaOU5h8qNtYC1t6gmk54YV3rrAA`.
+- Hasil: `ok:true`; 91.380 baris disalin dan diperiksa; 14 kolom key.
+- Key unik: 91.333; duplicate groups: 47; duplicate extra rows: 47.
+- Adjacent duplicate extra rows: 47; non-contiguous duplicate groups: 0.
+- Durasi: copy 102.220 ms; sort 2.147 ms; verify 16.307 ms.
+- Scratch sheet dibersihkan (`scratchRetained:false`).
+- Kesimpulan: Range.sort berhasil mengelompokkan seluruh duplikat P2 secara global pada workbook uji. Waktu sort cepat, tetapi penyalinan key merupakan biaya dominan.
+- Batasan: benchmark P2 bukan bukti end-to-end compaction; P34 belum diuji.
+
+### Perlindungan data dan status
+- Seluruh audit dan benchmark di atas tidak mengubah data produksi.
+- Tidak ada import, rebuild FACT, publish compaction, atau deployment yang dijalankan.
+- P1_FACT, TARGET/BE, RAW_DATA_SALES, P2_EVENT_INDEX, dan FACT live tetap tidak disentuh oleh benchmark.
+- Deployment Web App tetap dilakukan manual oleh pemilik project bila kelak diperlukan.
+
+## Pekerjaan berikutnya
+1. Jalankan benchmark P34 secara terpisah pada workbook salinan yang sama.
+2. Tinjau waktu copy/sort/verify dan pastikan `nonContiguousDuplicateGroups: 0`.
+3. Bila hasil P34 memadai, implementasikan compaction hanya pada staging dengan checkpoint/resume.
+4. Verifikasi uniqueness, SOURCE ROWS, VALUE, CARTON, rekonsiliasi bulanan, dan parity.
+5. Lakukan publish hanya setelah staging lulus dan ada persetujuan eksplisit. Siapkan backup serta rollback sebelum publish.
