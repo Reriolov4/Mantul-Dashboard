@@ -2640,3 +2640,16 @@ Peringatan:
 - Source fix commit: `a103df0bd27e2e3902a854f03bb2a4a5dbf18e2b`. Belum dianggap tersinkron sampai GitHub Actions source-push SUCCESS.
 - Setelah push sukses, jalankan hanya `startMantulProductionBackupRestoreRehearsalOnCopy()` satu kali. Kirim log. Jika fungsi gagal setelah target dibuat, jangan START ulang; gunakan target ID pada pesan error untuk inspect dan laporkan.
 - Jangan jalankan restore rehearsal sampai START log ditinjau. Tidak ada production write, restore, publish, atau deployment.
+
+
+## 2 Desember 2026 — Production restore preflight PASS; rehearsal grid-safety patch
+
+- Pengguna menjalankan `inspectMantulProductionRestoreReadiness()` pukul 20:03:29. Hasil read-only: `PRODUCTION_RESTORE_PREFLIGHT_READY_FOR_ISOLATED_REHEARSAL`; source/revision stabil, selector P2 dan P34 COMPLETE, identitas backup cocok, header/dimensi kedua FACT cocok.
+- Backup produksi terverifikasi tetap: `1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc`, phase `PRODUCTION_BACKUP_CELL_VERIFY_PASS`.
+- Preflight mengukur grid production 12,668,450 cells; dua replacement memerlukan 5,639,634 cells tambahan; proyeksi 18,308,084 > batas 10,000,000. Karena itu production staging capacity FALSE. Ini memblokir desain staging dua replacement di workbook production, bukan rehearsal terisolasi.
+- Review source `FactCompactionProductionRestore.gs` menemukan rehearsal restore lama menyalin kedua replacement ke target sebelum mengganti FACT lama. Dengan footprint FACT sekitar 5.64 juta cells, cara ini berisiko melewati batas grid 10 juta pada workbook rehearsal juga.
+- Patch source pada commit `73af9e14c05b08ba2ff7fcebb8aec95d58438c18`: snapshot pra-restore FACT target kini disimpan pada workbook terpisah; restore rehearsal mengganti satu FACT pada satu waktu setelah menghapus tab rusak, sehingga tidak menumpuk dua set FACT di workbook target.
+- Patch inspeksi pada commit `71fb41cd2bc2e516a3f799627873f7961a5094dd`: fungsi inspect rehearsal juga melaporkan ID/nama workbook snapshot pra-restore.
+- **JANGAN jalankan `startMantulProductionBackupRestoreRehearsalOnCopy()` sebelum source-push workflow untuk commit terbaru SUCCESS dan source terbaru terlihat di Apps Script editor.** Setelah push sukses, jalankan START satu kali saja dan kirim log. Jangan menjalankan restore rehearsal sebelum hasil START/inspect diperiksa.
+- Tidak ada fungsi Apps Script dijalankan oleh assistant. Belum ada target rehearsal baru dibuat, belum ada pra-restore snapshot, dan tidak ada perubahan production, backup terverifikasi, selector, cache, Script Properties, trigger, RAW/INDEX/FACT, atau deployment.
+- Production restore tetap belum diimplementasikan. Grid production FALSE harus ditangani dalam desain terpisah (misalnya replacement workbook terpisah/operasi penggantian terkontrol), bukan dengan menambah tab sementara di production.
