@@ -1,3 +1,15 @@
+## 2 Desember 2026 — Maintenance gate state machine 14/14 PASS; audit import-session
+
+- Pengguna mengirim hasil `testMantulMaintenanceGateStateMachine()` pukul 23:14:16: `ok:true`, 14 checks, `failures:[]`, `finalPhase:"OPEN"`.
+- Status: pure state machine PASS; belum ada bukti lock, persistent lease, concurrency, endpoint, atau production.
+- Audit `DataService.gs` menemukan dua workflow import lintas-RPC: full import (`beginSalesImport/appendSalesImportChunk/finishSalesImport/abortSalesImport`) dan monthly import (`beginMonthlyDataImport/appendMonthlyDataImportChunk/finishMonthlyDataImport/abortMonthlyDataImport`).
+- Token sesi disimpan di Script Properties antar-RPC, sedangkan ScriptLock hanya dipakai per pemanggilan. Maka admission gate perlu membedakan sesi baru dan continuation sesi lama; jangan menghapus token/staging otomatis.
+- `finishSalesImport` melakukan publish sheet replacement/rename; `finishMonthlyDataImport` memodifikasi P1/RAW live dengan rollback. Kedua operasi wajib menjadi critical write paths di integrasi kelak.
+- Belum ada source code adapter yang ditambahkan; tidak ada Apps Script function yang dijalankan, tidak ada production spreadsheet/Script Properties/cache/trigger yang diubah, tidak ada import/refresh/build, dan tidak ada deployment.
+- Tahap berikutnya: selesaikan inventaris read/cache/refresh/build/trigger, lalu rancang adapter dengan fake lock/store serta tes interleaving sebelum integrasi.
+
+---
+
 ## 2 Desember 2026 — Maintenance gate: koreksi CLOSE sebelum QUIESCE
 
 - Pengguna melaporkan pure state-machine test awal PASS: 13/13, `ok:true`, `failures:[]`, finalPhase `OPEN`. Hasil ini tidak membuktikan lock, lease, concurrency, endpoint, atau production.
