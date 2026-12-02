@@ -1,3 +1,15 @@
+## 2 Desember 2026 — Candidate parity audit ulang dan hasil diagnosis (16:52)
+
+- GitHub Actions #907 untuk commit `d409cdcd69e193f44806fcb4827448396a32df76` SUCCESS. #906 sebelumnya gagal karena syntax error di `FactCompactionReview.gs` baris 239 (literal `\n` tersisip pada object report); diperbaiki tanpa mengubah builder/data.
+- Pengguna menjalankan ulang `auditMantulCompactionCandidateParity()`: `ok:false`, read-only, phase `CANDIDATE_PARITY_MISMATCH`.
+- Candidate P2 91.333 rows, P34 125.506 rows; sourceRows live dan candidate sama-sama 131.066 untuk kedua FACT.
+- Checks lulus: P2 metadata, P3 metadata, P3 default SOO, P4 metadata. Checks gagal: P2 default, P2 filter BEJO, P4 SO, P4 SOO.
+- P2 default: live menampilkan YASRIZAL, candidate DONI KURNIAWAN pada topValue index 5. Keduanya memiliki VALUE 429.440.553, LY VALUE 444.609.035, dan CTR sama (1,477115...). Jadi perbedaan yang tampak adalah label nama pada posisi ranking, bukan nominal yang terlihat. Perlu telusuri customer code/key, pemilihan representative name, dan tie/order; belum boleh diasumsikan hanya urutan.
+- P2 filter BEJO: mismatch nama pada topValue index 2; diagnostics yang terlihat hanya menampilkan live YASRIZAL VALUE 72.451.873 karena log terpotong.
+- P4: SO mismatch entity index pertama EPM LSE (live) vs EPM BAC (candidate); SOO GMP LSE (live) vs EPM BAC (candidate). Rincian diagnostics P4 tidak ikut terlihat akibat log terpotong, sehingga dugaan konflik entity pada grup SBU+SKU belum terbukti.
+- Keputusan: parity dashboard belum lulus, candidate tidak dipublish. Tidak ada perubahan production FACT, candidate, import, refresh, rebuild, atau deployment.
+- Berikutnya: buat/ gunakan fungsi diagnostik terpisah dengan output ringkas untuk customer key/name P2 dan kontribusi entity P4 per SBU+SKU, lalu audit ulang read-only. Tidak perlu mengulang MERGE.
+
 ## 2 Desember 2026 — Candidate parity mismatch dan patch diagnosis
 
 - Audit pengguna menemukan 4/8 checks lulus: P2 metadata, P3 metadata, P3 SOO, P4 metadata. P2 default/filter BEJO dan P4 SO/SOO belum lulus.
