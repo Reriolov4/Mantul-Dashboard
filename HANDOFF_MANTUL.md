@@ -1491,3 +1491,21 @@ Belum ada perubahan source atau data yang dilakukan untuk audit fungsi ini. Cata
 5. Jika sourceResolveMs dominan, pecah pengukuran page2Source_() (openById, getSheetByName, getLastRow, header reads, readiness checks). Jika sourceVersionMs dominan, audit DriveApp.getFileById().getLastUpdated() dan fingerprint tanpa melemahkan invalidasi cache. Jika readMs dominan, rancang filter/range partition read dan validasi parity.
 
 Belum ada optimasi performa atau perubahan data/read model pada patch diagnostik ini.
+
+## 2 Dec 2026 — PAGE2 INITIAL timing: source resolution is dominant
+
+### Latest user-provided execution log
+`PAGE2 INITIAL DIAGNOSTICS`: cacheHit=false; source=P2_OUTLET_FACT; sourceRows=91,380; sourceResolveMs=25,853; sourceVersionMs=633; cacheKeyMs=11; cacheLookupMs=189; readMs=10,765; metaMs=384; aggregateMs=1,153; serializeMs=5; cacheWriteMs=1,502; totalMs=40,496; metaBytes=9,697; dataBytes=341,158.
+
+### Interpretation grounded in code
+- sourceResolveMs is 25.853s (~63.8% of total); readMs is 10.765s (~26.6%). Serialization and cache-key creation are negligible in this sample; cache write is 1.502s.
+- `page2Source_()` calls `mantulGetReadyReadIndex_()`; that helper calls `mantulRawLastDataRow_()`.
+- `mantulRawLastDataRow_()` currently reads the full YEAR column from row 2 to getLastRow() via `getRange(2,1,lastRow-1,1).getValues()`, then scans backwards. With ~131k source rows, this is a strong candidate for most of sourceResolveMs, but not yet isolated as the exact duration. It must not be removed blindly because it checks the RAW transaction boundary against the read-index source boundary.
+- page2Source_() also opens database and sheet metadata; nested timing is needed to distinguish those costs from the full YEAR-column read.
+
+### Next safe action
+- Add nested, read-only timing details to Page2 source resolution: database open, property reads, fact lookup, read-index resolve, sheet lookups, RAW boundary validation, YEAR column read/cell count/reverse scan, and index metadata checks.
+- Preserve existing readiness conditions and return behavior. Do not change cache invalidation, RAW/index validation, filter logic, or any data sheets in this diagnostic patch.
+- After push and user New version deployment, collect initial plus filter diagnostics. If YEAR-column read is proven dominant, design a safer constant-time boundary check backed by refresh-maintained metadata and explicit stale detection. Never accept same-row content changes as valid solely because row count is unchanged; preserve source revision/invalidation semantics.
+
+No data or dashboard business logic changed by this audit step.
