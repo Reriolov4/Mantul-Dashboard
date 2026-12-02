@@ -1899,3 +1899,18 @@ No data or dashboard business logic changed by this audit step.
 2. Tetapkan helper-key encoding yang aman untuk sel Google Sheets dan tetap identik terhadap key JSON.stringify saat ini.
 3. Benchmark Range.sort() hanya pada salinan workbook; jangan pada spreadsheet produksi.
 4. Setelah test model dan benchmark lulus, baru buat candidate builder staging-only. Publish tetap memerlukan persetujuan eksplisit pengguna.
+
+## 2 Desember 2026 — Range.sort benchmark pada salinan workbook
+
+- Pengguna memberikan ID workbook salinan: `1gMcbmBN69U7LgDugVaOU5h8qNtYC1t6gmk54YV3rrAA`.
+- Ditambahkan `SortBenchmark.gs` untuk mengukur `Range.sort()` hanya pada salinan tersebut. Fungsi menolak ID produksi dan memeriksa nama workbook harus persis `SALES PERFORMANCE DATABASE 2026 - SORT BENCHMARK` sebelum membuat scratch sheet.
+- Benchmark dipisah menjadi dua eksekusi agar durasi masing-masing terukur dan risiko timeout lebih kecil:
+  1. `runMantulP2SortBenchmarkOnCopy()`: sort grain P2 A:N (14 kolom), saat ini sekitar 91 ribu baris.
+  2. `runMantulP34SortBenchmarkOnCopy()`: sort grain P34 A:N + Q:R (16 kolom), saat ini sekitar 125 ribu baris.
+- Setiap fungsi membaca FACT sumber saja, menyalin kolom key ke scratch sheet baru, menjalankan multi-column `Range.sort()`, lalu memeriksa adjacency berdasarkan `JSON.stringify(row)` yang sama dengan definisi key builder.
+- Hasil mencakup copyMs, sortMs, verifyMs, row count, unique keys, duplicate groups, duplicate extra rows, dan non-contiguous duplicate groups.
+- Scratch sheet dihapus setelah validasi adjacency berhasil untuk membebaskan grid cells; bila validasi gagal atau eksekusi terhenti, scratch dipertahankan untuk diagnosis. Tidak ada perubahan pada sheet FACT sumber.
+- Source commit terakhir untuk benchmark: `9f17ff7b05c1ffca0bc4f879e63ea1e548f94264`.
+- Status saat handoff diperbarui: kode sudah berada di branch GitHub; belum ada bukti Actions push sukses dan belum ada fungsi benchmark yang dijalankan di Apps Script. Jangan mengklaim sort sudah terukur.
+- Setelah source push berhasil, buka Apps Script project yang terhubung ke workflow, pilih dan jalankan `runMantulP2SortBenchmarkOnCopy()`, lalu `runMantulP34SortBenchmarkOnCopy()`. Kirim dua log `MANTUL FACT SORT ...` secara utuh.
+- Jangan jalankan kedua fungsi pada workbook produksi. Jangan menjalankan compaction, merge, rebuild, refresh, import, atau publish sebagai bagian dari benchmark.
