@@ -861,3 +861,12 @@ Meninjau `Code.gs`, `DataService.gs`, `Page2Service.gs`, `Page3Service.gs`, `Pag
 3. Uji aturan penting: atomic admission, close blocks new leases, active leases drain, import session blocks maintenance, release pada finally, dan lease tidak auto-expire.
 4. Setelah adapter lulus mock tests dan review, integrasikan endpoint bertahap; setiap jalur cache/fallback/import/build/trigger harus punya guard yang tepat.
 5. Production tetap tertutup dari tindakan berisiko sampai semua gate, snapshot, verifikasi, dan persetujuan eksplisit terpenuhi.
+
+
+## 2 Desember 2026 — Cross-check RPC client Page 1–4
+- Client-side review dilakukan pada `Scripts.html`, `Page2Scripts.html`, `Page3Scripts.html`, dan `Page4Scripts.html`.
+- RPC eksplisit Page 2: `getPage2InitialPayload`, `getPage2DashboardData`, `getPage2CustomerTrendCarton`.
+- RPC eksplisit Page 3: `getPage3InitialPayload`, `getPage3OutletData`.
+- RPC eksplisit Page 4: `getPage4InitialPayload`, `getPage4SkuData`, `getPage4BothSkuData`.
+- Page 1 memakai helper dinamis `gasCall(fn,arg)`; daftar pemanggilan literal yang terdeteksi: beginMonthlyDataImport, appendMonthlyDataImportChunk, finishMonthlyDataImport, refreshMantulDashboard, abortMonthlyDataImport, getDashboardData. Fungsi upload melalui helper ini berarti audit server-side tetap harus mencakup seluruh begin/chunk/finish/abort import, bukan hanya nama yang terlihat pada satu call-site.
+- Ini cross-check parsial client call-site, bukan bukti semua RPC telah ditemukan; event delegation/dynamic function names masih perlu diperiksa dan dicocokkan dengan seluruh deklarasi fungsi server.
