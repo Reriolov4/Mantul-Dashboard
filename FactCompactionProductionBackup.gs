@@ -257,3 +257,17 @@ function verifyMantulProductionFactBackup(backupSpreadsheetId) {
   Logger.log('MANTUL PRODUCTION FACT BACKUP VERIFY\n'+JSON.stringify(report,null,2));
   return report;
 }
+
+/**
+ * Editor-friendly wrappers for the currently created production backup.
+ * IMPORTANT: These IDs are pinned to backup created on 2026-12-02 19:28.
+ * If a NEW backup is created, update both IDs below before using these
+ * wrappers. These functions do not create a backup or modify production.
+ */
+function inspectMantulProductionFactBackupCurrent() {
+  return inspectMantulProductionFactBackup('1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc');
+}
+
+function verifyMantulProductionFactBackupCurrent() {
+  return verifyMantulProductionFactBackup('1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc');
+}
