@@ -1960,3 +1960,29 @@ No data or dashboard business logic changed by this audit step.
 2. Evaluasi hasil P34: semua baris terperiksa, duplicate adjacency, non-contiguous groups = 0, dan waktu copy/sort/verify.
 3. Jika P34 juga layak, lanjutkan implementasi compaction bertahap pada staging terisolasi dengan checkpoint/resume, verifikasi SOURCE ROWS/VAL/CARTON, keunikan key, rekonsiliasi bulanan, backup, dan rollback.
 4. Jangan mengubah FACT live atau melakukan publish sebelum hasil staging diverifikasi dan pengguna menyetujui.
+
+
+## 2 Desember 2026 — Benchmark Range.sort P34_EVENT_FACT berhasil
+
+### Lingkungan dan hasil aktual
+- Pengguna menjalankan `runMantulP34SortBenchmarkOnCopy()` pada workbook salinan `SALES PERFORMANCE DATABASE 2026 - SORT BENCHMARK`.
+- Spreadsheet ID: `1gMcbmBN69U7LgDugVaOU5h8qNtYC1t6gmk54YV3rrAA`; benchmark menolak ID produksi.
+- Hasil `ok:true`; `sourceRows:125527`, `sortedRowsChecked:125527`, `keyColumns:16` (A:N + Q:R).
+- `uniqueKeys:125506`; `duplicateGroups:21`; `duplicateExtraRows:21`; `adjacentDuplicateExtraRows:21`; `nonContiguousDuplicateGroups:0`.
+- Durasi: `copyMs:201601` (201,601 detik), `sortMs:4681` (4,681 detik), `verifyMs:28332` (28,332 detik).
+- `scratchRetained:false`; scratch sheet dibersihkan setelah verifikasi sukses.
+- FACT sumber hanya dibaca. Tidak ada import, rebuild, compaction, publish, perubahan spreadsheet produksi, atau deployment.
+
+### Kesimpulan gabungan P2 + P34
+- Benchmark P2 lulus: 91.380 baris, 14 kolom key, 47 grup duplikat seluruhnya adjacent, 0 non-contiguous; copy 102,220 detik, sort 2,147 detik, verify 16,307 detik.
+- Benchmark P34 lulus: 125.527 baris, 16 kolom key, 21 grup duplikat seluruhnya adjacent, 0 non-contiguous; copy 201,601 detik, sort 4,681 detik, verify 28,332 detik.
+- Range.sort() terbukti layak sebagai tahap pengelompokan key global pada ukuran FACT saat ini di workbook uji. Waktu sort jauh lebih kecil daripada copy dan verify.
+- Ini belum membuktikan compaction end-to-end aman/cepat. Biaya copy seluruh row, merge agregat, verifikasi total, checkpoint/resume, quota, dan pemulihan timeout masih harus diuji.
+
+### Keputusan dan langkah berikutnya
+1. Lanjutkan desain/implementasi candidate compaction staging-only yang resumable; jangan menulis ke FACT live.
+2. Uji pemindahan row lengkap dan sort/merge pada staging salinan, bukan hanya sort key. Ukur durasi tiap fase dan jumlah sel yang ditulis.
+3. Pertahankan key semantics: P2 A:N; P34 A:N + Q:R; agregat VAL, CARTON (P34), dan SOURCE ROWS.
+4. Verifikasi zero duplicate groups, total source rows, VALUE, CARTON, rekonsiliasi bulanan, header, serta parity sebelum status READY.
+5. Uji crash/retry di batas copy, sort, merge, verify, dan checkpoint. Publish tetap terpisah, dengan backup/rollback dan persetujuan eksplisit.
+6. Jangan mengubah RAW_DATA_SALES, P2_EVENT_INDEX, P2_OUTLET_FACT, P34_EVENT_FACT, P1_FACT, TARGET/BE, atau menjalankan import/rebuild/publish dalam tahap berikutnya tanpa izin yang jelas.
