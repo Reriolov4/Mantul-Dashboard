@@ -1846,3 +1846,30 @@ No data or dashboard business logic changed by this audit step.
 - Tidak ada source code diubah, tidak ada commit source dibuat, tidak ada workflow baru dijalankan.
 - Tidak ada fungsi Apps Script dijalankan oleh assistant; tidak ada sheet/property/cache/trigger/deployment yang diubah.
 - Source trace selesai; langkah berikutnya adalah merancang opsi compaction/merge yang aman dan membandingkan biaya serta risiko sebelum implementasi.
+
+
+## 2 Desember 2026 — Desain teknis kompaksi global FACT
+
+### Pekerjaan sesi ini
+- Membaca ulang HANDOFF dan source branch perf/page2-single-pass sebelum melanjutkan.
+- Mengonfirmasi grain yang dipakai builder: P2 key A:N; P34 key A:N + Q:R. Agregat P2: VAL + SOURCE ROWS; P34: VAL + CARTON + SOURCE ROWS.
+- Mengonfirmasi monthly refresh saat ini hanya mengelompokkan partisi tail lalu menyalin historical prefix apa adanya; jadi tail compact belum menjamin uniqueness global.
+- Mengonfirmasi jalur incremental append mengelompokkan batch baru lalu append ke FACT lama tanpa global key reconciliation.
+- Menyusun spesifikasi kompaksi dengan staging terpisah, state machine, deterministic overwrite untuk retry, carry lintas batch, validasi global, READY/PUBLISH terpisah, backup dan rollback.
+- Menambahkan benchmark gate untuk Google Sheets Range.sort(); sort + merge masih kandidat, bukan asumsi performa. Hash-bucket menjadi fallback bila benchmark sort gagal.
+
+### Artefak
+- Dokumen desain lengkap: FACT_COMPACTION_DESIGN.md.
+- Commit dokumentasi: 274726acae21d17b1ba26e313e1798e97a3c42a7.
+- Tidak ada source code Apps Script yang diubah.
+- Tidak ada fungsi Apps Script yang dijalankan.
+- Tidak ada perubahan spreadsheet, FACT, RAW, INDEX, Script Properties, trigger, cache, atau deployment.
+- Tidak ada workflow success yang diklaim pada sesi ini.
+
+### Keputusan dan langkah berikutnya
+1. Review desain FACT_COMPACTION_DESIGN.md sebelum implementasi.
+2. Siapkan fixture test/fault injection dan benchmark pada salinan workbook; jangan benchmark sort pada workbook produksi.
+3. Sebelum patch source, fetch ulang HANDOFF dan semua source terkait dari branch terbaru.
+4. Implementasi awal harus berupa fungsi staging-only / candidate builder; tidak boleh publish otomatis.
+5. Pertahankan guard bahwa bootstrap, incremental, dan monthly refresh tidak boleh menandai FACT COMPLETE jika uniqueness global belum terbukti.
+6. Publish ke FACT live hanya setelah persetujuan eksplisit pengguna dan seluruh validasi + dashboard parity lulus.
