@@ -1223,6 +1223,34 @@ function mantulContinueDashboardBuild() {
   return result;
 }
 
+/**
+ * Read-only audit of installable triggers visible to the executing account.
+ * Does not create, update, or delete any trigger.
+ * Note: Apps Script only returns triggers owned by the current account.
+ */
+function auditMantulProjectTriggersReadOnly() {
+  const started = Date.now();
+  const triggers = ScriptApp.getProjectTriggers();
+  const items = triggers.map(trigger => ({
+    handlerFunction: trigger.getHandlerFunction(),
+    eventType: String(trigger.getEventType()),
+    triggerSource: String(trigger.getTriggerSource()),
+    triggerSourceId: String(trigger.getTriggerSourceId() || '')
+  })).sort((a, b) =>
+    (a.handlerFunction + '|' + a.eventType).localeCompare(b.handlerFunction + '|' + b.eventType)
+  );
+  const result = {
+    ok: true,
+    readOnly: true,
+    visibleTriggerCount: items.length,
+    note: 'Hanya trigger installable milik akun yang menjalankan fungsi ini yang terlihat.',
+    triggers: items,
+    elapsedMs: Date.now() - started
+  };
+  Logger.log('MANTUL PROJECT TRIGGER AUDIT READ-ONLY: ' + JSON.stringify(result));
+  return result;
+}
+
 function getMantulDashboardBuildStatus() {
   const state=mantulBootstrapLoad_();
   const triggers=ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()===MANTUL_BOOTSTRAP_TRIGGER_).length;
