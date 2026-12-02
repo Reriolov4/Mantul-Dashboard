@@ -1,3 +1,16 @@
+## 2 Desember 2026 — Page 4 entity label dibuat deterministik (menunggu Actions dan parity runtime)
+
+- Keputusan pengguna: identitas outlet Page 2 tetap 2 kunci, SUBDIST + KODE CUSTOMER; tidak menambah nama toko/kode toko sebagai kunci outlet. Page 4 tetap satu baris per kombinasi SBU + SKU; tidak menambahkan nama toko atau kode toko ke grain SKU.
+- Page 4 SO dan SOO tetap diproses terpisah. Tidak ada penggabungan transaksi SO dengan SOO, dan tidak ada perubahan filter/entity eligibility maupun nominal agregasi.
+- Patch Page4Service.gs: setiap grup SBU+SKU sekarang mengumpulkan semua entity penyumbang dalam Set. Saat hasil dibentuk, entity menjadi daftar unik yang diurutkan alfabetis dan digabung dengan + ; contoh EPM BAC + EPM LSE. Jika hanya satu entity berkontribusi, label tetap satu nama entity. Set internal dihapus sebelum hasil dikirim ke UI.
+- Karena filter entity tetap diterapkan sebelum agregasi, label hanya mencakup entity yang lolos filter aktif. Grain map tetap SBU+SKU; VALUE, monthly, avg3/avg6, dan source-row counting tidak diubah.
+- Tujuan patch: menghilangkan ketergantungan label entity pada urutan baris FACT, yang sebelumnya menyebabkan P4 parity mismatch pada rows[0].entity meskipun total penjualan sama.
+- Source commit: c2e6b9df596e23b7dcde5382fce832eb997c1683. Tunggu GitHub Actions source push SUCCESS sebelum menjalankan audit Apps Script.
+- Setelah Actions sukses, jalankan auditMantulCompactionCandidateParity() (read-only). Target seluruh checks P2/P3/P4 SO/P4 SOO PASS. Jika masih gagal, kirim log lengkap; jangan MERGE ulang.
+- Belum ada perubahan FACT produksi/candidate, import, refresh, rebuild, deployment, atau publish. Candidate tetap terisolasi; publish memerlukan persetujuan eksplisit.
+
+---
+
 ## 2 Desember 2026 — Diagnosis P4 multi-entity terkonfirmasi dari log pengguna (17:34:55)
 
 - `auditMantulP4CandidateEntityDetails()` read-only berhasil dijalankan. Log yang dibagikan pengguna menunjukkan grup SBU+SKU pada SO memang memiliki transaksi dari lebih dari satu entity.
