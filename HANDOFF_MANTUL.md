@@ -1,3 +1,28 @@
+## 2 Desember 2026 — Maintenance gate: state machine 14/14 PASS dan audit import-session
+
+### Bukti runtime terbaru dari pengguna
+- `testMantulMaintenanceGateStateMachine()` pada 23:14:16: `ok:true`, `testOnly:true`, `tests:14`, `failures:[]`, `finalPhase:"OPEN"`.
+- Ini mengonfirmasi koreksi `CLOSE → QUIESCING` pada pure state machine.
+- Tidak membuktikan ScriptLock, persistent lease, concurrency, endpoint integration, atau production.
+
+### Audit source import-session
+- `DataService.gs` mempunyai dua alur upload lintas-RPC:
+  - Full import: `beginSalesImport`, `appendSalesImportChunk`, `finishSalesImport`, `abortSalesImport`.
+  - Monthly import: `beginMonthlyDataImport`, `appendMonthlyDataImportChunk`, `finishMonthlyDataImport`, `abortMonthlyDataImport`.
+- Keduanya menyimpan token/sesi persisten di Script Properties antar-pemanggilan. Setiap RPC menggunakan `ScriptLock` hanya selama pemanggilan; lock tidak dipegang sepanjang keseluruhan sesi upload.
+- Full import menandai `SALES_IMPORT_TOKEN` dan `SALES_IMPORT_STARTED`; monthly import memiliki prefix sesi `MONTHLY_IMPORT_PREFIX_` dan token/started sendiri.
+- Akibatnya, gate tidak boleh hanya menghitung request lease yang sedang aktif. Ketika gate masuk CLOSING, ia harus menolak sesi import baru, sementara sesi yang telah dimulai harus punya aturan drain eksplisit: lanjutkan chunk/finish/abort hanya untuk token sesi yang sudah ada, atau lakukan abort terkontrol. Gate tidak boleh menghapus token atau staging secara otomatis.
+- Fungsi `finishSalesImport` mempublikasikan dengan mengganti nama sheet dan berpotensi mengubah sheetId; `finishMonthlyDataImport` menulis langsung ke partisi P1/RAW dan memiliki rollback. Keduanya merupakan critical write paths yang wajib terjaga oleh gate sebelum integrasi.
+- Adapter belum dibuat. Tidak ada perubahan pada source import maupun runtime.
+
+### Next
+1. Lengkapi inventaris seluruh endpoint baca, cache, refresh/build/bootstrap, dan trigger.
+2. Rancang admission adapter yang membedakan request baru, continuation token import yang sudah terdaftar, dan critical publish/finish operation.
+3. Uji adapter menggunakan fake lock/store dan skenario interleaving; jangan memanggil ScriptLock produksi atau layanan Apps Script.
+4. Baru setelah hasil review dan tes adapter PASS, rencanakan integrasi per jalur. Jangan restore production atau deploy.
+
+---
+
 ## 2 Desember 2026 — Maintenance gate: koreksi urutan CLOSE lalu QUIESCE
 
 ### Checkpoint runtime dari pengguna
