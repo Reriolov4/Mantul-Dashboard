@@ -1681,3 +1681,11 @@ No data or dashboard business logic changed by this audit step.
 - Fixed the second timer variable to `tMeta` and updated the corresponding `indexMetadataMs` duration calculation.
 - Code-only change committed as `d246757117b0ef7ea9dc6fc04f0ac6bc4a27d3f8`; no spreadsheet data, import session, rebuild, or deployment was touched.
 - Next: verify the new GitHub Actions run. If Apps Script reports another syntax/runtime validation issue, inspect that exact error before making any further edits. Do not deploy manually or run import/rebuild until the push succeeds and source is reviewed.
+
+
+## 2 Dec 2026 — Page 2 full diagnostics helper fix
+
+- User ran `testPage2FullDiagnostics()` after the revision-marker fast-path test; it failed at `Page2Service.gs:963` with `TypeError: Cannot read properties of undefined (reading 'length')`.
+- Inspected the exact `page2BuildDashboardData_()` return schema. It exposes `kpi`, `monthly`, `daily`, `donut`, `sbu`, `byTeam`, `customerTrend`, and `updatedAt`; it does **not** expose `pareto`. The diagnostics helper incorrectly attempted `data.pareto.length`, causing the exception. This was a diagnostics-only bug, not evidence of revision-marker failure or data corruption.
+- Patched `testPage2FullDiagnostics()` to report existing schema fields (`byTeamRows`, `customerTrendRows`) and safely count optional arrays. Commit: `dd9b9157a2388abeaef6863c3fc7a9a6b424a8c4`.
+- No spreadsheet data, cache, import, rebuild, or deployment was changed. Next: wait for GitHub Actions push success, then rerun `testPage2FullDiagnostics()` once and inspect its log. Continue with controlled import invalidation tests only after diagnostics pass.
