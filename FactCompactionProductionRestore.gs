@@ -103,6 +103,19 @@ function mantulProdRestoreReadTestManifest_(target) {
 }
 
 /**
+ * Rehearsal-only grid compaction. FACT schemas use 16/19 columns while copied
+ * backup tabs retain 26 allocated columns. Trimming unused columns keeps the
+ * isolated target below the 10M-cell workbook limit during two-sheet staging.
+ */
+function mantulProdRestoreTrimExtraColumns_(sheet, keepColumns) {
+  const maxColumns=sheet.getMaxColumns();
+  if(maxColumns>keepColumns)sheet.deleteColumns(keepColumns+1,maxColumns-keepColumns);
+  if(sheet.getMaxColumns()!==keepColumns) {
+    throw new Error('Gagal memangkas kolom target rehearsal: '+sheet.getName());
+  }
+}
+
+/**
  * Read-only production preflight. No sheet, property, cache, or trigger writes.
  * Reports whether the current live FACT still matches the verified backup and
  * estimates the extra grid cells required for a safe staged replacement.
@@ -214,6 +227,7 @@ function startMantulProductionBackupRestoreRehearsalOnCopy() {
       const backupSheet = ctx.backup.getSheetByName(spec.name);
       const copied = backupSheet.copyTo(target);
       copied.setName(spec.name);
+      mantulProdRestoreTrimExtraColumns_(copied,spec.headers.length);
       manifest.sheets.push({
         kind:spec.kind,name:spec.name,lastRow:backupSheet.getLastRow(),
         lastColumn:backupSheet.getLastColumn(),dataRows:backupSheet.getLastRow()-1,
@@ -306,8 +320,17 @@ function restoreMantulProductionBackupRehearsalOnCopy() {
     const tempName=MANTUL_PROD_RESTORE_TEST_NEW_PREFIX_+spec.kind;
     const oldTemp=target.getSheetByName(tempName);
     if(oldTemp)target.deleteSheet(oldTemp);
-    const replacement=ctx.backup.getSheetByName(spec.name).copyTo(target);
+    const backupSheet=ctx.backup.getSheetByName(spec.name);
+    const projectedCells=target.getSheets().reduce(
+      (sum,sh)=>sum+sh.getMaxRows()*sh.getMaxColumns(),0
+    )+backupSheet.getMaxRows()*backupSheet.getMaxColumns();
+    if(projectedCells>10000000) {
+      throw new Error('STOP: kapasitas grid target rehearsal tidak cukup untuk replacement '+spec.name+
+        '; projectedCells='+projectedCells);
+    }
+    const replacement=backupSheet.copyTo(target);
     replacement.setName(tempName);
+    mantulProdRestoreTrimExtraColumns_(replacement,spec.headers.length);
     if(replacement.getLastRow()!==manifest.sheets.find(s=>s.name===spec.name).lastRow||
        replacement.getLastColumn()!==spec.headers.length) {
       throw new Error('Replacement rehearsal tidak cocok: '+spec.name);
