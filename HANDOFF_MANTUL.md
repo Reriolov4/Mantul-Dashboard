@@ -1509,3 +1509,9 @@ Belum ada optimasi performa atau perubahan data/read model pada patch diagnostik
 - After push and user New version deployment, collect initial plus filter diagnostics. If YEAR-column read is proven dominant, design a safer constant-time boundary check backed by refresh-maintained metadata and explicit stale detection. Never accept same-row content changes as valid solely because row count is unchanged; preserve source revision/invalidation semantics.
 
 No data or dashboard business logic changed by this audit step.
+
+### Tambahan log PAGE2 FILTER DIAGNOSTICS — 2 Dec 2026, 07:54:11
+- cacheHit=false; source=P2_OUTLET_FACT; sourceRows=91,380.
+- sourceResolveMs=32,035; sourceVersionMs=810; cacheKeyMs=2; cacheLookupMs=39; readMs=11,446; aggregateMs=395; serializeMs=1; cacheWriteMs=302; serializeBytes=132,390; totalMs=45,033.
+- sourceResolveMs menyumbang sekitar 71.1% dari total server time; readMs sekitar 25.4%. Ini mengonfirmasi bahwa biaya source resolution bukan hanya masalah initial load, melainkan juga terjadi pada request filter.
+- Log ini tidak memuat `sourceResolveDetails` bertingkat; kemungkinan diambil sebelum deployment nested-timing patch. Jangan menyimpulkan sub-komponen yang tepat sampai sourceResolveDetails tersedia.
