@@ -2840,3 +2840,29 @@ Peringatan:
 2. Buat adapter persistence + ScriptLock lease sebagai perubahan terpisah, dengan test mock; tidak mengaktifkan gate.
 3. Refactor trigger handler agar memiliki wrapper lease tanpa nested lease ketika dipanggil dari refresh/rebuild.
 4. Integrasikan read/write endpoint guard dan import-session admission setelah inventory lengkap.
+
+
+## 2 Desember 2026 — Pure maintenance gate test PASS dan audit lock/entrypoint lanjutan (23:08)
+
+### Bukti runtime dari pengguna
+- Pengguna menjalankan `testMantulMaintenanceGateStateMachine()` pada 23:08:02.
+- Hasil: `ok:true`, `testOnly:true`, `tests:13`, `failures:[]`, `finalPhase:"OPEN"`.
+- Pesan hasil secara eksplisit menyatakan test ini tidak menguji Apps Script locks, leases, endpoint integration, atau production.
+- Kesimpulan: pure state machine core dinyatakan PASS; status operasional maintenance gate tetap BELUM TERINTEGRASI dan tidak aktif.
+
+### Audit source lanjutan pada branch `perf/page2-single-pass`
+- `Code.gs`: refresh, index build/refresh, bootstrap continuation, rebuild, dan time-trigger handler memiliki jalur lock tersendiri. `mantulContinueDashboardBuild_()` memakai `tryLock(1000)`; beberapa build/refresh memakai `waitLock(30000)`.
+- `DataService.gs`: Page 1 read/cache melalui `getDashboardData()`; legacy import memiliki begin/chunk/finish dengan ScriptLock per RPC dan session state `SALES_IMPORT_*`; monthly import memiliki begin/chunk/finish/abort dengan ScriptLock per RPC dan session state `MANTUL_MONTHLY_IMPORT_*`.
+- `Page2Service.gs`: source fallback ke INDEX, beberapa endpoint read menggunakan cache, dan build/incremental refresh memakai ScriptLock.
+- `Page3Service.gs`: read source dapat fallback ke RAW/INDEX; build/incremental refresh memakai ScriptLock.
+- `Page4Service.gs`: read source/freshness check dan endpoint initial/filter masih perlu dipagari pada entrypoint; source audit tidak menemukan lease/gate wrapper.
+- Temuan penting: ScriptLock yang saat ini dipakai operasi lama sering dipegang selama pekerjaan. Adapter lease harus mendaftarkan admission secara atomik lalu melepas lock sebelum pekerjaan; wrapper tidak boleh menahan lock selama proses. Hindari nested lease saat fungsi internal memanggil fungsi lain, dan jangan mengganti lock lama secara serampangan.
+- Daftar fungsi pada audit ini adalah inventaris dari file yang ditinjau, belum klaim seluruh server-callable RPC sudah terpetakan. Audit HTML/client call-sites dan semua fungsi import/build/trigger harus dilengkapi sebelum integrasi.
+
+### Keputusan implementasi
+- Tahap berikutnya adalah merancang adapter persistence + lease dengan dependency yang dapat diuji secara mock; belum menghubungkan ke endpoint.
+- Sesi import lintas-RPC harus diperlakukan sebagai blocker maintenance tersendiri, bukan sekadar lease per pemanggilan.
+- Trigger continuation harus memeriksa admission sebelum meneruskan batch; saat gate tertutup trigger tidak boleh mengubah checkpoint atau menghapus trigger.
+- Cache read harus memeriksa gate sebelum cache lookup/return.
+- Tidak boleh auto-expire lease. Reconciliation lease stale memerlukan inspeksi eksekusi Apps Script dan tindakan operator.
+- Jangan aktifkan gate, mengubah Script Properties production, menulis data production, mengubah cache/trigger, menjalankan import/refresh/build/restore, atau deploy. User tetap melakukan deployment manual.
