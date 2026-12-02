@@ -1790,3 +1790,59 @@ No data or dashboard business logic changed by this audit step.
 ### Perubahan sesi ini
 - Hanya HANDOFF_MANTUL.md yang diperbarui untuk mencatat hasil audit dan langkah berikutnya.
 - Tidak ada source code Apps Script, spreadsheet, import, rebuild, cache, atau deployment yang diubah.
+
+
+## 2 Desember 2026 — Penelusuran jalur bootstrap, incremental append, dan monthly refresh
+
+### Source yang ditelusuri
+- `Code.gs` blob SHA: `96f0e290e10128ae5bc3b0b3630676d52ebbad95`.
+- `Page2Service.gs` blob SHA: `dcffaa1ba8f264d4f23ea2ee1cb6a92033b16a17`.
+- `Page3Service.gs` blob SHA: `342278dd3e19bd22363fab6db585b631396a3d91`.
+- `Page4Service.gs` blob SHA: `b78f04823f0eb3b7878bd25c4d291685f670fbb9`.
+- Branch: `perf/page2-single-pass`. Penelusuran ini read-only; belum ada perubahan source atau spreadsheet.
+
+### 1. Bootstrap bertahap — sumber langsung duplikasi antarbatch
+- `mantulStartOrResumeBootstrap_()` menggunakan `MANTUL_BOOTSTRAP_BATCH_` (2.500 source rows) dan menjalankan fase INDEX lalu P2/P34.
+- `mantulBootstrapP2Step_()`: setiap iterasi P2_BUILD membaca satu batch, membuat `new Map()`, mengelompokkan dengan key A:N, lalu menulis hasilnya ke P2 staging. Jumlah row hasil tiap batch disimpan dalam `state.chunkRows`.
+- `mantulBootstrapP34Step_()`: pola sama, key A:N + Q:R, dengan akumulasi VALUE, CARTON, dan SOURCE ROWS.
+- Fase P2_PACK/P34_PACK hanya menyalin output tiap chunk secara berurutan ke PACK. Tidak ada global merge antara chunk.
+- Fase P2_VERIFY/P34_VERIFY memeriksa jumlah SOURCE ROWS dan VALUE; P34 juga CARTON. Tidak ada pemeriksaan key uniqueness sebelum `mantulBootstrapPublish_()`.
+- Kesimpulan: bootstrap secara desain dapat menerbitkan key sama lebih dari sekali bila source key berada di batch berbeda. Ini cocok dengan pola sampel audit, walaupun batch ID audit tetap inferensi dan bukan metadata batch eksplisit.
+
+### 2. Incremental append FACT — juga mengizinkan key berulang lintas append
+- `refreshPage2OutletFactIncremental_()` di Page2Service.gs dan `refreshPage34EventFactIncremental_()` di Page3Service.gs membaca source rows setelah watermark, mengelompokkan hanya batch tambahan dengan Map baru, lalu append ke FACT yang ada.
+- Keduanya tidak mencari/merge key terhadap prefix FACT sebelumnya.
+- Validasi incremental hanya memeriksa source count, VALUE, dan CARTON (P34), bukan keunikan global.
+- Ini berarti jalur incremental memang dapat menambah key yang sudah ada di FACT lama.
+- Penting: pencarian referensi langsung di source yang ditelusuri tidak menemukan pemanggilan kedua fungsi incremental FACT dari `refreshMantulDashboard()` saat ini. Keduanya masih tersedia sebagai maintenance/helper entry points; tidak boleh diasumsikan sebagai jalur refresh utama saat ini.
+
+### 3. Monthly refresh — jalur refresh utama saat ini
+- `refreshMantulDashboard()` saat ini memanggil `refreshMantulReadIndexMonthly_()`.
+- Jika INDEX UPDATED/REBUILT, fungsi utama memanggil `refreshPage2OutletFactMonthly_()` dan `refreshPage34EventFactMonthly_()`.
+- Kedua fungsi monthly membaca seluruh partisi bulan aktif dan mengelompokkannya dengan satu Map untuk partisi tersebut; key P2 A:N, key P34 A:N + Q:R.
+- `mantulPublishMonthlyFact_()` membangun staging dari prefix FACT lama ditambah hasil tail bulan aktif. Jika period sama, tail lama diganti; jika period baru, tail baru ditambahkan setelah prefix.
+- Validasi partisi memeriksa SOURCE ROWS dan VALUE; P34 juga CARTON. Tidak ada validasi uniqueness terhadap seluruh staging sebelum publish.
+- Dampak: key duplikat dalam partisi bulan aktif yang diganti akan dikompakkan pada refresh itu; duplikasi yang sudah ada di prefix historis tetap disalin apa adanya. Bulan baru dikelompokkan internal, tetapi belum ada guard yang memastikan key tidak bertabrakan dengan prefix.
+
+### 4. Full builder non-bootstrap
+- `buildPage2OutletFact()` dan `buildPage34EventFact()` membangun satu Map global dari semua rows yang dibaca; secara algoritmik key akan unik dalam satu full build.
+- Namun fungsi tersebut membaca/menahan dataset penuh dalam memori dan menulis staging satu eksekusi. Risiko waktu/memori Apps Script belum diukur untuk 131 ribu source rows; jangan jalankan sebagai perbaikan produksi tanpa uji terpisah.
+
+### Kesimpulan arsitektur
+- Bootstrap chunk-local + pack tanpa merge adalah penyebab desain yang jelas untuk duplikasi antarbatch.
+- Incremental append juga tidak menjamin uniqueness global karena hanya mengelompokkan rows baru.
+- Monthly refresh adalah jalur utama yang saat ini dipanggil dashboard; ia mengompakkan tail bulan aktif, tetapi mempertahankan prefix historis apa adanya dan belum menjalankan global uniqueness guard.
+- Audit menemukan 47 grup duplikat P2 dan 21 grup P34. Tanpa provenance per-row, tidak dapat dipastikan dari data FACT saat ini apakah setiap key duplikat berasal dari bootstrap, incremental append lama, atau kombinasi keduanya.
+
+### Rekomendasi perbaikan (belum diimplementasikan)
+1. Tambahkan tahap merge/compaction staging yang bounded dan resumable, atau desain bucket/partition merge yang tidak membutuhkan satu Map global 131 ribu rows.
+2. Jalankan merge pada seluruh FACT staging, bukan hanya tail, agar prefix historis ikut dikompakkan.
+3. Tambahkan verifikasi key uniqueness atas staging final sebelum publish, selain SOURCE ROWS, VALUE, CARTON, row count, dan rekonsiliasi bulanan.
+4. Pastikan incremental append tidak mengintroduksi key duplikat global: merge hanya ke affected keys melalui indeks/bucket yang terukur, atau tandai FACT perlu compaction; jangan mengklaim uniqueness jika append masih batch-local.
+5. Monthly replacement harus mempertahankan uniqueness terhadap prefix, bukan hanya di dalam tail.
+6. Uji semua proses di staging terisolasi dengan checkpoint/resume dan rollback. Jangan ubah FACT live, RAW, INDEX, P1_FACT, TARGET/BE, atau jalankan import/rebuild sampai desain dan test harness disetujui.
+
+### Status sesi
+- Tidak ada source code diubah, tidak ada commit source dibuat, tidak ada workflow baru dijalankan.
+- Tidak ada fungsi Apps Script dijalankan oleh assistant; tidak ada sheet/property/cache/trigger/deployment yang diubah.
+- Source trace selesai; langkah berikutnya adalah merancang opsi compaction/merge yang aman dan membandingkan biaya serta risiko sebelum implementasi.
