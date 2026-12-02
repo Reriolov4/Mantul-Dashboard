@@ -1570,3 +1570,10 @@ No data or dashboard business logic changed by this audit step.
 ### Safety decision
 - Do not implement RAW revision marker yet. Manual RAW edits are possible and the full trigger inventory is not yet known. First establish whether RAW is expected to be edited manually; if yes, ensure a reliable human-edit invalidation path and explicitly update revision in both controlled full/monthly import success paths. For script-based edits, marker updates must be explicit; onEdit does not cover script/API writes.
 - Keep the current full YEAR scan as the fallback until trigger inventory, manual-edit policy, import success/rollback semantics, and same-row-value-change tests are all addressed.
+
+### User trigger audit result — 2 Dec 2026, 10:56
+- User ran `auditMantulProjectTriggersReadOnly()` successfully. Result: `ok:true`, `readOnly:true`, `visibleTriggerCount:0`, `triggers:[]`, elapsed 72ms.
+- Interpretation: no installable project triggers are visible to the account that executed the audit. This does not prove there are no triggers owned by another account; `ScriptApp.getProjectTriggers()` is account-scoped. Source inspection also found no onEdit/onChange handler and appsscript.json declares no trigger configuration.
+- Therefore there is currently no visible installable edit trigger that would invalidate a RAW revision marker after manual edits. Do not implement marker-based fast validation until the user's policy on manual RAW edits is confirmed and any other owner/editor trigger inventory is checked if relevant.
+- Outstanding user decision: confirm whether RAW_DATA_SALES A:Y will continue to be edited directly by hand, or whether all future changes will be made only through controlled import functions. If manual edits remain, design an explicit, reliable invalidation approach; otherwise document/guard the controlled-write-only contract and update marker in both full and monthly import success paths. Keep full YEAR scan as fallback until implemented and tested.
+- No code or data changes made in response to this audit result.
