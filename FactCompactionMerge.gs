@@ -131,7 +131,9 @@ function mantulStartMergeOnCopy_(kind) {
   if (state.kind !== kind || state.version !== 1 || state.phase !== 'STAGE_READY_FOR_MERGE') {
     throw new Error('STOP: MERGE hanya boleh dimulai dari STAGE_READY_FOR_MERGE.');
   }
-  if (state.verifiedRows !== state.sourceRows ||
+  // Staging checkpoint stores the verified cursor as verifyOffset; verifiedRows
+  // is only the human-readable field returned in the execution log.
+  if (state.verifyOffset !== state.sourceRows ||
       state.uniqueKeys + state.duplicateExtraRows !== state.sourceRows ||
       state.duplicateGroups < 0) {
     throw new Error('STOP: hasil verifikasi staging tidak konsisten.');
