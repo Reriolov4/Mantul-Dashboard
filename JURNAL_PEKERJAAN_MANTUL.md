@@ -219,3 +219,19 @@ P34 full-row staging berhasil diproses melalui START → MERGE → VERIFY pada w
 Hasil final: 125.506 output rows = 125.506 unique keys; 0 duplicate groups dan 0 duplicate extra rows; SOURCE ROWS input/output sama-sama 131.066; VAL input/output sama-sama 82.291.669.885,81013; CARTON input/output cocok (144.832,137 dengan perbedaan floating-point di digit akhir); rekonsiliasi 23 bulan lulus; semua flag `sourceRowsMatch`, `valueMatch`, `cartonMatch`, `uniqueKeysMatch` true.
 
 Output P34 berada di spreadsheet candidate terpisah `SALES PERFORMANCE DATABASE 2026 - P34 MERGE CANDIDATE` (ID `1eNX4t-NNWRzDdTEE2IwBo39H1S86nSqjxriw_7QStII`), sheet `__MANTUL_P34_MERGED`. Bersama P2 candidate yang sebelumnya lulus, kedua FACT candidate kini READY_FOR_REVIEW. Belum ada perubahan pada FACT produksi. Tahap selanjutnya adalah audit kompatibilitas struktur/grain dan smoke test parity Page 2–4, kemudian audit guard jalur pembentukan FACT serta rancangan backup/rollback. Publish tetap memerlukan persetujuan eksplisit.
+
+
+## 2 Desember 2026 — Read-only dashboard parity audit untuk FACT candidate
+
+Ditambahkan `FactCompactionReview.gs` (commit `042b308d6cfeb513829b3731c7e4a0b69b3a0c31`) untuk membandingkan candidate hasil MERGE dengan FACT aktif produksi melalui agregator dashboard yang sama. Fungsi utama: `auditMantulCompactionCandidateParity()`.
+
+Karakteristik keselamatan:
+- Hanya membaca P2 candidate di workbook test copy dan P34 candidate di spreadsheet candidate terpisah, serta read model FACT aktif produksi.
+- Memastikan sumber aktif benar-benar `P2_OUTLET_FACT` dan `P34_EVENT_FACT`; bila selector fallback ke INDEX, audit berhenti agar hasil tidak menyesatkan.
+- Memeriksa header/dimensi candidate sesuai schema FACT.
+- Menjalankan perbandingan hasil agregasi Page 2 (metadata, default, filter brand), Page 3 (metadata dan SOO), Page 4 (metadata, SO, SOO) menggunakan master SKU aktif yang sama.
+- Tidak menulis sheet, Script Properties, cache, checkpoint, selector, atau data produksi; tidak ada publish.
+
+Setelah GitHub Actions source-push sukses, pengguna menjalankan satu fungsi dari Apps Script editor: `auditMantulCompactionCandidateParity()`. Target semua 8 checks bernilai true. Bila mismatch, jangan publish; kirim log lengkap untuk analisis. Perkiraan runtime beberapa menit karena membaca dan mengagregasi seluruh FACT aktif serta candidate.
+
+Status saat ini: P2/P34 MERGE candidate sudah READY_FOR_REVIEW; parity audit dashboard baru ditambahkan dan belum dijalankan. Candidate tetap terisolasi; produksi tidak berubah.
