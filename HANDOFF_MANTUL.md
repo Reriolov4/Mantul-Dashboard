@@ -1,3 +1,7 @@
+### Penajaman P2 diagnostic
+- Commit lanjutan `9d966e2c9602419ae2a5cf9c429151b7627537fe` menambahkan target rows khusus untuk nama yang mismatch, YASRIZAL dan DONI KURNIAWAN, baik pada default maupun filter BEJO. Output menampilkan SUBDIST, CUSTOMER CODE, firstRow, VALUE, dan LY VALUE per key/nama sehingga kasus dua nama dengan kode sama dapat dibedakan dari dua outlet berbeda yang kebetulan bernilai sama.
+- GitHub Actions run #? untuk commit ini: source push step sudah SUCCESS; tunggu run selesai penuh sebelum meminta pengguna menjalankan fungsi.
+
 ## 2 Desember 2026 — Diagnostik terfokus parity P2/P4 ditambahkan
 
 - Commit source `66731dd504d7a7ebfe3ee56b8122ac567460ce4a` menambahkan dua fungsi audit terpisah di `FactCompactionReview.gs` agar bagian diagnostik tidak terpotong oleh log audit besar.
