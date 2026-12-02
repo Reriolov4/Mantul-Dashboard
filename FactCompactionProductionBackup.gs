@@ -247,7 +247,7 @@ function verifyMantulProductionFactBackup(backupSpreadsheetId) {
   const report={
     ok:manifest.phase==='PRODUCTION_BACKUP_CELL_VERIFY_PASS',
     phase:manifest.phase,sourceId:source.getId(),backupId:backup.getId(),
-    comparedRowsThisRun,progress:manifest.sheets.map(s=>({
+    comparedRowsThisRun:comparedThisRun,progress:manifest.sheets.map(s=>({
       sheet:s.name,rows:s.dataRows,verifiedRows:s.verifiedRows||0,columns:s.lastColumn
     })),elapsedMs:Date.now()-started,
     message:manifest.phase==='PRODUCTION_BACKUP_CELL_VERIFY_PASS'
