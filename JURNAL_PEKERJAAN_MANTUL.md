@@ -495,3 +495,12 @@ Ditambahkan wrapper editor tanpa argumen:
 Keduanya diarahkan ke backup ID yang tercatat di atas; bila backup baru dibuat, wrapper wajib diperbarui. Verifikasi menulis checkpoint hanya di manifest workbook backup, tidak ke production.
 
 Urutan berikutnya setelah source push sukses: jalankan inspect wrapper dan kirim log; setelah ditinjau, jalankan verify wrapper berulang sampai `PRODUCTION_BACKUP_CELL_VERIFY_PASS`. Jangan jalankan START lagi. Tidak ada restore, publish, atau deployment produksi.
+
+## 2 Desember 2026 — Fix ReferenceError pada laporan verifikasi production backup
+
+- Pengguna menjalankan `verifyMantulProductionFactBackupCurrent()` pada 19:40:35. Eksekusi mencapai pembuatan objek laporan lalu gagal dengan `ReferenceError: comparedRowsThisRun is not defined`.
+- Root cause terkonfirmasi: counter lokal bernama `comparedThisRun`, tetapi properti laporan menggunakan shorthand `comparedRowsThisRun` yang tidak dideklarasikan.
+- Fix source: properti laporan kini eksplisit `comparedRowsThisRun: comparedThisRun`. Tidak mengubah algoritma pembandingan cell atau checkpoint.
+- Setiap batch yang berhasil dibandingkan sudah menyimpan `verifyNextRow` dan `verifiedRows` ke manifest workbook backup sebelum laporan akhir dibuat. Karena itu, progress batch dapat dipertahankan meski log akhir gagal. Belum boleh diasumsikan berapa banyak baris yang tersimpan atau apakah phase sudah PASS.
+- Setelah source-push SUCCESS, jalankan dahulu `inspectMantulProductionFactBackupCurrent()` untuk membaca phase dan checkpoint. Kirim lognya sebelum menjalankan verify lagi. Jika phase sudah `PRODUCTION_BACKUP_CELL_VERIFY_PASS`, jangan panggil verify lagi; jika masih `COPIED_AWAITING_CELL_VERIFY` atau `VERIFYING_CELLS`, lanjutkan dengan `verifyMantulProductionFactBackupCurrent()`.
+- Jangan jalankan START ulang. Error ini bukan bukti mismatch cell dan tidak mengubah FACT produksi. Checkpoint hanya berada di workbook backup.
