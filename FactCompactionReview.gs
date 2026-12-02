@@ -246,3 +246,112 @@ function auditMantulCompactionCandidateParity() {
   Logger.log('MANTUL COMPACTION CANDIDATE PARITY AUDIT\n' + JSON.stringify(report, null, 2));
   return report;
 }
+
+
+/**
+ * Focused read-only P2 identity diagnostic.
+ * Shows whether one SUBDIST + CUSTOMER CODE outlet has multiple CUSTOMER NAME
+ * labels and whether live/candidate encounter those labels in different order.
+ */
+function mantulReviewP2IdentityGroups_(rows, year, months, brand) {
+  const monthSet=new Set(months.map(page2Month_));
+  const groups=new Map();
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i];
+    if(page2Key_(r[7])!=='SOO')continue;
+    if(brand&&page2Key_(r[4])!==page2Key_(brand))continue;
+    const y=Number(r[0]),m=page2Month_(r[1]);
+    if((y!==year&&y!==year-1)||!monthSet.has(m))continue;
+    const name=page2Text_(r[5]),subdist=page2Text_(r[8]),code=page2Key_(r[13]);
+    if(!name||!subdist||!code||['0','OTHERSB','#VALUE!'].includes(code))continue;
+    const key=page2ExactCompositeKey_([subdist,code]);
+    let g=groups.get(key);
+    if(!g){g={subdist:subdist,customerCode:code,names:new Map()};groups.set(key,g);}
+    let n=g.names.get(name);
+    if(!n){n={name:name,firstRow:i+1,value:0,lyValue:0};g.names.set(name,n);}
+    const v=Number(r[14])||0;
+    if(y===year)n.value+=v;else n.lyValue+=v;
+  }
+  return Array.from(groups.values()).filter(g=>g.names.size>1).map(g=>({
+    subdist:g.subdist,customerCode:g.customerCode,
+    names:Array.from(g.names.values()).sort((a,b)=>a.firstRow-b.firstRow).map(n=>({
+      name:n.name,firstRow:n.firstRow,value:n.value,lyValue:n.lyValue
+    }))
+  }));
+}
+
+/** Run from Apps Script editor; compact output, read-only, no production writes. */
+function auditMantulP2CandidateIdentityDetails() {
+  const liveSheet=page2Source_();
+  if(liveSheet.getName()!==PAGE2_FACT_SHEET_)throw new Error('STOP: P2 source bukan P2_OUTLET_FACT.');
+  const live=page2Read_(liveSheet);
+  const candidate=mantulReviewReadCandidate_(
+    MANTUL_REVIEW_P2_SPREADSHEET_ID_,'SALES PERFORMANCE DATABASE 2026 - SORT BENCHMARK',
+    MANTUL_REVIEW_P2_SHEET_,PAGE2_FACT_HEADERS_).rows.map(r=>[
+      r[0],page2Month_(r[1]),r[2],r[3],r[4],r[5],r[6],r[7],r[8],
+      page2Key_(r[9])||'SALESMAN',r[10],r[11],r[12],r[13],Number(r[14])||0,Number(r[15])||1
+    ]);
+  const meta=page2BuildMeta_(live),year=Number(meta.years.includes('2026')?'2026':meta.years[meta.years.length-1]);
+  const months=(meta.monthsByYear||{})[String(year)]||[];
+  const brand=(meta.brands||[])[0]||'';
+  const liveAll=mantulReviewP2IdentityGroups_(live,year,months,'');
+  const candAll=mantulReviewP2IdentityGroups_(candidate,year,months,'');
+  const liveBrand=mantulReviewP2IdentityGroups_(live,year,months,brand);
+  const candBrand=mantulReviewP2IdentityGroups_(candidate,year,months,brand);
+  const compact=(a,b)=>({
+    liveMultiNameKeys:a.length,candidateMultiNameKeys:b.length,
+    liveSamples:a.slice(0,12),candidateSamples:b.slice(0,12)
+  });
+  const report={ok:true,readOnly:true,year:year,months:months,filteredBrand:brand,
+    default:compact(liveAll,candAll),filtered:compact(liveBrand,candBrand),
+    note:'firstRow adalah urutan baris pada masing-masing FACT; perbedaan firstRow dapat menjelaskan label yang terpilih oleh customerTrend.'};
+  Logger.log('MANTUL P2 CANDIDATE IDENTITY DETAILS\\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
+/**
+ * Compact read-only P4 diagnostic: list SBU+SKU groups represented by more
+ * than one entity, with per-entity VALUE and source-row totals in live/candidate.
+ */
+function mantulReviewP4EntityGroups_(rows, mode, year) {
+  const groups=new Map();
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i],y=Number(r[0]),m=page2Month_(r[1]);
+    if(y!==year||!PAGE4_MONTHS_.includes(m))continue;
+    if(mode==='SOO'&&page2Key_(r[11])!=='SOO')continue;
+    const entity=page2Key_(page2Text_(r[5]));
+    if(!PAGE34_ENTITIES_.includes(entity))continue;
+    if(mode==='SO'&&!['EPM BAC','EPM LSE'].includes(entity))continue;
+    const sku=page2Text_(r[16]),sbu=page2Text_(r[10])||'LAINNYA';
+    if(!sku)continue;
+    const key=page2ExactCompositeKey_([sbu,page2Key_(sku)]);
+    let g=groups.get(key);
+    if(!g){g={sbu:sbu,sku:sku,entities:new Map()};groups.set(key,g);}
+    let e=g.entities.get(entity);
+    if(!e){e={entity:entity,value:0,sourceRows:0};g.entities.set(entity,e);}
+    e.value+=Number(r[14])||0;e.sourceRows+=Number(r[18])||1;
+  }
+  return Array.from(groups.values()).filter(g=>g.entities.size>1).map(g=>({
+    sbu:g.sbu,sku:g.sku,
+    entities:Array.from(g.entities.values()).sort((a,b)=>a.entity.localeCompare(b.entity))
+  }));
+}
+
+/** Run from Apps Script editor; compact output, read-only, no production writes. */
+function auditMantulP4CandidateEntityDetails() {
+  const liveRead=page34ReadEventIndex_();
+  if(liveRead.source!==PAGE34_FACT_SHEET_)throw new Error('STOP: P34 source bukan P34_EVENT_FACT.');
+  const live=liveRead.rows;
+  const candidate=mantulReviewReadCandidate_(
+    MANTUL_REVIEW_P34_SPREADSHEET_ID_,'SALES PERFORMANCE DATABASE 2026 - P34 MERGE CANDIDATE',
+    MANTUL_REVIEW_P34_SHEET_,PAGE34_FACT_HEADERS_).rows.map(r=>r.slice(0,18).concat([Number(r[18])||1]));
+  const year=2026;
+  const report={ok:true,readOnly:true,year:year,
+    SO:{live:mantulReviewP4EntityGroups_(live,'SO',year).slice(0,20),
+      candidate:mantulReviewP4EntityGroups_(candidate,'SO',year).slice(0,20)},
+    SOO:{live:mantulReviewP4EntityGroups_(live,'SOO',year).slice(0,20),
+      candidate:mantulReviewP4EntityGroups_(candidate,'SOO',year).slice(0,20)},
+    note:'SO mengikuti filter entity EPM BAC/EPM LSE; SOO hanya baris SALES TYPE=SOO. Grup ditampilkan bila SBU+SKU memiliki lebih dari satu entity.'};
+  Logger.log('MANTUL P4 CANDIDATE ENTITY DETAILS\\n'+JSON.stringify(report,null,2));
+  return report;
+}
