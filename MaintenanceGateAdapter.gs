@@ -784,6 +784,41 @@ function testMantulMaintenanceGateOperatorAuthorization() {
   return report;
 }
 
+
+/**
+ * Read-only identity probe for manual Apps Script editor execution.
+ * This does not authorize an operator or change gate state.
+ * Keep the trailing underscore so it is not callable through google.script.run.
+ */
+function testMantulOperatorIdentityContextReadOnly_() {
+  const readEmail = getter => {
+    try {
+      return String(getter() || '').trim().toLowerCase();
+    } catch (err) {
+      return '';
+    }
+  };
+  const activeUserEmail = readEmail(() => Session.getActiveUser().getEmail());
+  const effectiveUserEmail = readEmail(() => Session.getEffectiveUser().getEmail());
+  const report = {
+    ok:!!activeUserEmail && !!effectiveUserEmail && activeUserEmail===effectiveUserEmail,
+    testOnly:true,
+    readOnly:true,
+    activeUserEmail:activeUserEmail,
+    effectiveUserEmail:effectiveUserEmail,
+    sameIdentity:!!activeUserEmail && activeUserEmail===effectiveUserEmail,
+    message:!activeUserEmail || !effectiveUserEmail
+      ? 'One or both identities are unavailable; operator authorization must fail closed.'
+      : activeUserEmail===effectiveUserEmail
+        ? 'Active and effective identities match in this execution context.'
+        : 'Active and effective identities differ; operator authorization must fail closed.'
+  };
+  if (typeof Logger!=='undefined') {
+    Logger.log('MANTUL OPERATOR IDENTITY CONTEXT READ ONLY\\n'+JSON.stringify(report,null,2));
+  }
+  return report;
+}
+
 /** Apps Script dependency adapter. Calling this function accesses Script Properties and ScriptLock. */
 function mantulGateRuntimeDeps_() {
   return {
