@@ -799,7 +799,7 @@ function finishMonthlyDataImport(payload) {
         Session.getActiveUser().getEmail()||'email tidak tersedia','SUCCESS — RAW UPDATED; INDEX/FACT STALE']);
       ['p1','raw'].forEach(key=>{const stage=ss.getSheetByName(MONTHLY_STAGE_NAMES_[key]);if(stage)stage.clearContents();});
       monthlyImportClearSession_(props);
-      return {ok:true,year:year,month:month,p1Rows:p1Rows.length,rawRows:rawRows.length,p1Soo:p1Soo,rawSoo:rawSoo,
+      return {ok:true,committed:true,year:year,month:month,p1Rows:p1Rows.length,rawRows:rawRows.length,p1Soo:p1Soo,rawSoo:rawSoo,
         p1SooDiff:p1Soo-rawSoo,p1So:p1So,rawSo:rawSo,updatedAt:formatted,
         derivedReadModelsRefreshRequired:true,message:'P1_FACT dan RAW_DATA_SALES berhasil diperbarui. Jalankan refreshMantulDashboard() dan tunggu sinkronisasi P2_EVENT_INDEX serta FACT Page 2–4 selesai sebelum analisis.'};
     }catch(publishError){
