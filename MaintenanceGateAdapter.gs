@@ -486,6 +486,14 @@ function mantulGateCompleteBuildSessionWithDeps_(deps,checkpointExists) {
     deps.props.deleteProperty(key);return true;
   });
 }
+/** Refresh owns the outer admission lease; this helper completes only after the worker removed its checkpoint. */
+function mantulGateRunRefreshBuildContinuationWithDeps_(deps,checkpointExists,work) {
+  if(typeof work!=='function')throw new Error('MAINTENANCE_GATE_BUILD_CALLBACK_REQUIRED');
+  const result=work();
+  if(result&&result.status==='COMPLETE')
+    mantulGateCompleteBuildSessionWithDeps_(deps,checkpointExists);
+  return result;
+}
 function mantulGateRunBuildContinuationWithDeps_(deps,kind,checkpointExists,work) {
   if(typeof work!=='function')throw new Error('MAINTENANCE_GATE_BUILD_CALLBACK_REQUIRED');
   const lease=mantulGateAdmitBuildContinuationWithDeps_(deps,kind);
@@ -926,6 +934,35 @@ function testMantulMaintenanceGateLeaseAdapter() {
     fakeCheckpoint=false;fakeTrigger=false;return {ok:true,status:'COMPLETE'};
   });
   check('BUILD_SESSION_CLEARS_ONLY_AFTER_CHECKPOINT_GONE',buildFinish.status==='COMPLETE'&&!fakeCheckpoint&&!fakeTrigger&&mantulGateImportSessionCount_(props)===0&&mantulGateQuiesceWithDeps_(deps).ready,true);
+
+  // Refresh continuation is covered by its already-admitted outer lease.
+  Object.keys(data).forEach(key=>delete data[key]);
+  fakeCheckpoint=true;fakeTrigger=true;buildWorkRan=false;
+  mantulGateBeginBuildSessionWithDeps_(deps,'BOOTSTRAP',()=>({status:'STARTED'}));
+  const refreshContinuation=mantulGateRunRefreshBuildContinuationWithDeps_(deps,()=>fakeCheckpoint,()=>{
+    buildWorkRan=true;fakeCheckpoint=false;fakeTrigger=false;return {status:'COMPLETE'};
+  });
+  check('REFRESH_CONTINUATION_COMPLETES_SESSION_AFTER_CHECKPOINT_REMOVAL',
+    refreshContinuation.status==='COMPLETE'&&buildWorkRan&&!fakeCheckpoint&&!fakeTrigger&&mantulGateImportSessionCount_(props)===0,true);
+
+  Object.keys(data).forEach(key=>delete data[key]);
+  fakeCheckpoint=true;fakeTrigger=true;buildWorkRan=false;
+  mantulGateBeginBuildSessionWithDeps_(deps,'BOOTSTRAP',()=>({status:'STARTED'}));
+  let refreshPrematureCompletionDenied=false;
+  try{mantulGateRunRefreshBuildContinuationWithDeps_(deps,()=>fakeCheckpoint,()=>{
+    buildWorkRan=true;return {status:'COMPLETE'};
+  });}catch(err){refreshPrematureCompletionDenied=String(err.message).indexOf('CHECKPOINT_STILL_ACTIVE')>=0;}
+  check('REFRESH_CANNOT_COMPLETE_SESSION_WITH_CHECKPOINT_ACTIVE',
+    refreshPrematureCompletionDenied&&buildWorkRan&&fakeCheckpoint&&fakeTrigger&&mantulGateImportSessionCount_(props)===1,true);
+
+  Object.keys(data).forEach(key=>delete data[key]);
+  fakeCheckpoint=true;fakeTrigger=true;buildWorkRan=false;
+  mantulGateBeginBuildSessionWithDeps_(deps,'BOOTSTRAP',()=>({status:'STARTED'}));
+  let refreshWorkerFailure=false;
+  try{mantulGateRunRefreshBuildContinuationWithDeps_(deps,()=>fakeCheckpoint,()=>{buildWorkRan=true;throw new Error('EXPECTED_REFRESH_BUILD_FAILURE');});}
+  catch(err){refreshWorkerFailure=String(err.message)==='EXPECTED_REFRESH_BUILD_FAILURE';}
+  check('REFRESH_WORKER_FAILURE_RETAINS_BUILD_BLOCKER',
+    refreshWorkerFailure&&buildWorkRan&&fakeCheckpoint&&fakeTrigger&&mantulGateImportSessionCount_(props)===1,true);
 
   // Gate denial must not invoke worker or mutate its checkpoint/trigger.
   props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
