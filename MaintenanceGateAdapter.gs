@@ -642,6 +642,8 @@ function mantulGateOpenWithDeps_(deps, explicitApproval) {
  * not protection against another project editor who can alter source/properties.
  * Audit persistence is injected and MUST fail closed; no production writer exists.
  */
+const MANTUL_GATE_OPEN_CONFIRMATION_ = 'OPEN_MANTUL_MAINTENANCE_GATE';
+
 const MANTUL_GATE_OPERATOR_ACTIONS_ = [
   'STATUS','INITIALIZE','CLOSE','QUIESCE','SNAPSHOT_VERIFIED',
   'RESTORE_START','VERIFY_START','VERIFY_PASS','RECOVERY_VERIFIED',
@@ -1761,6 +1763,13 @@ function testMantulGateOperationalAuditLedgerWrite() {
  */
 function mantulGateExecuteOperatorActionWithDeps_(deps,request,operation) {
   if(typeof operation!=='function') throw new Error('MAINTENANCE_GATE_OPERATOR_CALLBACK_REQUIRED');
+  const input=request||{};
+  const requestedAction=String(input.action||'').trim().toUpperCase();
+  // Exact phrase is an anti-accident confirmation, not a secret or identity proof.
+  // OPEN still requires server-observed identity, allowlist, reason, and audited lifecycle.
+  if(requestedAction==='OPEN' && input.confirmation!==MANTUL_GATE_OPEN_CONFIRMATION_) {
+    throw new Error('MAINTENANCE_GATE_OPEN_CONFIRMATION_REQUIRED');
+  }
   const authorization=mantulGateAuthorizeOperatorWithDeps_(deps,request);
   const eventId=authorization.eventId;
   const actor=authorization.actor;
@@ -2023,7 +2032,44 @@ function testMantulMaintenanceGateOperatorExecutionLifecycle() {
   };
   const request={action:'CLOSE',reason:'Approved maintenance window'};
 
-  let sink=[],callbackObservedPreAudit=false;
+  sink=[];
+  let openCallbackRan=false,openConfirmationDenied=false;
+  try {
+    mantulGateExecuteOperatorActionWithDeps_(makeDeps(sink),{
+      action:'OPEN',reason:'Approved gate reopening'
+    },()=>{openCallbackRan=true;return {ok:true};});
+  } catch(err) {
+    openConfirmationDenied=String(err.message)==='MAINTENANCE_GATE_OPEN_CONFIRMATION_REQUIRED';
+  }
+  check('OPEN_REQUIRES_EXACT_CONFIRMATION_BEFORE_AUTH_OR_MUTATION',
+    openConfirmationDenied&&!openCallbackRan&&sink.length===0,{openConfirmationDenied,openCallbackRan,sink});
+
+  sink=[];
+  openCallbackRan=false;openConfirmationDenied=false;
+  try {
+    mantulGateExecuteOperatorActionWithDeps_(makeDeps(sink),{
+      action:'OPEN',reason:'Approved gate reopening',confirmation:true
+    },()=>{openCallbackRan=true;return {ok:true};});
+  } catch(err) {
+    openConfirmationDenied=String(err.message)==='MAINTENANCE_GATE_OPEN_CONFIRMATION_REQUIRED';
+  }
+  check('OPEN_BOOLEAN_APPROVAL_IS_NOT_ACCEPTED',
+    openConfirmationDenied&&!openCallbackRan&&sink.length===0,{openConfirmationDenied,openCallbackRan,sink});
+
+  sink=[];
+  openCallbackRan=false;
+  const openResult=mantulGateExecuteOperatorActionWithDeps_(makeDeps(sink),{
+    action:'OPEN',reason:'Approved gate reopening',
+    confirmation:MANTUL_GATE_OPEN_CONFIRMATION_
+  },()=>{openCallbackRan=true;return {ok:true,phase:'OPEN'};});
+  check('OPEN_EXACT_CONFIRMATION_AUDITS_COMPLETE_LIFECYCLE',
+    openCallbackRan&&openResult.ok&&openResult.action==='OPEN'&&sink.length===3&&
+    sink.every(e=>e.action==='OPEN'&&e.eventId===openResult.eventId)&&
+    sink[0].event==='OPERATOR_ACTION_AUTHORIZED'&&
+    sink[1].event==='OPERATOR_ACTION_STARTED'&&
+    sink[2].event==='OPERATOR_ACTION_SUCCEEDED',sink);
+
+  let callbackObservedPreAudit=false;
   const success=mantulGateExecuteOperatorActionWithDeps_(makeDeps(sink),request,()=>{
     callbackObservedPreAudit=sink.length===2&&sink[0].event==='OPERATOR_ACTION_AUTHORIZED'&&
       sink[1].event==='OPERATOR_ACTION_STARTED';
