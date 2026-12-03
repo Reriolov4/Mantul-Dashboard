@@ -1003,3 +1003,26 @@ Keputusan belum berubah: adapter belum terintegrasi; jangan jalankan runtime wra
 - Fake adapter test sekarang berisi target 29 assertions; belum dijalankan oleh pengguna pada source terbaru.
 - Commits: 8aebe9346021228389fbf117d9bdac5e01e0da8c, a7983eaf7f225d0eee549a2f326954eef1dd2bab, 0ea90f574835a75f957612ee85cd2052c6f29980, 9627f7ec442d172b16ecc7adc875180a81a62731, 69d5923c946e3ee4ef0f1a9cd4dc6c53aaeb5ff9, 6d2d97a4d0dfb5e630bb4f3267f6a1d348925407.
 - Source push Actions run 47073567224 SUCCESS. Tetap belum ada integrasi endpoint, runtime ScriptLock test, perubahan production, atau deployment. Berikutnya tunggu dokumentasi tersinkron, lalu pengguna menjalankan hanya testMantulMaintenanceGateLeaseAdapter() dan mengirim log; target 29.
+
+
+## 3 Desember 2026 — Maintenance Gate import finish contract hardening
+
+Pengguna menjalankan `testMantulMaintenanceGateLeaseAdapter()` pada 16:46:52. Hasil: `ok:true`, `testOnly:true`, `tests:29`, `failures:[]`. Pesan test menegaskan bahwa pengujian memakai fake lease/import-session adapter dan tidak menguji real Apps Script ScriptLock concurrency atau endpoint integration.
+
+Source-only changes setelah test:
+- `finishSalesImport()` tidak lagi melakukan nested `getDashboardData()` setelah publish. Fungsi mengembalikan publish receipt `committed:true`, row counts, updatedAt, dan flag derived refresh required.
+- `finishMonthlyDataImport()` mengembalikan `committed:true` pada receipt sukses.
+- Monthly import client menandai saat RPC finish mulai. Jika respons finish hilang/ambigu, UI tidak melakukan abort otomatis, tidak menyatakan import gagal, dan meminta rekonsiliasi manual terhadap P1_FACT, RAW_DATA_SALES, MONTHLY_IMPORT_LOG, P1_MONTH_BACKUP, dan RAW_MONTH_BACKUP. Ini mencegah abort terhadap data yang mungkin sudah committed dan mencegah upload ulang yang berpotensi menduplikasi/mengacaukan status.
+- Jika commit sudah terkonfirmasi tetapi refresh/UI gagal, UI mempertahankan status source data committed. Derived INDEX/FACT refresh dinyatakan tertunda dan harus dilanjutkan setelah gate OPEN.
+- Tidak ditemukan pemanggil `finishSalesImport()` di file UI yang diperiksa.
+
+Commits:
+- `297ea61bf47a4de042fe4cae22ccef602929fc52`
+- `b8780e71eedd54e4673b943afc89beee0225bf79`
+- `1ff9ff2c6f917aa6d707e330490b97ea37ddfed8`
+- `280c91b1d0d71ea47edf6f33b18434082b0e2463`
+- `661c2a02c89e6ee114157c8dcc3183922bc02b0d`
+
+Batas keselamatan tidak berubah: source-only; tidak ada Apps Script runtime, production spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, atau deployment yang disentuh. Gate belum terintegrasi ke endpoint mana pun. Fake adapter PASS bukan bukti concurrency nyata. Dashboard tetap in-place, tidak rebuild.
+
+Berikutnya: verifikasi Actions dan source diff, kemudian lanjutkan desain prosedur rekonsiliasi import sebelum integrasi endpoint.
