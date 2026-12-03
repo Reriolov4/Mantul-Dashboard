@@ -966,7 +966,10 @@ function testMantulMaintenanceGateLeaseAdapter() {
     refreshWorkerFailure&&buildWorkRan&&fakeCheckpoint&&fakeTrigger&&mantulGateImportSessionCount_(props)===1,true);
 
   // Gate denial must not invoke worker or mutate its checkpoint/trigger.
+  // The preceding refresh-worker-failure scenario intentionally leaves a BUILD
+  // blocker behind; clear that fake session so this orphan-checkpoint case is isolated.
   props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
+  props.deleteProperty(mantulGateBuildSessionKey_());
   fakeCheckpoint=true;fakeTrigger=true;buildWorkRan=false;
   let missingBuildDenied=false;
   try{mantulGateRunBuildContinuationWithDeps_(deps,'TRIGGER',()=>fakeCheckpoint,()=>{
