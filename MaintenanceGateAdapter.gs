@@ -1896,11 +1896,18 @@ function testMantulGateSystemFailClosedLifecycle() {
     };
   };
   let fixture=makeDeps(),phase='OPEN',callbackRan=false,callbackOutsideAudit=false;
-  const success=mantulGateExecuteSystemFailClosedWithDeps_(fixture.deps,{type:'FULL'},()=>{
-    callbackRan=true;phase='RECOVERY_REQUIRED';
-    callbackOutsideAudit=true;
-    return {ok:true,phase:phase};
-  });
+  let insideOperation=false,auditWrittenInsideOperation=false;
+  const originalAppend=fixture.deps.appendAudit;
+  fixture.deps.appendAudit=event=>{
+    if(insideOperation) auditWrittenInsideOperation=true;
+    return originalAppend(event);
+  };
+  const success=mantulGateExecuteSystemFailClosedWithDeps_(fixture.deps,
+    {type:'FULL',reason:'DO NOT WRITE THIS RAW DETAIL'},()=>{
+      callbackRan=true;insideOperation=true;phase='RECOVERY_REQUIRED';
+      callbackOutsideAudit=true;insideOperation=false;
+      return {ok:true,phase:phase};
+    });
   check('SYSTEM_SENTINEL_AND_LIFECYCLE_CORRELATION',
     success.ok&&success.systemAudit.startedRecorded&&success.systemAudit.outcomeRecorded&&
     fixture.events.length===2&&fixture.events.every(e=>e.actor==='SYSTEM'&&
@@ -1909,6 +1916,8 @@ function testMantulGateSystemFailClosedLifecycle() {
     callbackRan&&callbackOutsideAudit&&phase==='RECOVERY_REQUIRED'&&
     fixture.events[0].event==='SYSTEM_FAIL_CLOSED_STARTED'&&
     fixture.events[1].event==='SYSTEM_FAIL_CLOSED_SUCCEEDED',fixture.events);
+  check('AUDIT_WRITES_STAY_OUTSIDE_TRANSITION_CALLBACK',
+    !auditWrittenInsideOperation&&fixture.events.every(e=>e.reason==='IMPORT_BEGIN_RECOVERY_REQUIRED'),fixture.events);
 
   fixture=makeDeps({failStarted:true});phase='OPEN';callbackRan=false;
   const startAuditFailure=mantulGateExecuteSystemFailClosedWithDeps_(fixture.deps,{type:'MONTHLY'},()=>{
