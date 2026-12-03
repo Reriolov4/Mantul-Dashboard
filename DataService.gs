@@ -349,7 +349,18 @@ function finishSalesImport(payload) {
 
     clearImportSession_(props);
     cacheDashboardData_();
-    return getDashboardData();
+    // Return a publish receipt, not a nested public read RPC. During maintenance
+    // CLOSING, the finish continuation is allowed to drain but new read admission
+    // is closed; the client can refresh later when the gate is OPEN.
+    return {
+      ok: true,
+      committed: true,
+      rowCount: written,
+      rawRowCount: rawWritten,
+      updatedAt: formatted,
+      derivedReadModelsRefreshRequired: true,
+      message: 'DATA_SALES dan RAW_DATA_SALES berhasil dipublikasikan. Refresh dashboard dapat dilanjutkan setelah maintenance selesai.'
+    };
   } finally {
     lock.releaseLock();
   }
