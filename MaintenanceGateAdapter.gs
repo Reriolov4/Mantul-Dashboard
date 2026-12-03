@@ -1036,7 +1036,8 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('RECOVERY_CLASSIFIES_ORPHAN_BUILD_SESSION',
     classify(Object.assign({},base,{checkpointExists:false,checkpointValid:false,sourceMatches:false,phaseKnown:false,stagingConsistent:false}))==='ORPHAN_BUILD_SESSION',true);
   check('RECOVERY_CLASSIFIES_IDLE',
-    classify(Object.assign({},base,{checkpointExists:false,checkpointValid:false,sourceMatches:false,phaseKnown:false,stagingConsistent:false,buildSessionStatus:'MISSING'}))==='IDLE',true);
+    classify(Object.assign({},base,{checkpointExists:false,checkpointValid:false,sourceMatches:false,phaseKnown:false,
+      stagingConsistent:true,buildSessionStatus:'MISSING',triggerCount:0}))==='IDLE',true);
   check('RECOVERY_CORRUPT_SESSION_REQUIRES_MANUAL_REVIEW',
     classify(Object.assign({},base,{buildSessionStatus:'CORRUPT'}))==='NEEDS_MANUAL_REVIEW',true);
   check('RECOVERY_SOURCE_MISMATCH_REQUIRES_MANUAL_REVIEW',
