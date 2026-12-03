@@ -646,6 +646,10 @@ function testMantulMaintenanceGateLeaseAdapter() {
     beginSuccess.token==='wrapped-full-token' &&
     mantulGateLeaseKeys_(props).length===0 &&
     mantulGateImportSessionCount_(props)===1,true);
+  let activeSessionBeginDenied = false;
+  try { mantulGateAcquireImportBeginLeaseWithDeps_(deps,'MONTHLY'); }
+  catch (err) { activeSessionBeginDenied = String(err.message).indexOf('IMPORT_SESSION_ALREADY_ACTIVE')>=0; }
+  check('NEW_IMPORT_BEGIN_BLOCKED_WHILE_SESSION_ACTIVE',activeSessionBeginDenied,activeSessionBeginDenied);
 
   // A source begin failure before creating a token safely releases its lease.
   Object.keys(data).forEach(key => delete data[key]);
