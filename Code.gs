@@ -1401,6 +1401,107 @@ function getMantulDashboardBuildStatus() {
 }
 
 /**
+ * Best-effort, non-atomic BUILD recovery snapshot.
+ * Read-only: inspects Script Properties, gate records, visible triggers and sheet metadata.
+ * It never creates/deletes triggers, writes properties, or modifies sheets.
+ */
+function auditMantulBuildRecoverySnapshotReadOnly() {
+  const result={
+    readOnly:true,bestEffort:true,nonAtomic:true,
+    capturedAt:new Date().toISOString(),
+    classification:'NEEDS_MANUAL_REVIEW',
+    decision:{safeToResume:false,safeToReconcile:false},
+    checkpoint:null,buildSession:null,gate:null,triggers:null,
+    stagingInventory:[],diagnosticErrors:[]
+  };
+  let ss=null,state=null,checkpointValid=false,sourceMatches=false,phaseKnown=false,stagingConsistent=false;
+  try {
+    state=mantulBootstrapLoad_();
+    checkpointValid=!state||!!(state&&typeof state==='object'&&!Array.isArray(state));
+    result.checkpoint=state?{
+      exists:true,valid:checkpointValid,phase:String(state.phase||''),
+      sourceIdMatchesActiveSpreadsheet:false,sourceRows:Number(state.sourceRows)||0,
+      sourceLastRow:Number(state.sourceLastRow)||0,offset:Number(state.offset)||0,
+      lastError:(PropertiesService.getScriptProperties().getProperty('MANTUL_BOOTSTRAP_ERROR')||'').slice(0,1800)
+    }:{exists:false};
+  } catch(err) {
+    result.diagnosticErrors.push('CHECKPOINT_READ: '+String(err&&err.message||err));
+    result.checkpoint={exists:'UNKNOWN',valid:false};
+  }
+  try {
+    ss=getDatabase_();
+    if(state){
+      sourceMatches=state.sourceId===ss.getId();
+      const phases=['INDEX_INIT','INDEX_COPY','INDEX_VERIFY','P2_INIT','P2_BUILD','P2_PACK_INIT','P2_PACK','P2_VERIFY',
+        'P34_INIT','P34_BUILD','P34_PACK_INIT','P34_PACK','P34_VERIFY','FINALIZE'];
+      phaseKnown=phases.indexOf(String(state.phase||''))>=0;
+      result.checkpoint.sourceIdMatchesActiveSpreadsheet=sourceMatches;
+      result.checkpoint.phaseKnown=phaseKnown;
+    } else {
+      sourceMatches=true;phaseKnown=true;
+    }
+    const inventoryNames=[MANTUL_BOOTSTRAP_INDEX_STAGE_,MANTUL_BOOTSTRAP_P2_STAGE_,MANTUL_BOOTSTRAP_P2_PACK_,
+      MANTUL_BOOTSTRAP_P34_STAGE_,MANTUL_BOOTSTRAP_P34_PACK_];
+    const inventory={};
+    inventoryNames.forEach(name=>{
+      const sh=ss.getSheetByName(name);
+      const item=sh?{name:name,exists:true,sheetId:sh.getSheetId(),lastRow:sh.getLastRow(),lastColumn:sh.getLastColumn()}:
+        {name:name,exists:false};
+      result.stagingInventory.push(item);inventory[name]=!!sh;
+    });
+    if(!state) stagingConsistent=true;
+    else {
+      const phase=String(state.phase||'');
+      const needsIndex=phase==='INDEX_COPY'||phase==='INDEX_VERIFY';
+      const needsP2=phase==='P2_BUILD'||phase==='P2_PACK_INIT'||phase==='P2_PACK'||phase==='P2_VERIFY';
+      const needsP2Pack=phase==='P2_PACK'||phase==='P2_VERIFY';
+      const needsP34=phase==='P34_BUILD'||phase==='P34_PACK_INIT'||phase==='P34_PACK'||phase==='P34_VERIFY';
+      const needsP34Pack=phase==='P34_PACK'||phase==='P34_VERIFY';
+      stagingConsistent=phaseKnown&&(!needsIndex||inventory[MANTUL_BOOTSTRAP_INDEX_STAGE_])&&
+        (!needsP2||inventory[MANTUL_BOOTSTRAP_P2_STAGE_])&&(!needsP2Pack||inventory[MANTUL_BOOTSTRAP_P2_PACK_])&&
+        (!needsP34||inventory[MANTUL_BOOTSTRAP_P34_STAGE_])&&(!needsP34Pack||inventory[MANTUL_BOOTSTRAP_P34_PACK_]);
+    }
+  } catch(err) {
+    result.diagnosticErrors.push('SPREADSHEET_OR_STAGING_READ: '+String(err&&err.message||err));
+  }
+  try {
+    const gate=mantulGateStatus_();
+    result.gate={
+      phase:gate.phase,activeLeases:gate.activeLeases,activeImportSessions:gate.activeImportSessions,
+      leases:(gate.leases||[]).map(x=>({id:x.id,kind:x.kind,startedAt:x.startedAt,importType:x.importType||''})),
+      sessions:(gate.sessions||[]).map(x=>({type:x.type,status:x.status,kind:x.kind||'',startedAt:x.startedAt}))
+    };
+    const build=(gate.sessions||[]).filter(x=>x.type==='BUILD');
+    if(build.length===1)result.buildSession={status:build[0].status,kind:build[0].kind||'',startedAt:build[0].startedAt};
+    else if(build.length===0)result.buildSession={status:'MISSING'};
+    else {result.buildSession={status:'INVALID',count:build.length};result.diagnosticErrors.push('MULTIPLE_BUILD_SESSION_RECORDS');}
+  } catch(err) {
+    result.diagnosticErrors.push('GATE_STATUS_READ: '+String(err&&err.message||err));
+    result.buildSession={status:'UNKNOWN'};
+  }
+  try {
+    const visible=ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()===MANTUL_BOOTSTRAP_TRIGGER_);
+    result.triggers={visibleBootstrapCount:visible.length,scope:'current executing account only'};
+  } catch(err) {
+    result.diagnosticErrors.push('TRIGGER_READ: '+String(err&&err.message||err));
+  }
+  const classification=mantulClassifyBuildRecovery_({
+    checkpointExists:!!(result.checkpoint&&result.checkpoint.exists===true),
+    checkpointValid:checkpointValid,sourceMatches:sourceMatches,phaseKnown:phaseKnown,
+    stagingConsistent:stagingConsistent,
+    buildSessionStatus:result.buildSession&&result.buildSession.status||'UNKNOWN',
+    activeLeases:result.gate&&result.gate.activeLeases,
+    triggerCount:result.triggers&&result.triggers.visibleBootstrapCount,
+    diagnosticErrors:result.diagnosticErrors
+  });
+  result.classification=classification.classification;
+  result.decision={safeToResume:classification.safeToResume,safeToReconcile:classification.safeToReconcile,
+    note:'Classification is diagnostic only; it does not authorize resume, cleanup, reconciliation, or gate opening.'};
+  Logger.log('MANTUL BUILD RECOVERY SNAPSHOT READ-ONLY: '+JSON.stringify(result));
+  return result;
+}
+
+/**
  * Read-only diagnostic for an interrupted Mantul bootstrap.
  * Does not clear, create, rename, delete, or write any sheet/property/trigger.
  * Run manually from Apps Script and inspect the execution log.
