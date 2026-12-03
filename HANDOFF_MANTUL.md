@@ -3560,3 +3560,12 @@ Hasil ini memvalidasi 29 assertion fake adapter; tidak mengubah batas klaim: rea
 - Commit: `5b6bd0ea6435e47c2ae930dedd8cfc582c7709de` (Fix orphan BUILD recovery test fixture).
 - Menunggu workflow source sync SUCCESS dan retest user. Target tetap 58 assertions, failures kosong.
 - Tidak ada akses atau perubahan pada production spreadsheet, Script Properties, cache, triggers, gate phase, refresh/build/import/restore. Source sync bukan web-app deployment.
+
+
+## 3 Desember 2026 — Retest BUILD recovery classifier (58/58; snapshot IDLE)
+
+- Pengguna menjalankan `testMantulMaintenanceGateLeaseAdapter()` pukul 19:29:51: `ok:true`, `testOnly:true`, `tests:58`, `failures:[]`. Fake lease/import-session adapter tests lulus. Pesan hasil tetap menegaskan bahwa tes ini tidak menguji real Apps Script ScriptLock concurrency atau endpoint integration.
+- Pengguna menjalankan `auditMantulBuildRecoverySnapshotReadOnly()` pukul 19:30:35. Snapshot: `readOnly:true`, `bestEffort:true`, `nonAtomic:true`; classification `IDLE`; checkpoint tidak ada; BUILD session `MISSING`; gate `OPEN`; active leases 0; active import sessions 0; bootstrap trigger terlihat 0 (hanya akun eksekutor saat ini); kelima staging/pack sheet tidak ada; `stagingConsistent:true`; `diagnosticErrors:[]`.
+- Ini mengonfirmasi fixture orphan BUILD telah diperbaiki dan seluruh 58 fake assertions lulus. Snapshot aktual konsisten dengan keadaan idle tanpa residu BUILD yang terlihat pada cakupan audit. Snapshot tetap non-atomic dan tidak membuktikan inventaris trigger global atau concurrency nyata.
+- Tidak ada resume, reconciliation, cleanup, gate transition, refresh, build, import, restore, publish, atau perubahan data produksi yang dilakukan. Snapshot tidak memberi otorisasi untuk tindakan tersebut. Page 1/P1_FACT tidak disentuh.
+- Tahap BUILD recovery diagnostic selesai pada batas validasi fake-test + read-only snapshot. Berikutnya: review statis kontrak operator-control dan test-only simulation, tetap tanpa mengaktifkan gate atau melakukan close/quiesce/open pada production.
