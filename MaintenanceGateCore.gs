@@ -114,13 +114,18 @@ function mantulGateTransition_(currentState, action, facts) {
  */
 function testMantulMaintenanceGateStateMachine() {
   const failures = [];
+  let tests = 0;
   let state = mantulGateInitialState_();
   const check = (name, condition, actual) => {
+    tests++;
     if (!condition) failures.push({test:name,actual:actual});
   };
   const apply = (action, facts) => mantulGateTransition_(state,action,facts);
 
-  let result = apply('CLOSE',{activeImportSessions:1});
+  let result = apply('OPEN',{explicitApproval:true});
+  check('OPEN_REQUIRES_READY_TO_OPEN',!result.ok && result.error==='OPEN_REQUIRES_READY_TO_OPEN',result);
+
+  result = apply('CLOSE',{activeImportSessions:1});
   check('CLOSE_ADMISSION_WITH_ACTIVE_IMPORT',result.ok && result.state.phase==='CLOSING' && result.blockers.length===1,result);
   if (result.ok) state=result.state;
 
@@ -139,17 +144,29 @@ function testMantulMaintenanceGateStateMachine() {
   result = apply('RESTORE_START',{preflightPassed:true});
   check('RESTORE_REQUIRES_SNAPSHOT',!result.ok && result.error==='RESTORE_REQUIRES_VERIFIED_SNAPSHOT',result);
 
+  result = apply('SNAPSHOT_VERIFIED',{snapshotVerified:false});
+  check('SNAPSHOT_REJECTS_UNVERIFIED_SNAPSHOT',!result.ok && result.error==='SNAPSHOT_NOT_VERIFIED',result);
+
   result = apply('SNAPSHOT_VERIFIED',{snapshotVerified:true});
   check('SNAPSHOT_VERIFIED',result.ok && result.state.phase==='SNAPSHOT_VERIFIED',result);
   if (result.ok) state=result.state;
+
+  result = apply('RESTORE_START',{preflightPassed:false});
+  check('RESTORE_REQUIRES_PREFLIGHT',!result.ok && result.error==='PREFLIGHT_NOT_PASSED',result);
 
   result = apply('RESTORE_START',{preflightPassed:true});
   check('RESTORE_START',result.ok && result.state.phase==='RESTORING',result);
   if (result.ok) state=result.state;
 
+  result = apply('VERIFY_START',{writesComplete:false});
+  check('VERIFY_REQUIRES_COMPLETED_WRITES',!result.ok && result.error==='RESTORE_WRITES_INCOMPLETE',result);
+
   result = apply('VERIFY_START',{writesComplete:true});
   check('VERIFY_START',result.ok && result.state.phase==='VERIFYING',result);
   if (result.ok) state=result.state;
+
+  result = apply('VERIFY_PASS',{cellsMatch:true,metadataMatch:true,selectorMatch:false});
+  check('VERIFY_REQUIRES_ALL_MATCHES',!result.ok && result.error==='VERIFY_CHECKS_INCOMPLETE',result);
 
   result = apply('VERIFY_PASS',{cellsMatch:true,metadataMatch:true,selectorMatch:true});
   check('VERIFY_TO_READY_TO_OPEN',result.ok && result.state.phase==='READY_TO_OPEN',result);
@@ -165,16 +182,34 @@ function testMantulMaintenanceGateStateMachine() {
   let failedState = mantulGateTransition_(Object.assign({},state,{phase:'RESTORING'}),'FAIL',{});
   check('FAIL_CLOSED',failedState.ok && failedState.state.phase==='RECOVERY_REQUIRED',failedState);
   if (failedState.ok) {
+    const directOpen = mantulGateTransition_(failedState.state,'OPEN',{explicitApproval:true});
+    check('RECOVERY_CANNOT_OPEN_WITHOUT_VERIFICATION',
+      !directOpen.ok && directOpen.error==='OPEN_REQUIRES_READY_TO_OPEN',directOpen);
+
+    const incompleteRecovery = mantulGateTransition_(failedState.state,'RECOVERY_VERIFIED',{
+      snapshotRecoveryVerified:true,cellsMatch:true,metadataMatch:false
+    });
+    check('RECOVERY_REQUIRES_COMPLETE_EVIDENCE',
+      !incompleteRecovery.ok && incompleteRecovery.error==='RECOVERY_CHECKS_INCOMPLETE',incompleteRecovery);
+
     result = mantulGateTransition_(failedState.state,'RECOVERY_VERIFIED',{
       snapshotRecoveryVerified:true,cellsMatch:true,metadataMatch:true
     });
     check('RECOVERY_ONLY_TO_READY_TO_OPEN',result.ok && result.state.phase==='READY_TO_OPEN',result);
+    if (result.ok) {
+      const approvalDenied = mantulGateTransition_(result.state,'OPEN',{explicitApproval:false});
+      check('RECOVERY_OPEN_REQUIRES_EXPLICIT_APPROVAL',
+        !approvalDenied.ok && approvalDenied.error==='EXPLICIT_APPROVAL_REQUIRED',approvalDenied);
+      const recoveryOpened = mantulGateTransition_(result.state,'OPEN',{explicitApproval:true});
+      check('RECOVERY_OPENS_ONLY_AFTER_APPROVAL',
+        recoveryOpened.ok && recoveryOpened.state.phase==='OPEN',recoveryOpened);
+    }
   }
 
   const report = {
     ok:failures.length===0,
     testOnly:true,
-    tests:14,
+    tests:tests,
     failures:failures,
     finalPhase:state.phase,
     message:failures.length===0
