@@ -895,20 +895,48 @@ function mantulGateAdmitImportContinuation_(type,token,kind) {
 function mantulGateCompleteImportSession_(type,token) {
   return mantulGateCompleteImportSessionWithDeps_(mantulGateRuntimeDeps_(),type,token);
 }
-function mantulGateCloseAdmission_() {
-  return mantulGateCloseWithDeps_(mantulGateRuntimeDeps_());
+/**
+ * Bind a private runtime mutation entrypoint to one fixed operator action.
+ * Audit STARTED is persisted before the gate mutator acquires ScriptLock;
+ * terminal audit is persisted only after the mutator releases ScriptLock.
+ * The caller cannot select a different action through request.action.
+ */
+function mantulGateRunAuthorizedMutationWithDeps_(operatorDeps,request,expectedAction,operation) {
+  if(typeof operation!=='function') throw new Error('MAINTENANCE_GATE_OPERATOR_CALLBACK_REQUIRED');
+  const action=String(expectedAction||'').trim().toUpperCase();
+  const input=request||{};
+  if(String(input.action||'').trim().toUpperCase()!==action) {
+    throw new Error('MAINTENANCE_GATE_OPERATOR_ACTION_MISMATCH');
+  }
+  return mantulGateExecuteOperatorActionWithDeps_(operatorDeps,{
+    action:action,
+    reason:input.reason,
+    confirmation:input.confirmation
+  },operation);
 }
-function mantulGateQuiesce_() {
-  return mantulGateQuiesceWithDeps_(mantulGateRuntimeDeps_());
+
+function mantulGateCloseAdmission_(request) {
+  return mantulGateRunAuthorizedMutationWithDeps_(
+    mantulGateOperatorRuntimeDeps_(),request,'CLOSE',
+    ()=>mantulGateCloseWithDeps_(mantulGateRuntimeDeps_()));
+}
+function mantulGateQuiesce_(request) {
+  return mantulGateRunAuthorizedMutationWithDeps_(
+    mantulGateOperatorRuntimeDeps_(),request,'QUIESCE',
+    ()=>mantulGateQuiesceWithDeps_(mantulGateRuntimeDeps_()));
 }
 function mantulGateStatus_() {
   return mantulGateStatusWithDeps_(mantulGateRuntimeDeps_());
 }
-function mantulGateMarkFailure_() {
-  return mantulGateMarkFailureWithDeps_(mantulGateRuntimeDeps_());
+function mantulGateMarkFailure_(request) {
+  return mantulGateRunAuthorizedMutationWithDeps_(
+    mantulGateOperatorRuntimeDeps_(),request,'MARK_FAILURE',
+    ()=>mantulGateMarkFailureWithDeps_(mantulGateRuntimeDeps_()));
 }
-function mantulGateOpen_(explicitApproval) {
-  return mantulGateOpenWithDeps_(mantulGateRuntimeDeps_(),explicitApproval);
+function mantulGateOpen_(request) {
+  return mantulGateRunAuthorizedMutationWithDeps_(
+    mantulGateOperatorRuntimeDeps_(),request,'OPEN',
+    ()=>mantulGateOpenWithDeps_(mantulGateRuntimeDeps_(),true));
 }
 
 /**
@@ -2070,6 +2098,46 @@ function testMantulMaintenanceGateOperatorExecutionLifecycle() {
     sink[2].event==='OPERATOR_ACTION_SUCCEEDED',sink);
 
   // Isolate the CLOSE lifecycle from the preceding OPEN confirmation lifecycle.
+  sink=[];
+  sink=[];
+  let dispatchCallbackRan=false,dispatchMismatchDenied=false;
+  try {
+    mantulGateRunAuthorizedMutationWithDeps_(makeDeps(sink),
+      {action:'OPEN',reason:'Wrong route'},'CLOSE',()=>{
+        dispatchCallbackRan=true;return {ok:true};
+      });
+  } catch(err) {
+    dispatchMismatchDenied=String(err.message)==='MAINTENANCE_GATE_OPERATOR_ACTION_MISMATCH';
+  }
+  check('RUNTIME_DISPATCH_REJECTS_ACTION_MISMATCH_BEFORE_AUDIT',
+    dispatchMismatchDenied&&!dispatchCallbackRan&&sink.length===0,
+    {dispatchMismatchDenied,dispatchCallbackRan,sink});
+
+  sink=[];
+  let dispatchResult=null,dispatchSeenAction='';
+  dispatchResult=mantulGateRunAuthorizedMutationWithDeps_(makeDeps(sink),
+    {action:'CLOSE',reason:'Approved maintenance window'},'CLOSE',()=>{
+      dispatchSeenAction='CLOSE';return {ok:true,phase:'CLOSING'};
+    });
+  check('RUNTIME_DISPATCH_BINDS_FIXED_ACTION_AND_AUDITS',
+    dispatchResult.ok&&dispatchSeenAction==='CLOSE'&&sink.length===3&&
+    sink.every(e=>e.action==='CLOSE'&&e.eventId===dispatchResult.eventId),
+    {dispatchResult,dispatchSeenAction,sink});
+
+  sink=[];
+  let openDispatchDenied=false,openDispatchCallbackRan=false;
+  try {
+    mantulGateRunAuthorizedMutationWithDeps_(makeDeps(sink),
+      {action:'OPEN',reason:'Approved reopening'},'OPEN',()=>{
+        openDispatchCallbackRan=true;return {ok:true};
+      });
+  } catch(err) {
+    openDispatchDenied=String(err.message)==='MAINTENANCE_GATE_OPEN_CONFIRMATION_REQUIRED';
+  }
+  check('RUNTIME_DISPATCH_PRESERVES_OPEN_CONFIRMATION',
+    openDispatchDenied&&!openDispatchCallbackRan&&sink.length===0,
+    {openDispatchDenied,openDispatchCallbackRan,sink});
+
   sink=[];
   let callbackObservedPreAudit=false;
   const success=mantulGateExecuteOperatorActionWithDeps_(makeDeps(sink),request,()=>{
