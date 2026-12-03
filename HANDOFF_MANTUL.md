@@ -3529,3 +3529,12 @@ Hasil ini memvalidasi 29 assertion fake adapter; tidak mengubah batas klaim: rea
 - Commit `468261a7135652a15f2fd7d77f775986be1aebb1` pada `MaintenanceGateAdapter.gs` menghapus hanya fake BUILD session key sebelum skenario orphan dimulai. Checkpoint dan trigger fake tetap disetel aktif; worker harus tetap tidak berjalan dan keduanya tidak boleh berubah.
 - Target assertion tetap 47. Belum ada hasil retest pengguna untuk commit koreksi ini.
 - Next: tunggu source sync workflow SUCCESS, lalu pengguna jalankan hanya `testMantulMaintenanceGateLeaseAdapter()` target 47/47. Jangan jalankan refresh/build/bootstrap/trigger, import, restore, atau gate production. Page 1/P1_FACT tidak disentuh.
+
+
+## 3 Desember 2026 — Retest BUILD recovery diagnostic (55/55; snapshot IDLE)
+
+- Pengguna menjalankan `testMantulMaintenanceGateLeaseAdapter()` pukul 19:15:54: `ok:true`, `testOnly:true`, `tests:55`, `failures:[]`. Fake lease/import-session adapter tests lulus; pesan hasil menegaskan bahwa test tidak membuktikan real Apps Script ScriptLock concurrency atau endpoint integration.
+- Pengguna menjalankan `auditMantulBuildRecoverySnapshotReadOnly()` pukul 19:17:06. Snapshot: `readOnly:true`, `bestEffort:true`, `nonAtomic:true`; classification `IDLE`; checkpoint tidak ada; BUILD session `MISSING`; gate `OPEN`; active leases 0; active import sessions 0; bootstrap trigger yang terlihat 0 (scope akun eksekutor saat ini); seluruh staging/pack tidak ada; `stagingConsistent:true`; diagnosticErrors kosong.
+- Interpretasi terbatas: saat snapshot diambil tidak terlihat BUILD yang berjalan atau residu checkpoint/session/staging/pack/trigger bootstrap pada scope yang dapat dibaca. Hasil lintas layanan bersifat non-atomic dan trigger hanya mencakup akun eksekutor; ini bukan bukti concurrency atau inventaris trigger global.
+- Tidak ada resume, reconcile, cleanup, gate transition, refresh, build, import, restore, publish, atau perubahan data produksi yang dilakukan. Snapshot tetap diagnostik dan tidak mengotorisasi tindakan apa pun.
+- Tahap BUILD recovery diagnostic dinyatakan selesai untuk validasi fake-test dan snapshot read-only. Langkah berikutnya adalah desain/review explicit reconciliation hanya jika diperlukan; jangan membangun auto-clear. Tetap source-only sampai ada rencana integration/runtime test yang aman. Page 1/P1_FACT tidak disentuh.
