@@ -1412,7 +1412,13 @@ function mantulGateAppendOperationalAuditWithDeps_(deps,event) {
   const e=event||{};
   const eventId=String(e.eventId||'').trim();
   const eventName=String(e.event||'').trim();
-  const actor=mantulGateNormalizeOperatorEmail_(e.actor);
+  const rawActor=String(e.actor||'').trim();
+  // The existing ACTOR_EMAIL column uses the literal SYSTEM sentinel only for
+  // SYSTEM_* events. Human/operator events must still contain a normalized email.
+  const isSystemEvent=eventName.indexOf('SYSTEM_')===0;
+  const actor=isSystemEvent
+    ? (rawActor==='SYSTEM'?'SYSTEM':'')
+    : (rawActor==='SYSTEM'?'':mantulGateNormalizeOperatorEmail_(rawActor));
   const action=String(e.action||'').trim().toUpperCase();
   const reason=String(e.reason||'');
   const at=Number(e.at);
@@ -1788,6 +1794,169 @@ function mantulGateExecuteOperatorActionWithDeps_(deps,request,operation) {
     throw failure;
   }
   return {ok:true,eventId:eventId,actor:actor,action:action,audited:true,result:result};
+}
+
+/**
+ * System fail-closed lifecycle.
+ *
+ * Unlike a human operator action, failure to write the audit STARTED row must
+ * never prevent the safety transition: the gate must still move toward
+ * RECOVERY_REQUIRED when an import begin outcome is uncertain. Audit writes
+ * happen before/after the supplied transition callback, never inside its gate
+ * critical section. Missing audit acknowledgements are returned as warnings;
+ * callers must not retry the transition blindly.
+ */
+function mantulGateExecuteSystemFailClosedWithDeps_(deps,request,operation) {
+  if(typeof operation!=='function') throw new Error('MAINTENANCE_GATE_SYSTEM_CALLBACK_REQUIRED');
+  if(!deps || typeof deps.appendAudit!=='function' ||
+     typeof deps.now!=='function' || typeof deps.newId!=='function') {
+    throw new Error('MAINTENANCE_GATE_SYSTEM_AUDIT_DEPENDENCIES_INVALID');
+  }
+  const input=request||{};
+  const type=String(input.type||'').trim().toUpperCase();
+  if(['FULL','MONTHLY'].indexOf(type)<0) throw new Error('MAINTENANCE_GATE_SYSTEM_IMPORT_TYPE_INVALID');
+  const action='IMPORT_BEGIN_'+type;
+  let eventId='';
+  try { eventId=String(deps.newId()||'').trim(); } catch(err) {}
+  const audit={eventId:eventId||null,startedRecorded:false,outcomeRecorded:false,
+    trustLevel:'OPERATIONAL_ONLY_NOT_IMMUTABLE'};
+  const append=(event,outcome,reason)=>{
+    if(!eventId) return false;
+    try {
+      const ack=deps.appendAudit({
+        eventId:eventId,event:event,actor:'SYSTEM',action:action,
+        reason:reason,at:Number(deps.now()),outcome:outcome
+      });
+      return !!(ack && ack.ok!==false && ack.acknowledged!==false);
+    } catch(err) { return false; }
+  };
+
+  // Best effort only: system fail-closed action has priority over audit availability.
+  audit.startedRecorded=append('SYSTEM_FAIL_CLOSED_STARTED','STARTED','IMPORT_BEGIN_RECOVERY_REQUIRED');
+  let result;
+  try {
+    result=operation();
+  } catch(operationError) {
+    audit.outcomeRecorded=append('SYSTEM_FAIL_CLOSED_FAILED','FAILED','SYSTEM_TRANSITION_FAILED');
+    if(operationError && typeof operationError==='object') {
+      operationError.systemAuditEventId=eventId||null;
+      operationError.systemAuditStartedRecorded=audit.startedRecorded;
+      operationError.systemAuditOutcomeRecorded=audit.outcomeRecorded;
+    }
+    throw operationError;
+  }
+
+  if(result && result.ok===false) {
+    audit.outcomeRecorded=append('SYSTEM_FAIL_CLOSED_FAILED','FAILED','SYSTEM_TRANSITION_REJECTED');
+    return {ok:false,result:result,systemAudit:audit};
+  }
+  audit.outcomeRecorded=append('SYSTEM_FAIL_CLOSED_SUCCEEDED','SUCCEEDED','IMPORT_BEGIN_RECOVERY_REQUIRED');
+  return {ok:true,result:result,systemAudit:audit};
+}
+
+/**
+ * Fake-only tests for automatic SYSTEM fail-closed audit semantics.
+ * No gate state, Script Properties, Sheets, imports, or production resources.
+ */
+function testMantulGateSystemFailClosedLifecycle() {
+  const failures=[];
+  let tests=0,sequence=0,clock=1764701000000;
+  const check=(name,condition,actual)=>{
+    tests++;
+    if(!condition) failures.push({test:name,actual:actual||null});
+  };
+  const makeDeps=(options)=>{
+    const opts=options||{},events=[];
+    return {
+      events:events,
+      deps:{
+        newId:()=>{if(opts.idFailure) throw new Error('FAKE_ID_FAILURE');return 'system-event-'+(++sequence);},
+        now:()=>++clock,
+        appendAudit:event=>{
+          if(opts.failStarted&&event.event==='SYSTEM_FAIL_CLOSED_STARTED') throw new Error('FAKE_START_AUDIT_FAILURE');
+          if(opts.failOutcome&&event.event!=='SYSTEM_FAIL_CLOSED_STARTED') throw new Error('FAKE_OUTCOME_AUDIT_FAILURE');
+          events.push(Object.assign({},event));
+          return {ok:true,acknowledged:true};
+        }
+      }
+    };
+  };
+  let fixture=makeDeps(),phase='OPEN',callbackRan=false,callbackOutsideAudit=false;
+  const success=mantulGateExecuteSystemFailClosedWithDeps_(fixture.deps,{type:'FULL'},()=>{
+    callbackRan=true;phase='RECOVERY_REQUIRED';
+    callbackOutsideAudit=true;
+    return {ok:true,phase:phase};
+  });
+  check('SYSTEM_SENTINEL_AND_LIFECYCLE_CORRELATION',
+    success.ok&&success.systemAudit.startedRecorded&&success.systemAudit.outcomeRecorded&&
+    fixture.events.length===2&&fixture.events.every(e=>e.actor==='SYSTEM'&&
+      e.action==='IMPORT_BEGIN_FULL'&&e.eventId===success.systemAudit.eventId),fixture.events);
+  check('SYSTEM_CALLBACK_EXECUTES_BETWEEN_AUDIT_ROWS',
+    callbackRan&&callbackOutsideAudit&&phase==='RECOVERY_REQUIRED'&&
+    fixture.events[0].event==='SYSTEM_FAIL_CLOSED_STARTED'&&
+    fixture.events[1].event==='SYSTEM_FAIL_CLOSED_SUCCEEDED',fixture.events);
+
+  fixture=makeDeps({failStarted:true});phase='OPEN';callbackRan=false;
+  const startAuditFailure=mantulGateExecuteSystemFailClosedWithDeps_(fixture.deps,{type:'MONTHLY'},()=>{
+    callbackRan=true;phase='RECOVERY_REQUIRED';return {ok:true,phase:phase};
+  });
+  check('START_AUDIT_FAILURE_DOES_NOT_BLOCK_FAIL_CLOSED',
+    callbackRan&&phase==='RECOVERY_REQUIRED'&&!startAuditFailure.systemAudit.startedRecorded&&
+    startAuditFailure.ok,startAuditFailure);
+
+  fixture=makeDeps({failOutcome:true});phase='OPEN';callbackRan=false;
+  const outcomeAuditFailure=mantulGateExecuteSystemFailClosedWithDeps_(fixture.deps,{type:'FULL'},()=>{
+    callbackRan=true;phase='RECOVERY_REQUIRED';return {ok:true,phase:phase};
+  });
+  check('OUTCOME_AUDIT_FAILURE_DOES_NOT_REVERSE_TRANSITION',
+    callbackRan&&phase==='RECOVERY_REQUIRED'&&!outcomeAuditFailure.systemAudit.outcomeRecorded&&
+    outcomeAuditFailure.ok,outcomeAuditFailure);
+
+  fixture=makeDeps();let caught=false;
+  try {
+    mantulGateExecuteSystemFailClosedWithDeps_(fixture.deps,{type:'FULL'},()=>{
+      throw new Error('RAW TOKEN OR BUSINESS DETAIL MUST NOT BE AUDITED');
+    });
+  } catch(err) { caught=String(err.message).indexOf('RAW TOKEN')>=0&&err.systemAuditOutcomeRecorded===true; }
+  check('TRANSITION_ERROR_RETHROWN_AFTER_FAILED_EVENT',caught,fixture.events);
+  check('RAW_EXCEPTION_TEXT_NOT_PERSISTED',
+    fixture.events.length===2&&fixture.events[1].reason==='SYSTEM_TRANSITION_FAILED'&&
+    fixture.events.every(e=>!Object.prototype.hasOwnProperty.call(e,'leaseId')&&
+      !Object.prototype.hasOwnProperty.call(e,'token')),fixture.events);
+
+  fixture=makeDeps();const rejected=mantulGateExecuteSystemFailClosedWithDeps_(fixture.deps,{type:'MONTHLY'},()=>{
+    return {ok:false,error:'SAFE_REJECTION'};
+  });
+  check('REJECTED_TRANSITION_GETS_FAILED_OUTCOME',
+    !rejected.ok&&rejected.systemAudit.outcomeRecorded&&
+    fixture.events[1].event==='SYSTEM_FAIL_CLOSED_FAILED'&&
+    fixture.events[1].reason==='SYSTEM_TRANSITION_REJECTED',fixture.events);
+
+  fixture=makeDeps({idFailure:true});phase='OPEN';
+  const noId=mantulGateExecuteSystemFailClosedWithDeps_(fixture.deps,{type:'FULL'},()=>{
+    phase='RECOVERY_REQUIRED';return {ok:true};
+  });
+  check('EVENT_ID_FAILURE_DOES_NOT_BLOCK_SAFETY_TRANSITION',
+    noId.ok&&phase==='RECOVERY_REQUIRED'&&noId.systemAudit.eventId===null&&
+    !noId.systemAudit.startedRecorded&&!noId.systemAudit.outcomeRecorded,noId);
+
+  let invalidType=false;
+  try { mantulGateExecuteSystemFailClosedWithDeps_(makeDeps().deps,{type:'OTHER'},()=>({ok:true})); }
+  catch(err) { invalidType=String(err.message)==='MAINTENANCE_GATE_SYSTEM_IMPORT_TYPE_INVALID'; }
+  check('UNKNOWN_IMPORT_TYPE_REJECTED_BEFORE_CALLBACK',invalidType,true);
+
+  let missingCallback=false;
+  try { mantulGateExecuteSystemFailClosedWithDeps_(makeDeps().deps,{type:'FULL'},null); }
+  catch(err) { missingCallback=String(err.message)==='MAINTENANCE_GATE_SYSTEM_CALLBACK_REQUIRED'; }
+  check('MISSING_CALLBACK_REJECTED',missingCallback,true);
+
+  const report={ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
+    runtimeIntegrated:false,
+    message:failures.length===0
+      ? 'Fake SYSTEM fail-closed lifecycle tests passed. No gate transition or production resource was accessed.'
+      : 'SYSTEM fail-closed lifecycle tests failed; do not integrate.'};
+  Logger.log('MANTUL MAINTENANCE GATE SYSTEM FAIL-CLOSED LIFECYCLE TEST\\n'+JSON.stringify(report,null,2));
+  return report;
 }
 
 /**
