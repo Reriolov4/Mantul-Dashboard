@@ -3807,3 +3807,26 @@ Tidak ada source runtime change pada audit ini. Tidak ada Apps Script execution,
 - Langkah selanjutnya meminta persetujuan eksplisit pengguna untuk membuat satu spreadsheet ledger operasional terpisah dan menulis ID-nya ke Script Properties. Persetujuan tersebut bukan persetujuan untuk menginisialisasi/menjalankan production maintenance gate.
 - Jika pengguna setuju, lakukan satu kali initializeMantulGateOperationalAuditLedger(), lalu periksa hasilnya sebelum melanjutkan. Registrasi operator dan runtime write test tetap tahap terpisah setelah setup berhasil. Jangan menjalankan ulang initializer bila hasilnya ambigu/gagal; periksa file yang mungkin sudah dibuat terlebih dahulu.
 - Tetap dilarang mengaktifkan gate atau menjalankan fungsi transisi, close/quiesce/open, snapshot/restore, import/build/refresh/publish, deployment, atau operasi produksi tanpa desain integrasi dan otorisasi eksplisit berikutnya.
+
+
+## 3 Desember 2026 — Operational audit ledger berhasil dibuat (21:38)
+
+### Hasil runtime yang dilaporkan pengguna
+- Pengguna menyetujui satu kali eksekusi `initializeMantulGateOperationalAuditLedger()` saja.
+- Execution log pukul 21:38:16: `ok:true`, `configured:true`, `operationalOnly:true`, `immutable:false`.
+- Spreadsheet: **MANTUL MAINTENANCE GATE OPERATIONAL AUDIT**; ID: `1j4KGoRtkpBZZUhK89sbxPxlcxu7VKK-zp5XhH7IHpJQ`; tab: `AUDIT_LOG`.
+- Fungsi melaporkan header terverifikasi dan ID berhasil disimpan serta dibaca kembali dari Script Properties.
+- Ini adalah ledger operasional Google Sheets, bukan immutable/tamper-proof audit log. Project editor masih dapat mengubah Script Properties, source, dan spreadsheet.
+
+### Batas perubahan dan status
+- Satu spreadsheet audit terpisah telah dibuat; Script Property `MANTUL_MAINTENANCE_GATE_AUDIT_SPREADSHEET_ID_V1` telah diisi oleh fungsi setup.
+- Belum ada operator yang didaftarkan ke allowlist.
+- Belum ada event audit, termasuk TEST_ONLY, yang ditulis.
+- Belum ada gate state/phase/lease/session yang diubah. Tidak ada CLOSE/QUIESCE/SNAPSHOT/RESTORE/VERIFY/OPEN, import/build/refresh/publish, production RAW/FACT/INDEX, P1_FACT, atau deployment yang dijalankan.
+
+### Langkah berikutnya
+1. Jalankan `inspectMantulGateOperationalAuditLedger()` terlebih dahulu. Fungsi ini read-only; periksa `ok:true`, `configured:true`, `schemaValid:true`, `allowlistValid:true`, dan `operatorCount>0` setelah tahap registrasi dilakukan. Sebelum registrasi, `operatorCount` memang masih 0 sehingga `ok` dapat false.
+2. Registrasi operator melalui `registerCurrentMantulGateOperator()` adalah perubahan Script Properties yang terpisah; minta persetujuan eksplisit pengguna sebelum menjalankannya.
+3. Setelah registrasi, jalankan inspeksi read-only lagi. Hanya bila schema valid dan allowlist terisi, minta persetujuan terpisah untuk `testMantulGateOperationalAuditLedgerWrite()`, yang menulis satu event bertanda TEST_ONLY.
+4. Jangan menghubungkan helper authorization ke gate transition sebelum rancangan event sukses/gagal setelah operasi, integrasi, dan pengujian dibahas serta disetujui. Gate tetap belum diaktifkan di production.
+
