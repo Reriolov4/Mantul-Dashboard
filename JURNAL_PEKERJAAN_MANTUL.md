@@ -1033,3 +1033,16 @@ Berikutnya: verifikasi Actions dan source diff, kemudian lanjutkan desain prosed
 - Source push workflow untuk lima commit DataService/Scripts semuanya SUCCESS: `47080120626`, `47080128073`, `47080185774`, `47080270181`, `47080278608`.
 - Handoff push workflow `47080410814` completed SUCCESS, termasuk langkah Push source to Apps Script. Ini bukan web app deployment; deployment tetap dilakukan manual oleh pengguna.
 - HEAD branch: `d2ff6ffb7d98d5c2762fe941b724b55e84bdc805`. Tidak ada Apps Script runtime atau production action yang dijalankan.
+## 3 Desember 2026 — Maintenance Gate adapter PASS dan rencana integrasi
+
+- Pengguna menjalankan `testMantulMaintenanceGateLeaseAdapter()`: `ok:true`, `testOnly:true`, 29 tes, 0 failure.
+- Fake adapter test tidak menguji ScriptLock Apps Script yang sesungguhnya, concurrency, endpoint, trigger, atau production. Gate belum terintegrasi/aktif.
+- Review source memastikan adapter mengunci hanya saat mutasi state/lease; callback bisnis dijalankan di luar gate lock. Pola ini menghindari nested ScriptLock ketika endpoint import atau bootstrap memakai lock sendiri.
+- Jalur read Page 2/3/4 terinventarisasi; gate harus memeriksa admission sebelum source resolver, fallback, cache lookup, dan cache return.
+- Full import memiliki begin/append/finish; monthly import memiliki begin/append/finish/abort. Tidak ditemukan `abortSalesImport` pada source saat ini. Begin harus didaftarkan sebagai persistent session; continuation sesi lama boleh drain saat CLOSING/QUIESCING; finish sukses menghapus mirror setelah token sumber hilang.
+- Jika hasil finish ambigu atau mirror session tidak bisa direkonsiliasi, fail-closed dan pertahankan blocker. Tidak ada auto-expire lease/session.
+- Refresh, rebuild/bootstrap, dan worker trigger harus masing-masing dijaga. Trigger yang ditolak gate tidak boleh menghapus checkpoint atau masuk retry loop.
+- Page 1 tetap manual; belum ada perubahan P1_FACT. Keputusan admission untuk `getDashboardData` akan dipisahkan dari perubahan proses/data Page 1.
+- Pengguna mengonfirmasi EPM Daily dan EPM Monthly sama-sama memuat seluruh data terkait; desain pergantian sumber EPM ditunda, tidak dicampur dengan gate.
+- Next: integrasi bertahap Page 2–4 read RPC → import lifecycle → refresh/build/trigger → operator control endpoints; fake tests setiap tahap. Setelah source review lengkap, baru test integration terisolasi. Jangan deploy atau menyentuh production.
+- Tidak ada runtime Apps Script, spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, publish, atau deployment yang dijalankan/diubah pada tahap ini.
