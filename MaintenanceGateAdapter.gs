@@ -433,7 +433,13 @@ function mantulGateBuildSessionKey_() { return MANTUL_GATE_SESSION_PREFIX_ + 'BU
 function mantulGateRegisterBuildSessionWithDeps_(deps,beginLeaseId,kind) {
   return mantulGateWithLock_(deps,()=>{
     const lease=mantulGateLeaseRecord_(deps.props,beginLeaseId);
-    if(!lease||String(lease.kind||'')!=='BUILD_BEGIN_'+String(kind||'BOOTSTRAP').toUpperCase())
+    const normalized=String(kind||'BOOTSTRAP').toUpperCase();
+    const leaseKind=String(lease&&lease.kind||'');
+    const allowedBeginLease=leaseKind==='BUILD_BEGIN_'+normalized;
+    // An admitted dashboard refresh may discover that it must start bootstrap.
+    // Its outer lease is sufficient proof of admission; never acquire a nested lease.
+    const allowedRefreshLease=normalized==='BOOTSTRAP'&&leaseKind==='REFRESH_DASHBOARD';
+    if(!lease||(!allowedBeginLease&&!allowedRefreshLease))
       throw new Error('MAINTENANCE_GATE_BUILD_BEGIN_LEASE_REQUIRED');
     const key=mantulGateBuildSessionKey_(),existing=deps.props.getProperty(key);
     if(existing){let prior;try{prior=JSON.parse(existing);}catch(err){throw new Error('MAINTENANCE_GATE_BUILD_SESSION_CORRUPT');}
@@ -876,6 +882,27 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('BUILD_SESSION_REGISTERED_BEFORE_BEGIN_CALLBACK',
     registrationProbe.status==='STARTED'&&buildRegisteredUnderLock,true);
   props.deleteProperty(mantulGateBuildSessionKey_());
+
+  // A refresh already admitted before CLOSE may register bootstrap atomically
+  // without acquiring a nested BUILD_BEGIN lease.
+  Object.keys(data).forEach(key=>delete data[key]);
+  const refreshLease=mantulGateAcquireLeaseWithDeps_(deps,'REFRESH_DASHBOARD');
+  const refreshClose=mantulGateCloseWithDeps_(deps);
+  const refreshBuild=mantulGateRegisterBuildSessionWithDeps_(deps,refreshLease.id,'BOOTSTRAP');
+  mantulGateReleaseLeaseWithDeps_(deps,refreshLease.id);
+  const refreshBuildWait=mantulGateQuiesceWithDeps_(deps);
+  check('ADMITTED_REFRESH_REGISTERS_BOOTSTRAP_AFTER_CLOSE',
+    refreshClose.phase==='CLOSING'&&refreshBuild.type==='BUILD'&&
+    refreshBuildWait.phase==='QUIESCING'&&refreshBuildWait.activeImportSessions===1&&!refreshBuildWait.ready,true);
+  let refreshLeaseWrongKindDenied=false;
+  try {
+    const otherLease=mantulGateAcquireLeaseWithDeps_(deps,'REFRESH_DASHBOARD');
+    mantulGateRegisterBuildSessionWithDeps_(deps,otherLease.id,'OTHER_BUILD');
+  } catch(err) {
+    refreshLeaseWrongKindDenied=String(err.message).indexOf('BUILD_BEGIN_LEASE_REQUIRED')>=0;
+  }
+  check('REFRESH_LEASE_ONLY_REGISTERS_BOOTSTRAP',refreshLeaseWrongKindDenied,true);
+  Object.keys(data).forEach(key=>delete data[key]);
 
   // Persistent BUILD/BOOTSTRAP session lifecycle and gate interleavings.
   Object.keys(data).forEach(key=>delete data[key]);
