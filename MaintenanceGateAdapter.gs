@@ -31,6 +31,7 @@
  * it remains a blocker until explicit, verified reconciliation.
  */
 const MANTUL_GATE_STATE_PROPERTY_ = 'MANTUL_MAINTENANCE_GATE_STATE_V1';
+const MANTUL_GATE_INITIALIZED_PROPERTY_ = 'MANTUL_MAINTENANCE_GATE_INITIALIZED_V1';
 const MANTUL_GATE_LEASE_PREFIX_ = 'MANTUL_MAINTENANCE_LEASE_';
 const MANTUL_GATE_SESSION_PREFIX_ = 'MANTUL_MAINTENANCE_SESSION_';
 const MANTUL_GATE_BEGIN_FAILURE_PROPERTY_ = 'MANTUL_MAINTENANCE_BEGIN_FAILURE_V1';
@@ -48,7 +49,12 @@ function mantulGateWithLock_(deps, callback) {
 
 function mantulGateReadState_(props) {
   const raw = props.getProperty(MANTUL_GATE_STATE_PROPERTY_);
-  if (!raw) return mantulGateInitialState_();
+  if (!raw) {
+    const initialized = props.getProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
+    if (initialized === '1') throw new Error('MAINTENANCE_GATE_STATE_MISSING');
+    if (initialized !== null) throw new Error('MAINTENANCE_GATE_INITIALIZATION_MARKER_INVALID');
+    return mantulGateInitialState_();
+  }
   let state;
   try { state = JSON.parse(raw); }
   catch (err) { throw new Error('MAINTENANCE_GATE_STATE_CORRUPT'); }
@@ -60,6 +66,8 @@ function mantulGateReadState_(props) {
 }
 
 function mantulGateWriteState_(props, state) {
+  // Persist the sentinel first: if the state write fails, subsequent reads fail closed.
+  props.setProperty(MANTUL_GATE_INITIALIZED_PROPERTY_, '1');
   props.setProperty(MANTUL_GATE_STATE_PROPERTY_, JSON.stringify(state));
 }
 
@@ -673,11 +681,28 @@ function testMantulMaintenanceGateLeaseAdapter() {
     if (!condition) failures.push({test:name,actual:actual || null});
   };
 
+  // Missing state is OPEN only before the gate has ever persisted a state.
+  check('UNINITIALIZED_GATE_DEFAULTS_OPEN',mantulGateReadState_(props).phase==='OPEN',null);
+  props.setProperty(MANTUL_GATE_INITIALIZED_PROPERTY_,'1');
+  let missingStateFailsClosed=false;
+  try { mantulGateAcquireLeaseWithDeps_(deps,'MUST_NOT_ADMIT_WITH_MISSING_STATE'); }
+  catch (err) { missingStateFailsClosed=String(err.message)==='MAINTENANCE_GATE_STATE_MISSING'; }
+  check('INITIALIZED_GATE_MISSING_STATE_REJECTS_ADMISSION',missingStateFailsClosed,null);
+  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
+  props.setProperty(MANTUL_GATE_INITIALIZED_PROPERTY_,'invalid');
+  let invalidMarkerFailsClosed=false;
+  try { mantulGateReadState_(props); }
+  catch (err) { invalidMarkerFailsClosed=String(err.message)==='MAINTENANCE_GATE_INITIALIZATION_MARKER_INVALID'; }
+  check('INVALID_INITIALIZATION_MARKER_FAILS_CLOSED',invalidMarkerFailsClosed,null);
+  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
+
   // Existing state-machine test path: request lease -> CLOSE -> QUIESCE.
   const first = mantulGateAcquireLeaseWithDeps_(deps,'TEST_READ');
   check('OPEN_ADMITS_LEASE',first.id==='lease-1',first);
   const close = mantulGateCloseWithDeps_(deps);
   check('CLOSES_WITH_ACTIVE_LEASE',close.ok && close.phase==='CLOSING' && close.activeLeases===1,close);
+  check('STATE_WRITE_PERSISTS_INITIALIZATION_MARKER',
+    props.getProperty(MANTUL_GATE_INITIALIZED_PROPERTY_)==='1',props.getProperty(MANTUL_GATE_INITIALIZED_PROPERTY_));
   let denied = false;
   try { mantulGateAcquireLeaseWithDeps_(deps,'LATE_READ'); }
   catch (err) { denied = String(err.message).indexOf('MAINTENANCE_GATE_CLOSED:')===0; }
@@ -690,6 +715,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
 
   // Full import can register after CLOSE because its begin lease is still active.
   props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
+  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
   const begin = mantulGateAcquireImportBeginLeaseWithDeps_(deps,'FULL');
   props.setProperty('SALES_IMPORT_TOKEN','full-token');
   const closeWithSession = mantulGateCloseWithDeps_(deps);
@@ -720,6 +746,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
 
   // Legacy sessions begun before adapter integration can still drain by token.
   props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
+  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
   props.setProperty('MANTUL_MONTHLY_IMPORT_TOKEN','legacy-month-token');
   const legacyClose = mantulGateCloseWithDeps_(deps);
   const legacyContinuation = mantulGateAdmitImportContinuationWithDeps_(deps,'MONTHLY','legacy-month-token','IMPORT_APPEND');
@@ -731,6 +758,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
 
   // Neither lease nor registered session expires merely because time passed.
   props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
+  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
   const oldLease = mantulGateAcquireLeaseWithDeps_(deps,'NO_TTL_TEST');
   mantulGateCloseWithDeps_(deps);
   clock += 3*60*60*1000;
@@ -739,6 +767,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   mantulGateReleaseLeaseWithDeps_(deps,oldLease.id);
 
   props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
+  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
   const oldBegin = mantulGateAcquireImportBeginLeaseWithDeps_(deps,'MONTHLY');
   props.setProperty('MANTUL_MONTHLY_IMPORT_TOKEN','old-month-token');
   mantulGateRegisterImportSessionWithDeps_(deps,'MONTHLY','old-month-token',oldBegin.id);
@@ -1001,6 +1030,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   // The preceding refresh-worker-failure scenario intentionally leaves a BUILD
   // blocker behind; clear that fake session so this orphan-checkpoint case is isolated.
   props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
+  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
   props.deleteProperty(mantulGateBuildSessionKey_());
   fakeCheckpoint=true;fakeTrigger=true;buildWorkRan=false;
   let missingBuildDenied=false;
