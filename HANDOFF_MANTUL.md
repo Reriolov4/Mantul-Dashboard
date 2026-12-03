@@ -3098,3 +3098,43 @@ Perluasan source-only sekarang:
 4. Refactor client monthly import untuk memisahkan status import committed dari load/refresh yang dapat ditunda oleh maintenance.
 5. Tambahkan mock tests untuk semua failure/interleaving di atas, lalu review lagi sebelum mengintegrasikan satu kelompok endpoint.
 6. Setelah kontrak import aman, lanjutkan integrasi endpoint baca/cache dan refresh/build/trigger secara bertahap. Semua runtime Apps Script dan production action tetap memerlukan persetujuan eksplisit.
+
+
+## 3 Desember 2026 — Import lifecycle contract wrappers (mock-first; belum terintegrasi)
+
+### Source adapter changes
+MaintenanceGateAdapter.gs now adds dependency-injected orchestration helpers; they are not called by production endpoints yet:
+- `mantulGateAcquireImportBeginLeaseWithDeps_()`: atomically admits only one FULL/MONTHLY begin operation at a time and refuses a new begin while any registered or legacy source import session exists.
+- `mantulGateRunImportBeginWithDeps_()`: acquires the exclusive begin lease, runs source begin outside the gate lock, verifies the source token, registers the session mirror, then releases the lease.
+- If source begin throws before any new source token exists, the begin lease is released. If token state cannot be read, the token changed before a thrown error, source result has no token, or session registration fails, the helper fails closed to RECOVERY_REQUIRED and retains the begin lease for manual reconciliation.
+- Retained begin failures are diagnosed through `MANTUL_MAINTENANCE_BEGIN_FAILURE_V1`; gate status exposes type, lease ID, reason, and time without exposing the import token. Verified reopen clears this diagnostic.
+- `mantulGateRunImportContinuationWithDeps_()`: admits a matching existing session during OPEN/CLOSING/QUIESCING, runs append/finish/abort outside the gate lock, completes the session mirror only on successful finish/abort after the source token is gone, and releases the RPC lease in finally. On operation failure, the session remains a blocker while the RPC lease is released.
+- If successful begin lease release itself fails, the returned source token remains usable and the result carries a warning plus retained lease ID; status can identify the stale lease.
+
+### Mock test additions
+- Added assertions for exclusive FULL/MONTHLY begin admission, no new begin while a session is active, successful begin registration, source begin failure before token creation, thrown begin after token write (uncertain outcome), registration failure retaining lease + RECOVERY_REQUIRED, close interleaving after begin admission, successful finish completion, failed continuation retaining session but releasing RPC lease, and verified reopen clearing failure diagnostics.
+- Expected adapter fake test count is now 28 (previous 18 + 10 new checks). It remains a fake store/lock test only; it does not prove real ScriptLock concurrency or endpoint behavior.
+
+### Source commits
+- `e7debc97b1218e9fd9392d3b92f01655bb47d5b1` — lifecycle wrappers and recovery diagnostics.
+- `08583762809b7da61206e5b2381a67eedca4cf56` — initial lifecycle fake tests.
+- `8bbadbbe62659b7ad3758bce9697eb5a09341bfe` — retain lease when begin throws after token write.
+- `3b9ca4e3f717e9c196524dd71844b73bde33bc79` — fail closed if source-session precheck is unreadable.
+- `8aebe9346021228389fbf117d9bdac5e01e0da8c` — serialize FULL/MONTHLY begin admission.
+- `a7983eaf7f225d0eee549a2f326954eef1dd2bab` — test active-session begin exclusion.
+- `0ea90f574835a75f957612ee85cd2052c6f29980` — clear begin failure diagnostic on verified reopen.
+- `9627f7ec442d172b16ecc7adc875180a81a62731` — test diagnostic cleanup after verified reopen.
+
+### Remaining decisions before endpoint integration
+1. Full import has no abortSalesImport(). Keep finish-only drain. If its 2-hour helper expiry removes SALES_IMPORT_TOKEN, do not infer staging is clean; keep gate mirror/lease blocked and require operator inspection of DATA/RAW staging, live tables, and backup names before explicit reconciliation.
+2. Monthly abort is only safe while its source token is valid and the session has not entered publish. If the token has expired or finish outcome is ambiguous, do not use the current abort helper as an automatic cleanup path.
+3. Refactor finishSalesImport() to return a publish receipt instead of calling getDashboardData() after publish. Confirm every client caller before changing its response contract.
+4. Refactor monthly client post-finish flow so a committed P1/RAW update remains SUCCESS even if loadDashboardData()/refreshMantulDashboard() are rejected during CLOSING; report derived refresh as pending.
+5. Preserve finishMonthlyDataImport backup/rollback semantics and make gate session completion conditional on source token deletion after successful commit/abort.
+
+### Safety/status
+- New wrappers are dependency-injected and fake-testable, but no endpoint/import/build/cache/trigger/doGet integration has been made.
+- Do not run runtime `mantulGate..._` wrappers or close/quiesce/status functions against production. User has not requested runtime ScriptLock tests.
+- No spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, or deployment was changed/run.
+- Dashboard remains in-place; no rebuild.
+- Latest source Actions must be SUCCESS before asking user to run the updated fake adapter test. Expected test function: `testMantulMaintenanceGateLeaseAdapter()`, expected count: 28.
