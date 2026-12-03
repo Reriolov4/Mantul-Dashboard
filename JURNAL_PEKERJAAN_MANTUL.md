@@ -1404,3 +1404,10 @@ Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync
 - Static sanity: function ada dan brace depth adapter 0/minimum 0. Bukan parser atau runtime validation. Workflow source commit dan doc commits harus diverifikasi termasuk Push source to Apps Script.
 - Next: setelah sync, user menjalankan hanya `testMantulOperatorIdentityContextReadOnly_()` dari editor. Berikutnya konfigurasi audit GCP TEST terpisah dan uji write/ack/read-back sebelum sink produksi. Belum ada runtime audit sink atau operator transition.
 - Tidak ada production initialization/transition, perubahan spreadsheet/Script Properties/cache/trigger, refresh/build/import/restore/publish, atau web-app deployment. Page 1/P1_FACT tidak disentuh.
+
+
+### Koreksi akses probe identitas operator — 3 Desember 2026
+- Probe internal `testMantulOperatorIdentityContextReadOnly_()` memang ada di `MaintenanceGateAdapter.gs`, tetapi akhiran underscore membuatnya private/tidak muncul pada daftar fungsi yang dapat dijalankan editor. Instruksi sebelumnya agar pengguna menjalankannya langsung adalah keliru.
+- Ditambahkan entrypoint editor `testMantulOperatorIdentityContextReadOnly()` tanpa underscore. Entry point memanggil probe private; nilai email lengkap hanya dicatat di Execution log, sedangkan return object disanitasi (availability flags, sameIdentity, status) agar pemanggilan tidak sengaja dari client tidak mengembalikan alamat email.
+- Fungsi ini read-only: tidak mengubah gate, Script Properties, spreadsheet, cache, trigger, atau audit sink.
+- Tunggu workflow source-push untuk commit perbaikan ini SUCCESS, khususnya step Push source to Apps Script, sebelum menjalankan fungsi baru.
