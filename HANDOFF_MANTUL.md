@@ -3009,3 +3009,43 @@ Peringatan:
 - Adapter belum memiliki wrapper untuk seluruh transisi restore/snapshot/recovery; belum ada fungsi operator close/open lengkap.
 - Belum ada integrasi endpoint, cache, import, refresh/build, atau trigger. Jangan jalankan fungsi runtime `mantulGateAcquireLease_`, `mantulGateCloseAdmission_`, `mantulGateQuiesce_`, atau `mantulGateStatus_` pada project production sekarang; khususnya jangan close gate.
 - Sebelum integrasi, perlu review race boundary, import begin/chunk/finish semantics, dan nested RPC/internal calls. Adapter belum boleh dianggap proteksi production.
+
+
+## 3 Desember 2026 — Maintenance Gate Adapter: import-session drain dan koreksi audit
+
+### Koreksi hasil pembacaan source
+- DataService.gs aktual memiliki abortMonthlyDataImport(payload), tetapi TIDAK memiliki abortSalesImport().
+- Full import saat ini hanya memiliki beginSalesImport, appendSalesImportChunk, dan finishSalesImport. Helper assertImportSession_() menghapus token ketika umur sesi mencapai 2 jam; helper itu tidak membuktikan staging sudah dibersihkan.
+- Monthly import memiliki begin/append/finish/abort. monthlyImportAssertSession_() juga membersihkan metadata ketika sesi kedaluwarsa; gate mirror tidak boleh ikut terhapus otomatis.
+- Catatan sebelumnya yang menyebut full import juga mempunyai abort adalah keliru. Gunakan inventaris source aktual ini sebagai acuan.
+
+### Adapter yang diperluas
+File MaintenanceGateAdapter.gs sudah ada di branch sebelum tahap ini, tetapi implementasi awal hanya menghitung token sumber dan lease; belum memiliki pencatatan sesi gate dan jalur continuation token yang sah saat CLOSING. Test awalnya juga masih mengharapkan CLOSE ditolak saat ada import session, bertentangan dengan state machine terbaru yang benar: CLOSE harus menutup admission, lalu QUIESCE menunggu sesi lama.
+
+Perluasan source-only sekarang:
+- Menambahkan persistent gate session mirror per tipe import (FULL dan MONTHLY) yang menyimpan token dan waktu mulai.
+- Registrasi sesi wajib membawa lease IMPORT_BEGIN yang masih aktif dan memverifikasi token cocok dengan token import sumber. Registrasi boleh selesai setelah CLOSE bila begin lease telah lebih dahulu diterima; lease begin mencegah quiesce selesai terlalu cepat.
+- Continuation hanya diterima pada fase OPEN/CLOSING/QUIESCING dan harus membawa token sesi yang cocok. Sesi legacy yang sudah aktif sebelum integrasi dapat drain menggunakan token sumber yang masih ada.
+- completeSession untuk sesi terdaftar hanya menghapus mirror setelah token sumber sudah tidak aktif (finish/abort business operation sukses).
+- Lease dan sesi tidak memiliki TTL otomatis. Jika helper import lama menghapus token karena kedaluwarsa, mirror gate tetap menjadi blocker sampai rekonsiliasi eksplisit.
+- Status kini dapat menampilkan ID/jenis/waktu lease dan metadata sesi tanpa menampilkan token.
+- Menambahkan kontrol fail-closed; RECOVERY_REQUIRED tidak bisa dibuka langsung hanya dengan approval. State machine tetap mensyaratkan recovery verification lalu READY_TO_OPEN.
+
+### Batasan dan status
+- Adapter masih BELUM dihubungkan ke endpoint read/cache, import, refresh/build/bootstrap, trigger, atau doGet().
+- Belum ada ScriptLock nyata yang dijalankan; fake lock/store tests belum dijalankan oleh pengguna. Test ini tidak membuktikan concurrency Apps Script sungguhan.
+- Full import tetap belum memiliki abort. Kebijakan drain saat ini: continuation sah dapat menyelesaikan finish; jika sesi tidak dapat diselesaikan, gate tetap terblokir sampai mekanisme rekonsiliasi/abort aman dirancang. Jangan hapus token, staging, lease, atau session mirror manual tanpa pemeriksaan.
+- Tidak ada Apps Script runtime, produksi, spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, atau deployment yang disentuh.
+- Production maintenance/restore tetap BLOCKED.
+
+### Source commits
+- b3768d63db7d14c7a827fb9af110ee3022e91502 — adapter import-session drain.
+- f7da60ebe77505ebbbef99d2d87459e0fa30d998 — fail-closed controls.
+- 253af6fa73450c76ea09545cae4927956138fac1 — fake-test isolation.
+- c75ada61a7e210a750a2d1b3753f197776b695d6 — recovery-required lockout and lease diagnostics.
+
+### Next
+1. Verifikasi source-push Actions untuk commit terakhir.
+2. Review adapter + pure fake tests (termasuk skenario close/begin/register/continuation/complete dan sesi/lease stale).
+3. Setelah Actions SUCCESS, pengguna menjalankan hanya testMantulMaintenanceGateLeaseAdapter() dan mengirim log. Jangan jalankan wrapper runtime mantulGate..._() yang memakai ScriptLock/Script Properties.
+4. Jika fake tests PASS, lakukan review desain integrasi. Full-import abort/reconciliation harus dirancang sebelum maintenance gate dipasang pada jalur import.
