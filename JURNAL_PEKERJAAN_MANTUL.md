@@ -1594,3 +1594,35 @@ Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync
 1. Rancang dan uji audit event SYSTEM tersendiri untuk jalur otomatis fail-closed pada import begin yang gagal/uncertain; jangan memakai identitas operator manusia untuk event otomatis.
 2. Review kebutuhan approval khusus untuk aksi OPEN, lalu petakan semua transition wrapper dan jalur mutasi/bypass.
 3. Integrasi runtime dilakukan satu per satu hanya setelah desain SYSTEM audit, OPEN approval, dan test matrix disepakati. Gate production tetap tidak diinisialisasi/diaktifkan dan tidak ada endpoint operator yang diekspos.
+
+
+## 3 Desember 2026 — Desain dan fake implementation SYSTEM fail-closed audit
+
+### Keputusan desain
+- Jalur otomatis `mantulGateFailImportBeginWithDeps_()` berbeda dari aksi operator manusia. Jalur ini dipicu ketika hasil begin import tidak dapat dipastikan (misalnya token sumber mungkin sudah terbentuk tetapi mirror session gagal didaftarkan).
+- Prioritas keselamatan adalah tetap menjalankan transisi fail-closed menuju `RECOVERY_REQUIRED`. Karena itu kegagalan audit STARTED/outcome **tidak boleh membatalkan** callback fail-closed; hal tersebut berbeda dari aksi operator biasa yang wajib berhenti jika audit awal gagal.
+- Audit SYSTEM dilakukan secara best-effort sebelum dan sesudah callback transisi. Callback mutasi tetap harus mengambil gate lock-nya sendiri; helper audit tidak menahan gate lock saat membuka/menulis ledger. Urutan sequential ini menghindari nested ScriptLock antara ledger dan gate.
+- Event lifecycle: `SYSTEM_FAIL_CLOSED_STARTED`, lalu `SYSTEM_FAIL_CLOSED_SUCCEEDED` atau `SYSTEM_FAIL_CLOSED_FAILED`, memakai satu `EVENT_ID`. Action dibatasi pada `IMPORT_BEGIN_FULL` dan `IMPORT_BEGIN_MONTHLY`.
+- Identitas actor adalah literal `SYSTEM`, bukan email ActiveUser/EffectiveUser dan bukan akun owner. Karena schema ledger yang sudah dipakai memiliki kolom `ACTOR_EMAIL`, sentinel literal `SYSTEM` disimpan di kolom tersebut hanya untuk event berawalan `SYSTEM_`; event operator tetap wajib email valid. Ini kompatibilitas schema tanpa migrasi, tetapi label kolom tetap kurang ideal dan harus dipahami saat membaca ledger.
+- Reason yang ditulis adalah kode tetap yang di-allowlist, bukan pesan exception atau reason mentah. Tidak ada token import, lease ID, atau data bisnis yang dimasukkan ke event SYSTEM.
+- Jika ID event tidak tersedia atau audit gagal, transisi fail-closed tetap dijalankan; hasil helper membawa flag audit untuk diagnosis. Bila transisi gagal, error asli diteruskan dan hasil audit dilampirkan sebagai metadata. Operator tidak boleh mengulang transisi secara buta bila status mutasi tidak pasti.
+
+### Source change
+- Source commit terbaru: `1778a1fc4ec8dd345cc72e29f2fd56f98779ad63` (mencakup helper SYSTEM dan koreksi log/test sebelumnya).
+- `mantulGateAppendOperationalAuditWithDeps_()` menerima sentinel actor `SYSTEM` hanya untuk event `SYSTEM_*`; sentinel ditolak untuk event operator.
+- Ditambahkan dependency-injected `mantulGateExecuteSystemFailClosedWithDeps_()` dan public test-only `testMantulGateSystemFailClosedLifecycle()`.
+- Fake lifecycle test memeriksa correlation ID, STARTED/outcome, audit STARTED gagal tetapi callback tetap berjalan, audit terminal gagal tetapi transisi tidak dibatalkan, exception diteruskan tanpa menyimpan pesan mentah, penolakan hasil, ID generation gagal, tipe import tidak dikenal, callback wajib, dan audit tidak dipanggil di dalam callback transisi.
+- Fake sink suite `testMantulGateOperationalAuditSink()` bertambah dari 12 menjadi 14 checks untuk menerima sentinel SYSTEM pada event SYSTEM dan menolak spoof SYSTEM pada event operator.
+- Pemeriksaan statis: brace/paren/bracket balance 0; tidak ada nama fungsi duplikat; helper SYSTEM hanya direferensikan oleh definisi dan fake tests. Belum ada runtime integration/call site dari import flow.
+
+### Batas dan validasi
+- Belum mengganti call site dalam `mantulGateRunImportBeginWithDeps_()`; belum ada audit SYSTEM runtime yang ditulis ke ledger. Source hanya menambah adapter/helper dan fake tests.
+- Belum ada perubahan gate state, Script Properties, ledger Sheets, import token/session, production spreadsheet, RAW/FACT/INDEX, P1_FACT, cache, trigger, build, refresh, restore, publish, atau deployment.
+- Ledger tetap `OPERATIONAL_ONLY_NOT_IMMUTABLE`; sentinel SYSTEM tidak membuatnya immutable/tamper-proof.
+- Fake tests belum dijalankan pengguna. Setelah source sync PASS, jalankan `testMantulGateOperationalAuditSink()` (target 14) dan `testMantulGateSystemFailClosedLifecycle()` (target 11). Jangan jalankan import atau gate transition.
+
+### Next
+1. Verifikasi workflow source dan step `Push source to Apps Script` SUCCESS.
+2. Jalankan dua fake tests di atas dan kirim log.
+3. Jika PASS, audit kembali seluruh call site fail-import dan tentukan cara integrasi yang mempertahankan prioritas fail-closed meski audit gagal. Integrasi runtime harus tetap satu perubahan terisolasi, lalu fake test regression.
+4. Setelah itu review approval khusus `OPEN`; belum ada operator transition wrapper atau endpoint yang boleh diekspos.
