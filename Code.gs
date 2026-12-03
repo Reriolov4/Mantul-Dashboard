@@ -943,11 +943,43 @@ function mantulBootstrapAssertBuildSession_() {
   return session;
 }
 
-function mantulBootstrapRequireRegisteredCheckpoint_() {
-  const state=mantulBootstrapLoad_();
+function mantulBootstrapRequireRegisteredCheckpointWithDeps_(loadCheckpoint,assertSession) {
+  if(typeof loadCheckpoint!=='function'||typeof assertSession!=='function')
+    throw new Error('MANTUL_BOOTSTRAP_VALIDATION_DEPENDENCY_REQUIRED');
+  const state=loadCheckpoint();
   if(!state)throw new Error('MANTUL_BOOTSTRAP_CHECKPOINT_MISSING');
-  mantulBootstrapAssertBuildSession_();
+  assertSession();
   return state;
+}
+function mantulBootstrapRequireRegisteredCheckpoint_() {
+  return mantulBootstrapRequireRegisteredCheckpointWithDeps_(mantulBootstrapLoad_,mantulBootstrapAssertBuildSession_);
+}
+
+/** Fake-only tests for checkpoint/session admission. No Apps Script services are accessed. */
+function testMantulBootstrapGateIntegration() {
+  let tests=0;const failures=[];
+  const check=(name,ok,actual)=>{tests++;if(!ok)failures.push({test:name,actual:actual||null});};
+  let checkpoint={phase:'P2_INIT'},sessionValid=false,sessionChecks=0;
+  let orphanDenied=false;
+  try {
+    mantulBootstrapRequireRegisteredCheckpointWithDeps_(()=>checkpoint,()=>{
+      sessionChecks++;if(!sessionValid)throw new Error('MANTUL_BOOTSTRAP_BUILD_SESSION_MISSING');
+    });
+  } catch(err) { orphanDenied=String(err.message)==='MANTUL_BOOTSTRAP_BUILD_SESSION_MISSING'; }
+  check('ORPHAN_CHECKPOINT_DENIED_BEFORE_CONTINUATION',orphanDenied&&sessionChecks===1&&!!checkpoint,true);
+  sessionValid=true;sessionChecks=0;
+  const accepted=mantulBootstrapRequireRegisteredCheckpointWithDeps_(()=>checkpoint,()=>{
+    sessionChecks++;if(!sessionValid)throw new Error('MANTUL_BOOTSTRAP_BUILD_SESSION_MISSING');
+  });
+  check('REGISTERED_CHECKPOINT_ACCEPTED',accepted===checkpoint&&sessionChecks===1,true);
+  checkpoint=null;sessionChecks=0;let missingCheckpointDenied=false;
+  try {mantulBootstrapRequireRegisteredCheckpointWithDeps_(()=>checkpoint,()=>{sessionChecks++;});}
+  catch(err){missingCheckpointDenied=String(err.message)==='MANTUL_BOOTSTRAP_CHECKPOINT_MISSING';}
+  check('MISSING_CHECKPOINT_DOES_NOT_ADMIT_SESSION',missingCheckpointDenied&&sessionChecks===0,true);
+  const report={ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
+    message:failures.length===0?'Bootstrap checkpoint/session fake integration tests passed. No Script Properties, trigger, spreadsheet, or worker was accessed.':'Bootstrap checkpoint/session fake integration tests failed.'};
+  Logger.log('MANTUL BOOTSTRAP GATE INTEGRATION TEST\\n'+JSON.stringify(report,null,2));
+  return report;
 }
 
 function mantulStartOrResumeBootstrap_(forceIndex,admittedLease) {
@@ -1227,10 +1259,10 @@ function mantulBootstrapP34Step_(state, ss) {
 
 function mantulRefreshContinueBootstrap_() {
   mantulBootstrapRequireRegisteredCheckpoint_();
-  const result=mantulContinueDashboardBuildCore_();
-  if(result&&result.status==='COMPLETE')
-    mantulGateCompleteBuildSession_(mantulBootstrapCheckpointExists_);
-  return result;
+  // refreshMantulDashboardCore_ already holds the outer REFRESH_DASHBOARD lease.
+  return mantulGateRunRefreshBuildContinuation_(mantulBootstrapCheckpointExists_,function(){
+    return mantulContinueDashboardBuildCore_();
+  });
 }
 
 function mantulContinueDashboardBuild_() {
