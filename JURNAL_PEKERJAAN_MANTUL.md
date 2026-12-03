@@ -1,3 +1,14 @@
+## 3 Desember 2026 — Retest setelah koreksi BUILD finalize/admission
+
+- Pengguna menjalankan `testMantulMaintenanceGateLeaseAdapter()` pukul 19:04:27: `ok:true`, `testOnly:true`, `tests:47`, `failures:[]`.
+- Pengguna menjalankan `testMantulBootstrapGateIntegration()` pukul 19:05:30: `ok:true`, `testOnly:true`, `tests:3`, `failures:[]`.
+- Total regression fake tests setelah Code.gs correction commit `3895f1f47b3013800b737ab54f5ed770eb32303e`: 50/50 PASS.
+- Ini mengonfirmasi fake regression suite tetap lulus setelah perubahan urutan FINALIZE (cache/trigger cleanup sebelum checkpoint deletion) dan pengetatan trigger creation di admitted continuation.
+- Batas validasi tetap berlaku: bukan real Apps Script ScriptLock concurrency, trigger runtime, atau endpoint integration. Bootstrap fake test tidak mengakses Script Properties, trigger, spreadsheet, maupun worker. Belum ada refresh/rebuild/continuation produksi, import, restore, atau maintenance gate production yang dijalankan.
+- Next: lanjutkan audit desain recovery/reconciliation untuk BUILD session yang tertinggal setelah checkpoint hilang atau kegagalan adapter completion. Fokus pada prosedur diagnostik dan pemulihan eksplisit yang aman; jangan membuat auto-clear dan jangan mengubah data produksi. Page 1/P1_FACT tetap di luar scope.
+
+---
+
 ## 3 Desember 2026 — Konfirmasi source sync audit BUILD
 
 - Code.gs correction commit `3895f1f47b3013800b737ab54f5ed770eb32303e`: workflow `47099091973` completed SUCCESS; job `push` and step `Push source to Apps Script` SUCCESS.
