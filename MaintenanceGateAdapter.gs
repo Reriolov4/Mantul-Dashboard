@@ -123,6 +123,8 @@ function mantulGateAcquireLeaseWithDeps_(deps, kind) {
 }
 
 function mantulGateAcquireImportBeginLeaseWithDeps_(deps, type) {
+  const normalized = String(type || '').trim().toUpperCase();
+  mantulGateLegacyImportTokenKey_(normalized);
   return mantulGateWithLock_(deps, () => {
     const state = mantulGateReadState_(deps.props);
     if (state.phase !== 'OPEN') throw new Error('MAINTENANCE_GATE_CLOSED:' + state.phase);
@@ -137,7 +139,7 @@ function mantulGateAcquireImportBeginLeaseWithDeps_(deps, type) {
     if (mantulGateImportSessionCount_(deps.props) > 0) {
       throw new Error('MAINTENANCE_GATE_IMPORT_SESSION_ALREADY_ACTIVE');
     }
-    return mantulGateCreateLeaseRecord_(deps,'IMPORT_BEGIN_' + String(type || '').toUpperCase());
+    return mantulGateCreateLeaseRecord_(deps,'IMPORT_BEGIN_' + normalized);
   });
 }
 
@@ -158,9 +160,11 @@ function mantulGateRunWithLeaseWithDeps_(deps, kind, work) {
 }
 
 function mantulGateFailImportBeginWithDeps_(deps, type, beginLeaseId, reason) {
+  const normalized = String(type || '').trim().toUpperCase();
+  mantulGateLegacyImportTokenKey_(normalized);
   return mantulGateWithLock_(deps, () => {
     const lease = mantulGateLeaseRecord_(deps.props, beginLeaseId);
-    if (!lease || lease.kind.indexOf('IMPORT_BEGIN') < 0) {
+    if (!lease || lease.kind !== 'IMPORT_BEGIN_' + normalized) {
       throw new Error('MAINTENANCE_GATE_IMPORT_BEGIN_LEASE_REQUIRED');
     }
     let state = mantulGateReadState_(deps.props);
@@ -182,7 +186,7 @@ function mantulGateFailImportBeginWithDeps_(deps, type, beginLeaseId, reason) {
     }
     mantulGateWriteState_(deps.props,state);
     deps.props.setProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_,JSON.stringify({
-      type:String(type || '').toUpperCase(),
+      type:normalized,
       leaseId:String(beginLeaseId),
       reason:String(reason || 'SESSION_REGISTRATION_FAILED').slice(0,240),
       at:Number(deps.now())
@@ -292,17 +296,18 @@ function mantulGateRunImportContinuationWithDeps_(deps, type, token, kind, work,
 }
 
 function mantulGateRegisterImportSessionWithDeps_(deps, type, token, beginLeaseId, metadata) {
+  const normalized = String(type || '').trim().toUpperCase();
+  mantulGateLegacyImportTokenKey_(normalized);
   return mantulGateWithLock_(deps, () => {
     const state = mantulGateReadState_(deps.props);
     if (['OPEN','CLOSING','QUIESCING'].indexOf(state.phase) < 0) {
       throw new Error('MAINTENANCE_GATE_SESSION_REGISTRATION_CLOSED:' + state.phase);
     }
     const lease = mantulGateLeaseRecord_(deps.props, beginLeaseId);
-    if (!lease || lease.kind.indexOf('IMPORT_BEGIN') < 0) {
+    if (!lease || lease.kind !== 'IMPORT_BEGIN_' + normalized) {
       throw new Error('MAINTENANCE_GATE_IMPORT_BEGIN_LEASE_REQUIRED');
     }
     if (!token) throw new Error('MAINTENANCE_GATE_IMPORT_TOKEN_REQUIRED');
-    const normalized = String(type || '').trim().toUpperCase();
     const legacyKey = mantulGateLegacyImportTokenKey_(normalized);
     if (deps.props.getProperty(legacyKey) !== String(token)) {
       throw new Error('MAINTENANCE_GATE_SOURCE_IMPORT_SESSION_MISMATCH');
