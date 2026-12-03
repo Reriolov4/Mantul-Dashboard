@@ -1,3 +1,16 @@
+## 3 Desember 2026 — Maintenance Gate: import contract review dan checkpoint test
+
+- User mengirim hasil ulang `testMantulMaintenanceGateLeaseAdapter()` pukul 17:50:51: `ok:true`, `tests:32`, `failures:[]`. Ini memperkuat bukti fake adapter sesudah import wrappers masuk; bukan bukti ScriptLock concurrency nyata atau endpoint runtime.
+- Review statis `DataService.gs`, `MaintenanceGateAdapter.gs`, dan `Scripts.html`: kontrak FULL/MONTHLY cocok. Begin mengembalikan token; append/finish/abort membawa token di payload. Prefix token FULL/MONTHLY cocok dengan adapter. Public RPC names tetap stabil.
+- Tidak ditemukan mismatch kontrak parameter pada endpoint import yang diperiksa. Tidak ada source code atau data yang diubah pada review.
+- Audit `Code.gs`: refresh bulanan adalah orchestrator synchronous; bootstrap menyimpan checkpoint lintas eksekusi dan trigger `mantulContinueDashboardBuild_` melanjutkan worker per batch. Per-batch lease saja tidak cukup untuk memastikan QUIESCE menunggu bootstrap yang sedang berlangsung.
+- Desain berikutnya perlu persistent BUILD/BOOTSTRAP session, drain worker yang sudah terdaftar saat CLOSING/QUIESCING, dan pemisahan core worker dari entrypoint gated agar refresh tidak mengambil nested lease.
+- Guard tidak boleh menghapus checkpoint/trigger/staging ketika gate menolak worker; tidak boleh ada retry loop.
+- Tidak ada Apps Script runtime, spreadsheet produksi, Script Properties, cache, trigger, import, refresh/build, restore, publish, atau deployment yang dijalankan/dimodifikasi oleh assistant.
+- Next: rancang generic BUILD/BOOTSTRAP session dengan fake interleaving tests, lalu integrasi refresh/build/trigger. Page 1 tetap tidak disentuh.
+
+---
+
 ## 3 Desember 2026 — Maintenance Gate: integrasi import FULL/MONTHLY
 
 - Pengguna mengirim hasil `testMantulMaintenanceGateLeaseAdapter()`: `ok:true`, `tests:32`, `failures:[]`. Bukti fake adapter ini tidak menguji ScriptLock concurrency nyata atau endpoint integration.
