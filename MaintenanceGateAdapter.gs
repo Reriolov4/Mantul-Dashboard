@@ -429,6 +429,36 @@ function mantulGateQuiesceWithDeps_(deps) {
 
 
 /** Persistent BUILD/BOOTSTRAP session. Register before exposing checkpoint or trigger. */
+/**
+ * Pure BUILD recovery classifier. Diagnostic only; never authorizes cleanup/resume.
+ * Required facts are supplied by callers so fake tests never touch Apps Script services.
+ */
+function mantulClassifyBuildRecovery_(facts) {
+  const f=facts||{};
+  const errors=Array.isArray(f.diagnosticErrors)?f.diagnosticErrors:[];
+  const hasCheckpoint=f.checkpointExists===true;
+  const session=String(f.buildSessionStatus||'MISSING').toUpperCase();
+  const activeLeases=Math.max(0,Number(f.activeLeases)||0);
+  const triggerCount=Math.max(0,Number(f.triggerCount)||0);
+  if(errors.length||activeLeases>0||triggerCount>1||
+     (hasCheckpoint&&f.checkpointValid!==true)||
+     (hasCheckpoint&&f.sourceMatches!==true)||
+     (hasCheckpoint&&f.phaseKnown!==true)||
+     (hasCheckpoint&&f.stagingConsistent!==true)||
+     ['CORRUPT','INVALID','UNKNOWN'].indexOf(session)>=0) {
+    return {classification:'NEEDS_MANUAL_REVIEW',safeToResume:false,safeToReconcile:false};
+  }
+  if(hasCheckpoint&&session==='ACTIVE')
+    return {classification:'RESUMABLE_CANDIDATE',safeToResume:true,safeToReconcile:false};
+  if(hasCheckpoint&&session==='MISSING')
+    return {classification:'ORPHAN_CHECKPOINT',safeToResume:false,safeToReconcile:false};
+  if(!hasCheckpoint&&session==='ACTIVE')
+    return {classification:'ORPHAN_BUILD_SESSION',safeToResume:false,safeToReconcile:false};
+  if(!hasCheckpoint&&session==='MISSING')
+    return {classification:'IDLE',safeToResume:false,safeToReconcile:false};
+  return {classification:'NEEDS_MANUAL_REVIEW',safeToResume:false,safeToReconcile:false};
+}
+
 function mantulGateBuildSessionKey_() { return MANTUL_GATE_SESSION_PREFIX_ + 'BUILD'; }
 function mantulGateRegisterBuildSessionWithDeps_(deps,beginLeaseId,kind) {
   return mantulGateWithLock_(deps,()=>{
@@ -524,7 +554,7 @@ function mantulGateStatusWithDeps_(deps) {
       const raw = deps.props.getProperty(key);
       try {
         const s = JSON.parse(raw);
-        return {type:s.type,status:s.status,startedAt:s.startedAt,metadata:s.metadata || {}};
+        return {type:s.type,status:s.status,kind:s.kind || '',startedAt:s.startedAt,metadata:s.metadata || {}};
       } catch (err) { throw new Error('MAINTENANCE_GATE_SESSION_CORRUPT'); }
     }),
     beginFailure:(() => {
@@ -993,6 +1023,26 @@ function testMantulMaintenanceGateLeaseAdapter() {
   try{mantulGateBeginBuildSessionWithDeps_(deps,'BOOTSTRAP',()=>({status:'STARTED'}));}
   catch(err){duplicateBuildDenied=String(err.message).indexOf('BUILD_SESSION_ALREADY_ACTIVE')>=0;}
   check('STALE_BUILD_SESSION_FAILS_CLOSED_WITHOUT_TTL',duplicateBuildDenied&&mantulGateImportSessionCount_(props)===1,true);
+
+  // Pure BUILD recovery classification matrix; no Apps Script services are accessed.
+  const classify=f=>mantulClassifyBuildRecovery_(f).classification;
+  const base={checkpointExists:true,checkpointValid:true,sourceMatches:true,phaseKnown:true,
+    stagingConsistent:true,buildSessionStatus:'ACTIVE',activeLeases:0,triggerCount:1,diagnosticErrors:[]};
+  check('RECOVERY_CLASSIFIES_RESUMABLE_CANDIDATE',classify(base)==='RESUMABLE_CANDIDATE',classify(base));
+  check('RECOVERY_CLASSIFIES_ORPHAN_CHECKPOINT',
+    classify(Object.assign({},base,{buildSessionStatus:'MISSING'}))==='ORPHAN_CHECKPOINT',true);
+  check('RECOVERY_CLASSIFIES_ORPHAN_BUILD_SESSION',
+    classify(Object.assign({},base,{checkpointExists:false,checkpointValid:false,sourceMatches:false,phaseKnown:false,stagingConsistent:false}))==='ORPHAN_BUILD_SESSION',true);
+  check('RECOVERY_CLASSIFIES_IDLE',
+    classify(Object.assign({},base,{checkpointExists:false,checkpointValid:false,sourceMatches:false,phaseKnown:false,stagingConsistent:false,buildSessionStatus:'MISSING'}))==='IDLE',true);
+  check('RECOVERY_CORRUPT_SESSION_REQUIRES_MANUAL_REVIEW',
+    classify(Object.assign({},base,{buildSessionStatus:'CORRUPT'}))==='NEEDS_MANUAL_REVIEW',true);
+  check('RECOVERY_SOURCE_MISMATCH_REQUIRES_MANUAL_REVIEW',
+    classify(Object.assign({},base,{sourceMatches:false}))==='NEEDS_MANUAL_REVIEW',true);
+  check('RECOVERY_ACTIVE_LEASE_REQUIRES_MANUAL_REVIEW',
+    classify(Object.assign({},base,{activeLeases:1}))==='NEEDS_MANUAL_REVIEW',true);
+  check('RECOVERY_DUPLICATE_TRIGGER_REQUIRES_MANUAL_REVIEW',
+    classify(Object.assign({},base,{triggerCount:2}))==='NEEDS_MANUAL_REVIEW',true);
 
   const report = {
     ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
