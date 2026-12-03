@@ -283,6 +283,26 @@ function mantulGateStatusWithDeps_(deps) {
   }));
 }
 
+function mantulGateMarkFailureWithDeps_(deps) {
+  return mantulGateWithLock_(deps, () => {
+    const result = mantulGateTransition_(mantulGateReadState_(deps.props),'FAIL',{});
+    if (!result.ok) throw new Error('MAINTENANCE_GATE_FAIL_REJECTED:' + result.error);
+    mantulGateWriteState_(deps.props,result.state);
+    return result.state;
+  });
+}
+
+function mantulGateOpenWithDeps_(deps, explicitApproval) {
+  return mantulGateWithLock_(deps, () => {
+    const result = mantulGateTransition_(mantulGateReadState_(deps.props),'OPEN',{
+      explicitApproval:explicitApproval === true
+    });
+    if (!result.ok) throw new Error('MAINTENANCE_GATE_OPEN_REJECTED:' + result.error);
+    mantulGateWriteState_(deps.props,result.state);
+    return result.state;
+  });
+}
+
 /** Apps Script dependency adapter. Calling this function accesses Script Properties and ScriptLock. */
 function mantulGateRuntimeDeps_() {
   return {
@@ -319,6 +339,12 @@ function mantulGateQuiesce_() {
 }
 function mantulGateStatus_() {
   return mantulGateStatusWithDeps_(mantulGateRuntimeDeps_());
+}
+function mantulGateMarkFailure_() {
+  return mantulGateMarkFailureWithDeps_(mantulGateRuntimeDeps_());
+}
+function mantulGateOpen_(explicitApproval) {
+  return mantulGateOpenWithDeps_(mantulGateRuntimeDeps_(),explicitApproval);
 }
 
 /**
@@ -421,7 +447,17 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('LEASE_RELEASES_IN_FINALLY',finallyReleased && mantulGateLeaseKeys_(props).length===0,mantulGateLeaseKeys_(props));
   const status = mantulGateStatusWithDeps_(deps);
   check('STATUS_REPORTS_CLEAN_LEASE_COUNT',status.activeLeases===0,status);
-  const badState = mantulGateMarkFailureWithDeps_ ? null : null;
+
+  // Recovery failure remains closed until an explicit open approval.
+  Object.keys(data).forEach(key => delete data[key]);
+  mantulGateCloseWithDeps_(deps);
+  const failed = mantulGateMarkFailureWithDeps_(deps);
+  let openDenied = false;
+  try { mantulGateOpenWithDeps_(deps,false); }
+  catch (err) { openDenied = String(err.message).indexOf('EXPLICIT_APPROVAL_REQUIRED')>=0; }
+  check('FAILURE_REMAINS_CLOSED',failed.phase==='RECOVERY_REQUIRED' && openDenied,failed);
+  const reopened = mantulGateOpenWithDeps_(deps,true);
+  check('OPEN_REQUIRES_EXPLICIT_APPROVAL',reopened.phase==='OPEN',reopened);
 
   const report = {
     ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
