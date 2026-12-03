@@ -1490,3 +1490,23 @@ Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync
 3. Setelah registrasi, jalankan inspeksi read-only lagi. Hanya bila schema valid dan allowlist terisi, minta persetujuan terpisah untuk `testMantulGateOperationalAuditLedgerWrite()`, yang menulis satu event bertanda TEST_ONLY.
 4. Jangan menghubungkan helper authorization ke gate transition sebelum rancangan event sukses/gagal setelah operasi, integrasi, dan pengujian dibahas serta disetujui. Gate tetap belum diaktifkan di production.
 
+
+
+## 3 Desember 2026 — Operator Maintenance Gate berhasil diregistrasikan (21:49)
+
+### Hasil runtime yang dilaporkan pengguna
+- Setelah inspeksi read-only pukul 21:46:06 menunjukkan `schemaValid:true`, `allowlistValid:false`, `operatorCount:0`, dan `auditRows:0`, pengguna secara eksplisit menyetujui registrasi satu operator.
+- Pengguna menjalankan `registerCurrentMantulGateOperator()` pada pukul 21:49:03.
+- Hasil: `ok:true`, `registered:true`, `operatorCount:1`, `identityMatched:true`.
+- Artinya identitas ActiveUser dan EffectiveUser cocok dan satu operator berhasil masuk allowlist. Log yang dilaporkan tidak menunjukkan email; identitas yang diuji sebelumnya pada editor adalah `reriolov4@gmail.com`.
+
+### Batas perubahan dan status
+- Registrasi mengubah konfigurasi Script Properties allowlist; tidak menulis baris audit dan tidak mengubah gate state/phase/lease/session.
+- Belum ada event TEST_ONLY atau event operasional lain yang ditulis ke ledger.
+- Tidak ada operasi production RAW/FACT/INDEX, P1_FACT, import/build/refresh/publish, restore, atau deployment.
+- Ledger tetap berstatus operasional saja: `OPERATIONAL_ONLY_NOT_IMMUTABLE`; project editor dapat mengubah source, Script Properties, dan spreadsheet.
+
+### Langkah berikutnya
+1. Jalankan `inspectMantulGateOperationalAuditLedger()` sekali lagi (read-only). Harapan: `ok:true`, `configured:true`, `schemaValid:true`, `allowlistValid:true`, `operatorCount:1`, dan `auditRows:0`.
+2. Tinjau hasil inspeksi. Hanya setelah itu minta persetujuan terpisah untuk `testMantulGateOperationalAuditLedgerWrite()`, yang menulis tepat satu baris bertanda TEST_ONLY dan tidak menjalankan transisi gate.
+3. Setelah uji write/read-back berhasil, evaluasi desain integrasi audit per aksi dan pencatatan outcome sebelum/sesudah operasi. Jangan menghubungkan authorization helper ke transisi atau mengaktifkan production gate pada tahap ini.
