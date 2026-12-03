@@ -1020,7 +1020,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
 
 
   // BUILD registration must be backed by an admitted begin lease.
-  Object.keys(data).forEach(key=>delete data[key]);
+  resetTestStore();
   let buildRegistrationLeaseDenied=false;
   try{mantulGateRegisterBuildSessionWithDeps_(deps,'missing-build-lease','BOOTSTRAP');}
   catch(err){buildRegistrationLeaseDenied=String(err.message).indexOf('BUILD_BEGIN_LEASE_REQUIRED')>=0;}
@@ -1036,7 +1036,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
 
   // A refresh already admitted before CLOSE may register bootstrap atomically
   // without acquiring a nested BUILD_BEGIN lease.
-  Object.keys(data).forEach(key=>delete data[key]);
+  resetTestStore();
   const refreshLease=mantulGateAcquireLeaseWithDeps_(deps,'REFRESH_DASHBOARD');
   const refreshClose=mantulGateCloseWithDeps_(deps);
   const refreshBuild=mantulGateRegisterBuildSessionWithDeps_(deps,refreshLease.id,'BOOTSTRAP');
@@ -1045,7 +1045,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('ADMITTED_REFRESH_REGISTERS_BOOTSTRAP_AFTER_CLOSE',
     refreshClose.phase==='CLOSING'&&refreshBuild.type==='BUILD'&&
     refreshBuildWait.phase==='QUIESCING'&&refreshBuildWait.activeImportSessions===1&&!refreshBuildWait.ready,true);
-  Object.keys(data).forEach(key=>delete data[key]);
+  resetTestStore();
   const otherLease=mantulGateAcquireLeaseWithDeps_(deps,'REFRESH_DASHBOARD');
   let refreshLeaseWrongKindDenied=false;
   try {
@@ -1056,10 +1056,10 @@ function testMantulMaintenanceGateLeaseAdapter() {
     mantulGateReleaseLeaseWithDeps_(deps,otherLease.id);
   }
   check('REFRESH_LEASE_ONLY_REGISTERS_BOOTSTRAP',refreshLeaseWrongKindDenied,true);
-  Object.keys(data).forEach(key=>delete data[key]);
+  resetTestStore();
 
   // Persistent BUILD/BOOTSTRAP session lifecycle and gate interleavings.
-  Object.keys(data).forEach(key=>delete data[key]);
+  resetTestStore();
   let fakeCheckpoint=false,fakeTrigger=false,buildWorkRan=false;
   const buildStart=mantulGateBeginBuildSessionWithDeps_(deps,'BOOTSTRAP',()=>{
     fakeCheckpoint=true;fakeTrigger=true;return {ok:true,status:'STARTED'};
@@ -1078,7 +1078,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('BUILD_SESSION_CLEARS_ONLY_AFTER_CHECKPOINT_GONE',buildFinish.status==='COMPLETE'&&!fakeCheckpoint&&!fakeTrigger&&mantulGateImportSessionCount_(props)===0&&mantulGateQuiesceWithDeps_(deps).ready,true);
 
   // Refresh continuation is covered by its already-admitted outer lease.
-  Object.keys(data).forEach(key=>delete data[key]);
+  resetTestStore();
   fakeCheckpoint=true;fakeTrigger=true;buildWorkRan=false;
   mantulGateBeginBuildSessionWithDeps_(deps,'BOOTSTRAP',()=>({status:'STARTED'}));
   const refreshContinuation=mantulGateRunRefreshBuildContinuationWithDeps_(deps,()=>fakeCheckpoint,()=>{
@@ -1087,7 +1087,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('REFRESH_CONTINUATION_COMPLETES_SESSION_AFTER_CHECKPOINT_REMOVAL',
     refreshContinuation.status==='COMPLETE'&&buildWorkRan&&!fakeCheckpoint&&!fakeTrigger&&mantulGateImportSessionCount_(props)===0,true);
 
-  Object.keys(data).forEach(key=>delete data[key]);
+  resetTestStore();
   fakeCheckpoint=true;fakeTrigger=true;buildWorkRan=false;
   mantulGateBeginBuildSessionWithDeps_(deps,'BOOTSTRAP',()=>({status:'STARTED'}));
   let refreshPrematureCompletionDenied=false;
@@ -1097,7 +1097,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('REFRESH_CANNOT_COMPLETE_SESSION_WITH_CHECKPOINT_ACTIVE',
     refreshPrematureCompletionDenied&&buildWorkRan&&fakeCheckpoint&&fakeTrigger&&mantulGateImportSessionCount_(props)===1,true);
 
-  Object.keys(data).forEach(key=>delete data[key]);
+  resetTestStore();
   fakeCheckpoint=true;fakeTrigger=true;buildWorkRan=false;
   mantulGateBeginBuildSessionWithDeps_(deps,'BOOTSTRAP',()=>({status:'STARTED'}));
   let refreshWorkerFailure=false;
@@ -1119,7 +1119,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('UNREGISTERED_CHECKPOINT_CANNOT_RUN_OR_CLEANUP',missingBuildDenied&&!buildWorkRan&&fakeCheckpoint&&fakeTrigger,true);
 
   // Failed work keeps persistent session and checkpoint for manual recovery.
-  Object.keys(data).forEach(key=>delete data[key]);fakeCheckpoint=true;fakeTrigger=true;
+  resetTestStore();fakeCheckpoint=true;fakeTrigger=true;
   mantulGateBeginBuildSessionWithDeps_(deps,'BOOTSTRAP',()=>({status:'STARTED'}));
   let buildFailure=false;
   try{mantulGateRunBuildContinuationWithDeps_(deps,'MANUAL',()=>fakeCheckpoint,()=>{throw new Error('EXPECTED_BUILD_FAILURE');});}
