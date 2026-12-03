@@ -1,3 +1,33 @@
+## 3 Desember 2026 — Maintenance Gate: integrasi lifecycle import FULL dan MONTHLY (source-only)
+
+### Perubahan source
+- Commit: `407ef50f45e8cf6fc750a4e7f61d7f00c505c21e`.
+- File: `DataService.gs`; workflow source-to-Apps-Script run `47089357745` SUCCESS.
+- Public RPC names dipertahankan. Implementasi lama dipindahkan ke internal `Ungated_` functions; wrapper publik sekarang meminta admission dari adapter:
+  - FULL: `beginSalesImport`, `appendSalesImportChunk`, `finishSalesImport`.
+  - MONTHLY: `beginMonthlyDataImport`, `appendMonthlyDataImportChunk`, `finishMonthlyDataImport`, `abortMonthlyDataImport`.
+- Begin menggunakan `mantulGateRunImportBegin_`: lease begin singkat, callback import lama berjalan tanpa gate lock, token legacy diverifikasi dan mirror session didaftarkan sebelum lease dilepas.
+- Append menggunakan `mantulGateRunImportContinuation_`: hanya token sesi yang cocok boleh melanjutkan; sesi yang telah terdaftar dapat drain selama CLOSING/QUIESCING.
+- Finish dan MONTHLY abort meminta completion mirror setelah callback sukses. Adapter memeriksa token legacy sudah tidak aktif sebelum menghapus mirror session.
+- Tidak ada `abortSalesImport` pada source saat ini; tidak dibuat endpoint baru atau asumsi abort untuk FULL. FULL session yang gagal/expired tetap fail-closed dan memerlukan rekonsiliasi eksplisit.
+- Source importer, validasi, backup, publish, rollback, partisi, dan business rules tidak diubah; hanya fungsi publik dialihkan melalui wrapper.
+- Tidak ada Page 1/P1_FACT read integration atau refresh/build/trigger integration dalam tahap ini.
+
+### Batas dan bukti
+- Workflow sync source sukses, bukan web-app deployment. User tetap melakukan deployment manual bila diperlukan.
+- Tidak ada Apps Script runtime yang dijalankan oleh assistant. Tidak ada production spreadsheet, Script Properties, cache, trigger, import, refresh, build, restore, atau publish yang disentuh.
+- Hasil fake adapter test terakhir dari user sebelum integrasi import: 32/32 PASS. Hasil itu menguji adapter generik, bukan endpoint import Apps Script atau ScriptLock nyata.
+- Prefix token yang dipakai adapter cocok dengan source: FULL `SALES_IMPORT_TOKEN`, MONTHLY `MANTUL_MONTHLY_IMPORT_TOKEN`.
+- Risiko fail-closed disengaja: jika source finish menghapus token tetapi callback kemudian gagal sebelum wrapper menyelesaikan mirror, session gate tetap menjadi blocker sampai rekonsiliasi.
+
+### Next
+1. Jalankan ulang hanya `testMantulMaintenanceGateLeaseAdapter()` pada Apps Script project yang sudah menerima source sync; target 32/32.
+2. Jangan jalankan import sungguhan atau close/quiesce/open gate.
+3. Setelah adapter test PASS, lakukan review statis endpoint lifecycle dan lanjutkan integrasi refresh/build/bootstrap/trigger secara terpisah.
+4. Jangan menganggap sync Apps Script sebagai deployment Web App.
+
+---
+
 ## 2 Desember 2026 — Inventaris jalur admission, read/cache, write, refresh, dan trigger
 
 ### Hasil audit source statis (branch `perf/page2-single-pass`)
