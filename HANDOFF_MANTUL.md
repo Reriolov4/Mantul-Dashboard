@@ -3704,3 +3704,44 @@ Tidak ada source runtime change pada audit ini. Tidak ada Apps Script execution,
 3. Jika lulus, lakukan review threat model untuk pilihan audit sink dan cara memperoleh effective-user identity pada eksekusi manual Apps Script. Identitas kosong harus fail-closed.
 4. Jangan membuat runtime initializer/operator entrypoint atau menghubungkan helper ke gate transitions sebelum audit sink, actor allowlist administration, failure handling, dan bukti actor/outcome disepakati.
 5. Tidak ada production gate initialization/transition, Script Properties/cache/trigger/spreadsheet mutation, refresh/build/import/restore/publish, atau web-app deployment. Page 1/P1_FACT tidak disentuh.
+
+
+## 3 Desember 2026 — Retest operator authorization dan identitas runtime (probe read-only)
+
+### Hasil test operator
+- Pengguna menjalankan `testMantulMaintenanceGateOperatorAuthorization()` pukul 20:46:06: `ok:true`, `testOnly:true`, `tests:9`, `failures:[]`.
+- Ini membuktikan fake dependency contract lulus: action allowlist, reason, actor allowlist, identitas kosong ditolak, audit sink failure ditolak, dan audit event minimal.
+- Batas tegas: test ini tidak memanggil Session, tidak membuktikan effective-user identity, dan tidak menulis ke persistent audit sink.
+
+### Temuan dokumentasi resmi Google
+- `Session.getActiveUser().getEmail()` mengembalikan identitas pengguna saat ini bila kebijakan eksekusi mengizinkan; email dapat kosong pada konteks tertentu.
+- `Session.getEffectiveUser().getEmail()` mengembalikan akun yang menjalankan script atas otoritasnya. Pada installable trigger, ini adalah pembuat trigger; dalam kebanyakan konteks lain biasanya sama dengan active user.
+- Karena itu, model editor-only harus menguji kedua identitas pada eksekusi manual. Kebijakan kandidat: keduanya wajib tersedia dan sama; jika kosong/berbeda, tolak. Identitas aktif yang cocok allowlist menjadi actor; effective user dicatat sebagai pemeriksaan konsistensi, bukan fallback.
+- Referensi: Google Apps Script Session class dan User class. Lihat https://developers.google.com/apps-script/reference/base/session dan https://developers.google.com/apps-script/reference/base/user.
+
+### Audit sink — rekomendasi desain, belum diimplementasikan
+- Rekomendasi utama: Google Cloud Logging API `entries.write` melalui `UrlFetchApp`, bukan Sheet/Script Properties dan bukan hanya `Logger.log` sebagai bukti write sukses.
+- Endpoint API memberi respons HTTP yang dapat diperiksa sebelum state-changing operation diteruskan. Syaratnya: standard Google Cloud project, Cloud Logging API aktif, OAuth scope `https://www.googleapis.com/auth/logging.write` (serta `script.external_request` untuk UrlFetch), dan IAM `logging.logEntries.create` / role `roles/logging.logWriter` pada project tujuan.
+- Rekomendasi pemisahan: project audit GCP terpisah dari project Apps Script, dikelola admin terpisah. Runtime hanya diberi hak Logs Writer; jangan beri Logging Admin. Batasi pembaca log. Ini mengurangi kemampuan project editor Apps Script mengubah atau menghapus bukti audit.
+- Gunakan user-defined log bucket dengan retention yang dipilih setelah uji, dan pertimbangkan lock hanya setelah disetujui karena penguncian retention bucket irreversible. Lock melindungi konfigurasi/retention dan penghapusan bucket, tetapi jangan menyebut seluruh sistem tamper-proof: IAM admin dan konfigurasi routing tetap bagian threat model.
+- `console.log`/Cloud Logging bawaan Apps Script bagus untuk observability, tetapi tidak dipilih sebagai satu-satunya audit gate karena desain membutuhkan konfirmasi write yang dapat diperiksa sebelum mutasi.
+- Audit event perlu mencatat actor, timestamp, action, reason, outcome, request/correlation ID; jangan menyimpan token, payload import, isi backup, atau secret. Email actor adalah PII dan hanya boleh ada pada log yang aksesnya dibatasi.
+- Referensi: Apps Script Logging, Cloud Logging entries.write, IAM Logging roles, dan log bucket retention/lock:
+  https://developers.google.com/apps-script/guides/logging
+  https://cloud.google.com/logging/docs/reference/v2/rest/v2/entries/write
+  https://cloud.google.com/iam/docs/roles-permissions/logging
+  https://cloud.google.com/logging/docs/buckets
+
+### Perubahan source
+- Adapter commit `1ed8e56dfa9a35099d72b1da2cdb5ec573cd7fcc` menambahkan `testMantulOperatorIdentityContextReadOnly_()`.
+- Probe membaca `Session.getActiveUser().getEmail()` dan `Session.getEffectiveUser().getEmail()`, mengembalikan keduanya beserta indikator ketersediaan/kecocokan. Tidak menulis Script Properties, sheet, cache, trigger, gate state, atau audit sink.
+- Nama berakhiran underscore agar tidak dapat dipanggil melalui `google.script.run`; jalankan manual dari Apps Script editor setelah source sync.
+- Static sanity: probe ditemukan pada source; brace depth adapter 0/minimum 0. Ini bukan Apps Script runtime test.
+- Workflow source commit belum muncul pada pemeriksaan awal; status Push source to Apps Script harus diperiksa sebelum pengguna menjalankan probe.
+
+### Next aman
+1. Pastikan workflow commit adapter dan dua dokumen selesai SUCCESS, khususnya step `Push source to Apps Script`.
+2. Jalankan hanya `testMantulOperatorIdentityContextReadOnly_()` dari Apps Script editor. Kirim hasil JSON; jangan jalankan fungsi gate lainnya.
+3. Setelah identitas editor terkonfirmasi, tentukan project GCP audit terpisah, admin pemilik, region/retention bucket, dan IAM minimum.
+4. Buat dry-run/write test ke project audit TEST terlebih dahulu. Baru setelah response dan event terlihat di Logs Explorer, implementasikan sink production dan uji kegagalan sink. Jangan sambungkan ke gate transition sebelum itu.
+5. Tidak ada production gate initialization/transition, spreadsheet/Script Properties/cache/trigger mutation, refresh/build/import/restore/publish, atau web-app deployment. Page 1/P1_FACT tetap di luar scope.
