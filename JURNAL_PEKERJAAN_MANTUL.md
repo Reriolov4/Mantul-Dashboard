@@ -994,3 +994,12 @@ Mock assertions baru (total target 28): exclusive begin, blokir begin ketika ses
 Commits: e7debc97b1218e9fd9392d3b92f01655bb47d5b1, 08583762809b7da61206e5b2381a67eedca4cf56, 8bbadbbe62659b7ad3758bce9697eb5a09341bfe, 3b9ca4e3f717e9c196524dd71844b73bde33bc79, 8aebe9346021228389fbf117d9bdac5e01e0da8c, a7983eaf7f225d0eee549a2f326954eef1dd2bab, 0ea90f574835a75f957612ee85cd2052c6f29980, 9627f7ec442d172b16ecc7adc875180a81a62731.
 
 Keputusan belum berubah: adapter belum terintegrasi; jangan jalankan runtime wrapper. Full import tidak memiliki abort; expiry token bukan bukti staging bersih. Monthly abort tidak boleh otomatis digunakan jika token expired/finish outcome ambigu. Sebelum endpoint integration, selesaikan kontrak finishSalesImport tanpa nested getDashboardData, UX monthly import untuk committed vs refresh pending, serta prosedur rekonsiliasi staging/backup. Tidak ada production/runtime/deployment action. Dashboard tidak dibangun ulang.
+
+
+### Addendum — 3 Desember 2026: exclusive begin lease dan type-safe registration
+- Menambahkan admission begin import eksklusif lintas FULL/MONTHLY; begin baru ditolak saat begin lease atau sesi import existing masih aktif. Tujuannya menghindari race antar begin yang dapat salah menganggap token sesi lain sebagai token miliknya.
+- Lease memiliki tipe spesifik IMPORT_BEGIN_FULL / IMPORT_BEGIN_MONTHLY. Register mirror dan fail-begin recovery menolak lease dengan tipe berbeda.
+- Verified reopen membersihkan begin-failure diagnostic.
+- Fake adapter test sekarang berisi target 29 assertions; belum dijalankan oleh pengguna pada source terbaru.
+- Commits: 8aebe9346021228389fbf117d9bdac5e01e0da8c, a7983eaf7f225d0eee549a2f326954eef1dd2bab, 0ea90f574835a75f957612ee85cd2052c6f29980, 9627f7ec442d172b16ecc7adc875180a81a62731, 69d5923c946e3ee4ef0f1a9cd4dc6c53aaeb5ff9, 6d2d97a4d0dfb5e630bb4f3267f6a1d348925407.
+- Source push Actions run 47073567224 SUCCESS. Tetap belum ada integrasi endpoint, runtime ScriptLock test, perubahan production, atau deployment. Berikutnya tunggu dokumentasi tersinkron, lalu pengguna menjalankan hanya testMantulMaintenanceGateLeaseAdapter() dan mengirim log; target 29.
