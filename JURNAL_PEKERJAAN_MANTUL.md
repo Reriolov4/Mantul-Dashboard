@@ -1046,3 +1046,14 @@ Berikutnya: verifikasi Actions dan source diff, kemudian lanjutkan desain prosed
 - Pengguna mengonfirmasi EPM Daily dan EPM Monthly sama-sama memuat seluruh data terkait; desain pergantian sumber EPM ditunda, tidak dicampur dengan gate.
 - Next: integrasi bertahap Page 2–4 read RPC → import lifecycle → refresh/build/trigger → operator control endpoints; fake tests setiap tahap. Setelah source review lengkap, baru test integration terisolasi. Jangan deploy atau menyentuh production.
 - Tidak ada runtime Apps Script, spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, publish, atau deployment yang dijalankan/diubah pada tahap ini.
+## 3 Desember 2026 — Integrasi read RPC Page 2–4 dengan Maintenance Gate
+
+- Menambahkan helper read admission berbasis lease pada `MaintenanceGateAdapter.gs`: `mantulGateRunReadWithDeps_` untuk injected dependencies dan `mantulGateRunRead_` untuk runtime wrapper. Callback berjalan setelah gate lock dilepas.
+- Membungkus empat endpoint Page 2 (`page2GetMeta`, `getPage2DashboardData`, `getPage2InitialPayload`, `getPage2CustomerTrendCarton`), dua endpoint Page 3 (`getPage3InitialPayload`, `getPage3OutletData`), dan tiga endpoint Page 4 (`getPage4InitialPayload`, `getPage4BothSkuData`, `getPage4SkuData`).
+- Gate admission terjadi sebelum source resolution, source version, cache lookup, source read, aggregation, dan response. Request baru ditolak setelah CLOSE; lease request yang telah admitted harus selesai sebelum QUIESCE mencapai MAINTENANCE_READY.
+- Existing endpoint bodies dipindah ke private `Ungated_` implementations tanpa mengubah business logic. Wrapper mempertahankan argumen `filters` / `mode`.
+- Page 1 tidak disentuh. Audit Page 4 dan helper internal bukan endpoint RPC, sehingga tidak diberi wrapper.
+- Fake adapter test ditambah tiga assertion read-specific: successful lease lifecycle, lease cleanup saat callback throw, dan callback tidak berjalan ketika gate CLOSING. Target baru 32 assertions; belum dijalankan pengguna pada Apps Script setelah perubahan ini.
+- Source workflow adapter + Page 2 + Page 3 tercatat SUCCESS (runs 47088278672, 47088286715, 47088293482). Workflow Page 4 dan perbaikan signature initial payload masih harus diverifikasi.
+- Tidak ada Apps Script runtime/function, spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, production publish, atau web app deployment yang dijalankan oleh assistant.
+- Next: verifikasi seluruh workflow sampai HEAD SUCCESS; minta user jalankan hanya `testMantulMaintenanceGateLeaseAdapter()` dengan ekspektasi 32/0; lanjut integrasi import lifecycle setelah hasil tersebut lulus.
