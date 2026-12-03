@@ -4151,3 +4151,31 @@ Audit dilakukan pada `MaintenanceGateAdapter.gs`, `MaintenanceGateCore.gs`, `Cod
 4. `testMantulGateSystemFailClosedLifecycle()`: target 11/11.
 
 Tidak ada Apps Script runtime execution oleh assistant, gate transition, import, restore, production spreadsheet operation, atau web-app deployment.
+
+
+## 3 Desember 2026 — Review statis integrasi operator mutator (runtime test pending)
+
+### Review source
+- Review dilakukan pada `MaintenanceGateAdapter.gs` di branch `perf/page2-single-pass`, setelah source commit `18ac913234b8cd44bec7979877ca9bbdb7b70a68` tersinkron.
+- `mantulGateRunAuthorizedMutationWithDeps_()` memeriksa kecocokan action request dengan action tetap milik wrapper sebelum authorization/audit/callback. Action mismatch ditolak tanpa menulis audit dan tanpa menjalankan callback.
+- Wrapper privat `mantulGateCloseAdmission_()`, `mantulGateQuiesce_()`, `mantulGateMarkFailure_()`, dan `mantulGateOpen_()` masing-masing mengikat action CLOSE, QUIESCE, MARK_FAILURE, dan OPEN ke mutator internal yang sesuai.
+- OPEN mensyaratkan phrase persis `OPEN_MANTUL_MAINTENANCE_GATE` sebelum authorization/audit/callback. Phrase ini hanya anti-kesalahan operasional, bukan kredensial atau bukti identitas.
+- Urutan lifecycle operator: AUTHORIZED → STARTED → mutator → SUCCEEDED/FAILED. Mutator gate mengambil/melepas ScriptLock sendiri; audit terminal dilakukan setelah callback kembali, bukan di dalam critical section mutator.
+- Kegagalan audit AUTHORIZED/STARTED mencegah callback. Kegagalan audit terminal setelah callback ditandai dengan `operationCompleted` atau `operationMayHaveMutated`; jangan retry mutasi secara buta.
+- Runtime actor identity mensyaratkan ActiveUser dan EffectiveUser tersedia serta sama, kemudian email harus cocok dengan allowlist. Hasil probe editor sebelumnya hanya membuktikan konteks manual editor, bukan trigger/web-app context.
+
+### Kesimpulan dan batas
+- Tidak ditemukan mismatch action atau pemanggilan mutator tanpa lifecycle pada empat wrapper privat yang direview.
+- Review ini statis; belum membuktikan Apps Script runtime, ScriptLock concurrency, atau eksekusi wrapper nyata.
+- Wrapper tetap privat dan belum ada endpoint/UI/menu operator. Tidak ada wrapper dipanggil, gate transition, import, restore, atau operasi spreadsheet produksi yang dijalankan.
+- INITIALIZE serta transisi SNAPSHOT/RESTORE/VERIFY/RECOVERY belum memiliki wrapper runtime operator terintegrasi. Jangan menganggap allowlist action saja membuat transisi tersebut tersedia.
+- Source workflow untuk commit `18ac913`, handoff, dan jurnal telah diverifikasi SUCCESS termasuk step `Push source to Apps Script`. Ini bukan web-app deployment.
+
+### Validasi berikutnya
+- Pengguna perlu menjalankan empat fungsi test-only setelah source sync:
+  1. `testMantulGateOperatorExecutionLifecycle()`: target 16/16.
+  2. `testMantulMaintenanceGateLeaseAdapter()`: target 70/70.
+  3. `testMantulGateOperationalAuditSink()`: target 14/14.
+  4. `testMantulGateSystemFailClosedLifecycle()`: target 11/11.
+- Target gabungan 111/111, belum dinyatakan lulus sampai log aktual diterima.
+- Jangan menjalankan CLOSE/QUIESCE/MARK_FAILURE/OPEN atau fungsi production lainnya. Setelah 111 assertion lulus, lanjutkan review desain wrapper untuk INITIALIZE dan transisi snapshot/restore/verify/recovery; tetap tanpa gate transition produksi.
