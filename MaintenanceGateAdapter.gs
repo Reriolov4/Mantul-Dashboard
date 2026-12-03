@@ -894,12 +894,15 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('ADMITTED_REFRESH_REGISTERS_BOOTSTRAP_AFTER_CLOSE',
     refreshClose.phase==='CLOSING'&&refreshBuild.type==='BUILD'&&
     refreshBuildWait.phase==='QUIESCING'&&refreshBuildWait.activeImportSessions===1&&!refreshBuildWait.ready,true);
+  Object.keys(data).forEach(key=>delete data[key]);
+  const otherLease=mantulGateAcquireLeaseWithDeps_(deps,'REFRESH_DASHBOARD');
   let refreshLeaseWrongKindDenied=false;
   try {
-    const otherLease=mantulGateAcquireLeaseWithDeps_(deps,'REFRESH_DASHBOARD');
     mantulGateRegisterBuildSessionWithDeps_(deps,otherLease.id,'OTHER_BUILD');
   } catch(err) {
     refreshLeaseWrongKindDenied=String(err.message).indexOf('BUILD_BEGIN_LEASE_REQUIRED')>=0;
+  } finally {
+    mantulGateReleaseLeaseWithDeps_(deps,otherLease.id);
   }
   check('REFRESH_LEASE_ONLY_REGISTERS_BOOTSTRAP',refreshLeaseWrongKindDenied,true);
   Object.keys(data).forEach(key=>delete data[key]);
