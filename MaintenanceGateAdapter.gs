@@ -630,6 +630,160 @@ function mantulGateOpenWithDeps_(deps, explicitApproval) {
   });
 }
 
+/**
+ * Operator authorization contract (dependency-injected; no runtime wrapper).
+ *
+ * Trust boundary for phase one: Apps Script project editors are trusted code
+ * administrators. An exact effective-user email allowlist is defense-in-depth,
+ * not protection against another project editor who can alter source/properties.
+ * Audit persistence is injected and MUST fail closed; no production writer exists.
+ */
+const MANTUL_GATE_OPERATOR_ACTIONS_ = [
+  'STATUS','INITIALIZE','CLOSE','QUIESCE','SNAPSHOT_VERIFIED',
+  'RESTORE_START','VERIFY_START','VERIFY_PASS','RECOVERY_VERIFIED',
+  'OPEN','MARK_FAILURE'
+];
+
+function mantulGateNormalizeOperatorEmail_(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+/**
+ * Authorize one operator intent and persist a minimal audit event before any
+ * state-changing work. No client-supplied actor, token, payload, or approval
+ * boolean is trusted. Dependencies provide server-observed identity, allowlist,
+ * clock, and append-only audit sink. This helper is not wired to runtime.
+ */
+function mantulGateAuthorizeOperatorWithDeps_(deps, request) {
+  const input = request || {};
+  const action = String(input.action || '').trim().toUpperCase();
+  if (MANTUL_GATE_OPERATOR_ACTIONS_.indexOf(action) < 0) {
+    throw new Error('MAINTENANCE_GATE_OPERATOR_ACTION_INVALID');
+  }
+  const reason = String(input.reason || '').trim();
+  if (!reason || reason.length > 500) {
+    throw new Error('MAINTENANCE_GATE_OPERATOR_REASON_REQUIRED_OR_INVALID');
+  }
+  if (!deps || typeof deps.getActorEmail !== 'function' ||
+      typeof deps.getAllowedEmails !== 'function' ||
+      typeof deps.appendAudit !== 'function' || typeof deps.now !== 'function') {
+    throw new Error('MAINTENANCE_GATE_OPERATOR_DEPENDENCIES_INVALID');
+  }
+  const actor = mantulGateNormalizeOperatorEmail_(deps.getActorEmail());
+  if (!actor) throw new Error('MAINTENANCE_GATE_OPERATOR_IDENTITY_UNAVAILABLE');
+  const allowed = (deps.getAllowedEmails() || [])
+    .map(mantulGateNormalizeOperatorEmail_).filter(Boolean);
+  if (!allowed.length || allowed.indexOf(actor) < 0) {
+    throw new Error('MAINTENANCE_GATE_OPERATOR_NOT_AUTHORIZED');
+  }
+  const event = {
+    event:'OPERATOR_ACTION_AUTHORIZED',
+    actor:actor,
+    action:action,
+    reason:reason,
+    at:Number(deps.now())
+  };
+  try {
+    deps.appendAudit(event);
+  } catch (err) {
+    throw new Error('MAINTENANCE_GATE_OPERATOR_AUDIT_WRITE_FAILED');
+  }
+  return {ok:true,actor:actor,action:action,audited:true};
+}
+
+/**
+ * Fake dependency tests only. They do not read Session, Script Properties,
+ * Sheets, Cloud Logging, or any production audit destination.
+ */
+function testMantulMaintenanceGateOperatorAuthorization() {
+  const failures = [];
+  let tests = 0;
+  const check = (name, condition, actual) => {
+    tests++;
+    if (!condition) failures.push({test:name,actual:actual || null});
+  };
+  const makeDeps = (actor, allowed, sink) => ({
+    getActorEmail:() => actor,
+    getAllowedEmails:() => allowed,
+    now:() => 1764700000000,
+    appendAudit:event => sink.push(event)
+  });
+  const baseRequest = {action:'CLOSE',reason:'Scheduled maintenance rehearsal'};
+  let sink = [];
+  let result = mantulGateAuthorizeOperatorWithDeps_(
+    makeDeps('Operator@Example.com',['operator@example.com'],sink),baseRequest);
+  check('ALLOWLIST_EMAIL_MATCH_IS_CASE_INSENSITIVE',
+    result.ok && result.actor==='operator@example.com' && result.audited && sink.length===1,sink);
+
+  sink = [];
+  let identityDenied = false;
+  try { mantulGateAuthorizeOperatorWithDeps_(makeDeps('', ['operator@example.com'],sink),baseRequest); }
+  catch(err) { identityDenied=String(err.message)==='MAINTENANCE_GATE_OPERATOR_IDENTITY_UNAVAILABLE'; }
+  check('MISSING_EFFECTIVE_IDENTITY_FAILS_CLOSED',identityDenied && sink.length===0,identityDenied);
+
+  sink = [];
+  let actorDenied = false;
+  try { mantulGateAuthorizeOperatorWithDeps_(makeDeps('other@example.com',['operator@example.com'],sink),baseRequest); }
+  catch(err) { actorDenied=String(err.message)==='MAINTENANCE_GATE_OPERATOR_NOT_AUTHORIZED'; }
+  check('NON_ALLOWLIST_ACTOR_DENIED',actorDenied && sink.length===0,actorDenied);
+
+  sink = [];
+  let emptyAllowlistDenied = false;
+  try { mantulGateAuthorizeOperatorWithDeps_(makeDeps('operator@example.com',[],sink),baseRequest); }
+  catch(err) { emptyAllowlistDenied=String(err.message)==='MAINTENANCE_GATE_OPERATOR_NOT_AUTHORIZED'; }
+  check('EMPTY_ALLOWLIST_FAILS_CLOSED',emptyAllowlistDenied && sink.length===0,emptyAllowlistDenied);
+
+  sink = [];
+  let unknownActionDenied = false;
+  try { mantulGateAuthorizeOperatorWithDeps_(makeDeps('operator@example.com',['operator@example.com'],sink),
+    {action:'DELETE_ALL',reason:'not allowed'}); }
+  catch(err) { unknownActionDenied=String(err.message)==='MAINTENANCE_GATE_OPERATOR_ACTION_INVALID'; }
+  check('UNKNOWN_ACTION_DENIED',unknownActionDenied && sink.length===0,unknownActionDenied);
+
+  sink = [];
+  let missingReasonDenied = false;
+  try { mantulGateAuthorizeOperatorWithDeps_(makeDeps('operator@example.com',['operator@example.com'],sink),
+    {action:'OPEN',reason:' '}); }
+  catch(err) { missingReasonDenied=String(err.message)==='MAINTENANCE_GATE_OPERATOR_REASON_REQUIRED_OR_INVALID'; }
+  check('REASON_REQUIRED',missingReasonDenied && sink.length===0,missingReasonDenied);
+
+  let auditFailureDenied = false;
+  const brokenDeps = {
+    getActorEmail:() => 'operator@example.com',
+    getAllowedEmails:() => ['operator@example.com'],
+    now:() => 1764700000000,
+    appendAudit:() => { throw new Error('sink unavailable'); }
+  };
+  try { mantulGateAuthorizeOperatorWithDeps_(brokenDeps,baseRequest); }
+  catch(err) { auditFailureDenied=String(err.message)==='MAINTENANCE_GATE_OPERATOR_AUDIT_WRITE_FAILED'; }
+  check('AUDIT_FAILURE_DENIES_AUTHORIZATION',auditFailureDenied,true);
+
+  sink = [];
+  result = mantulGateAuthorizeOperatorWithDeps_(
+    makeDeps('operator@example.com',['operator@example.com'],sink),baseRequest);
+  const keys = Object.keys(sink[0] || {}).sort().join(',');
+  check('AUDIT_EVENT_HAS_MINIMAL_ALLOWLISTED_FIELDS',
+    result.ok && keys==='action,actor,at,event,reason' &&
+    sink[0].event==='OPERATOR_ACTION_AUTHORIZED' && sink[0].action==='CLOSE' &&
+    sink[0].reason===baseRequest.reason && sink[0].at===1764700000000,true);
+
+  sink = [];
+  let oversizedReasonDenied = false;
+  try { mantulGateAuthorizeOperatorWithDeps_(makeDeps('operator@example.com',['operator@example.com'],sink),
+    {action:'STATUS',reason:new Array(503).join('x')}); }
+  catch(err) { oversizedReasonDenied=String(err.message)==='MAINTENANCE_GATE_OPERATOR_REASON_REQUIRED_OR_INVALID'; }
+  check('OVERSIZED_REASON_DENIED',oversizedReasonDenied && sink.length===0,oversizedReasonDenied);
+
+  const report = {
+    ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
+    message:failures.length===0
+      ? 'Fake operator authorization and audit-contract tests passed. No runtime identity provider or persistent audit sink was exercised.'
+      : 'Operator authorization contract test failed; do not integrate.'
+  };
+  if (typeof Logger!=='undefined') Logger.log('MANTUL MAINTENANCE GATE OPERATOR AUTH TEST\\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
 /** Apps Script dependency adapter. Calling this function accesses Script Properties and ScriptLock. */
 function mantulGateRuntimeDeps_() {
   return {
