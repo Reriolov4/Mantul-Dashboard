@@ -1,3 +1,31 @@
+## 3 Desember 2026 — Maintenance Gate: import contract review PASS; build-worker design next
+
+### Bukti pengujian terbaru
+- User menjalankan ulang `testMantulMaintenanceGateLeaseAdapter()` setelah import wrappers tersinkron: `ok:true`, `tests:32`, `failures:[]`.
+- Fake adapter test tidak menguji Apps Script ScriptLock concurrency nyata atau integrasi endpoint runtime.
+
+### Review statis kontrak import
+- FULL begin menerima metadata asli dan mengembalikan `token`; append/finish menerima `payload.token`.
+- MONTHLY begin menerima `year/month/p1Total/rawTotal/filename` dan mengembalikan `token`; append/finish/abort menerima `payload.token`.
+- UI MONTHLY calls yang ditemukan di `Scripts.html` cocok dengan wrapper publik.
+- Adapter token key cocok: FULL `SALES_IMPORT_TOKEN`; MONTHLY `MANTUL_MONTHLY_IMPORT_TOKEN`.
+- Semua tujuh public RPC names dipertahankan. Review statis tidak menemukan mismatch bentuk argumen pada endpoint yang diaudit.
+- Tidak ada perubahan source dari review ini; tidak ada import sungguhan dijalankan.
+
+### Desain tahap berikutnya — refresh/build/bootstrap/trigger
+- `refreshMantulDashboard()` adalah synchronous orchestrator yang memanggil beberapa helper dan dapat masuk ke bootstrap worker. Jangan menambahkan nested leases pada helper yang dipanggil dari orchestrator.
+- `buildMantulReadIndex()`, `refreshMantulReadIndexMonthly_()`, dan `refreshMantulReadIndexIncremental_()` memiliki ScriptLock internal. Gate lease harus berada di luar callback kerja dan tidak boleh memegang gate lock selama operasi sheet yang panjang.
+- Bootstrap menyimpan checkpoint lintas eksekusi dan time trigger `mantulContinueDashboardBuild_` melanjutkan batch. Per-batch lease saja tidak cukup: gate harus membedakan bootstrap yang sudah aktif dari bootstrap baru, mengizinkan worker yang sudah terdaftar untuk drain saat CLOSING/QUIESCING, dan menahan QUIESCE sampai checkpoint selesai atau dibatalkan secara terkontrol.
+- `refreshMantulDashboard()` dapat memanggil `mantulContinueDashboardBuild_()` langsung; manual resume dan trigger memakai worker yang sama. Rencana implementasi perlu memisahkan core worker dari entrypoint gated agar tidak ada nested lease.
+- Jangan menghapus checkpoint, trigger, atau staging saat gate menolak worker. Tidak boleh ada retry loop saat gate tertutup.
+- Tahap berikut: rancang generic persistent BUILD/BOOTSTRAP session dan fake interleaving tests; baru setelah itu implementasikan guard refresh/build/trigger. Page 1 tetap terpisah.
+
+### Safety
+- Tidak ada Apps Script runtime, spreadsheet produksi, Script Properties, cache, trigger, import, refresh/build, restore, atau publish yang dijalankan/dimodifikasi oleh assistant.
+- Source sync sebelumnya dan docs sync adalah workflow GitHub → Apps Script source, bukan web-app deployment. User tetap mengelola deployment web app manual.
+
+---
+
 ## 3 Desember 2026 — Maintenance Gate: integrasi lifecycle import FULL dan MONTHLY (source-only)
 
 ### Perubahan source
