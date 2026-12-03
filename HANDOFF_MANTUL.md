@@ -3752,3 +3752,13 @@ Tidak ada source runtime change pada audit ini. Tidak ada Apps Script execution,
 - Ditambahkan entrypoint editor `testMantulOperatorIdentityContextReadOnly()` tanpa underscore. Entry point memanggil probe private; nilai email lengkap hanya dicatat di Execution log, sedangkan return object disanitasi (availability flags, sameIdentity, status) agar pemanggilan tidak sengaja dari client tidak mengembalikan alamat email.
 - Fungsi ini read-only: tidak mengubah gate, Script Properties, spreadsheet, cache, trigger, atau audit sink.
 - Tunggu workflow source-push untuk commit perbaikan ini SUCCESS, khususnya step Push source to Apps Script, sebelum menjalankan fungsi baru.
+
+
+### Hasil probe identitas runtime operator — 3 Desember 2026, 21:02:51
+- Pengguna menjalankan entrypoint editor `testMantulOperatorIdentityContextReadOnly()`; hasil: `ok:true`, `testOnly:true`, `readOnly:true`, `activeUserEmail=reriolov4@gmail.com`, `effectiveUserEmail=reriolov4@gmail.com`, `sameIdentity:true`.
+- Ini membuktikan kedua identitas tersedia dan cocok pada konteks eksekusi manual editor yang diuji. Ini belum membuktikan ketersediaan identitas pada trigger/web-app/eksekusi lain; kebijakan harus fail-closed bila salah satu kosong atau berbeda.
+- Verifikasi workflow source commit `599432163554a4d206d57fff9ee9b0c096149ccd`: run `47121083608` SUCCESS dan step `Push source to Apps Script` SUCCESS. Handoff commit `d2b66be1932a731ca7362401e8a1246dbe321c15`: run `47121093313` SUCCESS; push step SUCCESS. Journal commit `b13bf18b06a8ef7c9cc401d7ab0dd395bedaa598`: run `47121102556` SUCCESS; push step SUCCESS.
+- Kandidat kebijakan editor-only: server membaca ActiveUser dan EffectiveUser; keduanya wajib nonempty dan sama; actor = ActiveUser yang dinormalisasi dan harus cocok dengan allowlist server-side. Tidak ada actor dari client dan tidak ada fallback.
+- Audit source terkini: `mantulGateRuntimeDeps_()` belum memasok Session identity, allowlist, audit writer, atau correlation ID. Helper `mantulGateAuthorizeOperatorWithDeps_()` masih dependency-injected dan belum tersambung ke runtime.
+- Langkah berikutnya bukan mengaktifkan gate: tetapkan dan siapkan project Google Cloud audit TEST yang terpisah, API/scope/IAM minimum, log bucket/retention, lalu uji satu event non-sensitif dengan HTTP acknowledgement dan read-back di Logs Explorer. Baru setelah uji tersebut terbukti, rancang adapter runtime sink dan test kegagalannya. Jangan menghubungkan helper ke state transition sebelum itu.
+- Tidak ada perubahan gate state, Script Properties, spreadsheet, cache, trigger, import/build/refresh/restore/publish, atau deployment. P1_FACT/Page 1 tetap tidak disentuh.
