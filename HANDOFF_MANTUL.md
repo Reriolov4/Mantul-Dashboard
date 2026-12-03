@@ -3391,3 +3391,13 @@ Hasil ini memvalidasi 29 assertion fake adapter; tidak mengubah batas klaim: rea
 - `testMantulBootstrapGateIntegration()` ditambahkan di Code.gs (3 fake assertions): orphan checkpoint ditolak, checkpoint terdaftar diterima, dan checkpoint hilang tidak meng-admit session. Fungsi ini hanya memakai helper dependency-injected; tidak mengakses Script Properties, Spreadsheet, trigger, atau worker.
 - Ini tetap fake tests, bukan real ScriptLock concurrency atau endpoint integration. Jangan jalankan refresh, rebuild, manual/trigger continuation, atau maintenance gate production sebelum kedua fungsi test-only lulus.
 - Source sync workflow untuk commit terbaru dan workflow docs harus diperiksa sampai job `Push source to Apps Script` SUCCESS. Belum ada web app deployment.
+
+
+## 3 Desember 2026 — Isolasi fixture BUILD orphan test
+
+- Pengguna menjalankan `testMantulMaintenanceGateLeaseAdapter()` pada target 47 assertion; 1 gagal: `UNREGISTERED_CHECKPOINT_CANNOT_RUN_OR_CLEANUP`.
+- Audit urutan test menemukan penyebab pada fixture: skenario sebelumnya `REFRESH_WORKER_FAILURE_RETAINS_BUILD_BLOCKER` memang meninggalkan BUILD session aktif untuk membuktikan fail-closed, tetapi skenario orphan sesudahnya hanya menghapus gate state dan tidak menghapus BUILD session fake tersebut.
+- Karena BUILD session masih ada, skenario orphan tidak benar-benar menguji checkpoint tanpa session. Ini false failure akibat test isolation, bukan alasan untuk melonggarkan gate admission.
+- Commit `468261a7135652a15f2fd7d77f775986be1aebb1` pada `MaintenanceGateAdapter.gs` menghapus hanya fake BUILD session key sebelum skenario orphan dimulai. Checkpoint dan trigger fake tetap disetel aktif; worker harus tetap tidak berjalan dan keduanya tidak boleh berubah.
+- Target assertion tetap 47. Belum ada hasil retest pengguna untuk commit koreksi ini.
+- Next: tunggu source sync workflow SUCCESS, lalu pengguna jalankan hanya `testMantulMaintenanceGateLeaseAdapter()` target 47/47. Jangan jalankan refresh/build/bootstrap/trigger, import, restore, atau gate production. Page 1/P1_FACT tidak disentuh.
