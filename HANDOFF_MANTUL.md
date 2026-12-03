@@ -1,3 +1,51 @@
+## 3 Desember 2026 — Audit BUILD recovery / reconciliation (statis, tanpa mutasi)
+
+### Ringkasan
+- Audit dilakukan pada `MaintenanceGateCore.gs`, `MaintenanceGateAdapter.gs`, dan `Code.gs` di branch `perf/page2-single-pass`, setelah retest 50/50 PASS.
+- Tidak ada source runtime yang diubah pada tahap audit ini. Tidak ada Apps Script execution, Script Properties, spreadsheet, cache, trigger, refresh, build, import, restore, atau publish yang dijalankan/dimodifikasi oleh assistant.
+- Kesimpulan: mekanisme normal resume aman untuk checkpoint + BUILD session yang masih utuh; belum ada prosedur rekonsiliasi khusus untuk orphan BUILD session setelah checkpoint hilang. Jangan menghapus session secara manual atau memanggil helper completion sebagai jalan pintas.
+
+### Jalur recovery yang tersedia sekarang
+1. `getMantulDashboardBuildStatus()`: read-only untuk checkpoint ringkas dan jumlah trigger bootstrap yang terlihat.
+2. `auditMantulBootstrapCheckpointReadOnly()`: read-only untuk checkpoint, kesesuaian source spreadsheet, phase/offset, status metadata, staging/pack sheet, last error, dan trigger yang terlihat.
+3. `mantulGateStatus_()`: read-only untuk phase gate, active lease count/list, active session count/list, dan begin-failure diagnostic. Session summary sengaja tidak mengeluarkan token; record BUILD internal juga memuat kind, startedAt, beginLeaseId.
+4. `auditMantulProjectTriggersReadOnly()`: read-only untuk trigger milik akun yang menjalankan fungsi saja; bukan inventaris global seluruh owner.
+
+### Temuan utama / klasifikasi
+- **Checkpoint ada + BUILD session ACTIVE:** kandidat resume, bukan otomatis aman. Verifikasi sourceId cocok, phase dikenal, staging/pack sesuai phase, lastError dipahami, active leases tidak menunjukkan worker/refresh yang sedang berjalan, lalu continuation normal dapat dilanjutkan lewat jalur admitted yang tersedia. Jika trigger tidak ada, manual continuation yang admitted membuat ulang trigger. Jangan menjalankan rebuild paksa.
+- **Checkpoint ada + BUILD session tidak ada / corrupt:** orphan checkpoint. Existing code menolak continuation sebelum worker dan tidak membuat trigger. Jangan membuat BUILD session pengganti secara manual; bukti apakah checkpoint berasal dari build yang valid belum cukup.
+- **Checkpoint tidak ada + BUILD session ACTIVE:** orphan BUILD session / kandidat finalisasi terputus. Bisa terjadi bila worker telah menghapus checkpoint lalu adapter gagal menghapus session. Continuation normal tidak dapat membersihkannya: trigger path dapat memperoleh admission karena session ada tetapi worker akan mengembalikan IDLE; manual path ditolak oleh checkpoint-required guard. Session tetap menjadi blocker QUIESCE.
+- **Checkpoint dan BUILD session sama-sama tidak ada:** BUILD lifecycle idle dari sisi kedua marker; tetap cek gate phase, active leases/sessions lain, dan trigger sebelum tindakan maintenance.
+- **Checkpoint/session corrupt, sourceId mismatch, staging tidak konsisten, active lease nonzero, atau status ambigu:** STOP dan eskalasi audit; tidak ada auto-clear.
+
+### Risiko / batas desain yang ditemukan
+- `mantulGateCompleteBuildSessionWithDeps_()` hanya memeriksa callback checkpoint bernilai false dan record session ACTIVE sebelum delete. Ia tidak menyimpan bukti worker COMPLETE, tidak memeriksa token completion dari worker, dan tidak mengunci worker ScriptLock. Dalam jalur normal pemanggilnya hanya wrapper continuation yang memanggilnya setelah hasil COMPLETE; jangan memanggil low-level/runtime completion helper untuk recovery manual.
+- Bila adapter gagal menghapus session setelah checkpoint hilang, `finally` tetap melepaskan continuation lease. Ini benar untuk mencegah lease request bocor, tetapi menyisakan BUILD blocker yang tidak dapat dibersihkan oleh resume normal.
+- `mantulGateStatus_()` menampilkan session type/status/start time dan metadata, tetapi tidak menampilkan BUILD kind atau beginLeaseId; untuk investigasi penuh diperlukan snapshot diagnostik yang aman tanpa membocorkan token.
+- `auditMantulBootstrapCheckpointReadOnly()` dan `mantulGateStatus_()` adalah dua pembacaan terpisah, bukan satu snapshot atomik. Worker dapat mengubah checkpoint di antara dua pembacaan. Hasilnya hanya diagnostik, bukan otorisasi untuk menghapus session.
+- `mantulBootstrapEnsureTrigger_()` hanya memastikan minimal satu trigger ada; tidak merapikan trigger duplikat. Audit trigger perlu memastikan jumlahnya tidak lebih dari satu. Trigger audit hanya melihat trigger milik akun eksekutor.
+- State machine `RECOVERY_VERIFIED` saat ini terkait verifikasi snapshot/cells/metadata gate, bukan mekanisme untuk menghapus BUILD session orphan. Jangan menyamakan kedua recovery tersebut.
+
+### Prosedur operasional aman saat ini
+1. Jangan jalankan refresh, rebuild, manual continuation, atau menghapus trigger/session jika ada anomali.
+2. Jalankan hanya fungsi read-only: `getMantulDashboardBuildStatus()`, `auditMantulBootstrapCheckpointReadOnly()`, `mantulGateStatus_()`, dan `auditMantulProjectTriggersReadOnly()`.
+3. Cocokkan checkpoint/sourceId, phase, staging/pack sheet, lastError, trigger count, gate phase, active lease list, dan BUILD session status. Ingat hasil lintas fungsi bukan snapshot atomik.
+4. Jika checkpoint + session valid dan gate mengizinkan continuation, lanjutkan hanya melalui entrypoint gated normal setelah investigasi. Jika checkpoint hilang + session ada, jangan lanjutkan; tandai sebagai orphan dan tahan QUIESCE.
+5. Jangan hapus session/trigger atau mengubah phase gate untuk memaksa lanjut. Jangan mengubah RAW, INDEX, P2/P34 facts, staging, atau P1_FACT sebagai bagian rekonsiliasi ini.
+
+### Rancangan rekonsiliasi yang direkomendasikan (belum diimplementasikan)
+- Tambahkan diagnostic snapshot read-only yang menyatukan checkpoint summary + BUILD session safe fields + gate phase/leases + visible trigger count + staging inventory; beri label `bestEffort/nonAtomic` kecuali semua data bisa dikunci secara konsisten.
+- Tambahkan prosedur explicit reconciliation terpisah, bukan auto-clear. Prasyarat minimal: gate ditutup (tidak ada admission baru), tidak ada active lease, worker ScriptLock berhasil diperoleh, checkpoint benar-benar tidak ada, BUILD session record valid, trigger bootstrap yang terlihat dihitung/dikelola, dan hasil verifikasi INDEX/P2/P34 serta metadata publish dibuktikan. Semua syarat harus diperiksa ulang dalam critical section yang tepat sebelum menghapus hanya BUILD session yang tokennya cocok.
+- Jika checkpoint masih ada, session corrupt, source mismatch, ada active lease, atau bukti output belum lengkap, reconciliation harus menolak dan mempertahankan blocker.
+- Reconciliation harus idempotent, audit-log setiap keputusan, tidak menyentuh data sheet, dan tidak boleh membuka gate otomatis. Membuka gate tetap prosedur maintenance terpisah dengan verifikasi snapshot/restore dan explicit approval.
+- Sebelum implementasi, desain lock ordering agar tidak deadlock antara worker ScriptLock dan gate ScriptLock. Jangan pernah menahan gate lock selama inspeksi spreadsheet atau pekerjaan sheet.
+
+### Next
+- Tahap berikutnya: implementasikan hanya read-only diagnostic snapshot dan pure fake tests untuk klasifikasi kondisi (IDLE, RESUMABLE_CANDIDATE, ORPHAN_CHECKPOINT, ORPHAN_BUILD_SESSION, NEEDS_MANUAL_REVIEW). Setelah hasil test lulus, baru desain/implementasi explicit reconciliation function dengan fail-closed preconditions. Tidak ada production recovery/cleanup pada tahap ini.
+- Retest sebelumnya tetap tercatat: adapter 47/47 dan bootstrap integration 3/3 PASS setelah Code.gs correction. Audit recovery ini statis dan belum punya runtime test.
+
+---
+
 ## 3 Desember 2026 — Retest setelah koreksi BUILD finalize/admission
 
 - Pengguna menjalankan `testMantulMaintenanceGateLeaseAdapter()` pukul 19:04:27: `ok:true`, `testOnly:true`, `tests:47`, `failures:[]`.
