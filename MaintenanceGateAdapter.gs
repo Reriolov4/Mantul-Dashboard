@@ -185,7 +185,12 @@ function mantulGateRunImportBeginWithDeps_(deps, type, metadata, beginWork) {
   let priorToken = null;
   try { priorToken = deps.props.getProperty(sourceKey); }
   catch (readError) {
-    const error = new Error('MAINTENANCE_GATE_SOURCE_SESSION_PRECHECK_FAILED; begin lease retained: ' + lease.id);
+    let recoveryError = '';
+    try {
+      mantulGateFailImportBeginWithDeps_(deps,normalized,lease.id,'SOURCE_SESSION_PRECHECK_UNREADABLE');
+    } catch (err) { recoveryError = err.message; }
+    const error = new Error('MAINTENANCE_GATE_SOURCE_SESSION_PRECHECK_FAILED; begin lease retained: ' +
+      lease.id + (recoveryError ? '; recovery transition error: ' + recoveryError : ''));
     error.code = 'MAINTENANCE_GATE_SOURCE_SESSION_PRECHECK_FAILED';
     error.leaseId = lease.id;
     throw error;
