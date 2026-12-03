@@ -786,7 +786,7 @@ function page2Cached_(key, builder, ttlSeconds) {
   return result;
 }
 
-function page2GetMeta() {
+function page2GetMetaUngated_() {
   const sh = page2Source_();
   const version = page2SourceVersion_(sh);
   const key = page2CacheKey_('p2meta_schema2', 'soo-header-mapped', version);
@@ -805,7 +805,7 @@ function page2ReadFiltered_(sheet, filters) {
   return page2Read_(sheet || page2Source_());
 }
 
-function getPage2DashboardData(filters) {
+function getPage2DashboardDataUngated_(filters) {
   const started = Date.now();
   const sourceResolveStarted = Date.now();
   const sourceResolveDetails = {};
@@ -879,7 +879,7 @@ function page2CacheGetChunked_(cache, key) {
   return parts.join('');
 }
 
-function getPage2InitialPayload() {
+function getPage2InitialPayloadUngated_() {
   const totalStarted = Date.now();
   const sourceResolveStarted = Date.now();
   const sourceResolveDetails = {};
@@ -1024,7 +1024,7 @@ function testPage2CustomerNameCounts() {
  * Page 2 CARTON customer trend is loaded only when requested. P2_OUTLET_FACT
  * intentionally has no CARTON field, so use the validated P34 event fact adapter.
  */
-function getPage2CustomerTrendCarton(filters){
+function getPage2CustomerTrendCartonUngated_(filters){
   filters=filters||{};
   const year=Number(filters.year)||new Date().getFullYear();
   const trendMonths=page2FilterList_(filters.trendMonths),months=trendMonths.length?trendMonths:PAGE2_MONTHS_.slice();
@@ -1067,4 +1067,22 @@ function getPage2CustomerTrendCarton(filters){
   const topCartonRows=rows.sort((a,b)=>b.carton-a.carton || a.name.localeCompare(b.name,'id')).slice(0,400);
   return {months:months,cartonTotalRows:rows.length,cartonTotals:{carton:total,lyCarton:lyTotal},cartonMonthlyTotals:monthlyTotals,cartonLyMonthlyTotals:lyMonthlyTotals,
     topCarton:topCartonRows.map(r=>({...r,ctr:total?r.carton/total*100:0}))};
+}
+
+
+/* Maintenance Gate wrappers: admission is checked before source resolution or cache access. */
+function page2GetMeta() {
+  return mantulGateRunRead_('PAGE2_META',function(){ return page2GetMetaUngated_(); });
+}
+
+function getPage2DashboardData(arg) {
+  return mantulGateRunRead_('PAGE2_DASHBOARD',function(){ return getPage2DashboardDataUngated_(arg); });
+}
+
+function getPage2InitialPayload() {
+  return mantulGateRunRead_('PAGE2_INITIAL',function(){ return getPage2InitialPayloadUngated_(); });
+}
+
+function getPage2CustomerTrendCarton(arg) {
+  return mantulGateRunRead_('PAGE2_CUSTOMER_TREND_CARTON',function(){ return getPage2CustomerTrendCartonUngated_(arg); });
 }
