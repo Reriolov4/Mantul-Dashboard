@@ -1310,3 +1310,12 @@ Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync
 - Commit: `5b6bd0ea6435e47c2ae930dedd8cfc582c7709de` (Fix orphan BUILD recovery test fixture).
 - Menunggu workflow source sync SUCCESS dan retest user. Target tetap 58 assertions, failures kosong.
 - Tidak ada akses atau perubahan pada production spreadsheet, Script Properties, cache, triggers, gate phase, refresh/build/import/restore. Source sync bukan web-app deployment.
+
+
+## 3 Desember 2026 — Retest BUILD recovery classifier (58/58; snapshot IDLE)
+
+- Pukul 19:29:51 pengguna menjalankan `testMantulMaintenanceGateLeaseAdapter()`: `ok:true`, `testOnly:true`, `tests:58`, `failures:[]`. Fake adapter tests lulus; batasan real ScriptLock concurrency dan endpoint integration tetap berlaku.
+- Pukul 19:30:35 pengguna menjalankan `auditMantulBuildRecoverySnapshotReadOnly()`: `readOnly:true`, `bestEffort:true`, `nonAtomic:true`, classification `IDLE`; checkpoint tidak ada; BUILD session `MISSING`; gate `OPEN`; active leases/import sessions 0; bootstrap trigger terlihat 0 untuk akun eksekutor; semua lima staging/pack tidak ada; `stagingConsistent:true`; diagnostic errors kosong.
+- Hasil ini menutup retest classifier setelah koreksi fixture orphan BUILD session. Kesimpulan dibatasi pada fake test dan snapshot read-only non-atomic; bukan bukti concurrency nyata atau inventaris trigger semua akun.
+- Tidak ada resume/reconcile/cleanup, perubahan gate, refresh/build/import/restore/publish, atau mutasi production yang dilakukan. Page 1/P1_FACT tidak disentuh.
+- Next: review statis kontrak operator-control dan test-only simulation; tetap source-only dan jangan mengaktifkan gate production atau menjalankan close/quiesce/open.
