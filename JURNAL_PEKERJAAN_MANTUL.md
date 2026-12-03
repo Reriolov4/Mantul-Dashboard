@@ -1288,3 +1288,16 @@ Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync
 - Interpretasi terbatas: saat snapshot diambil tidak terlihat BUILD yang berjalan atau residu checkpoint/session/staging/pack/trigger bootstrap pada scope yang dapat dibaca. Hasil lintas layanan bersifat non-atomic dan trigger hanya mencakup akun eksekutor; ini bukan bukti concurrency atau inventaris trigger global.
 - Tidak ada resume, reconcile, cleanup, gate transition, refresh, build, import, restore, publish, atau perubahan data produksi yang dilakukan. Snapshot tetap diagnostik dan tidak mengotorisasi tindakan apa pun.
 - Tahap BUILD recovery diagnostic dinyatakan selesai untuk validasi fake-test dan snapshot read-only. Langkah berikutnya adalah desain/review explicit reconciliation hanya jika diperlukan; jangan membangun auto-clear. Tetap source-only sampai ada rencana integration/runtime test yang aman. Page 1/P1_FACT tidak disentuh.
+
+
+## 3 Desember 2026 — Penguatan fail-closed BUILD recovery classifier
+
+- Review lanjutan setelah runtime snapshot IDLE menemukan dua celah diagnostik: `RESUMABLE_CANDIDATE` masih mengembalikan `safeToResume:true` meskipun classifier hanya boleh memberi klasifikasi; dan snapshot tanpa checkpoint selalu menganggap staging konsisten tanpa memeriksa residu sheet staging/pack.
+- `mantulClassifyBuildRecovery_()` sekarang tidak pernah memberi otorisasi resume (`safeToResume:false` untuk semua klasifikasi). Kandidat resume tetap hanya label diagnostik.
+- Jika checkpoint tidak ada, snapshot sekarang menganggap staging konsisten hanya bila seluruh lima sheet BUILD staging/pack tidak ada. Staging/pack residu tanpa checkpoint diklasifikasikan `NEEDS_MANUAL_REVIEW`.
+- Trigger bootstrap tunggal tanpa checkpoint/session juga diklasifikasikan `NEEDS_MANUAL_REVIEW`; trigger duplikat tetap fail-closed. Trigger scope tetap hanya akun eksekutor.
+- Ditambahkan tiga fake regression assertions: kandidat tidak mengotorisasi resume, orphan staging tanpa checkpoint memerlukan review, dan orphan trigger tanpa checkpoint memerlukan review. Test IDLE diperbaiki agar fixture benar-benar menyatakan staging bersih dan trigger count nol. Target adapter test menjadi 58 assertions.
+- Source commits: adapter classifier `78e96c3865b5e906ded0a0fe4a5acfb0cbf0bc09`; snapshot staging validation `94956805d51499787bd999b46751f96d429ede79`; fixture correction `124a32416af86eace24480ce661347a6a54f60c5`.
+- Runtime retest belum dilakukan. Setelah workflow source sync SUCCESS, jalankan hanya `testMantulMaintenanceGateLeaseAdapter()` (target 58, failures kosong), lalu `auditMantulBuildRecoverySnapshotReadOnly()` untuk memastikan hasil aktual tetap IDLE dan `stagingConsistent:true`.
+- Tidak ada reconciliation, cleanup, gate transition, refresh/build, import, restore, publish, atau perubahan production spreadsheet/Script Properties/cache/trigger yang dilakukan. Page 1/P1_FACT tidak disentuh. Source sync bukan web-app deployment.
+- Next setelah retest: lanjutkan review operator-control contract dan test-only simulation; jangan mengaktifkan gate production atau melakukan close/quiesce/open di spreadsheet production.
