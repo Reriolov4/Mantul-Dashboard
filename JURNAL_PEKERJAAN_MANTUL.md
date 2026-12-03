@@ -976,3 +976,21 @@ Source HANDOFF, JURNAL, MaintenanceGateAdapter.gs, DataService.gs, dan Scripts.h
 5. finishMonthlyDataImport() memiliki rangkaian backup/publish/rollback/cache/log/stage/session operations yang harus tetap atomic secara bisnis dan fail-closed di bawah gate.
 
 Kesimpulan: fake adapter PASS 18/18, tetapi gate tetap belum terintegrasi/aktif. Tidak ada real ScriptLock test, endpoint test, perubahan production, atau deployment. Langkah berikutnya adalah desain dan mock-test kontrak import di atas sebelum integrasi endpoint. Tidak rebuild dashboard.
+
+
+## 3 Desember 2026 — Maintenance gate import lifecycle contract dan mock tests
+
+Mengembangkan MaintenanceGateAdapter.gs secara source-only, tanpa memasang guard ke RPC/trigger/cache/build/import.
+
+Perubahan desain:
+- Menambahkan admission khusus begin import yang eksklusif untuk FULL dan MONTHLY. Begin baru ditolak jika ada begin lease lain atau sesi import (registered maupun legacy) yang masih aktif.
+- Menambahkan wrapper begin yang memperoleh lease, menjalankan source begin di luar gate lock, memverifikasi token, mendaftarkan session mirror, lalu melepas lease.
+- Source begin gagal sebelum token baru dibuat: lease dilepas. Source begin melempar setelah token berubah/tersimpan, hasil tanpa token, precheck token tidak terbaca, atau session registration gagal: gate fail-closed ke RECOVERY_REQUIRED dan begin lease dipertahankan untuk rekonsiliasi. Tidak menggunakan finally untuk melepas lease pada kondisi outcome tidak pasti.
+- Diagnostik begin failure disimpan tanpa token dan ditampilkan pada status; verified reopen membersihkan diagnostik tersebut.
+- Menambahkan wrapper continuation: sesi lama dengan token cocok boleh drain saat OPEN/CLOSING/QUIESCING; successful finish/abort menyelesaikan mirror hanya setelah source token hilang; lease RPC selalu dilepas di finally. Bila operasi gagal, mirror sesi tetap menjadi blocker.
+
+Mock assertions baru (total target 28): exclusive begin, blokir begin ketika sesi aktif, begin sukses, begin gagal sebelum token, begin throw setelah token, registration gagal dan retained lease, close race saat begin berlangsung, successful finish completion, failed continuation mempertahankan sesi, dan verified reopen membersihkan diagnostic.
+
+Commits: e7debc97b1218e9fd9392d3b92f01655bb47d5b1, 08583762809b7da61206e5b2381a67eedca4cf56, 8bbadbbe62659b7ad3758bce9697eb5a09341bfe, 3b9ca4e3f717e9c196524dd71844b73bde33bc79, 8aebe9346021228389fbf117d9bdac5e01e0da8c, a7983eaf7f225d0eee549a2f326954eef1dd2bab, 0ea90f574835a75f957612ee85cd2052c6f29980, 9627f7ec442d172b16ecc7adc875180a81a62731.
+
+Keputusan belum berubah: adapter belum terintegrasi; jangan jalankan runtime wrapper. Full import tidak memiliki abort; expiry token bukan bukti staging bersih. Monthly abort tidak boleh otomatis digunakan jika token expired/finish outcome ambigu. Sebelum endpoint integration, selesaikan kontrak finishSalesImport tanpa nested getDashboardData, UX monthly import untuk committed vs refresh pending, serta prosedur rekonsiliasi staging/backup. Tidak ada production/runtime/deployment action. Dashboard tidak dibangun ulang.
