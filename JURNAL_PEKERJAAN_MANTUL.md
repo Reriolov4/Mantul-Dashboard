@@ -1756,3 +1756,16 @@ Audit dilakukan pada `MaintenanceGateAdapter.gs`, `MaintenanceGateCore.gs`, `Cod
 1. Setelah workflow source SUCCESS, jalankan `testMantulMaintenanceGateOperatorExecutionLifecycle()`; target **13/13**, `failures:[]`.
 2. Jalankan ulang `testMantulMaintenanceGateLeaseAdapter()` (70), `testMantulGateOperationalAuditSink()` (14), dan `testMantulGateSystemFailClosedLifecycle()` (11) sebagai regression suite setelah perubahan adapter.
 3. Jika PASS, lanjutkan desain/integrasi wrapper operator privat dengan lifecycle audit; pastikan OPEN juga memeriksa state `READY_TO_OPEN` dan mutasi dilakukan hanya di callback yang telah diaudit. Jangan expose endpoint atau menjalankan production gate.
+
+
+## 3 Desember 2026 — Perbaikan test fixture operator lifecycle
+
+**Temuan:** Retest 13 assertion gagal pada dua assertion yang menginspeksi isi audit sink. Log memuat enam event: OPEN AUTHORIZED/STARTED/SUCCEEDED lalu CLOSE AUTHORIZED/STARTED/SUCCEEDED. Source test memang belum mengosongkan `sink` setelah skenario OPEN sukses sebelum memulai skenario CLOSE. Akibatnya assertion CLOSE membandingkan enam event terhadap ekspektasi tiga event. Ini adalah kontaminasi fixture, bukan bukti bahwa urutan audit lifecycle salah.
+
+**Perubahan:** Pada `testMantulGateOperatorExecutionLifecycle()`, reset array sink tepat sebelum skenario CLOSE dan tambahkan komentar isolasi. Tidak ada perubahan pada production lifecycle helper atau mutator gate.
+
+- Commit source: `d54774d83884b603d9ce557048657baa52adbea9`.
+- Status source workflow: pending saat catatan ini dibuat.
+- Retest setelah source sync: operator lifecycle 13 assertion; target 13/13 PASS.
+- Gate tetap tidak terintegrasi ke runtime operator wrappers. Tidak ada gate transition, import, restore, production data operation, atau deployment.
+- Fake tests tidak membuktikan ScriptLock concurrency nyata atau endpoint integration.
