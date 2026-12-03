@@ -4284,3 +4284,30 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Tambahkan hanya adapter evidence readers yang read-only dan fake tests terlebih dahulu.
 - SNAPSHOT/RESTORE/VERIFY/RECOVERY tetap belum diintegrasikan ke production mutators. Belum ada production restore writer/readback verifier yang layak dijadikan dasar transisi tersebut; fungsi rehearsal `testOnly` bukan pengganti.
 - Sebelum perubahan source, baca ulang handoff, jurnal, dan source relevan. Tidak ada aktivasi gate atau operasi produksi tanpa review dan otorisasi terpisah.
+
+
+## 3 Desember 2026 — Read-only verified backup evidence reader (fake-test validation pending)
+
+### Tujuan dan batas
+- Menambahkan pembaca bukti backup yang sepenuhnya read-only sebagai langkah awal sebelum operation evidence record.
+- Reader hanya menilai bukti backup FACT yang sudah berstatus `PRODUCTION_BACKUP_CELL_VERIFY_PASS`; reader tidak membuat backup, tidak menjalankan ulang cell comparison, tidak mengubah manifest, dan tidak menyentuh gate state/audit ledger.
+- Reader memeriksa identitas workbook backup/source, source revision saat pembacaan masih sama dengan revision saat backup dibuat, checkpoint verifikasi selesai, jumlah verifiedRows setiap sheet lengkap, identitas sheetId, dimensi, dan header backup serta source.
+- Fingerprint SHA-256 dihitung dari identitas dan metadata manifest yang dinormalisasi agar bukti dapat diikat pada record operasi berikutnya.
+- Fingerprint hanya consistency checksum, bukan tanda tangan digital atau bukti anti-tamper. Manifest spreadsheet dan ledger operasional tetap dapat diubah oleh pihak yang memiliki hak edit.
+
+### Perubahan source
+- Commit `39f6ee5902374dd0c0330a61e9bd1c354dd786d7` menambahkan:
+  - `mantulProdBackupReadVerifiedEvidenceWithDeps_()`: pure dependency-injected validator.
+  - `inspectMantulProductionFactBackupEvidence(backupSpreadsheetId)`: runtime read-only wrapper yang membaca backup dan metadata source.
+  - `testMantulProductionFactBackupEvidenceReader()`: 9 fake assertions untuk valid evidence, backup identity, phase, source revision drift, verifiedRows, missing backup sheet, source sheet ID drift, header drift, dan checkpoint completion.
+- Output selalu menyatakan `operationBinding:null` dan `gateTransitionAllowed:false`. Jadi hasil reader belum dapat dipakai untuk SNAPSHOT_VERIFIED dan tidak menjalankan transisi gate.
+- Runtime wrapper hanya membaca Spreadsheet, source revision, dan metadata sheet; tidak menulis Spreadsheet, Script Properties, gate state, audit ledger, cache, atau trigger.
+- Pemeriksaan statis awal: 16 function declarations dalam file, tidak ada nama fungsi duplikat, tiga fungsi baru terdeteksi, dan kurung kurawal pada blok tambahan seimbang. Ini bukan parser Apps Script atau runtime test.
+- `getDatabaseRevision_()` yang dipakai oleh revision reader membaca Script Properties/Drive metadata; tidak melakukan write.
+
+### Source sync dan validasi berikutnya
+- Source commit `39f6ee5902374dd0c0330a61e9bd1c354dd786d7`; workflow `47157604168` dibuat dan status push sedang diverifikasi saat catatan ini ditulis.
+- Pengguna perlu menjalankan `testMantulProductionFactBackupEvidenceReader()`: target **9/9**, fake-only.
+- Jangan menjalankan runtime `inspectMantulProductionFactBackupEvidence()` dulu sebelum fake test lulus dan review lanjutan selesai; terutama jangan menjalankan gate mutator.
+- Setelah fake test lulus, tahap berikutnya adalah desain record operasi yang mengikat satu maintenance operation ID dengan fingerprint evidence, source/backup ID, dan target identity. Record harus fail-closed, ditulis atomik di bawah lock singkat, dan tetap memisahkan audit ledger dari state gate.
+- SNAPSHOT/RESTORE/VERIFY/RECOVERY production transitions belum diintegrasikan. Tidak ada production restore writer/readback verifier yang sah. Tidak ada gate initialization/transisi, backup creation/verification, restore, recovery, import, refresh, build, publish, atau deployment yang dijalankan oleh perubahan ini.
