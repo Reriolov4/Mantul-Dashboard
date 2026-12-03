@@ -273,6 +273,13 @@ function mantulGateStatusWithDeps_(deps) {
     phase:mantulGateReadState_(deps.props).phase,
     activeLeases:mantulGateLeaseKeys_(deps.props).length,
     activeImportSessions:mantulGateImportSessionCount_(deps.props),
+    leases:mantulGateLeaseKeys_(deps.props).map(key => {
+      const raw = deps.props.getProperty(key);
+      try {
+        const lease = JSON.parse(raw);
+        return {id:lease.id,kind:lease.kind,startedAt:lease.startedAt,importType:lease.importType || ''};
+      } catch (err) { throw new Error('MAINTENANCE_GATE_LEASE_CORRUPT'); }
+    }),
     sessions:mantulGateSessionKeys_(deps.props).map(key => {
       const raw = deps.props.getProperty(key);
       try {
@@ -453,11 +460,9 @@ function testMantulMaintenanceGateLeaseAdapter() {
   mantulGateCloseWithDeps_(deps);
   const failed = mantulGateMarkFailureWithDeps_(deps);
   let openDenied = false;
-  try { mantulGateOpenWithDeps_(deps,false); }
-  catch (err) { openDenied = String(err.message).indexOf('EXPLICIT_APPROVAL_REQUIRED')>=0; }
-  check('FAILURE_REMAINS_CLOSED',failed.phase==='RECOVERY_REQUIRED' && openDenied,failed);
-  const reopened = mantulGateOpenWithDeps_(deps,true);
-  check('OPEN_REQUIRES_EXPLICIT_APPROVAL',reopened.phase==='OPEN',reopened);
+  try { mantulGateOpenWithDeps_(deps,true); }
+  catch (err) { openDenied = String(err.message).indexOf('OPEN_REQUIRES_READY_TO_OPEN')>=0; }
+  check('RECOVERY_REQUIRED_CANNOT_BE_OPENED_DIRECTLY',failed.phase==='RECOVERY_REQUIRED' && openDenied,failed);
 
   const report = {
     ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
