@@ -3200,3 +3200,37 @@ Hasil ini memvalidasi 29 assertion fake adapter; tidak mengubah batas klaim: rea
 - Seluruh lima source commits DataService/Scripts memiliki workflow `Push Mantul Dashboard source to Apps Script` completed SUCCESS: runs `47080120626`, `47080128073`, `47080185774`, `47080270181`, `47080278608`.
 - Handoff push workflow run `47080410814` completed SUCCESS. Run melakukan langkah `Push source to Apps Script`; ini bukan deployment web app. User tetap melakukan deployment sendiri.
 - HEAD branch saat pencatatan: `d2ff6ffb7d98d5c2762fe941b724b55e84bdc805` (journal docs commit). Tidak ada perubahan production data atau runtime Apps Script yang dilakukan oleh assistant.
+
+## 3 Desember 2026 — Maintenance Gate adapter PASS; integration plan
+
+### Bukti runtime terbaru dari pengguna
+- `testMantulMaintenanceGateLeaseAdapter()`: `ok:true`, `testOnly:true`, 29 tests, 0 failures.
+- Pesan hasil menegaskan tes memakai fake lease/import-session adapter; **tidak** menguji Apps Script ScriptLock concurrency nyata atau integrasi endpoint.
+- Ini cukup untuk melanjutkan ke tahap integrasi source secara bertahap, bukan untuk mengaktifkan gate di production.
+
+### Konfirmasi arsitektur data
+- RAW_DATA_SALES tetap sumber transaksi utama; P2_EVENT_INDEX, P2_OUTLET_FACT, dan P34_EVENT_FACT adalah read models turunan.
+- P1_FACT tetap proses manual dan tidak akan diubah oleh Maintenance Gate selain kemungkinan admission/read protection yang perlu diputuskan secara eksplisit; tidak ada otomasi P1.
+- Pengguna mengonfirmasi file EPM Daily maupun EPM Monthly sama-sama mencakup seluruh data terkait. Rancangan source selection/period replacement bukan bagian dari integrasi gate dan tetap ditunda.
+
+### Hasil review statis adapter dan jalur endpoint
+- Adapter memperoleh/mengubah lease di bawah ScriptLock singkat, lalu menjalankan callback di luar gate lock. Ini penting karena endpoint import/read/build dapat memakai ScriptLock mereka sendiri.
+- Import begin harus memakai dua fase `mantulGateRunImportBegin_`; continuation memakai `mantulGateRunImportContinuation_`. Sesi yang telah dimulai tetap menjadi blocker sampai token sumber hilang dan mirror session ditutup.
+- Bila finish gagal setelah kondisi commit/token menjadi ambigu, gate harus tetap tertutup dan blocker dipertahankan untuk rekonsiliasi manual; jangan auto-clear.
+- Page 2 read RPC: `getPage2InitialPayload`, `getPage2DashboardData`, `page2GetMeta`, `getPage2CustomerTrendCarton`. Gate wajib berada sebelum resolver sumber dan cache.
+- Page 3 read RPC: `getPage3InitialPayload`, `getPage3OutletData`. Page 4: `getPage4InitialPayload`, `getPage4BothSkuData`, `getPage4SkuData`.
+- Import endpoints: full `beginSalesImport/appendSalesImportChunk/finishSalesImport`; monthly `beginMonthlyDataImport/appendMonthlyDataImportChunk/finishMonthlyDataImport/abortMonthlyDataImport`. Source saat ini tidak menyediakan `abortSalesImport`; jangan membuat asumsi endpoint itu ada.
+- Refresh/build/trigger: `refreshMantulDashboard`, rebuild/bootstrap entrypoints, dan worker `mantulContinueDashboardBuild_` harus dijaga masing-masing agar jalur internal/trigger tidak melewati gate.
+- Page 1 `getDashboardData` tetap perlu keputusan admission terpisah karena P1_FACT adalah alur manual. Jangan mengubah struktur atau proses data Page 1.
+- `doGet` maintenance response tidak menggantikan guard RPC; halaman yang sudah terbuka tetap bisa memanggil endpoint.
+
+### Urutan integrasi berikutnya
+1. Tambahkan helper/read admission yang fail-closed dan uji dengan fake dependencies; integrasikan Page 2–4 read RPC terlebih dahulu, sebelum source resolver/cache.
+2. Integrasikan full dan monthly import begin/continuation/finish/abort sesuai token session mirror. Pertahankan behavior bisnis import dan jangan mengubah skema RAW A:Y.
+3. Integrasikan refresh, rebuild/bootstrap, dan worker trigger. Jika trigger menemukan gate tertutup, ia harus berhenti tanpa menghapus checkpoint atau membuat retry loop.
+4. Tambahkan status/close/quiesce/recovery/open operator endpoints dengan aturan fail-closed dan explicit approval.
+5. Setelah seluruh source integration lulus static review + fake tests, baru rancang uji integrasi pada project test terisolasi. Jangan menguji ScriptLock concurrency pada project yang terikat production.
+
+### Batas keselamatan
+- Catatan ini hanya source review dan dokumentasi. Tidak ada Apps Script runtime, spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, publish, atau deployment yang dijalankan/diubah.
+- Maintenance Gate belum terintegrasi dan belum aktif. Jangan minta pengguna menjalankan fungsi gate runtime sampai integrasi endpoint dan operator workflow selesai direview.
