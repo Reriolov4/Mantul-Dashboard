@@ -1140,3 +1140,14 @@ Berikutnya: verifikasi Actions dan source diff, kemudian lanjutkan desain prosed
 - `testMantulBootstrapGateIntegration()` ditambahkan di Code.gs (3 fake assertions): orphan checkpoint ditolak, checkpoint terdaftar diterima, dan checkpoint hilang tidak meng-admit session. Fungsi ini hanya memakai helper dependency-injected; tidak mengakses Script Properties, Spreadsheet, trigger, atau worker.
 - Ini tetap fake tests, bukan real ScriptLock concurrency atau endpoint integration. Jangan jalankan refresh, rebuild, manual/trigger continuation, atau maintenance gate production sebelum kedua fungsi test-only lulus.
 - Source sync workflow untuk commit terbaru dan workflow docs harus diperiksa sampai job `Push source to Apps Script` SUCCESS. Belum ada web app deployment.
+
+
+## 3 Desember 2026 — Perbaikan isolasi fake test BUILD orphan
+
+Hasil user pukul 18:33:39: `testMantulMaintenanceGateLeaseAdapter()` menghasilkan 47 tests dengan satu failure, `UNREGISTERED_CHECKPOINT_CANNOT_RUN_OR_CLEANUP`.
+
+Audit urutan test menunjukkan test fixture bocor: `REFRESH_WORKER_FAILURE_RETAINS_BUILD_BLOCKER` sengaja menyisakan BUILD session aktif. Skenario orphan berikutnya mereset gate state tetapi tidak menghapus fake BUILD session. Akibatnya skenario yang dimaksudkan untuk menguji checkpoint tanpa session justru berjalan dengan session lama. Ini kontaminasi fixture; tidak ada dasar untuk mengubah aturan admission BUILD.
+
+Commit `468261a7135652a15f2fd7d77f775986be1aebb1` memperbaiki isolasi dengan menghapus `mantulGateBuildSessionKey_()` pada fake properties sebelum skenario orphan. Checkpoint dan trigger fake tetap true, dan worker tetap wajib tidak berjalan. Target tetap 47 assertions.
+
+Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync workflow SUCCESS, minta user menjalankan hanya `testMantulMaintenanceGateLeaseAdapter()` (target 47/47). Jangan menjalankan refresh/build/bootstrap/trigger, import, restore, atau maintenance gate production. Perubahan hanya pada fake test; tidak ada data/Script Properties/cache/trigger produksi disentuh. Page 1/P1_FACT tetap tidak berubah.
