@@ -1736,3 +1736,23 @@ Audit dilakukan pada `MaintenanceGateAdapter.gs`, `MaintenanceGateCore.gs`, `Cod
 2. Setelah OPEN contract tests PASS, integrasikan operator lifecycle ke mutator runtime privat secara terisolasi, lalu uji fake adapter regression.
 3. Audit dan lengkapi wrapper untuk SNAPSHOT/RESTORE/VERIFY sebelum menyebut maintenance lifecycle end-to-end siap.
 4. Gate production tetap belum diinisialisasi/diaktifkan; tidak ada public operator endpoint.
+
+
+## 3 Desember 2026 — Kontrak konfirmasi OPEN khusus (dependency-injected; runtime belum terhubung)
+
+### Source change
+- Commit: `f5d7133777c601e2ffa76e449f818cec1dfb789f` — `Require explicit confirmation for operator OPEN action`.
+- Ditambahkan konstanta `MANTUL_GATE_OPEN_CONFIRMATION_ = 'OPEN_MANTUL_MAINTENANCE_GATE'`.
+- `mantulGateExecuteOperatorActionWithDeps_()` kini memvalidasi exact confirmation phrase bila action adalah `OPEN`, sebelum memanggil authorization helper, menulis event audit, atau menjalankan callback. Nilai boolean `true`, phrase hilang, atau phrase berbeda ditolak.
+- Operator lifecycle fake suite bertambah dari 10 menjadi **13 checks**: OPEN missing phrase ditolak sebelum audit/callback; boolean approval ditolak; phrase exact menghasilkan lifecycle AUTHORIZED → STARTED → SUCCEEDED dengan satu eventId.
+- Static check: tidak ada nama fungsi duplikat; suite operator lifecycle berisi 13 assertion. Ini kontrak anti-kesalahan operasional, bukan secret, bukan bukti identitas, dan bukan pengganti ActiveUser/EffectiveUser + allowlist + reason + audit sink.
+
+### Batas integrasi
+- Helper tetap dependency-injected dan **belum dihubungkan** ke `mantulGateOpenWithDeps_()` atau wrapper runtime `mantulGateOpen_()`. Tidak ada gate transition yang dijalankan.
+- Belum ada runtime OPEN operator wrapper, public RPC/UI, gate initialization production, CLOSE/QUIESCE/OPEN, atau perubahan Script Properties/ledger/production spreadsheet.
+- Workflow source commit `f5d7133...` saat dokumentasi ini diperbarui masih `in_progress`; jangan anggap Apps Script sudah tersinkron sampai job dan step `Push source to Apps Script` SUCCESS.
+
+### Validasi berikutnya
+1. Setelah workflow source SUCCESS, jalankan `testMantulMaintenanceGateOperatorExecutionLifecycle()`; target **13/13**, `failures:[]`.
+2. Jalankan ulang `testMantulMaintenanceGateLeaseAdapter()` (70), `testMantulGateOperationalAuditSink()` (14), dan `testMantulGateSystemFailClosedLifecycle()` (11) sebagai regression suite setelah perubahan adapter.
+3. Jika PASS, lanjutkan desain/integrasi wrapper operator privat dengan lifecycle audit; pastikan OPEN juga memeriksa state `READY_TO_OPEN` dan mutasi dilakukan hanya di callback yang telah diaudit. Jangan expose endpoint atau menjalankan production gate.
