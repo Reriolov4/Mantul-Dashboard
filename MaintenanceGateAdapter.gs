@@ -427,6 +427,55 @@ function mantulGateQuiesceWithDeps_(deps) {
   });
 }
 
+
+/** Persistent BUILD/BOOTSTRAP session. Register before exposing checkpoint or trigger. */
+function mantulGateBuildSessionKey_() { return MANTUL_GATE_SESSION_PREFIX_ + 'BUILD'; }
+function mantulGateBeginBuildSessionWithDeps_(deps,kind,work) {
+  if(typeof work!=='function')throw new Error('MAINTENANCE_GATE_BUILD_CALLBACK_REQUIRED');
+  return mantulGateRunWithLeaseWithDeps_(deps,'BUILD_BEGIN_'+String(kind||'BOOTSTRAP').toUpperCase(),lease=>{
+    const key=mantulGateBuildSessionKey_(),existing=deps.props.getProperty(key);
+    if(existing){let prior;try{prior=JSON.parse(existing);}catch(err){throw new Error('MAINTENANCE_GATE_BUILD_SESSION_CORRUPT');}
+      if(prior.status!=='ACTIVE')throw new Error('MAINTENANCE_GATE_BUILD_SESSION_INVALID');
+      throw new Error('MAINTENANCE_GATE_BUILD_SESSION_ALREADY_ACTIVE');}
+    const record={type:'BUILD',status:'ACTIVE',kind:String(kind||'BOOTSTRAP').toUpperCase(),
+      token:String(deps.newId()),startedAt:Number(deps.now()),beginLeaseId:lease.id};
+    deps.props.setProperty(key,JSON.stringify(record));
+    return work(record);
+  });
+}
+function mantulGateAdmitBuildContinuationWithDeps_(deps,kind) {
+  return mantulGateWithLock_(deps,()=>{
+    const state=mantulGateReadState_(deps.props);
+    if(['OPEN','CLOSING','QUIESCING'].indexOf(state.phase)<0)
+      throw new Error('MAINTENANCE_GATE_BUILD_CONTINUATION_CLOSED:'+state.phase);
+    const raw=deps.props.getProperty(mantulGateBuildSessionKey_());
+    if(!raw)throw new Error('MAINTENANCE_GATE_BUILD_SESSION_NOT_REGISTERED');
+    let session;try{session=JSON.parse(raw);}catch(err){throw new Error('MAINTENANCE_GATE_BUILD_SESSION_CORRUPT');}
+    if(session.type!=='BUILD'||session.status!=='ACTIVE'||!session.token)
+      throw new Error('MAINTENANCE_GATE_BUILD_SESSION_INVALID');
+    return mantulGateCreateLeaseRecord_(deps,'BUILD_CONTINUATION_'+String(kind||'BOOTSTRAP').toUpperCase(),{buildToken:session.token});
+  });
+}
+function mantulGateCompleteBuildSessionWithDeps_(deps,checkpointExists) {
+  if(typeof checkpointExists!=='function')throw new Error('MAINTENANCE_GATE_BUILD_CHECKPOINT_CHECK_REQUIRED');
+  return mantulGateWithLock_(deps,()=>{
+    if(checkpointExists()!==false)throw new Error('MAINTENANCE_GATE_BUILD_CHECKPOINT_STILL_ACTIVE');
+    const key=mantulGateBuildSessionKey_(),raw=deps.props.getProperty(key);
+    if(!raw)throw new Error('MAINTENANCE_GATE_BUILD_SESSION_NOT_REGISTERED');
+    let session;try{session=JSON.parse(raw);}catch(err){throw new Error('MAINTENANCE_GATE_BUILD_SESSION_CORRUPT');}
+    if(session.type!=='BUILD'||session.status!=='ACTIVE'||!session.token)throw new Error('MAINTENANCE_GATE_BUILD_SESSION_INVALID');
+    deps.props.deleteProperty(key);return true;
+  });
+}
+function mantulGateRunBuildContinuationWithDeps_(deps,kind,checkpointExists,work) {
+  if(typeof work!=='function')throw new Error('MAINTENANCE_GATE_BUILD_CALLBACK_REQUIRED');
+  const lease=mantulGateAdmitBuildContinuationWithDeps_(deps,kind);
+  try{const result=work();if(result&&result.status==='COMPLETE')mantulGateCompleteBuildSessionWithDeps_(deps,checkpointExists);return result;}
+  finally{mantulGateReleaseLeaseWithDeps_(deps,lease.id);}
+}
+function mantulGateBeginBuildSession_(kind,work){return mantulGateBeginBuildSessionWithDeps_(mantulGateRuntimeDeps_(),kind,work);}
+function mantulGateRunBuildContinuation_(kind,checkpointExists,work){return mantulGateRunBuildContinuationWithDeps_(mantulGateRuntimeDeps_(),kind,checkpointExists,work);}
+
 function mantulGateStatusWithDeps_(deps) {
   return mantulGateWithLock_(deps, () => ({
     phase:mantulGateReadState_(deps.props).phase,
@@ -794,6 +843,52 @@ function testMantulMaintenanceGateLeaseAdapter() {
   try { mantulGateRunReadWithDeps_(deps,'PAGE4_SKU',() => { closedReadCallbackRan=true; }); }
   catch (err) { closedReadDenied=String(err.message).indexOf('MAINTENANCE_GATE_CLOSED:CLOSING')===0; }
   check('CLOSED_GATE_REJECTS_READ_BEFORE_CALLBACK',closedReadDenied && !closedReadCallbackRan,closedReadDenied);
+
+
+  // Persistent BUILD/BOOTSTRAP session lifecycle and gate interleavings.
+  Object.keys(data).forEach(key=>delete data[key]);
+  let fakeCheckpoint=false,fakeTrigger=false,buildWorkRan=false;
+  const buildStart=mantulGateBeginBuildSessionWithDeps_(deps,'BOOTSTRAP',()=>{
+    fakeCheckpoint=true;fakeTrigger=true;return {ok:true,status:'STARTED'};
+  });
+  check('BUILD_SESSION_REGISTERED_BEFORE_CHECKPOINT_TRIGGER',buildStart.status==='STARTED'&&fakeCheckpoint&&fakeTrigger&&mantulGateImportSessionCount_(props)===1,true);
+  mantulGateCloseWithDeps_(deps);
+  const buildWait=mantulGateQuiesceWithDeps_(deps);
+  check('ACTIVE_BUILD_SESSION_BLOCKS_QUIESCE',buildWait.phase==='QUIESCING'&&buildWait.activeImportSessions===1&&!buildWait.ready,buildWait);
+  const buildDrain=mantulGateRunBuildContinuationWithDeps_(deps,'TRIGGER',()=>fakeCheckpoint,()=>{
+    buildWorkRan=true;return {ok:true,status:'IN_PROGRESS'};
+  });
+  check('REGISTERED_BUILD_CONTINUES_DURING_CLOSING',buildDrain.status==='IN_PROGRESS'&&buildWorkRan&&mantulGateLeaseKeys_(props).length===0,true);
+  const buildFinish=mantulGateRunBuildContinuationWithDeps_(deps,'TRIGGER',()=>fakeCheckpoint,()=>{
+    fakeCheckpoint=false;fakeTrigger=false;return {ok:true,status:'COMPLETE'};
+  });
+  check('BUILD_SESSION_CLEARS_ONLY_AFTER_CHECKPOINT_GONE',buildFinish.status==='COMPLETE'&&!fakeCheckpoint&&!fakeTrigger&&mantulGateImportSessionCount_(props)===0&&mantulGateQuiesceWithDeps_(deps).ready,true);
+
+  // Gate denial must not invoke worker or mutate its checkpoint/trigger.
+  props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
+  fakeCheckpoint=true;fakeTrigger=true;buildWorkRan=false;
+  let missingBuildDenied=false;
+  try{mantulGateRunBuildContinuationWithDeps_(deps,'TRIGGER',()=>fakeCheckpoint,()=>{
+    buildWorkRan=true;fakeCheckpoint=false;fakeTrigger=false;return {status:'COMPLETE'};
+  });}catch(err){missingBuildDenied=String(err.message).indexOf('BUILD_SESSION_NOT_REGISTERED')>=0;}
+  check('UNREGISTERED_CHECKPOINT_CANNOT_RUN_OR_CLEANUP',missingBuildDenied&&!buildWorkRan&&fakeCheckpoint&&fakeTrigger,true);
+
+  // Failed work keeps persistent session and checkpoint for manual recovery.
+  Object.keys(data).forEach(key=>delete data[key]);fakeCheckpoint=true;fakeTrigger=true;
+  mantulGateBeginBuildSessionWithDeps_(deps,'BOOTSTRAP',()=>({status:'STARTED'}));
+  let buildFailure=false;
+  try{mantulGateRunBuildContinuationWithDeps_(deps,'MANUAL',()=>fakeCheckpoint,()=>{throw new Error('EXPECTED_BUILD_FAILURE');});}
+  catch(err){buildFailure=String(err.message)==='EXPECTED_BUILD_FAILURE';}
+  check('FAILED_BUILD_RETAINS_SESSION_AND_CHECKPOINT',buildFailure&&fakeCheckpoint&&fakeTrigger&&mantulGateImportSessionCount_(props)===1&&mantulGateLeaseKeys_(props).length===0,true);
+  let prematureBuildCompletionDenied=false;
+  try{mantulGateCompleteBuildSessionWithDeps_(deps,()=>fakeCheckpoint);}
+  catch(err){prematureBuildCompletionDenied=String(err.message).indexOf('CHECKPOINT_STILL_ACTIVE')>=0;}
+  check('BUILD_SESSION_CANNOT_CLEAR_WHILE_CHECKPOINT_EXISTS',prematureBuildCompletionDenied,true);
+  clock+=24*60*60*1000;
+  let duplicateBuildDenied=false;
+  try{mantulGateBeginBuildSessionWithDeps_(deps,'BOOTSTRAP',()=>({status:'STARTED'}));}
+  catch(err){duplicateBuildDenied=String(err.message).indexOf('BUILD_SESSION_ALREADY_ACTIVE')>=0;}
+  check('STALE_BUILD_SESSION_FAILS_CLOSED_WITHOUT_TTL',duplicateBuildDenied&&mantulGateImportSessionCount_(props)===1,true);
 
   const report = {
     ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
