@@ -1,3 +1,27 @@
+## 3 Desember 2026 — Persistent BUILD/BOOTSTRAP session adapter (fake test menunggu)
+
+### Perubahan source
+- Commit: `9101845c5f6a9760a3eb9c5597cacdd5ffafff3c`; file `MaintenanceGateAdapter.gs`.
+- Ditambahkan persistent session type `BUILD` pada prefix session yang sama dengan blocker import.
+- `mantulGateBeginBuildSessionWithDeps_`: memperoleh lease saat gate OPEN, mendaftarkan BUILD session terlebih dahulu, baru menjalankan callback yang akan membuat checkpoint/trigger.
+- `mantulGateAdmitBuildContinuationWithDeps_`: hanya sesi BUILD terdaftar yang boleh memperoleh continuation lease; sesi aktif dapat drain di OPEN/CLOSING/QUIESCING.
+- `mantulGateRunBuildContinuationWithDeps_`: menjalankan worker di luar gate lock, dan hanya menyelesaikan session bila worker mengembalikan status COMPLETE serta callback checkpoint check memastikan checkpoint sudah tidak ada.
+- Worker gagal mempertahankan session/checkpoint; session stale tidak auto-expire atau ditimpa. Gate denial tidak menjalankan callback sehingga checkpoint/trigger tidak disentuh.
+- Runtime convenience wrappers tersedia, tetapi belum dipanggil oleh Code.gs.
+
+### Fake tests ditambahkan
+- Skenario baru: register-before-checkpoint/trigger, BUILD session menahan QUIESCE, continuation drain saat CLOSING, finalization setelah checkpoint hilang, denied worker tidak cleanup, failed worker mempertahankan blocker, premature completion ditolak, stale session tidak auto-expire.
+- Total target fake adapter test sekarang 40 assertion (32 sebelumnya + 8 baru). Hasil runtime belum ada; minta user menjalankan hanya `testMantulMaintenanceGateLeaseAdapter()` setelah source sync.
+- Workflow source-to-Apps-Script run `47091311711` SUCCESS. Ini source sync, bukan web-app deployment.
+
+### Batas / next
+- Belum ada integrasi `refreshMantulDashboard`, `buildMantulReadIndex`, monthly/incremental refresh, bootstrap start/resume, manual worker, atau trigger handler.
+- Belum ada runtime Apps Script yang dijalankan assistant; tidak ada spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, atau publish yang disentuh.
+- Setelah fake test 40/40 PASS dari user, review kembali lifecycle dan integrasikan entrypoints dengan pemisahan core worker. Hindari nested lease dan jangan hapus checkpoint/trigger saat admission ditolak.
+- Page 1/P1_FACT tetap di luar scope.
+
+---
+
 ## 3 Desember 2026 — Maintenance Gate: import contract review PASS; build-worker design next
 
 ### Bukti pengujian terbaru
