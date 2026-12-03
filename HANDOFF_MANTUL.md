@@ -3873,3 +3873,28 @@ Tidak ada source runtime change pada audit ini. Tidak ada Apps Script execution,
 
 ### Catatan source sync
 - Tidak ada perubahan source runtime pada langkah inspeksi ini. Source commit sebelumnya tetap menjadi baseline; pembaruan bagian ini hanya mendokumentasikan hasil runtime dan handoff berikutnya.
+
+
+## 3 Desember 2026 — Runtime write/read-back operational audit ledger PASS (22:13)
+
+### Hasil runtime yang dilaporkan pengguna
+- Pengguna menjalankan `testMantulGateOperationalAuditLedgerWrite()` pada pukul 22:13:05.
+- Hasil: `ok:true`, `testOnly:true`, `writePerformed:true`, `gateStateTouched:false`, `productionSpreadsheetTouched:false`, `auditRow:2`, `eventId:49832420-caee-452d-a80a-0deb99881db0`, `trustLevel:OPERATIONAL_ONLY_NOT_IMMUTABLE`.
+- Satu event TEST_ONLY berhasil ditulis ke tab `AUDIT_LOG`, kemudian dibaca kembali/terverifikasi oleh fungsi. Baris 1 adalah header; event uji berada di baris 2.
+- Ini merupakan runtime write/read-back terhadap Google Sheets ledger sungguhan, melampaui fake sink tests. Tetap bukan bukti ledger immutable/tamper-proof, bukan uji konkurensi ScriptLock nyata, dan bukan integrasi endpoint/transisi gate.
+
+### Kesimpulan dan batas perubahan
+- Ledger setup, operator allowlist, inspeksi schema, dan satu runtime write/read-back test kini berhasil. Fake tests sebelumnya juga lulus: adapter 69/69, operator authorization 9/9, operational audit sink 12/12 (90 total).
+- Event TEST_ONLY tidak menyentuh gate state/phase/lease/session maupun spreadsheet produksi. `productionSpreadsheetTouched:false` dan `gateStateTouched:false` dikembalikan oleh fungsi.
+- Ledger tetap `OPERATIONAL_ONLY_NOT_IMMUTABLE`; project editor yang sama masih dapat mengubah source, Script Properties, dan spreadsheet ledger. Jangan menyebutnya audit log immutable, tamper-proof, atau append-only secara keamanan.
+- Runtime authorization helper masih belum boleh dianggap terintegrasi ke gate transition. Belum ada CLOSE/QUIESCE/SNAPSHOT/RESTORE/VERIFY/OPEN, import/build/refresh/publish, perubahan RAW/FACT/INDEX, P1_FACT, atau web-app deployment yang dilakukan.
+
+### Langkah berikutnya
+1. Lakukan review statis terfokus terhadap lifecycle audit: bedakan event `AUTHORIZED` dari hasil operasi (`SUCCEEDED`/`FAILED`), pastikan kegagalan audit menolak tindakan sebelum mutasi, dan rancang correlation/event ID untuk menghubungkan intent, start, completion, serta failure.
+2. Audit setiap entrypoint operator dan semua jalur mutasi agar tidak ada bypass langsung; status/read-only harus dipisahkan dari aksi yang mengubah gate. Identitas ActiveUser dan EffectiveUser tetap wajib tersedia dan sama pada konteks editor yang didukung.
+3. Tambahkan fake tests untuk urutan audit-before-mutation, penolakan ketika audit gagal, outcome setelah aksi, idempotensi/retry, serta sanitasi data. Setelah itu baru uji integrasi non-production yang terisolasi.
+4. Jangan jalankan fungsi transisi atau mengaktifkan Maintenance Gate production sampai desain lifecycle, bypass audit, endpoint exposure, dan prosedur rollback ditinjau serta pengguna memberi otorisasi eksplisit.
+
+### Konfirmasi keselamatan
+- Uji pukul 22:13 hanya menulis satu baris TEST_ONLY ke ledger terpisah. Tidak ada perubahan gate state atau spreadsheet produksi. Tidak ada build/refresh/import/restore/publish/deployment.
+- Source/documentation sync berikutnya tetap harus diverifikasi melalui GitHub Actions, termasuk step `Push source to Apps Script`; sinkronisasi source bukan web-app deployment.
