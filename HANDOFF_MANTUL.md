@@ -3898,3 +3898,38 @@ Tidak ada source runtime change pada audit ini. Tidak ada Apps Script execution,
 ### Konfirmasi keselamatan
 - Uji pukul 22:13 hanya menulis satu baris TEST_ONLY ke ledger terpisah. Tidak ada perubahan gate state atau spreadsheet produksi. Tidak ada build/refresh/import/restore/publish/deployment.
 - Source/documentation sync berikutnya tetap harus diverifikasi melalui GitHub Actions, termasuk step `Push source to Apps Script`; sinkronisasi source bukan web-app deployment.
+
+## 3 Desember 2026 — Static audit map dan fake operator-action lifecycle helper
+
+### Static audit map (source review)
+- `mantulGateWriteState_()` dipanggil oleh: `mantulGateInitializeWithDeps_()` (bootstrap), `mantulGateFailImportBeginWithDeps_()` (otomatis saat protokol begin import gagal/uncertain), `mantulGateCloseWithDeps_()`, `mantulGateQuiesceWithDeps_()`, `mantulGateMarkFailureWithDeps_()`, dan `mantulGateOpenWithDeps_()`. Ada juga pemanggilan langsung dalam fake test recovery path.
+- Wrapper runtime privat `mantulGateCloseAdmission_()`, `mantulGateQuiesce_()`, `mantulGateMarkFailure_()`, dan `mantulGateOpen_()` hanya meneruskan ke mutator; belum memanggil operator authorization/audit. `mantulGateStatus_()` adalah read-only dan dipakai oleh `auditMantulBuildRecoverySnapshotReadOnly()` di `Code.gs`.
+- Tidak ditemukan public operator RPC/UI yang memanggil wrapper transisi tersebut, dan tidak ditemukan caller lain untuk wrapper transisi privat. Karena itu belum ada jalur operator production yang sengaja diaktifkan; jangan menganggap helper privat sudah menjadi kontrol akses.
+- Import RPC FULL/MONTHLY di `DataService.gs` memang sudah memakai admission lease/session wrappers (`mantulGateRunImportBegin_()` dan continuation). Jalur itu adalah proteksi lifecycle import, bukan operator authorization. `mantulGateFailImportBeginWithDeps_()` dapat menutup gate dan memindahkannya ke `RECOVERY_REQUIRED` secara otomatis saat begin import gagal/uncertain; ini adalah system fail-closed path dan perlu audit event bertipe SYSTEM terpisah, bukan dipaksa memakai identitas editor manusia.
+- `mantulGateInitializeWithDeps_()` masih dependency-injected helper dan dipakai oleh fake tests; belum ada public production initializer. `mantulGateAuthorizeOperator_()` runtime helper juga belum dipanggil oleh wrapper transisi.
+
+### Source change: dependency-injected lifecycle helper
+- Commit source: `e5db1b3918cfec5d61a641b62e9412dca89328f1`.
+- `mantulGateAuthorizeOperatorWithDeps_()` kini mengembalikan `eventId` lifecycle selain actor/action/audited.
+- Ditambahkan `mantulGateExecuteOperatorActionWithDeps_(deps, request, operation)`, dependency-injected dan belum terhubung ke runtime transition wrapper.
+- Urutan yang diwajibkan: `OPERATOR_ACTION_AUTHORIZED` ditulis dan diverifikasi; `OPERATOR_ACTION_STARTED` ditulis dan diverifikasi; baru callback operasi dijalankan; kemudian event terminal `OPERATOR_ACTION_SUCCEEDED` atau `OPERATOR_ACTION_FAILED` ditulis dan diverifikasi.
+- Satu `EVENT_ID` yang sama dipakai untuk menghubungkan baris AUTHORIZED/STARTED/terminal pada satu action lifecycle. Schema ledger 7 kolom tidak diubah.
+- Jika audit AUTHORIZED atau STARTED gagal, callback mutasi tidak dijalankan. Jika callback melempar error dan event FAILED berhasil dicatat, error asli diteruskan dengan metadata bahwa outcome sudah diaudit. Pesan exception mentah tidak disimpan ke ledger.
+- Jika hasil callback eksplisit `ok:false`, dicatat sebagai FAILED/OPERATION_REJECTED. Jika penulisan outcome sukses/gagal tidak dapat diverifikasi setelah callback berjalan, helper melempar error khusus dengan flag `operationCompleted` atau `operationMayHaveMutated`; ini penting agar operator tidak mengulang operasi secara buta.
+- Ditambahkan `testMantulMaintenanceGateOperatorExecutionLifecycle()` dengan 10 fake assertions untuk urutan audit, korelasi event ID, fail-closed sebelum mutasi, outcome gagal, sanitasi exception, dan kondisi audit outcome gagal.
+
+### Batas dan status verifikasi
+- Source commit di atas sudah dibuat. Pemeriksaan statis awal: tidak ada nama fungsi duplikat; brace/paren/bracket balance masing-masing 0; helper lifecycle hanya dipanggil oleh definisinya dan fake test (belum ada runtime integration).
+- Fake lifecycle test baru **belum dijalankan oleh pengguna**. Langkah berikutnya setelah workflow source sync SUCCESS adalah pengguna menjalankan `testMantulMaintenanceGateOperatorExecutionLifecycle()` satu kali dan mengirim log.
+- Helper ini belum membungkus CLOSE/QUIESCE/MARK_FAILURE/OPEN; belum mengubah state machine, runtime deps, public RPC, UI, atau import wrappers. Tidak ada transisi gate atau operasi produksi dijalankan oleh source edit ini.
+- Google Sheets audit ledger tetap `OPERATIONAL_ONLY_NOT_IMMUTABLE`, bukan immutable/tamper-proof. Write/read-back sebelumnya PASS pada event TEST_ONLY di row 2.
+
+### Langkah berikutnya
+1. Verifikasi workflow commit source dan step `Push source to Apps Script` harus SUCCESS.
+2. Jalankan fake lifecycle test 10 checks; jika gagal, jangan integrasikan.
+3. Setelah PASS, rancang adapter terpisah untuk system fail-closed events dan lakukan review apakah lifecycle operator perlu memaksa `OPEN` approval tambahan selain alasan + allowlist.
+4. Setelah itu baru rencanakan integrasi wrapper transisi satu per satu, dengan fake tests untuk memastikan tidak ada mutasi sebelum audit. Tidak ada production gate initialization/transition sampai pengguna memberi otorisasi eksplisit.
+
+### Safety boundary
+- Tidak ada gate state/phase/lease/session yang disentuh, tidak ada production spreadsheet, RAW/FACT/INDEX, P1_FACT, cache, trigger, import/build/refresh/publish, restore, atau deployment yang dijalankan pada langkah source edit ini.
+- `DataService.gs` import wrappers tetap memakai admission leases/sessions seperti sebelumnya; tidak ada perubahan pada kontrak token atau payload import.
