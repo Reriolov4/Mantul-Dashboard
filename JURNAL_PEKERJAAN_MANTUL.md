@@ -1,15 +1,24 @@
-## 3 Desember 2026 — BUILD bootstrap registration dari refresh lease (adapter prerequisite; 44-test retest pending)
+## 3 Desember 2026 — Integrasi BUILD lifecycle ke Code.gs (source sync PASS; runtime validation pending)
 
-- User menjalankan `testMantulMaintenanceGateLeaseAdapter()` pada versi atomic registration: `ok:true`, `tests:42`, `failures:[]`. Ini mengonfirmasi fake adapter checks, bukan ScriptLock concurrency nyata atau endpoint integration.
-- Audit Code.gs menemukan `refreshMantulDashboard()` dapat memulai bootstrap di tengah monthly refresh. Mengambil nested `BUILD_BEGIN_BOOTSTRAP` lease setelah refresh admission berisiko gagal bila CLOSE terjadi di antara kedua langkah; nested lease juga melanggar kontrak adapter.
-- Adapter diperluas agar lease `REFRESH_DASHBOARD` yang sudah admitted dapat mendaftarkan hanya session `BOOTSTRAP` secara atomik. Lease khusus `BUILD_BEGIN_BOOTSTRAP` tetap berlaku untuk bootstrap yang dimulai mandiri.
-- Source commits: `b16f656d8b12f47c60f3bbfb45495d26004628c9` (perluasan validasi) dan `d527dd2655123ab018aa925f62b9af136994fc2f` (isolasi fake-test tambahan). Target fake test menjadi 44 assertions.
-- Fake tests baru mencakup refresh lease yang admitted sebelum CLOSE tetap dapat mendaftarkan BUILD session, session menahan QUIESCE, dan refresh lease tidak boleh memulai jenis BUILD lain.
-- Status integrasi: `Code.gs` BELUM diubah. Belum ada refresh/build/bootstrap/trigger wrapper baru. Belum ada Apps Script runtime atau production operation oleh assistant.
-- Next: tunggu source sync kedua commit, user jalankan hanya `testMantulMaintenanceGateLeaseAdapter()` target 44/44. Setelah PASS, integrasikan Code.gs dengan outer refresh lease, orphan-checkpoint fail-closed, persistent continuation wrapper, dan pemisahan worker/core. Tidak boleh ada nested lease atau cleanup saat admission ditolak.
-- Handoff dan jurnal diperbarui untuk mencatat keputusan ini. Page 1/P1_FACT tetap di luar scope.
+- User menjalankan `testMantulMaintenanceGateLeaseAdapter()` dua kali pada versi adapter 44 assertion: kedua hasil `ok:true`, `tests:44`, `failures:[]`. Fake tests tidak membuktikan ScriptLock concurrency nyata atau Code.gs endpoint integration.
+- Source adapter completion helper: commit `e4b55f630b6989e853536da8ba57e924405c86f8` menambahkan runtime wrapper `mantulGateCompleteBuildSession_()` agar refresh yang sudah memiliki outer lease dapat menyelesaikan BUILD session setelah checkpoint hilang tanpa mengambil nested continuation lease.
+- Integrasi Code.gs: commit `73a2698abb2b1c50543aa12bb62b95081a557d32`.
+  - `refreshMantulDashboard()` menjadi wrapper dengan satu `REFRESH_DASHBOARD` lease; core menerima lease tersebut. Semua monthly INDEX/P2/P34 work tetap berjalan di bawah lease luar, tanpa lease nested pada helper.
+  - Jika refresh perlu bootstrap, session BUILD didaftarkan atomik menggunakan admitted refresh lease sebelum status BUILDING, checkpoint, atau trigger dibuat.
+  - Bootstrap mandiri memakai `mantulGateBeginBuildSession_('BOOTSTRAP', ...)`, sehingga session terdaftar sebelum checkpoint/trigger.
+  - Checkpoint lama tanpa BUILD session terdaftar diperlakukan sebagai orphan: tidak dibuatkan trigger dan tidak dilanjutkan otomatis. Proses berhenti fail-closed untuk rekonsiliasi manual.
+  - `mantulContinueDashboardBuild_()` (trigger) dan `mantulContinueDashboardBuild()` (manual) menjadi gated continuation entrypoints; worker lama dipisah ke `mantulContinueDashboardBuildCore_()`.
+  - Refresh yang sudah admitted menjalankan worker core di bawah outer refresh lease, lalu menyelesaikan BUILD session hanya setelah worker COMPLETE dan checkpoint terverifikasi hilang. Ini menghindari nested lease.
+  - `rebuildMantulAllIndexesVerified()` memulai BUILD session mandiri lalu memakai manual continuation gate.
+  - `buildMantulReadIndex()` dilindungi `BUILD_READ_INDEX` lease; fallback internal incremental memanggil core langsung untuk menghindari nested lease.
+- Failure worker tetap mempertahankan checkpoint/session; gate denial tidak menjalankan worker sehingga tidak menghapus checkpoint/trigger. Gate lock hanya dipakai untuk admission/session state; operasi sheet tetap di luar gate lock dan tetap memakai ScriptLock worker yang sudah ada.
+- Source sync workflows: adapter `47093332422` SUCCESS (termasuk `Push source to Apps Script`); Code.gs `47093402412` SUCCESS (termasuk `Push source to Apps Script`). Ini source sync, bukan web-app deployment.
+- Static syntax parse untuk Code.gs dan MaintenanceGateAdapter.gs: PASS. Ini bukan Apps Script runtime test dan belum menguji concurrency nyata atau endpoint integration.
+- Belum ada fungsi refresh/build/restore/import/publish/trigger yang dijalankan oleh assistant; tidak ada production spreadsheet, Script Properties, cache, atau trigger yang disentuh oleh assistant. Page 1/P1_FACT tidak diubah.
+- Next: user boleh menjalankan ulang hanya `testMantulMaintenanceGateLeaseAdapter()` (target 44/44) sebagai adapter regression check. Setelah itu lakukan audit integrasi read-only dan rancang tes runtime aman; jangan jalankan refresh/build/trigger atau mengaktifkan production gate sebagai bagian dari validasi ini.
 
 ---
+
 
 ## 3 Desember 2026 — BUILD session registration atomicity correction
 
