@@ -3625,3 +3625,27 @@ Jangan menjalankan `mantulGateCloseAdmission_()`, `mantulGateQuiesce_()`, `mantu
 - Batas validasi: bukan real ScriptLock concurrency, lease lifecycle integration dengan Apps Script services, endpoint/RPC integration, maupun production rehearsal.
 - Tidak ada operator transition production, refresh/build/import/restore, cleanup/reconciliation, spreadsheet/Script Properties/cache/trigger mutation, atau web-app deployment dilakukan oleh assistant. Gate production tetap belum diaktifkan; Page 1/P1_FACT tidak disentuh.
 - Berikutnya sebelum aktivasi: mitigasi kasus state dan marker terhapus bersamaan, tetapkan model actor/otorisasi operator, lalu rancang integration test terisolasi. Jangan menguji close/quiesce/open di production.
+
+## 3 Desember 2026 — Audit mitigasi kehilangan gate state + initialization marker
+
+### Temuan source
+- Audit ulang MaintenanceGateAdapter.gs mengonfirmasi mantulGateReadState_() membaca MANTUL_MAINTENANCE_GATE_STATE_V1 dan MANTUL_MAINTENANCE_GATE_INITIALIZED_V1 dari PropertiesService.getScriptProperties() yang sama.
+- Karena keduanya berada pada store dan boundary administrasi yang sama, marker kedua bukan trust anchor independen. Jika keduanya terhapus bersamaan (misalnya seluruh Script Properties dihapus), fungsi saat ini menganggap instalasi first-use dan mengembalikan initial phase OPEN.
+- mantulGateRuntimeDeps_() memang memakai Script Properties + ScriptLock; belum ada storage independen yang dapat dijadikan bukti bahwa gate pernah diinisialisasi.
+- Ini bukan kerusakan yang terlihat pada snapshot runtime terakhir. Snapshot 19:30:35 menunjukkan gate OPEN, checkpoint/session/staging/pack kosong, dan tidak ada diagnostic error. Temuan ini adalah risiko desain untuk aktivasi mendatang.
+
+### Keputusan desain
+- Jangan menambah sentinel kedua di Script Properties, CacheService, atau storage yang berbagi lifecycle/otoritas yang sama; itu hanya memindahkan nama marker, bukan menghilangkan fail-open.
+- Mitigasi paling sederhana dan fail-closed adalah menghapus implicit first-use OPEN: jika state tidak ada, baik marker ada maupun tidak, admission harus menolak dengan status MAINTENANCE_GATE_NOT_INITIALIZED (atau error spesifik yang setara).
+- Gate harus dimulai melalui prosedur bootstrap eksplisit yang hanya dapat dijalankan operator tepercaya dari Apps Script editor, memeriksa bahwa state/marker/lease/session dan token import sumber tidak menunjukkan residu, lalu menulis state awal OPEN dan marker secara terkontrol. Bootstrap tidak boleh otomatis dipanggil oleh endpoint dashboard.
+- Jangan menambahkan runtime initializer atau menjalankannya pada production sebelum model actor disepakati. Rancangan default yang paling aman adalah operator-only dari Apps Script editor, bukan UI/RPC; endpoint publik tidak diperlukan untuk fase pertama.
+- Jika kelak dibutuhkan UI/RPC, autentikasi dan allowlist actor wajib diverifikasi di server. Boolean/phrase dari client saja bukan otorisasi. Audit trail harus mencatat actor, timestamp, tindakan, dan alasan tanpa token/payload sensitif.
+- Kehilangan state dan marker setelah inisialisasi harus selalu berhenti fail-closed; pemulihan dilakukan melalui prosedur recovery eksplisit setelah audit, bukan kembali ke initial OPEN.
+
+### Next implementation plan (source-only)
+1. Ubah read-state agar ketiadaan state selalu fail-closed; tidak ada default OPEN implisit.
+2. Tambahkan dependency-injected explicit initializer dan fake tests untuk first-use bootstrap, penolakan state/marker hilang, penolakan jika lease/session/import token residu ada, dan idempotency/collision.
+3. Tahan runtime entrypoint initializer sampai kontrak actor/operator dan audit trail direview. Jangan mengubah Script Properties production atau menjalankan bootstrap.
+4. Setelah fake tests lulus, lakukan review source dan workflow sync. Aktivasi/initialization production tetap memerlukan instruksi eksplisit terpisah dari pengguna.
+
+Tidak ada source runtime change pada audit ini. Tidak ada Apps Script execution, Script Properties/cache/trigger/spreadsheet mutation, gate transition, refresh/build/import/restore/publish, atau web-app deployment. Page 1/P1_FACT tidak disentuh.
