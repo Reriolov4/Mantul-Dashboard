@@ -181,10 +181,36 @@ function mantulGateRunImportBeginWithDeps_(deps, type, metadata, beginWork) {
   if (typeof beginWork !== 'function') throw new Error('MAINTENANCE_GATE_BEGIN_CALLBACK_REQUIRED');
   const normalized = String(type || '').trim().toUpperCase();
   const lease = mantulGateAcquireLeaseWithDeps_(deps,'IMPORT_BEGIN_' + normalized);
+  const sourceKey = mantulGateLegacyImportTokenKey_(normalized);
+  let priorToken = null;
+  try { priorToken = deps.props.getProperty(sourceKey); }
+  catch (readError) {
+    const error = new Error('MAINTENANCE_GATE_SOURCE_SESSION_PRECHECK_FAILED; begin lease retained: ' + lease.id);
+    error.code = 'MAINTENANCE_GATE_SOURCE_SESSION_PRECHECK_FAILED';
+    error.leaseId = lease.id;
+    throw error;
+  }
   let sourceResult;
   try {
     sourceResult = beginWork();
   } catch (beginError) {
+    let currentToken = null, tokenReadFailed = false;
+    try { currentToken = deps.props.getProperty(sourceKey); }
+    catch (readError) { tokenReadFailed = true; }
+    if (tokenReadFailed || (currentToken && currentToken !== priorToken)) {
+      let recoveryError = '';
+      try {
+        mantulGateFailImportBeginWithDeps_(deps,normalized,lease.id,
+          tokenReadFailed ? 'SOURCE_BEGIN_THROWN_SESSION_STATE_UNREADABLE' : 'SOURCE_BEGIN_THROWN_AFTER_TOKEN_CREATED');
+      } catch (err) { recoveryError = err.message; }
+      const error = new Error('MAINTENANCE_GATE_BEGIN_OUTCOME_UNCERTAIN; source session may exist; ' +
+        'begin lease retained for reconciliation: ' + lease.id +
+        (recoveryError ? '; recovery transition error: ' + recoveryError : '') +
+        '; original error: ' + beginError.message);
+      error.code = 'MAINTENANCE_GATE_BEGIN_OUTCOME_UNCERTAIN';
+      error.leaseId = lease.id;
+      throw error;
+    }
     mantulGateReleaseLeaseWithDeps_(deps,lease.id);
     throw beginError;
   }
@@ -597,6 +623,22 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('BEGIN_SOURCE_FAILURE_RELEASES_LEASE',
     beginSourceError && mantulGateLeaseKeys_(props).length===0 &&
     mantulGateReadState_(props).phase==='OPEN',beginSourceError);
+
+  // If source begin throws after persisting its token, the outcome is uncertain: retain lease.
+  Object.keys(data).forEach(key => delete data[key]);
+  let uncertainBeginError = null;
+  try {
+    mantulGateRunImportBeginWithDeps_(deps,'FULL',{},() => {
+      props.setProperty('SALES_IMPORT_TOKEN','token-written-before-throw');
+      throw new Error('EXPECTED_POST_TOKEN_BEGIN_FAILURE');
+    });
+  } catch (err) { uncertainBeginError = err; }
+  const uncertainBeginStatus = mantulGateStatusWithDeps_(deps);
+  check('BEGIN_THROW_AFTER_SOURCE_TOKEN_RETAINS_LEASE_AND_FAILS_CLOSED',
+    !!uncertainBeginError &&
+    uncertainBeginError.code==='MAINTENANCE_GATE_BEGIN_OUTCOME_UNCERTAIN' &&
+    uncertainBeginStatus.phase==='RECOVERY_REQUIRED' &&
+    uncertainBeginStatus.activeLeases===1,uncertainBeginStatus);
 
   // If source begin returned a token but registration failed, retain the lease and fail closed.
   Object.keys(data).forEach(key => delete data[key]);
