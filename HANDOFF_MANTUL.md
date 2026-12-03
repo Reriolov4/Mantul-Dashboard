@@ -3049,3 +3049,9 @@ Perluasan source-only sekarang:
 2. Review adapter + pure fake tests (termasuk skenario close/begin/register/continuation/complete dan sesi/lease stale).
 3. Setelah Actions SUCCESS, pengguna menjalankan hanya testMantulMaintenanceGateLeaseAdapter() dan mengirim log. Jangan jalankan wrapper runtime mantulGate..._() yang memakai ScriptLock/Script Properties.
 4. Jika fake tests PASS, lakukan review desain integrasi. Full-import abort/reconciliation harus dirancang sebelum maintenance gate dipasang pada jalur import.
+
+
+### Addendum — 3 Desember 2026
+- Fake test adapter kini juga memverifikasi bahwa mirror sesi tidak boleh diselesaikan selama token sesi sumber masih aktif. Jumlah assertion yang diharapkan: 18.
+- Source commit tambahan: b33c5d5068c15f6c09adce066f49f3c75cbc277d.
+- Pada saat handoff ini ditulis, GitHub Actions untuk commit tersebut masih IN_PROGRESS; jangan minta pengguna menjalankan test sebelum source-push berstatus SUCCESS.
