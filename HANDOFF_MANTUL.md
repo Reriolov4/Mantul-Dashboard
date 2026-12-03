@@ -3234,3 +3234,34 @@ Hasil ini memvalidasi 29 assertion fake adapter; tidak mengubah batas klaim: rea
 ### Batas keselamatan
 - Catatan ini hanya source review dan dokumentasi. Tidak ada Apps Script runtime, spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, publish, atau deployment yang dijalankan/diubah.
 - Maintenance Gate belum terintegrasi dan belum aktif. Jangan minta pengguna menjalankan fungsi gate runtime sampai integrasi endpoint dan operator workflow selesai direview.
+
+## 3 Desember 2026 — Tahap 1 integrasi Maintenance Gate: read RPC Page 2–4
+
+### Implementasi source
+- Ditambahkan `mantulGateRunReadWithDeps_(deps, kind, work)` dan runtime wrapper `mantulGateRunRead_(kind, work)`. Keduanya menggunakan lease umum; callback berjalan di luar gate ScriptLock.
+- Lease membungkus seluruh proses endpoint: source resolution, source version, cache lookup/return, pembacaan fact/index, agregasi, dan response construction. Dengan demikian CLOSE menolak request baru sebelum callback endpoint berjalan; QUIESCE menunggu request yang sudah admitted selesai.
+- Page 2 dijaga: `page2GetMeta`, `getPage2DashboardData`, `getPage2InitialPayload`, `getPage2CustomerTrendCarton`.
+- Page 3 dijaga: `getPage3InitialPayload`, `getPage3OutletData`.
+- Page 4 dijaga: `getPage4InitialPayload`, `getPage4BothSkuData`, `getPage4SkuData`.
+- Implementasi memakai wrapper publik dan memindahkan body lama ke fungsi `Ungated_`; business logic/source resolver/cache key tidak diubah. Argumen RPC `filters` dan `mode` tetap diteruskan.
+- Page 1 / `getDashboardData` sengaja tidak disentuh. Audit Page 4 dan helper internal non-RPC juga tidak dibungkus sebagai RPC.
+
+### Test coverage source
+- Fake adapter test ditambah 3 assertion khusus read admission; target test count sekarang 32:
+  1. callback read berjalan di bawah lease dan lease dilepas;
+  2. exception callback tetap melepas lease;
+  3. gate CLOSING menolak read sebelum callback dipanggil.
+- Test ini belum dijalankan pada Apps Script oleh pengguna setelah source integration. Minta pengguna menjalankan hanya `testMantulMaintenanceGateLeaseAdapter()` setelah workflow source sync SUCCESS.
+- Fake test tetap tidak menguji real ScriptLock concurrency, RPC deployment, cache race, atau UI maintenance messaging.
+
+### Workflow / safety
+- Workflow source commit adapter dan Page 2/3 telah completed SUCCESS: runs `47088278672`, `47088286715`, `47088293482`.
+- Runs Page 4 dan signature fix masih perlu dipastikan completed SUCCESS sebelum menyatakan source sync tahap ini selesai.
+- Perubahan source only; tidak ada Apps Script function/runtime, spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, production publish, atau web app deployment yang dijalankan oleh assistant.
+- Gate kini terintegrasi hanya pada read RPC Page 2–4; masih belum terintegrasi ke import lifecycle, refresh/build/trigger, doGet, atau operator controls. Jangan close gate / jalankan runtime gate wrapper pada production sebelum tahap berikutnya selesai direview.
+
+### Next action
+1. Pastikan workflow source sync untuk HEAD tahap ini SUCCESS.
+2. Pengguna menjalankan `testMantulMaintenanceGateLeaseAdapter()` dan membagikan hasil target 32 tests / 0 failures.
+3. Setelah hasil fake test lulus, lanjut integrasi import lifecycle (FULL + MONTHLY), dengan kontrak session/token dan hasil finish ambigu tetap fail-closed.
+4. Setelah import, lanjut refresh/build/worker trigger, lalu operator control endpoints. Page 1 tetap di luar scope.
