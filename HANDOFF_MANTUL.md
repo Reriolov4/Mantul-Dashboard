@@ -3138,3 +3138,13 @@ MaintenanceGateAdapter.gs now adds dependency-injected orchestration helpers; th
 - No spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, or deployment was changed/run.
 - Dashboard remains in-place; no rebuild.
 - Latest source Actions must be SUCCESS before asking user to run the updated fake adapter test. Expected test function: `testMantulMaintenanceGateLeaseAdapter()`, expected count: 28.
+
+
+### Addendum — 3 Desember 2026: begin lease exclusivity dan type binding
+- Begin lease kini eksklusif lintas FULL/MONTHLY: admission baru ditolak jika sudah ada begin lease atau sesi import (registered/legacy) yang aktif. Ini menutup race dua begin request yang dapat saling membaca token source dan salah mengklasifikasikan hasil begin.
+- Lease begin sekarang bertipe persis `IMPORT_BEGIN_FULL` atau `IMPORT_BEGIN_MONTHLY`; registrasi session mirror dan penandaan begin failure wajib memakai jenis yang sama. Lease FULL tidak dapat mendaftarkan sesi MONTHLY.
+- Verified reopen menghapus diagnostik begin failure lama.
+- Fake adapter test kini ditargetkan 29 assertion.
+- Commit lanjutan: `8aebe9346021228389fbf117d9bdac5e01e0da8c`, `a7983eaf7f225d0eee549a2f326954eef1dd2bab`, `0ea90f574835a75f957612ee85cd2052c6f29980`, `9627f7ec442d172b16ecc7adc875180a81a62731`, `69d5923c946e3ee4ef0f1a9cd4dc6c53aaeb5ff9`, `6d2d97a4d0dfb5e630bb4f3267f6a1d348925407`.
+- Source workflow run `47073567224` untuk commit `6d2d97a4...`: completed SUCCESS. Ini hanya source push; belum ada Apps Script test dari pengguna.
+- Sebelum pengguna diminta menjalankan test, dokumentasi handoff/jurnal harus tersinkron. Test yang diminta nanti hanya `testMantulMaintenanceGateLeaseAdapter()`, target `tests:29`; jangan jalankan runtime wrapper `mantulGate..._`.
