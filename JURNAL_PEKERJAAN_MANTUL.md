@@ -1,3 +1,14 @@
+## 3 Desember 2026 — BUILD session registration atomicity correction
+
+- Review menemukan race pada BUILD session check-and-set: session record sebelumnya dibaca/ditulis di luar gate lock setelah lease diperoleh.
+- Commit `c8246cbcd2b2e259a096f2f5bc68d6c798ff467c` memindahkan validasi begin lease + pemeriksaan existing session + set record ke `mantulGateRegisterBuildSessionWithDeps_` dalam satu gate-lock critical section.
+- Begin lifecycle sekarang: acquire begin lease → atomic register session → callback membuat checkpoint/trigger → release lease di finally. Callback tidak berjalan di bawah gate lock.
+- Dua fake assertions baru ditambahkan; target test adapter 42 assertion. Fake lock masih bukan bukti ScriptLock concurrency nyata.
+- Belum ada Code.gs integration, dan tidak ada Apps Script runtime atau resource produksi yang dijalankan/dimodifikasi assistant.
+- Next: tunggu source sync SUCCESS dan hasil user 42/42 PASS sebelum menyentuh refresh/build/bootstrap/trigger. Page 1/P1_FACT tetap di luar scope.
+
+---
+
 ## 3 Desember 2026 — Persistent BUILD/BOOTSTRAP session adapter
 
 - Source commit `9101845c5f6a9760a3eb9c5597cacdd5ffafff3c` menambahkan BUILD session persistent di `MaintenanceGateAdapter.gs`.
