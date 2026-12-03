@@ -228,8 +228,8 @@ function getPage3OutletDataUngated_(filters){
 
 
 /* Maintenance Gate wrappers: admission is checked before source resolution or cache access. */
-function getPage3InitialPayload() {
-  return mantulGateRunRead_('PAGE3_INITIAL',function(){ return getPage3InitialPayloadUngated_(); });
+function getPage3InitialPayload(mode) {
+  return mantulGateRunRead_('PAGE3_INITIAL',function(){ return getPage3InitialPayloadUngated_(mode); });
 }
 
 function getPage3OutletData(arg) {
