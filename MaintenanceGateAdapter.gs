@@ -1647,6 +1647,20 @@ function testMantulGateOperationalAuditSink() {
     success.rows[1][6]===event.outcome,success.rows[1]);
   check('LOCK_RELEASED_AFTER_SUCCESS',stats.waited===1 && stats.released===1,stats);
   check('FLUSH_COMPLETED_BEFORE_ACK',stats.flushed===1,stats);
+  const systemFixture=makeFixture({});
+  const systemEvent={eventId:'system-event-test-1',event:'SYSTEM_FAIL_CLOSED_STARTED',
+    actor:'SYSTEM',action:'IMPORT_BEGIN_FULL',reason:'IMPORT_BEGIN_RECOVERY_REQUIRED',
+    at:1764700000001,outcome:'STARTED'};
+  const systemAck=mantulGateAppendOperationalAuditWithDeps_(systemFixture.deps,systemEvent);
+  check('SYSTEM_SENTINEL_ACCEPTED_FOR_SYSTEM_EVENT_ONLY',
+    systemAck.ok&&systemAck.acknowledged&&systemFixture.rows[1][2]==='SYSTEM',systemFixture.rows[1]);
+  let systemSpoofDenied=false;
+  try {
+    const spoof=Object.assign({},event,{event:'OPERATOR_ACTION_STARTED',actor:'SYSTEM'});
+    mantulGateAppendOperationalAuditWithDeps_(makeFixture({}).deps,spoof);
+  } catch(err) { systemSpoofDenied=String(err.message)==='MAINTENANCE_GATE_AUDIT_EVENT_INVALID'; }
+  check('SYSTEM_SENTINEL_REJECTED_FOR_OPERATOR_EVENT',systemSpoofDenied,true);
+
 
   let missingSheet=false;const noSheet=makeFixture({missingSheet:true});
   try { mantulGateAppendOperationalAuditWithDeps_(noSheet.deps,event); }
