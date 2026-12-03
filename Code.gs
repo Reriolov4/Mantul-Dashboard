@@ -1485,6 +1485,7 @@ function auditMantulBuildRecoverySnapshotReadOnly() {
   } catch(err) {
     result.diagnosticErrors.push('TRIGGER_READ: '+String(err&&err.message||err));
   }
+  result.stagingConsistent=stagingConsistent;
   const classification=mantulClassifyBuildRecovery_({
     checkpointExists:!!(result.checkpoint&&result.checkpoint.exists===true),
     checkpointValid:checkpointValid,sourceMatches:sourceMatches,phaseKnown:phaseKnown,
