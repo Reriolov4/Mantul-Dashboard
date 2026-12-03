@@ -439,7 +439,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('IMPORT_SESSION_DOES_NOT_AUTO_EXPIRE',staleSession.activeImportSessions===1 && !staleSession.ready,staleSession);
 
   // finally release and fail-closed behavior.
-  props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
+  Object.keys(data).forEach(key => delete data[key]);
   let finallyReleased = false;
   try {
     mantulGateRunWithLeaseWithDeps_(deps,'THROWING_TEST',() => { throw new Error('EXPECTED_TEST_ERROR'); });
