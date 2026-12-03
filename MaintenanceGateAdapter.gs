@@ -2105,8 +2105,9 @@ function testMantulMaintenanceGateInitializeOperatorLifecycle() {
     denied=String(err.message)==='MAINTENANCE_GATE_INITIALIZATION_CONFIRMATION_REQUIRED';
   }
   check('INITIALIZE_MISSING_CONFIRMATION_DENIED_BEFORE_AUDIT',
-    denied&&sink.length===0&&mantulGateReadState_(gateDeps.props)===null?false:
-    denied&&sink.length===0&&gateDeps.props.getProperty(MANTUL_GATE_STATE_PROPERTY_)===null,
+    denied&&sink.length===0&&
+    gateDeps.props.getProperty(MANTUL_GATE_STATE_PROPERTY_)===null&&
+    gateDeps.props.getProperty(MANTUL_GATE_INITIALIZED_PROPERTY_)===null,
     {denied,sink});
 
   sink=[];gateDeps=makeGateDeps(sink);denied=false;
