@@ -12,19 +12,19 @@
  * - Never call adapter methods while already holding the same ScriptLock.
  *
  * Import begin integration contract (later phase):
- *   lease = mantulGateAcquireLease_('IMPORT_BEGIN');
- *   try {
- *     result = existingBeginImport(payload); // creates source token/session
- *     mantulGateRegisterImportSession_(type, result.token, lease.id, metadata);
- *   } finally { mantulGateReleaseLease_(lease.id); }
- * Session registration MUST happen before releasing the begin lease.
+ *   result = mantulGateRunImportBegin_(type, metadata, () => existingBeginImport(payload));
+ * The wrapper acquires the short begin lease, runs source begin without holding the
+ * gate lock, registers the returned source token, then releases the lease. If source
+ * begin fails before creating a session, it releases the lease. If source begin
+ * succeeds but session registration fails, it atomically closes/fails the gate and
+ * RETAINS the begin lease for explicit reconciliation; never put this path in finally.
  *
  * Import continuation integration contract (later phase):
- *   lease = mantulGateAdmitImportContinuation_(type, payload.token, 'IMPORT_APPEND');
- *   try {
- *     result = existingAppendOrFinishOrAbort(payload);
- *     if (finishOrAbortSucceeded) mantulGateCompleteImportSession_(type, payload.token);
- *   } finally { mantulGateReleaseLease_(lease.id); }
+ *   result = mantulGateRunImportContinuation_(type, payload.token, kind,
+ *     () => existingAppendOrFinishOrAbort(payload), finishOrAbortSucceeded);
+ * Continuations with a matching pre-existing session may drain during CLOSING /
+ * QUIESCING. A successful finish/abort completes the mirror only after the source
+ * token has disappeared. The lease is always released in finally.
  *
  * No stale lease/session is automatically expired or deleted. A source token
  * that expires in legacy import code does not erase its gate session record;
@@ -33,6 +33,7 @@
 const MANTUL_GATE_STATE_PROPERTY_ = 'MANTUL_MAINTENANCE_GATE_STATE_V1';
 const MANTUL_GATE_LEASE_PREFIX_ = 'MANTUL_MAINTENANCE_LEASE_';
 const MANTUL_GATE_SESSION_PREFIX_ = 'MANTUL_MAINTENANCE_SESSION_';
+const MANTUL_GATE_BEGIN_FAILURE_PROPERTY_ = 'MANTUL_MAINTENANCE_BEGIN_FAILURE_V1';
 const MANTUL_GATE_LOCK_TIMEOUT_MS_ = 10000;
 
 function mantulGateWithLock_(deps, callback) {
@@ -135,6 +136,109 @@ function mantulGateRunWithLeaseWithDeps_(deps, kind, work) {
   const lease = mantulGateAcquireLeaseWithDeps_(deps, kind);
   try { return work(lease); }
   finally { mantulGateReleaseLeaseWithDeps_(deps, lease.id); }
+}
+
+function mantulGateFailImportBeginWithDeps_(deps, type, beginLeaseId, reason) {
+  return mantulGateWithLock_(deps, () => {
+    const lease = mantulGateLeaseRecord_(deps.props, beginLeaseId);
+    if (!lease || lease.kind.indexOf('IMPORT_BEGIN') < 0) {
+      throw new Error('MAINTENANCE_GATE_IMPORT_BEGIN_LEASE_REQUIRED');
+    }
+    let state = mantulGateReadState_(deps.props);
+    if (['OPEN','CLOSING','QUIESCING','RECOVERY_REQUIRED'].indexOf(state.phase) < 0) {
+      throw new Error('MAINTENANCE_GATE_BEGIN_FAILURE_PHASE_INVALID:' + state.phase);
+    }
+    if (state.phase === 'OPEN') {
+      const close = mantulGateTransition_(state,'CLOSE',{
+        activeLeases:mantulGateLeaseKeys_(deps.props).length,
+        activeImportSessions:mantulGateImportSessionCount_(deps.props)
+      });
+      if (!close.ok) throw new Error('MAINTENANCE_GATE_BEGIN_FAILURE_CLOSE_REJECTED:' + close.error);
+      state = close.state;
+    }
+    if (state.phase !== 'RECOVERY_REQUIRED') {
+      const failed = mantulGateTransition_(state,'FAIL',{});
+      if (!failed.ok) throw new Error('MAINTENANCE_GATE_BEGIN_FAILURE_REJECTED:' + failed.error);
+      state = failed.state;
+    }
+    mantulGateWriteState_(deps.props,state);
+    deps.props.setProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_,JSON.stringify({
+      type:String(type || '').toUpperCase(),
+      leaseId:String(beginLeaseId),
+      reason:String(reason || 'SESSION_REGISTRATION_FAILED').slice(0,240),
+      at:Number(deps.now())
+    }));
+    return {ok:true,phase:state.phase,leaseRetained:true,leaseId:String(beginLeaseId)};
+  });
+}
+
+/**
+ * Runs the two-phase begin protocol. The business callback runs outside the
+ * gate lock. If it creates a source token but the mirror cannot be registered,
+ * the begin lease is deliberately retained and the gate moves to RECOVERY_REQUIRED.
+ */
+function mantulGateRunImportBeginWithDeps_(deps, type, metadata, beginWork) {
+  if (typeof beginWork !== 'function') throw new Error('MAINTENANCE_GATE_BEGIN_CALLBACK_REQUIRED');
+  const normalized = String(type || '').trim().toUpperCase();
+  const lease = mantulGateAcquireLeaseWithDeps_(deps,'IMPORT_BEGIN_' + normalized);
+  let sourceResult;
+  try {
+    sourceResult = beginWork();
+  } catch (beginError) {
+    mantulGateReleaseLeaseWithDeps_(deps,lease.id);
+    throw beginError;
+  }
+
+  const token = sourceResult && sourceResult.token;
+  if (!token) {
+    const reason = 'SOURCE_BEGIN_RETURNED_NO_TOKEN';
+    let recoveryError = '';
+    try { mantulGateFailImportBeginWithDeps_(deps,normalized,lease.id,reason); }
+    catch (err) { recoveryError = err.message; }
+    const error = new Error('MAINTENANCE_GATE_BEGIN_RESULT_UNVERIFIABLE; lease retained: ' +
+      lease.id + (recoveryError ? '; recovery transition error: ' + recoveryError : ''));
+    error.code = 'MAINTENANCE_GATE_BEGIN_RESULT_UNVERIFIABLE';
+    error.leaseId = lease.id;
+    throw error;
+  }
+
+  try {
+    mantulGateRegisterImportSessionWithDeps_(deps,normalized,token,lease.id,metadata || {});
+  } catch (registrationError) {
+    let recoveryError = '';
+    try { mantulGateFailImportBeginWithDeps_(deps,normalized,lease.id,registrationError.message); }
+    catch (err) { recoveryError = err.message; }
+    const error = new Error('MAINTENANCE_GATE_SESSION_REGISTRATION_FAILED; source session may exist; ' +
+      'begin lease retained for reconciliation: ' + lease.id +
+      (recoveryError ? '; recovery transition error: ' + recoveryError : ''));
+    error.code = 'MAINTENANCE_GATE_SESSION_REGISTRATION_FAILED';
+    error.leaseId = lease.id;
+    throw error;
+  }
+
+  try {
+    mantulGateReleaseLeaseWithDeps_(deps,lease.id);
+  } catch (releaseError) {
+    // Keep the successful source result/token usable. The registered session
+    // remains a blocker, and status diagnostics expose the retained lease.
+    sourceResult.maintenanceGateWarning = 'SESSION_REGISTERED_BUT_BEGIN_LEASE_RELEASE_FAILED';
+    sourceResult.maintenanceGateLeaseId = lease.id;
+  }
+  return sourceResult;
+}
+
+function mantulGateRunImportContinuationWithDeps_(deps, type, token, kind, work, completeSessionOnSuccess) {
+  if (typeof work !== 'function') throw new Error('MAINTENANCE_GATE_CONTINUATION_CALLBACK_REQUIRED');
+  const lease = mantulGateAdmitImportContinuationWithDeps_(deps,type,token,kind);
+  try {
+    const result = work();
+    if (completeSessionOnSuccess === true) {
+      mantulGateCompleteImportSessionWithDeps_(deps,type,token);
+    }
+    return result;
+  } finally {
+    mantulGateReleaseLeaseWithDeps_(deps,lease.id);
+  }
 }
 
 function mantulGateRegisterImportSessionWithDeps_(deps, type, token, beginLeaseId, metadata) {
@@ -286,7 +390,15 @@ function mantulGateStatusWithDeps_(deps) {
         const s = JSON.parse(raw);
         return {type:s.type,status:s.status,startedAt:s.startedAt,metadata:s.metadata || {}};
       } catch (err) { throw new Error('MAINTENANCE_GATE_SESSION_CORRUPT'); }
-    })
+    }),
+    beginFailure:(() => {
+      const raw = deps.props.getProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_);
+      if (!raw) return null;
+      try {
+        const f = JSON.parse(raw);
+        return {type:f.type,leaseId:f.leaseId,reason:f.reason,at:f.at};
+      } catch (err) { throw new Error('MAINTENANCE_GATE_BEGIN_FAILURE_CORRUPT'); }
+    })()
   }));
 }
 
@@ -331,6 +443,12 @@ function mantulGateRunWithLease_(kind,work) {
 }
 function mantulGateRegisterImportSession_(type,token,beginLeaseId,metadata) {
   return mantulGateRegisterImportSessionWithDeps_(mantulGateRuntimeDeps_(),type,token,beginLeaseId,metadata);
+}
+function mantulGateRunImportBegin_(type,metadata,beginWork) {
+  return mantulGateRunImportBeginWithDeps_(mantulGateRuntimeDeps_(),type,metadata,beginWork);
+}
+function mantulGateRunImportContinuation_(type,token,kind,work,completeSessionOnSuccess) {
+  return mantulGateRunImportContinuationWithDeps_(mantulGateRuntimeDeps_(),type,token,kind,work,completeSessionOnSuccess);
 }
 function mantulGateAdmitImportContinuation_(type,token,kind) {
   return mantulGateAdmitImportContinuationWithDeps_(mantulGateRuntimeDeps_(),type,token,kind);
