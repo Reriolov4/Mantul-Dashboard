@@ -542,6 +542,8 @@ function attachUploadHandler(){
   const file=e.target.files[0];if(!file)return;
   const status=$('status');
   let session=null;
+  let finishAttempted=false;
+  let importCommitted=false;
   try{
    status.textContent='Membaca workbook '+file.name+'...';
    const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});
@@ -609,15 +611,19 @@ function attachUploadHandler(){
     await gasCall('appendMonthlyDataImportChunk',{token:session.token,p1Chunk:p1Chunk,rawChunk:rawChunk});
     status.textContent='Mengunggah '+year+'-'+month+' • batch '+(i+1)+'/'+totalChunks+' • P1 '+Math.min((i+1)*chunkSize,p1Rows.length).toLocaleString('id-ID')+'/'+p1Rows.length.toLocaleString('id-ID')+' • RAW '+Math.min((i+1)*chunkSize,rawRows.length).toLocaleString('id-ID')+'/'+rawRows.length.toLocaleString('id-ID');
    }
+   // From this point onward the server may have committed even if the RPC
+   // response is lost. Never auto-abort or label the import as failed.
+   finishAttempted=true;
    const result=await gasCall('finishMonthlyDataImport',{token:session.token});
    session=null;
-   await loadDashboardData();
+   importCommitted=true;
    status.textContent='Import '+year+'-'+month+' tersimpan. Menyinkronkan P2_EVENT_INDEX dan FACT Page 2–4...';
    let refreshResult=null,refreshError='';
    try{refreshResult=await gasCall('refreshMantulDashboard');}
    catch(syncErr){refreshError=syncErr.message||String(syncErr);}
    if(typeof page4InvalidateCache==='function')page4InvalidateCache();
    if(refreshResult&&refreshResult.status==='COMPLETE'){
+    await loadDashboardData();
     status.textContent='Update '+year+'-'+month+' selesai • P1 '+result.p1Rows.toLocaleString('id-ID')+' • RAW '+result.rawRows.toLocaleString('id-ID')+' • INDEX/FACT tervalidasi • '+result.updatedAt;
     alert('Update berhasil. P1_FACT, RAW_DATA_SALES, P2_EVENT_INDEX, P2_OUTLET_FACT, dan P34_EVENT_FACT sudah tersinkron. Refresh browser sebelum memeriksa Page 2–4.');
    }else if(refreshError){
@@ -628,9 +634,14 @@ function attachUploadHandler(){
     alert('Update RAW berhasil. Sinkronisasi P2_EVENT_INDEX dan FACT Page 2–4 masih berjalan di background. Tunggu sampai getMantulDashboardBuildStatus() menunjukkan IDLE/selesai, lalu refresh browser sebelum memeriksa Page 2–4. Jangan mulai upload periode lain sebelum build selesai.');
    }
   }catch(err){
-   if(session&&session.token){try{await gasCall('abortMonthlyDataImport',{token:session.token});}catch(abortError){}}
-   status.textContent='Import gagal: '+err.message;
-   alert('Gagal mengimpor data: '+err.message);
+   if(finishAttempted&&!importCommitted){
+    status.textContent='HASIL IMPORT BELUM TERKONFIRMASI • Finish RPC terputus/gagal merespons. Jangan upload ulang atau abort otomatis. Periksa P1_FACT, RAW_DATA_SALES, MONTHLY_IMPORT_LOG, dan backup periode sebelum rekonsiliasi.';
+    alert('Hasil commit import belum dapat dipastikan. Sistem sengaja tidak menjalankan abort otomatis karena server mungkin sudah mempublikasikan data. Jangan upload ulang atau hapus staging. Periksa P1_FACT, RAW_DATA_SALES, MONTHLY_IMPORT_LOG, P1_MONTH_BACKUP, dan RAW_MONTH_BACKUP; jika maintenance gate aktif, biarkan sesi tetap menjadi blocker sampai rekonsiliasi manual.');
+   }else{
+    if(session&&session.token){try{await gasCall('abortMonthlyDataImport',{token:session.token});}catch(abortError){}}
+    status.textContent='Import gagal sebelum tahap publish: '+err.message;
+    alert('Import gagal sebelum publish: '+err.message);
+   }
   }finally{e.target.value='';}
  });
 }
