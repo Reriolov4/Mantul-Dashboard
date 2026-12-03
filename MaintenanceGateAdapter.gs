@@ -497,6 +497,14 @@ function mantulGateReleaseLease_(leaseId) {
 function mantulGateRunWithLease_(kind,work) {
   return mantulGateRunWithLeaseWithDeps_(mantulGateRuntimeDeps_(),kind,work);
 }
+
+/** Read RPC admission. The lease covers source resolution, cache access, and response construction. */
+function mantulGateRunReadWithDeps_(deps,kind,work) {
+  return mantulGateRunWithLeaseWithDeps_(deps,'READ_' + String(kind || 'RPC').trim().toUpperCase(),work);
+}
+function mantulGateRunRead_(kind,work) {
+  return mantulGateRunReadWithDeps_(mantulGateRuntimeDeps_(),kind,work);
+}
 function mantulGateRegisterImportSession_(type,token,beginLeaseId,metadata) {
   return mantulGateRegisterImportSessionWithDeps_(mantulGateRuntimeDeps_(),type,token,beginLeaseId,metadata);
 }
@@ -771,6 +779,21 @@ function testMantulMaintenanceGateLeaseAdapter() {
   const reopened = recoveryVerified.ok ? mantulGateOpenWithDeps_(deps,true) : null;
   check('VERIFIED_REOPEN_CLEARS_BEGIN_FAILURE_DIAGNOSTIC',
     !!reopened && reopened.phase==='OPEN' && mantulGateStatusWithDeps_(deps).beginFailure===null,reopened);
+
+  // Read RPC admission: lease spans the callback, always releases, and rejects after CLOSE.
+  Object.keys(data).forEach(key => delete data[key]);
+  let readRan = false;
+  const readValue = mantulGateRunReadWithDeps_(deps,'PAGE2_INITIAL',() => { readRan=true; return 'read-ok'; });
+  check('READ_RPC_RUNS_UNDER_LEASE_AND_RELEASES',readValue==='read-ok' && readRan && mantulGateLeaseKeys_(props).length===0,readValue);
+  let readThrowReleased = false;
+  try { mantulGateRunReadWithDeps_(deps,'PAGE3_OUTLET',() => { throw new Error('EXPECTED_READ_FAILURE'); }); }
+  catch (err) { readThrowReleased=String(err.message)==='EXPECTED_READ_FAILURE' && mantulGateLeaseKeys_(props).length===0; }
+  check('READ_RPC_FAILURE_RELEASES_LEASE',readThrowReleased,readThrowReleased);
+  mantulGateCloseWithDeps_(deps);
+  let closedReadDenied = false, closedReadCallbackRan = false;
+  try { mantulGateRunReadWithDeps_(deps,'PAGE4_SKU',() => { closedReadCallbackRan=true; }); }
+  catch (err) { closedReadDenied=String(err.message).indexOf('MAINTENANCE_GATE_CLOSED:CLOSING')===0; }
+  check('CLOSED_GATE_REJECTS_READ_BEFORE_CALLBACK',closedReadDenied && !closedReadCallbackRan,closedReadDenied);
 
   const report = {
     ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
