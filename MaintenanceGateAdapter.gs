@@ -430,18 +430,31 @@ function mantulGateQuiesceWithDeps_(deps) {
 
 /** Persistent BUILD/BOOTSTRAP session. Register before exposing checkpoint or trigger. */
 function mantulGateBuildSessionKey_() { return MANTUL_GATE_SESSION_PREFIX_ + 'BUILD'; }
-function mantulGateBeginBuildSessionWithDeps_(deps,kind,work) {
-  if(typeof work!=='function')throw new Error('MAINTENANCE_GATE_BUILD_CALLBACK_REQUIRED');
-  return mantulGateRunWithLeaseWithDeps_(deps,'BUILD_BEGIN_'+String(kind||'BOOTSTRAP').toUpperCase(),lease=>{
+function mantulGateRegisterBuildSessionWithDeps_(deps,beginLeaseId,kind) {
+  return mantulGateWithLock_(deps,()=>{
+    const lease=mantulGateLeaseRecord_(deps.props,beginLeaseId);
+    if(!lease||String(lease.kind||'')!=='BUILD_BEGIN_'+String(kind||'BOOTSTRAP').toUpperCase())
+      throw new Error('MAINTENANCE_GATE_BUILD_BEGIN_LEASE_REQUIRED');
     const key=mantulGateBuildSessionKey_(),existing=deps.props.getProperty(key);
     if(existing){let prior;try{prior=JSON.parse(existing);}catch(err){throw new Error('MAINTENANCE_GATE_BUILD_SESSION_CORRUPT');}
       if(prior.status!=='ACTIVE')throw new Error('MAINTENANCE_GATE_BUILD_SESSION_INVALID');
       throw new Error('MAINTENANCE_GATE_BUILD_SESSION_ALREADY_ACTIVE');}
     const record={type:'BUILD',status:'ACTIVE',kind:String(kind||'BOOTSTRAP').toUpperCase(),
-      token:String(deps.newId()),startedAt:Number(deps.now()),beginLeaseId:lease.id};
+      token:String(deps.newId()),startedAt:Number(deps.now()),beginLeaseId:String(beginLeaseId)};
     deps.props.setProperty(key,JSON.stringify(record));
-    return work(record);
+    return record;
   });
+}
+function mantulGateBeginBuildSessionWithDeps_(deps,kind,work) {
+  if(typeof work!=='function')throw new Error('MAINTENANCE_GATE_BUILD_CALLBACK_REQUIRED');
+  const normalized=String(kind||'BOOTSTRAP').toUpperCase();
+  const lease=mantulGateAcquireLeaseWithDeps_(deps,'BUILD_BEGIN_'+normalized);
+  try {
+    // Registration is atomic with respect to CLOSE and competing BUILD starts.
+    // The admitted lease permits registration even if CLOSE wins after admission.
+    const record=mantulGateRegisterBuildSessionWithDeps_(deps,lease.id,normalized);
+    return work(record,lease);
+  } finally { mantulGateReleaseLeaseWithDeps_(deps,lease.id); }
 }
 function mantulGateAdmitBuildContinuationWithDeps_(deps,kind) {
   return mantulGateWithLock_(deps,()=>{
@@ -474,6 +487,9 @@ function mantulGateRunBuildContinuationWithDeps_(deps,kind,checkpointExists,work
   finally{mantulGateReleaseLeaseWithDeps_(deps,lease.id);}
 }
 function mantulGateBeginBuildSession_(kind,work){return mantulGateBeginBuildSessionWithDeps_(mantulGateRuntimeDeps_(),kind,work);}
+function mantulGateRegisterBuildSessionUnderLease_(lease,kind){
+  return mantulGateRegisterBuildSessionWithDeps_(mantulGateRuntimeDeps_(),lease&&lease.id,kind);
+}
 function mantulGateRunBuildContinuation_(kind,checkpointExists,work){return mantulGateRunBuildContinuationWithDeps_(mantulGateRuntimeDeps_(),kind,checkpointExists,work);}
 
 function mantulGateStatusWithDeps_(deps) {
@@ -844,6 +860,22 @@ function testMantulMaintenanceGateLeaseAdapter() {
   catch (err) { closedReadDenied=String(err.message).indexOf('MAINTENANCE_GATE_CLOSED:CLOSING')===0; }
   check('CLOSED_GATE_REJECTS_READ_BEFORE_CALLBACK',closedReadDenied && !closedReadCallbackRan,closedReadDenied);
 
+
+
+  // BUILD registration must be backed by an admitted begin lease.
+  Object.keys(data).forEach(key=>delete data[key]);
+  let buildRegistrationLeaseDenied=false;
+  try{mantulGateRegisterBuildSessionWithDeps_(deps,'missing-build-lease','BOOTSTRAP');}
+  catch(err){buildRegistrationLeaseDenied=String(err.message).indexOf('BUILD_BEGIN_LEASE_REQUIRED')>=0;}
+  check('BUILD_SESSION_REGISTRATION_REQUIRES_BEGIN_LEASE',buildRegistrationLeaseDenied,true);
+  let buildRegisteredUnderLock=false;
+  const registrationProbe=mantulGateBeginBuildSessionWithDeps_(deps,'BOOTSTRAP',record=>{
+    buildRegisteredUnderLock=!!record.token&&!!props.getProperty(mantulGateBuildSessionKey_());
+    return {status:'STARTED'};
+  });
+  check('BUILD_SESSION_REGISTERED_BEFORE_BEGIN_CALLBACK',
+    registrationProbe.status==='STARTED'&&buildRegisteredUnderLock,true);
+  props.deleteProperty(mantulGateBuildSessionKey_());
 
   // Persistent BUILD/BOOTSTRAP session lifecycle and gate interleavings.
   Object.keys(data).forEach(key=>delete data[key]);
