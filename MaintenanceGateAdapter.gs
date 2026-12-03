@@ -569,10 +569,14 @@ function testMantulMaintenanceGateLeaseAdapter() {
 
   // Full import can register after CLOSE because its begin lease is still active.
   props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
-  const begin = mantulGateAcquireLeaseWithDeps_(deps,'IMPORT_BEGIN');
+  const begin = mantulGateAcquireImportBeginLeaseWithDeps_(deps,'FULL');
   props.setProperty('SALES_IMPORT_TOKEN','full-token');
   const closeWithSession = mantulGateCloseWithDeps_(deps);
   check('CLOSE_ADMISSION_WITH_ACTIVE_IMPORT',closeWithSession.ok && closeWithSession.phase==='CLOSING' && closeWithSession.activeImportSessions===1,closeWithSession);
+  let mismatchedBeginTypeDenied = false;
+  try { mantulGateRegisterImportSessionWithDeps_(deps,'MONTHLY','full-token',begin.id,{}); }
+  catch (err) { mismatchedBeginTypeDenied = String(err.message).indexOf('IMPORT_BEGIN_LEASE_REQUIRED')>=0; }
+  check('BEGIN_LEASE_TYPE_MUST_MATCH_SESSION_TYPE',mismatchedBeginTypeDenied,mismatchedBeginTypeDenied);
   const registered = mantulGateRegisterImportSessionWithDeps_(deps,'FULL','full-token',begin.id,{filename:'sample.xlsx'});
   mantulGateReleaseLeaseWithDeps_(deps,begin.id);
   const sessionWait = mantulGateQuiesceWithDeps_(deps);
@@ -614,7 +618,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   mantulGateReleaseLeaseWithDeps_(deps,oldLease.id);
 
   props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
-  const oldBegin = mantulGateAcquireLeaseWithDeps_(deps,'IMPORT_BEGIN');
+  const oldBegin = mantulGateAcquireImportBeginLeaseWithDeps_(deps,'MONTHLY');
   props.setProperty('MANTUL_MONTHLY_IMPORT_TOKEN','old-month-token');
   mantulGateRegisterImportSessionWithDeps_(deps,'MONTHLY','old-month-token',oldBegin.id);
   mantulGateReleaseLeaseWithDeps_(deps,oldBegin.id);
