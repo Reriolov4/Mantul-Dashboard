@@ -445,11 +445,13 @@ function mantulClassifyBuildRecovery_(facts) {
      (hasCheckpoint&&f.sourceMatches!==true)||
      (hasCheckpoint&&f.phaseKnown!==true)||
      (hasCheckpoint&&f.stagingConsistent!==true)||
+     (!hasCheckpoint&&f.stagingConsistent!==true)||
+     (!hasCheckpoint&&triggerCount!==0)||
      ['CORRUPT','INVALID','UNKNOWN'].indexOf(session)>=0) {
     return {classification:'NEEDS_MANUAL_REVIEW',safeToResume:false,safeToReconcile:false};
   }
   if(hasCheckpoint&&session==='ACTIVE')
-    return {classification:'RESUMABLE_CANDIDATE',safeToResume:true,safeToReconcile:false};
+    return {classification:'RESUMABLE_CANDIDATE',safeToResume:false,safeToReconcile:false};
   if(hasCheckpoint&&session==='MISSING')
     return {classification:'ORPHAN_CHECKPOINT',safeToResume:false,safeToReconcile:false};
   if(!hasCheckpoint&&session==='ACTIVE')
@@ -1043,6 +1045,12 @@ function testMantulMaintenanceGateLeaseAdapter() {
     classify(Object.assign({},base,{activeLeases:1}))==='NEEDS_MANUAL_REVIEW',true);
   check('RECOVERY_DUPLICATE_TRIGGER_REQUIRES_MANUAL_REVIEW',
     classify(Object.assign({},base,{triggerCount:2}))==='NEEDS_MANUAL_REVIEW',true);
+  check('RECOVERY_CANDIDATE_NEVER_AUTHORIZES_RESUME',
+    mantulClassifyBuildRecovery_(base).safeToResume===false,true);
+  check('RECOVERY_STRAY_STAGING_WITHOUT_CHECKPOINT_REQUIRES_REVIEW',
+    classify(Object.assign({},base,{checkpointExists:false,buildSessionStatus:'MISSING',stagingConsistent:false,triggerCount:0}))==='NEEDS_MANUAL_REVIEW',true);
+  check('RECOVERY_STRAY_TRIGGER_WITHOUT_CHECKPOINT_REQUIRES_REVIEW',
+    classify(Object.assign({},base,{checkpointExists:false,buildSessionStatus:'MISSING',stagingConsistent:true,triggerCount:1}))==='NEEDS_MANUAL_REVIEW',true);
 
   const report = {
     ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
