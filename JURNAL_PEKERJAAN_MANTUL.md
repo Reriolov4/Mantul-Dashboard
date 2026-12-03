@@ -1451,3 +1451,19 @@ Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync
 - Source sync adalah clasp push --force, bukan Web App deployment.
 - Tidak ada runtime Apps Script yang dijalankan assistant. Tidak ada Script Properties, spreadsheet, cache, trigger, gate state, production FACT/RAW/INDEX, P1_FACT, atau deployment yang dimodifikasi.
 - Ledger Sheets hanya catatan operasional; project editor tetap dapat mengubahnya. Bila kelak dibutuhkan bukti audit tahan manipulasi oleh project editor, diperlukan sink eksternal dengan admin/IAM terpisah (misalnya Cloud Logging), yang belum tersedia saat ini.
+
+
+## 3 Desember 2026 — Tiga fake test suite Maintenance Gate PASS (21:26–21:27)
+
+### Hasil runtime yang dilaporkan pengguna
+- testMantulMaintenanceGateLeaseAdapter() pukul 21:26:28: ok:true, testOnly:true, tests:69, failures:[]. Fake lease/import-session adapter tests lulus; pesan hasil menegaskan ini tidak menguji real Apps Script ScriptLock concurrency atau endpoint integration.
+- testMantulMaintenanceGateOperatorAuthorization() pukul 21:26:56: ok:true, testOnly:true, tests:9, failures:[]. Fake authorization/audit contract lulus; runtime identity provider dan persistent sink tidak diuji oleh suite ini.
+- testMantulGateOperationalAuditSink() pukul 21:27:48: ok:true, testOnly:true, tests:12, failures:[], trustLevel: OPERATIONAL_ONLY_NOT_IMMUTABLE. Fake ledger adapter lulus; tidak ada spreadsheet nyata, Script Properties, gate state, atau resource production yang disentuh.
+- Kesimpulan: seluruh 3 suite, total 90 assertion/check, PASS sesuai target. Ini adalah fake/dependency-injected tests, bukan concurrency test nyata, bukan endpoint integration, dan bukan bukti runtime audit write/read-back ke Google Sheets.
+
+### Status dan keputusan
+- Belum ada ledger spreadsheet yang dibuat. Belum ada Script Properties yang diubah oleh setup ledger, belum ada allowlist operator yang didaftarkan, dan belum ada runtime audit event yang ditulis.
+- Belum ada operator authorization helper yang dihubungkan ke CLOSE/QUIESCE/SNAPSHOT/RESTORE/VERIFY/OPEN atau gate transition lain.
+- Langkah selanjutnya meminta persetujuan eksplisit pengguna untuk membuat satu spreadsheet ledger operasional terpisah dan menulis ID-nya ke Script Properties. Persetujuan tersebut bukan persetujuan untuk menginisialisasi/menjalankan production maintenance gate.
+- Jika pengguna setuju, lakukan satu kali initializeMantulGateOperationalAuditLedger(), lalu periksa hasilnya sebelum melanjutkan. Registrasi operator dan runtime write test tetap tahap terpisah setelah setup berhasil. Jangan menjalankan ulang initializer bila hasilnya ambigu/gagal; periksa file yang mungkin sudah dibuat terlebih dahulu.
+- Tetap dilarang mengaktifkan gate atau menjalankan fungsi transisi, close/quiesce/open, snapshot/restore, import/build/refresh/publish, deployment, atau operasi produksi tanpa desain integrasi dan otorisasi eksplisit berikutnya.
