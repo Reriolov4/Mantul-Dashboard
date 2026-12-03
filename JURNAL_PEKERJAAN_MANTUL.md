@@ -1130,3 +1130,13 @@ Berikutnya: verifikasi Actions dan source diff, kemudian lanjutkan desain prosed
 - Source workflow adapter + Page 2 + Page 3 tercatat SUCCESS (runs 47088278672, 47088286715, 47088293482). Workflow Page 4 dan perbaikan signature initial payload masih harus diverifikasi.
 - Tidak ada Apps Script runtime/function, spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, production publish, atau web app deployment yang dijalankan oleh assistant.
 - Next: verifikasi seluruh workflow sampai HEAD SUCCESS; minta user jalankan hanya `testMantulMaintenanceGateLeaseAdapter()` dengan ekspektasi 32/0; lanjut integrasi import lifecycle setelah hasil tersebut lulus.
+
+
+## 3 Desember 2026 — BUILD lifecycle integration fake tests (runtime validation required)
+
+- Adapter commit `50c9058ea5f8e708b00caa3de7e52de653757fce` menambahkan dependency-injected `mantulGateRunRefreshBuildContinuationWithDeps_`; commit `048551fa2fa4476e20c40b9b823246fc0545307b` menambahkan runtime wrapper yang dipakai jalur refresh.
+- Code.gs commit `7207742af1b830ceaaa85c38ca003eacfc22df11` mengalihkan `mantulRefreshContinueBootstrap_` ke helper tersebut. Refresh tetap memakai satu outer `REFRESH_DASHBOARD` lease; worker berjalan di luar gate lock; BUILD session baru dihapus setelah worker COMPLETE dan checkpoint tidak ada.
+- `testMantulMaintenanceGateLeaseAdapter()` kini bertambah 3 fake assertions (target 47): refresh COMPLETE menghapus session hanya setelah checkpoint hilang; checkpoint aktif menolak completion; worker failure mempertahankan session/checkpoint/trigger.
+- `testMantulBootstrapGateIntegration()` ditambahkan di Code.gs (3 fake assertions): orphan checkpoint ditolak, checkpoint terdaftar diterima, dan checkpoint hilang tidak meng-admit session. Fungsi ini hanya memakai helper dependency-injected; tidak mengakses Script Properties, Spreadsheet, trigger, atau worker.
+- Ini tetap fake tests, bukan real ScriptLock concurrency atau endpoint integration. Jangan jalankan refresh, rebuild, manual/trigger continuation, atau maintenance gate production sebelum kedua fungsi test-only lulus.
+- Source sync workflow untuk commit terbaru dan workflow docs harus diperiksa sampai job `Push source to Apps Script` SUCCESS. Belum ada web app deployment.
