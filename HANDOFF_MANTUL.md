@@ -3745,3 +3745,10 @@ Tidak ada source runtime change pada audit ini. Tidak ada Apps Script execution,
 3. Setelah identitas editor terkonfirmasi, tentukan project GCP audit terpisah, admin pemilik, region/retention bucket, dan IAM minimum.
 4. Buat dry-run/write test ke project audit TEST terlebih dahulu. Baru setelah response dan event terlihat di Logs Explorer, implementasikan sink production dan uji kegagalan sink. Jangan sambungkan ke gate transition sebelum itu.
 5. Tidak ada production gate initialization/transition, spreadsheet/Script Properties/cache/trigger mutation, refresh/build/import/restore/publish, atau web-app deployment. Page 1/P1_FACT tetap di luar scope.
+
+
+### Koreksi akses probe identitas operator — 3 Desember 2026
+- Probe internal `testMantulOperatorIdentityContextReadOnly_()` memang ada di `MaintenanceGateAdapter.gs`, tetapi akhiran underscore membuatnya private/tidak muncul pada daftar fungsi yang dapat dijalankan editor. Instruksi sebelumnya agar pengguna menjalankannya langsung adalah keliru.
+- Ditambahkan entrypoint editor `testMantulOperatorIdentityContextReadOnly()` tanpa underscore. Entry point memanggil probe private; nilai email lengkap hanya dicatat di Execution log, sedangkan return object disanitasi (availability flags, sameIdentity, status) agar pemanggilan tidak sengaja dari client tidak mengembalikan alamat email.
+- Fungsi ini read-only: tidak mengubah gate, Script Properties, spreadsheet, cache, trigger, atau audit sink.
+- Tunggu workflow source-push untuk commit perbaikan ini SUCCESS, khususnya step Push source to Apps Script, sebelum menjalankan fungsi baru.
