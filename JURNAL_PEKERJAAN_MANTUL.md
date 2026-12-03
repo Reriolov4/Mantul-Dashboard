@@ -952,3 +952,27 @@ Meninjau `Code.gs`, `DataService.gs`, `Page2Service.gs`, `Page3Service.gs`, `Pag
 - Audit menemukan finishSalesImport() memanggil getDashboardData() setelah publish. Jika gate baca sudah CLOSING, nested public read ini berpotensi ditolak setelah publish berhasil. Kontrak finish perlu dipisahkan dari endpoint baca atau memakai jalur internal yang tidak membuka admission baru.
 - Client monthly import menjalankan loadDashboardData() dan refreshMantulDashboard() setelah finish. Ketika maintenance menutup admission, kedua request lanjutan akan ditolak; UI harus membedakan import yang sudah commit dari refresh yang tertunda.
 - Temuan ini wajib masuk checklist sebelum endpoint integration. Belum ada source change untuk jalur finish/client pada tahap ini.
+
+
+## 3 Desember 2026 — Maintenance Gate Lease Adapter fake test PASS (15:58:18)
+
+Pengguna menjalankan `testMantulMaintenanceGateLeaseAdapter()` dan memperoleh:
+- `ok: true`
+- `testOnly: true`
+- `tests: 18`
+- `failures: []`
+- Pesan eksplisit: fake lease/import-session adapter tests passed; tidak menguji real Apps Script ScriptLock concurrency atau endpoint integration.
+
+Verifikasi GitHub Actions:
+- Adapter source commit `b33c5d5068c15f6c09adce066f49f3c75cbc277d`: run `47067493362` SUCCESS.
+- Handoff commit `89b2c7edc18c755c4136d51d1539e17630772c98`: run `47067732484` SUCCESS.
+- Journal commit `8ae838957d4ab9c91affdcf688a337a071820d92`: run `47067740756` SUCCESS.
+
+Source HANDOFF, JURNAL, MaintenanceGateAdapter.gs, DataService.gs, dan Scripts.html dibaca ulang. Hasil review blocker integrasi:
+1. Jika source begin import berhasil tetapi session mirror registration gagal, jangan release begin lease; pertahankan blocker untuk rekonsiliasi/recovery.
+2. Full import tidak memiliki abortSalesImport(). Expiry helper yang menghapus SALES_IMPORT_TOKEN tidak membuktikan staging bersih. Tidak boleh auto-clear gate mirror/lease.
+3. finishSalesImport() memanggil getDashboardData() setelah publish; public read gate saat CLOSING dapat membuat RPC finish terlihat gagal setelah publish sukses. Kontrak finish perlu diubah agar tidak melakukan nested public read.
+4. Client monthly import memanggil loadDashboardData() dan refreshMantulDashboard() setelah finish. Saat maintenance, kedua request bisa ditolak; UI harus membedakan import committed dari derived refresh pending.
+5. finishMonthlyDataImport() memiliki rangkaian backup/publish/rollback/cache/log/stage/session operations yang harus tetap atomic secara bisnis dan fail-closed di bawah gate.
+
+Kesimpulan: fake adapter PASS 18/18, tetapi gate tetap belum terintegrasi/aktif. Tidak ada real ScriptLock test, endpoint test, perubahan production, atau deployment. Langkah berikutnya adalah desain dan mock-test kontrak import di atas sebelum integrasi endpoint. Tidak rebuild dashboard.
