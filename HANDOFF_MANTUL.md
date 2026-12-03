@@ -3569,3 +3569,27 @@ Hasil ini memvalidasi 29 assertion fake adapter; tidak mengubah batas klaim: rea
 - Ini mengonfirmasi fixture orphan BUILD telah diperbaiki dan seluruh 58 fake assertions lulus. Snapshot aktual konsisten dengan keadaan idle tanpa residu BUILD yang terlihat pada cakupan audit. Snapshot tetap non-atomic dan tidak membuktikan inventaris trigger global atau concurrency nyata.
 - Tidak ada resume, reconciliation, cleanup, gate transition, refresh, build, import, restore, publish, atau perubahan data produksi yang dilakukan. Snapshot tidak memberi otorisasi untuk tindakan tersebut. Page 1/P1_FACT tidak disentuh.
 - Tahap BUILD recovery diagnostic selesai pada batas validasi fake-test + read-only snapshot. Berikutnya: review statis kontrak operator-control dan test-only simulation, tetap tanpa mengaktifkan gate atau melakukan close/quiesce/open pada production.
+
+
+## 3 Desember 2026 — Source sync dan audit statis operator-control contract
+
+### Sinkronisasi dokumentasi
+- Handoff retest BUILD recovery commit `73775c201090f213c3f482643a76ab85f0f2953f` dan journal commit `d651863a5873f118d069bfc72ee3e548932c8c48` tersinkron melalui workflow `47106514294`: job `push` SUCCESS dan step `Push source to Apps Script` SUCCESS.
+- Ini hanya source sync; bukan web-app deployment dan tidak menjalankan fungsi Apps Script.
+
+### Audit operator-control (statis)
+- Belum ada operator-facing public RPC/API untuk status, close, quiesce, snapshot/restore verification, recovery verification, atau open. Runtime helpers yang tersedia masih berakhiran underscore/private: `mantulGateCloseAdmission_`, `mantulGateQuiesce_`, `mantulGateStatus_`, `mantulGateMarkFailure_`, dan `mantulGateOpen_`.
+- Adapter runtime belum menyediakan transition wrappers untuk `SNAPSHOT_VERIFIED`, `RESTORE_START`, `VERIFY_START`, `VERIFY_PASS`, atau `RECOVERY_VERIFIED`. Core state machine mengenal transisi tersebut, tetapi belum ada jalur runtime operator lengkap untuk mencapainya. Karena `OPEN` hanya menerima phase `READY_TO_OPEN`, jangan menambahkan shortcut yang menulis state secara langsung.
+- `mantulGateOpen_(explicitApproval)` hanya memeriksa boolean `true`; boolean itu bukan bukti identitas/otorisasi operator atau approval audit. Fungsi ini tidak boleh diekspos sebagai endpoint publik tanpa kontrak autentikasi, otorisasi, approval eksplisit, dan audit trail yang terpisah.
+- `mantulGateReadState_()` saat property state tidak ditemukan mengembalikan initial state `OPEN`. Ini diperlukan untuk first-use saat ini, tetapi berarti hilangnya property setelah gate pernah diinisialisasi dapat terlihat seperti OPEN. Sebelum aktivasi production, desain initialization sentinel/prosedur bootstrap agar missing-state setelah aktivasi fail-closed dan uji kondisi missing/corrupt.
+- `mantulGateImportSessionCount_()` menghitung seluruh session key pada prefix bersama, termasuk BUILD, ditambah legacy import tokens. Ini benar untuk blocker QUIESCE, tetapi nama/output `activeImportSessions` kurang tepat secara semantik; kontrak status operator sebaiknya menyebut `activeSessions` atau memisahkan import sessions dan BUILD sessions tanpa mengubah hitungan blocker.
+- `mantulGateStatusWithDeps_()` mengembalikan `metadata` session secara utuh. Endpoint status mendatang harus membatasi output dengan allowlist field yang aman dan tidak mengeluarkan token, payload, atau metadata sensitif.
+- Close dan quiesce saat ini melakukan state/lease/session count dalam satu gate lock pendek; callback pekerjaan sheet tidak dijalankan di dalam lock. Prinsip ini harus dipertahankan.
+
+### Keputusan dan langkah aman berikutnya
+1. Jangan menambah public operator endpoint dulu. Tentukan dahulu apakah kontrol hanya owner-run dari Apps Script editor atau akan memakai UI/RPC; bila UI/RPC, tetapkan verifikasi actor dan allowlist di server, bukan mengandalkan boolean dari client.
+2. Rancang first-initialization marker dan perilaku fail-closed untuk missing/corrupt state setelah aktivasi.
+3. Tambahkan dependency-injected test-only simulation untuk seluruh urutan CLOSE → QUIESCE → MAINTENANCE_READY → SNAPSHOT_VERIFIED → RESTORE_START → VERIFY_START → VERIFY_PASS → READY_TO_OPEN → OPEN, plus FAIL → RECOVERY_REQUIRED → RECOVERY_VERIFIED. Simulasi wajib memakai fake properties/lock dan tidak menyentuh Apps Script services atau production.
+4. Uji explicit approval ditolak jika false/absent, blocker tetap menahan QUIESCE, dan tidak ada shortcut langsung ke OPEN. Baru setelah desain dan tests lulus, pertimbangkan operator entrypoints private/terbatas.
+
+Audit ini statis terhadap `Code.gs`, `MaintenanceGateAdapter.gs`, dan `MaintenanceGateCore.gs`. Tidak ada source runtime change, Apps Script execution, production spreadsheet/Script Properties/cache/trigger mutation, gate transition, refresh/build/import/restore/publish, atau web-app deployment. Page 1/P1_FACT tetap di luar scope.
