@@ -926,3 +926,17 @@ Meninjau `Code.gs`, `DataService.gs`, `Page2Service.gs`, `Page3Service.gs`, `Pag
 - Adapter belum memiliki wrapper untuk seluruh transisi restore/snapshot/recovery; belum ada fungsi operator close/open lengkap.
 - Belum ada integrasi endpoint, cache, import, refresh/build, atau trigger. Jangan jalankan fungsi runtime `mantulGateAcquireLease_`, `mantulGateCloseAdmission_`, `mantulGateQuiesce_`, atau `mantulGateStatus_` pada project production sekarang; khususnya jangan close gate.
 - Sebelum integrasi, perlu review race boundary, import begin/chunk/finish semantics, dan nested RPC/internal calls. Adapter belum boleh dianggap proteksi production.
+
+
+## 3 Desember 2026 — Adapter maintenance gate diperluas untuk drain sesi import
+
+- Audit ulang source aktual menemukan abortMonthlyDataImport() tersedia, sedangkan abortSalesImport() tidak ada. Koreksi ini menggantikan catatan handoff sebelumnya yang keliru menyebut keduanya tersedia.
+- Full import beginSalesImport/appendSalesImportChunk/finishSalesImport menggunakan SALES_IMPORT_TOKEN; helper assertImportSession_() dapat menghapus token setelah 2 jam tanpa membuktikan staging sudah dibersihkan. Monthly import mempunyai abortMonthlyDataImport() dan token MANTUL_MONTHLY_IMPORT_TOKEN.
+- MaintenanceGateAdapter.gs ternyata sudah ada sebelum tahap ini, tetapi implementasi awal belum mencatat mirror sesi gate, belum mendukung continuation token saat CLOSING, dan test lama masih mengharapkan CLOSE ditolak saat ada sesi import (bertentangan dengan core 14/14 yang sudah dikoreksi).
+- Adapter diperluas dengan persistent session mirror untuk FULL/MONTHLY, registrasi yang terikat pada lease IMPORT_BEGIN, continuation berdasarkan token yang cocok saat OPEN/CLOSING/QUIESCING, penyelesaian sesi setelah token sumber hilang, dukungan drain sesi legacy, tanpa TTL otomatis, dan diagnostik lease/session.
+- Menambahkan kontrol fail-closed; RECOVERY_REQUIRED tidak dapat langsung dibuka dengan approval saja.
+- Fake lock/store test ditambah untuk close dengan lease aktif, close saat import aktif, registrasi sesi setelah close dengan begin lease, continuation sah, token salah ditolak, completion, legacy drain, stale lease/session tanpa auto-expire, finally release, dan recovery-required lockout.
+- Source commits: b3768d63db7d14c7a827fb9af110ee3022e91502, f7da60ebe77505ebbbef99d2d87459e0fa30d998, 253af6fa73450c76ea09545cae4927956138fac1, c75ada61a7e210a750a2d1b3753f197776b695d6.
+- Status: adapter masih belum terintegrasi ke endpoint mana pun. Fake test belum dijalankan pengguna; belum membuktikan ScriptLock/concurrency Apps Script. Tidak ada Apps Script runtime atau perubahan produksi.
+- Full import belum punya abort; sesi tidak boleh dihapus otomatis. Jika source token kedaluwarsa, gate mirror harus tetap menjadi blocker sampai rekonsiliasi/abort aman tersedia.
+- Berikutnya: tunggu Actions SUCCESS, lalu pengguna menjalankan testMantulMaintenanceGateLeaseAdapter() saja. Jangan jalankan wrapper runtime yang mengakses ScriptLock/Script Properties. Integrasi ditunda sampai test dan desain full-import abort/reconciliation lulus.
