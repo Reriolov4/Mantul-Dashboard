@@ -577,6 +577,93 @@ function testMantulMaintenanceGateLeaseAdapter() {
   const status = mantulGateStatusWithDeps_(deps);
   check('STATUS_REPORTS_CLEAN_LEASE_COUNT',status.activeLeases===0,status);
 
+  // Import lifecycle wrapper: success registers before releasing the begin lease.
+  Object.keys(data).forEach(key => delete data[key]);
+  const beginSuccess = mantulGateRunImportBeginWithDeps_(deps,'FULL',{filename:'wrapped.xlsx'},() => {
+    props.setProperty('SALES_IMPORT_TOKEN','wrapped-full-token');
+    return {ok:true,token:'wrapped-full-token',expected:10};
+  });
+  check('BEGIN_WRAPPER_REGISTERS_SESSION_AND_RELEASES_LEASE',
+    beginSuccess.token==='wrapped-full-token' &&
+    mantulGateLeaseKeys_(props).length===0 &&
+    mantulGateImportSessionCount_(props)===1,true);
+
+  // A source begin failure before creating a token safely releases its lease.
+  Object.keys(data).forEach(key => delete data[key]);
+  let beginSourceError = false;
+  try {
+    mantulGateRunImportBeginWithDeps_(deps,'MONTHLY',{},() => { throw new Error('EXPECTED_BEGIN_FAILURE'); });
+  } catch (err) { beginSourceError = String(err.message)==='EXPECTED_BEGIN_FAILURE'; }
+  check('BEGIN_SOURCE_FAILURE_RELEASES_LEASE',
+    beginSourceError && mantulGateLeaseKeys_(props).length===0 &&
+    mantulGateReadState_(props).phase==='OPEN',beginSourceError);
+
+  // If source begin returned a token but registration failed, retain the lease and fail closed.
+  Object.keys(data).forEach(key => delete data[key]);
+  let registrationFailure = null;
+  try {
+    mantulGateRunImportBeginWithDeps_(deps,'FULL',{},() => ({ok:true,token:'unmirrored-token'}));
+  } catch (err) { registrationFailure = err; }
+  const failedBeginStatus = mantulGateStatusWithDeps_(deps);
+  check('BEGIN_REGISTRATION_FAILURE_RETAINS_LEASE_AND_FAILS_CLOSED',
+    !!registrationFailure &&
+    registrationFailure.code==='MAINTENANCE_GATE_SESSION_REGISTRATION_FAILED' &&
+    failedBeginStatus.phase==='RECOVERY_REQUIRED' &&
+    failedBeginStatus.activeLeases===1 &&
+    failedBeginStatus.beginFailure &&
+    failedBeginStatus.beginFailure.leaseId===registrationFailure.leaseId,failedBeginStatus);
+
+  // CLOSE may win after begin admission; the in-flight begin must still register and drain.
+  Object.keys(data).forEach(key => delete data[key]);
+  const beginDuringClose = mantulGateRunImportBeginWithDeps_(deps,'MONTHLY',{},() => {
+    props.setProperty('MANTUL_MONTHLY_IMPORT_TOKEN','close-race-token');
+    mantulGateCloseWithDeps_(deps);
+    return {ok:true,token:'close-race-token'};
+  });
+  const closeRaceStatus = mantulGateStatusWithDeps_(deps);
+  check('BEGIN_ADMITTED_BEFORE_CLOSE_REGISTERS_DURING_CLOSING',
+    beginDuringClose.token==='close-race-token' &&
+    closeRaceStatus.phase==='CLOSING' &&
+    closeRaceStatus.activeLeases===0 &&
+    closeRaceStatus.activeImportSessions===1,closeRaceStatus);
+
+  // A successful finish clears the source token, then removes the mirror and releases its lease.
+  Object.keys(data).forEach(key => delete data[key]);
+  mantulGateRunImportBeginWithDeps_(deps,'FULL',{},() => {
+    props.setProperty('SALES_IMPORT_TOKEN','finish-token');
+    return {ok:true,token:'finish-token'};
+  });
+  mantulGateCloseWithDeps_(deps);
+  const finishResult = mantulGateRunImportContinuationWithDeps_(deps,'FULL','finish-token','IMPORT_FINISH',() => {
+    props.deleteProperty('SALES_IMPORT_TOKEN');
+    return {ok:true,published:true};
+  },true);
+  check('SUCCESSFUL_FINISH_COMPLETES_MIRROR_AND_RELEASES_LEASE',
+    finishResult.published===true &&
+    mantulGateLeaseKeys_(props).length===0 &&
+    mantulGateImportSessionCount_(props)===0 &&
+    mantulGateQuiesceWithDeps_(deps).ready,true);
+
+  // A failed continuation releases only its request lease; the session remains a blocker.
+  Object.keys(data).forEach(key => delete data[key]);
+  mantulGateRunImportBeginWithDeps_(deps,'MONTHLY',{},() => {
+    props.setProperty('MANTUL_MONTHLY_IMPORT_TOKEN','failed-finish-token');
+    return {ok:true,token:'failed-finish-token'};
+  });
+  mantulGateCloseWithDeps_(deps);
+  let continuationError = false;
+  try {
+    mantulGateRunImportContinuationWithDeps_(deps,'MONTHLY','failed-finish-token','IMPORT_FINISH',() => {
+      throw new Error('EXPECTED_FINISH_FAILURE');
+    },true);
+  } catch (err) { continuationError = String(err.message)==='EXPECTED_FINISH_FAILURE'; }
+  const failedContinuationStatus = mantulGateStatusWithDeps_(deps);
+  check('FAILED_CONTINUATION_RELEASES_LEASE_BUT_RETAINS_SESSION',
+    continuationError &&
+    failedContinuationStatus.activeLeases===0 &&
+    failedContinuationStatus.activeImportSessions===1 &&
+    failedContinuationStatus.phase==='CLOSING',failedContinuationStatus);
+
   // Recovery failure remains closed until an explicit open approval.
   Object.keys(data).forEach(key => delete data[key]);
   mantulGateCloseWithDeps_(deps);
