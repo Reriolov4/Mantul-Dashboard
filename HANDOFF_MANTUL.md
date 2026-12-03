@@ -3551,3 +3551,12 @@ Hasil ini memvalidasi 29 assertion fake adapter; tidak mengubah batas klaim: rea
 - Runtime retest belum dilakukan. Setelah workflow source sync SUCCESS, jalankan hanya `testMantulMaintenanceGateLeaseAdapter()` (target 58, failures kosong), lalu `auditMantulBuildRecoverySnapshotReadOnly()` untuk memastikan hasil aktual tetap IDLE dan `stagingConsistent:true`.
 - Tidak ada reconciliation, cleanup, gate transition, refresh/build, import, restore, publish, atau perubahan production spreadsheet/Script Properties/cache/trigger yang dilakukan. Page 1/P1_FACT tidak disentuh. Source sync bukan web-app deployment.
 - Next setelah retest: lanjutkan review operator-control contract dan test-only simulation; jangan mengaktifkan gate production atau melakukan close/quiesce/open di spreadsheet production.
+
+
+## 3 Desember 2026 — Koreksi fixture orphan BUILD session
+
+- Retest adapter menghasilkan 58 tests dengan satu failure: `RECOVERY_CLASSIFIES_ORPHAN_BUILD_SESSION`. Penyebabnya fixture test masih menyetel `stagingConsistent:false` dari skenario lama, sedangkan classifier baru dengan benar mensyaratkan staging bersih ketika checkpoint tidak ada.
+- Fixture diperbaiki agar mengisolasi kondisi orphan BUILD session: `checkpointExists:false`, `buildSessionStatus:'ACTIVE'`, `stagingConsistent:true`, dan `triggerCount:0`. Production classifier tidak diubah.
+- Commit: `5b6bd0ea6435e47c2ae930dedd8cfc582c7709de` (Fix orphan BUILD recovery test fixture).
+- Menunggu workflow source sync SUCCESS dan retest user. Target tetap 58 assertions, failures kosong.
+- Tidak ada akses atau perubahan pada production spreadsheet, Script Properties, cache, triggers, gate phase, refresh/build/import/restore. Source sync bukan web-app deployment.
