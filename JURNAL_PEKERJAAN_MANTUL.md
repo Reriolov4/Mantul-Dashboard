@@ -1,3 +1,16 @@
+## 3 Desember 2026 — Persistent BUILD/BOOTSTRAP session adapter
+
+- Source commit `9101845c5f6a9760a3eb9c5597cacdd5ffafff3c` menambahkan BUILD session persistent di `MaintenanceGateAdapter.gs`.
+- Sesi BUILD diregistrasikan sebelum callback membuat checkpoint/trigger. Ini menutup celah quiescence pada bootstrap yang melintasi beberapa eksekusi trigger.
+- Continuation untuk sesi terdaftar diterima pada OPEN/CLOSING/QUIESCING; lease hanya melindungi admission/record, bukan pekerjaan sheet. QUIESCE tetap menunggu session sampai worker COMPLETE dan checkpoint tidak ada.
+- Failure, checkpoint ambigu, atau stale session mempertahankan blocker. Gate denial tidak menjalankan worker dan tidak menghapus checkpoint/trigger. Tidak ada TTL/auto-reconcile.
+- Ditambahkan 8 fake assertions; total target test adapter menjadi 40. Belum ada hasil runtime dari pengguna untuk versi ini.
+- Workflow source sync `47091311711` SUCCESS; bukan deployment web app.
+- Belum ada Code.gs endpoint/refresh/build/bootstrap/trigger integration. Tidak ada runtime Apps Script, spreadsheet produksi, Script Properties, cache, trigger, import, refresh/build, restore, atau publish yang dijalankan oleh assistant.
+- Next: user menjalankan hanya `testMantulMaintenanceGateLeaseAdapter()`; jika 40/40 PASS, lanjut review dan integrasi entrypoints dengan worker core terpisah. Page 1/P1_FACT tidak disentuh.
+
+---
+
 ## 3 Desember 2026 — Maintenance Gate: import contract review dan checkpoint test
 
 - User mengirim hasil ulang `testMantulMaintenanceGateLeaseAdapter()` pukul 17:50:51: `ok:true`, `tests:32`, `failures:[]`. Ini memperkuat bukti fake adapter sesudah import wrappers masuk; bukan bukti ScriptLock concurrency nyata atau endpoint runtime.
