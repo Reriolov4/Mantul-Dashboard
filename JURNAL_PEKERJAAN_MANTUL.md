@@ -946,3 +946,9 @@ Meninjau `Code.gs`, `DataService.gs`, `Page2Service.gs`, `Page3Service.gs`, `Pag
 - Menambah assertion bahwa completeSession ditolak jika token sesi sumber masih aktif; setelah token sumber hilang barulah mirror dapat dihapus.
 - Source commit tambahan: b33c5d5068c15f6c09adce066f49f3c75cbc277d. GitHub Actions masih IN_PROGRESS saat catatan dibuat.
 - Fake adapter test ditargetkan 18 assertion dan belum dijalankan pengguna.
+
+
+### Addendum integrasi — nested/lanjutan read setelah finish import
+- Audit menemukan finishSalesImport() memanggil getDashboardData() setelah publish. Jika gate baca sudah CLOSING, nested public read ini berpotensi ditolak setelah publish berhasil. Kontrak finish perlu dipisahkan dari endpoint baca atau memakai jalur internal yang tidak membuka admission baru.
+- Client monthly import menjalankan loadDashboardData() dan refreshMantulDashboard() setelah finish. Ketika maintenance menutup admission, kedua request lanjutan akan ditolak; UI harus membedakan import yang sudah commit dari refresh yang tertunda.
+- Temuan ini wajib masuk checklist sebelum endpoint integration. Belum ada source change untuk jalur finish/client pada tahap ini.
