@@ -2069,6 +2069,8 @@ function testMantulMaintenanceGateOperatorExecutionLifecycle() {
     sink[1].event==='OPERATOR_ACTION_STARTED'&&
     sink[2].event==='OPERATOR_ACTION_SUCCEEDED',sink);
 
+  // Isolate the CLOSE lifecycle from the preceding OPEN confirmation lifecycle.
+  sink=[];
   let callbackObservedPreAudit=false;
   const success=mantulGateExecuteOperatorActionWithDeps_(makeDeps(sink),request,()=>{
     callbackObservedPreAudit=sink.length===2&&sink[0].event==='OPERATOR_ACTION_AUTHORIZED'&&
