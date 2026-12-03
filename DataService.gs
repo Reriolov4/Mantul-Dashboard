@@ -163,7 +163,7 @@ function getLastUpdated_() {
   return PropertiesService.getScriptProperties().getProperty('SALES_LAST_UPDATED') || '';
 }
 
-function beginSalesImport(meta) {
+function beginSalesImportUngated_(meta) {
   assertUploadPermission_();
   if (!meta || !Number.isInteger(Number(meta.total)) || Number(meta.total) < 1) {
     throw new Error('Jumlah baris DATA_SALES tidak valid.');
@@ -213,7 +213,7 @@ function beginSalesImport(meta) {
   }
 }
 
-function appendSalesImportChunk(payload) {
+function appendSalesImportChunkUngated_(payload) {
   assertUploadPermission_();
   if (!payload) throw new Error('Payload import tidak valid.');
   const chunk = Array.isArray(payload.chunk) ? payload.chunk : [];
@@ -259,7 +259,7 @@ function appendSalesImportChunk(payload) {
   }
 }
 
-function finishSalesImport(payload) {
+function finishSalesImportUngated_(payload) {
   assertUploadPermission_();
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -586,7 +586,7 @@ function monthlyImportAssertNoBootstrap_() {
   if(active||building)throw new Error('Sinkronisasi INDEX/FACT masih berjalan. Tunggu getMantulDashboardBuildStatus() menunjukkan IDLE sebelum memulai atau menyelesaikan upload periode.');
 }
 
-function beginMonthlyDataImport(meta) {
+function beginMonthlyDataImportUngated_(meta) {
   assertUploadPermission_();monthlyImportAssertNoBootstrap_();meta=meta||{};
   const year=Number(meta.year),month=monthlyImportMonth_(meta.month),
     p1Total=Number(meta.p1Total),rawTotal=Number(meta.rawTotal);
@@ -646,7 +646,7 @@ function monthlyImportValidateChunk_(rows, width, year, month, sheetLabel, yearI
   });
 }
 
-function appendMonthlyDataImportChunk(payload) {
+function appendMonthlyDataImportChunkUngated_(payload) {
   assertUploadPermission_();payload=payload||{};
   const p1Chunk=Array.isArray(payload.p1Chunk)?payload.p1Chunk:[],
     rawChunk=Array.isArray(payload.rawChunk)?payload.rawChunk:[];
@@ -753,7 +753,7 @@ function monthlyImportAppendRows_(sheet, rows, width) {
   sheet.getRange(start,1,rows.length,width).setValues(rows);
 }
 
-function finishMonthlyDataImport(payload) {
+function finishMonthlyDataImportUngated_(payload) {
   assertUploadPermission_();payload=payload||{};
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
@@ -819,7 +819,7 @@ function finishMonthlyDataImport(payload) {
   }finally{lock.releaseLock();}
 }
 
-function abortMonthlyDataImport(payload) {
+function abortMonthlyDataImportUngated_(payload) {
   assertUploadPermission_();
   payload = payload || {};
   const lock = LockService.getScriptLock();
@@ -837,4 +837,66 @@ function abortMonthlyDataImport(payload) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+// ============================================================
+// MAINTENANCE GATE — IMPORT RPC ADMISSION
+// Public RPC names remain stable; original import behavior stays
+// in Ungated_ implementations and runs only after gate admission.
+// ============================================================
+
+function beginSalesImport(meta) {
+  return mantulGateRunImportBegin_('FULL', {
+    filename:meta && meta.filename ? String(meta.filename) : ''
+  }, () => beginSalesImportUngated_(meta));
+}
+
+function appendSalesImportChunk(payload) {
+  payload = payload || {};
+  return mantulGateRunImportContinuation_(
+    'FULL', payload.token, 'IMPORT_APPEND',
+    () => appendSalesImportChunkUngated_(payload), false
+  );
+}
+
+function finishSalesImport(payload) {
+  payload = payload || {};
+  return mantulGateRunImportContinuation_(
+    'FULL', payload.token, 'IMPORT_FINISH',
+    () => finishSalesImportUngated_(payload), true
+  );
+}
+
+function beginMonthlyDataImport(meta) {
+  meta = meta || {};
+  return mantulGateRunImportBegin_('MONTHLY', {
+    filename:meta.filename ? String(meta.filename) : '',
+    year:meta.year,
+    month:meta.month
+  }, () => beginMonthlyDataImportUngated_(meta));
+}
+
+function appendMonthlyDataImportChunk(payload) {
+  payload = payload || {};
+  return mantulGateRunImportContinuation_(
+    'MONTHLY', payload.token, 'IMPORT_APPEND',
+    () => appendMonthlyDataImportChunkUngated_(payload), false
+  );
+}
+
+function finishMonthlyDataImport(payload) {
+  payload = payload || {};
+  return mantulGateRunImportContinuation_(
+    'MONTHLY', payload.token, 'IMPORT_FINISH',
+    () => finishMonthlyDataImportUngated_(payload), true
+  );
+}
+
+function abortMonthlyDataImport(payload) {
+  payload = payload || {};
+  return mantulGateRunImportContinuation_(
+    'MONTHLY', payload.token, 'IMPORT_ABORT',
+    () => abortMonthlyDataImportUngated_(payload), true
+  );
 }
