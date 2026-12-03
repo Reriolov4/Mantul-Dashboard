@@ -1349,3 +1349,14 @@ Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync
 - Total 84/84 PASS. Validasi menutup test-only regression untuk adapter initialization marker dan state-machine guard conditions, dengan batasan seperti di atas.
 - Tidak ada gate transition, production mutation, refresh/build/import/restore, cleanup/reconciliation, atau web-app deployment oleh assistant. Page 1/P1_FACT tetap di luar scope.
 - Next: mitigasi kasus state dan marker terhapus bersamaan, definisikan actor/authorization operator, lalu rancang integration test di lingkungan test terisolasi. Production gate tetap belum diaktifkan.
+
+
+## 3 Desember 2026 — Audit mitigasi hilangnya gate state dan marker
+
+- Audit source mengonfirmasi state dan initialization marker sama-sama disimpan di Script Properties. Marker membantu mendeteksi state hilang sendirian, tetapi tidak independen; penghapusan keduanya sekaligus membuat read-state kembali ke initial OPEN.
+- Snapshot runtime terakhir tetap menunjukkan kondisi IDLE/OPEN tanpa checkpoint, BUILD session, lease, staging/pack, atau diagnostic error. Risiko yang dicatat adalah kelemahan desain first-use, bukan indikasi bahwa properti produksi telah hilang.
+- Keputusan: jangan menambah marker kedua pada Script Properties/CacheService yang memiliki boundary administrasi serupa. Hilangkan implicit first-use OPEN; ketiadaan state harus fail-closed tanpa memandang marker.
+- Rencana mitigasi: explicit bootstrap terpisah dari dashboard RPC, dengan pemeriksaan state/marker/lease/session dan legacy import token sebelum menulis initial OPEN. Tidak boleh ada auto-initialization dari endpoint.
+- Default model operator yang direkomendasikan: operator-only dari Apps Script editor untuk fase pertama. UI/RPC tidak dibutuhkan; bila kelak dipakai, server-side actor authentication/allowlist dan audit trail wajib dirancang. Boolean atau confirmation phrase dari client saja bukan otorisasi.
+- Belum ada runtime initializer atau perubahan source runtime. Berikutnya implementasi source-only berupa fail-closed read-state, dependency-injected initializer, serta fake tests untuk missing state/marker, residual lease/session/import token, dan idempotency. Runtime initializer ditahan sampai kontrak actor/operator direview.
+- Tidak ada Apps Script execution, production Script Properties/cache/trigger/spreadsheet mutation, gate transition, refresh/build/import/restore/publish, atau web-app deployment. Page 1/P1_FACT tidak disentuh.
