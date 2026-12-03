@@ -693,7 +693,7 @@ function mantulGateAuthorizeOperatorWithDeps_(deps, request) {
   } catch (err) {
     throw new Error('MAINTENANCE_GATE_OPERATOR_AUDIT_WRITE_FAILED');
   }
-  return {ok:true,actor:actor,action:action,audited:true};
+  return {ok:true,actor:actor,action:action,eventId:eventId,audited:true};
 }
 
 /**
@@ -1713,5 +1713,211 @@ function testMantulGateOperationalAuditLedgerWrite() {
     trustLevel:'OPERATIONAL_ONLY_NOT_IMMUTABLE'
   };
   Logger.log('MANTUL OPERATIONAL AUDIT LEDGER WRITE TEST '+JSON.stringify(report));
+  return report;
+}
+
+
+/**
+ * Dependency-injected operator action lifecycle.
+ * All intent/start records are persisted before invoking the mutation callback.
+ * The same EVENT_ID correlates AUTHORIZED, STARTED, and terminal outcome rows.
+ * This helper is intentionally NOT connected to runtime transition wrappers.
+ */
+function mantulGateExecuteOperatorActionWithDeps_(deps,request,operation) {
+  if(typeof operation!=='function') throw new Error('MAINTENANCE_GATE_OPERATOR_CALLBACK_REQUIRED');
+  const authorization=mantulGateAuthorizeOperatorWithDeps_(deps,request);
+  const eventId=authorization.eventId;
+  const actor=authorization.actor;
+  const action=authorization.action;
+  const reason=String((request||{}).reason||'').trim();
+  const append=(event,outcome,eventReason)=>{
+    deps.appendAudit({
+      eventId:eventId,event:event,actor:actor,action:action,
+      reason:String(eventReason===undefined?reason:eventReason),
+      at:Number(deps.now()),outcome:outcome
+    });
+  };
+
+  try {
+    append('OPERATOR_ACTION_STARTED','STARTED');
+  } catch(err) {
+    throw new Error('MAINTENANCE_GATE_OPERATOR_START_AUDIT_WRITE_FAILED');
+  }
+
+  let result;
+  try {
+    result=operation();
+  } catch(operationError) {
+    try {
+      // Do not persist raw exception text; it may contain tokens or business data.
+      append('OPERATOR_ACTION_FAILED','FAILED','OPERATION_FAILED');
+    } catch(auditError) {
+      const failure=new Error('MAINTENANCE_GATE_OPERATOR_FAILURE_AUDIT_WRITE_FAILED');
+      failure.code='MAINTENANCE_GATE_OPERATOR_FAILURE_AUDIT_WRITE_FAILED';
+      failure.eventId=eventId;
+      failure.operationMayHaveMutated=true;
+      throw failure;
+    }
+    if(operationError && typeof operationError==='object') {
+      operationError.operatorAuditEventId=eventId;
+      operationError.operatorAuditOutcomeRecorded=true;
+    }
+    throw operationError;
+  }
+
+  if(result && result.ok===false) {
+    try {
+      append('OPERATOR_ACTION_FAILED','FAILED','OPERATION_REJECTED');
+    } catch(err) {
+      const failure=new Error('MAINTENANCE_GATE_OPERATOR_FAILURE_AUDIT_WRITE_FAILED');
+      failure.code='MAINTENANCE_GATE_OPERATOR_FAILURE_AUDIT_WRITE_FAILED';
+      failure.eventId=eventId;
+      failure.operationMayHaveMutated=false;
+      throw failure;
+    }
+    return {ok:false,eventId:eventId,actor:actor,action:action,audited:true,result:result};
+  }
+
+  try {
+    append('OPERATOR_ACTION_SUCCEEDED','SUCCEEDED');
+  } catch(err) {
+    const failure=new Error('MAINTENANCE_GATE_OPERATOR_OUTCOME_AUDIT_WRITE_FAILED');
+    failure.code='MAINTENANCE_GATE_OPERATOR_OUTCOME_AUDIT_WRITE_FAILED';
+    failure.eventId=eventId;
+    failure.operationCompleted=true;
+    throw failure;
+  }
+  return {ok:true,eventId:eventId,actor:actor,action:action,audited:true,result:result};
+}
+
+/**
+ * Fake lifecycle tests only. No Apps Script services or production resources.
+ * These tests prove ordering/contract behavior, not real Spreadsheet/Lock concurrency.
+ */
+function testMantulMaintenanceGateOperatorExecutionLifecycle() {
+  const failures=[];
+  let tests=0,sequence=0,clock=1764700000000;
+  const check=(name,condition,actual)=>{
+    tests++;
+    if(!condition)failures.push({test:name,actual:actual||null});
+  };
+  const makeDeps=(sink,failEvent)=>{
+    return {
+      getActorEmail:()=> 'operator@example.com',
+      getAllowedEmails:()=> ['operator@example.com'],
+      now:()=> ++clock,
+      newId:()=> 'operator-action-'+(++sequence),
+      appendAudit:event=>{
+        if(typeof failEvent==='function'&&failEvent(event))throw new Error('FAKE_AUDIT_SINK_FAILURE');
+        sink.push(Object.assign({},event));
+      }
+    };
+  };
+  const request={action:'CLOSE',reason:'Approved maintenance window'};
+
+  let sink=[],callbackObservedPreAudit=false;
+  const success=mantulGateExecuteOperatorActionWithDeps_(makeDeps(sink),request,()=>{
+    callbackObservedPreAudit=sink.length===2&&sink[0].event==='OPERATOR_ACTION_AUTHORIZED'&&
+      sink[1].event==='OPERATOR_ACTION_STARTED';
+    return {ok:true,phase:'CLOSING'};
+  });
+  check('AUTHORIZATION_AND_STARTED_AUDITED_BEFORE_MUTATION',
+    success.ok&&callbackObservedPreAudit&&sink.length===3&&
+    sink[2].event==='OPERATOR_ACTION_SUCCEEDED',sink);
+  check('ONE_EVENT_ID_CORRELATES_COMPLETE_LIFECYCLE',
+    sink.length===3&&sink.every(e=>e.eventId===success.eventId),sink);
+
+  sink=[];
+  let callbackRan=false,authorizationDenied=false;
+  try {
+    mantulGateExecuteOperatorActionWithDeps_(makeDeps(sink,()=>true),request,()=>{
+      callbackRan=true;return {ok:true};
+    });
+  } catch(err) {
+    authorizationDenied=String(err.message)==='MAINTENANCE_GATE_OPERATOR_AUDIT_WRITE_FAILED';
+  }
+  check('AUTHORIZATION_AUDIT_FAILURE_PREVENTS_MUTATION',
+    authorizationDenied&&!callbackRan&&sink.length===0,{authorizationDenied,callbackRan,sink});
+
+  sink=[];
+  callbackRan=false;
+  let startDenied=false;
+  try {
+    mantulGateExecuteOperatorActionWithDeps_(makeDeps(sink,e=>e.event==='OPERATOR_ACTION_STARTED'),request,()=>{
+      callbackRan=true;return {ok:true};
+    });
+  } catch(err) {
+    startDenied=String(err.message)==='MAINTENANCE_GATE_OPERATOR_START_AUDIT_WRITE_FAILED';
+  }
+  check('START_AUDIT_FAILURE_PREVENTS_MUTATION',
+    startDenied&&!callbackRan&&sink.length===1&&sink[0].event==='OPERATOR_ACTION_AUTHORIZED',
+    {startDenied,callbackRan,sink});
+
+  sink=[];
+  let originalError=null;
+  try {
+    mantulGateExecuteOperatorActionWithDeps_(makeDeps(sink),request,()=>{
+      const err=new Error('SECRET_TOKEN_SHOULD_NOT_BE_LOGGED');
+      err.code='FAKE_OPERATION_ERROR';
+      throw err;
+    });
+  } catch(err) { originalError=err; }
+  check('OPERATION_FAILURE_IS_RETHROWN_AFTER_FAILED_OUTCOME_AUDIT',
+    originalError&&originalError.code==='FAKE_OPERATION_ERROR'&&
+    originalError.operatorAuditOutcomeRecorded===true&&
+    sink.length===3&&sink[2].event==='OPERATOR_ACTION_FAILED',originalError);
+  check('RAW_EXCEPTION_TEXT_IS_NOT_WRITTEN_TO_AUDIT',
+    sink.length===3&&sink.every(e=>String(e.reason).indexOf('SECRET_TOKEN')<0),sink);
+
+  sink=[];
+  const rejected=mantulGateExecuteOperatorActionWithDeps_(makeDeps(sink),request,()=>({
+    ok:false,error:'PHASE_PRECONDITION_FAILED'
+  }));
+  check('EXPLICIT_REJECTION_RECORDS_FAILED_OUTCOME',
+    rejected.ok===false&&sink.length===3&&sink[2].outcome==='FAILED'&&
+    sink[2].reason==='OPERATION_REJECTED',rejected);
+
+  sink=[];
+  callbackRan=false;
+  let successOutcomeFailure=null;
+  try {
+    mantulGateExecuteOperatorActionWithDeps_(
+      makeDeps(sink,e=>e.event==='OPERATOR_ACTION_SUCCEEDED'),request,()=>{
+        callbackRan=true;return {ok:true};
+      });
+  } catch(err) { successOutcomeFailure=err; }
+  check('SUCCESS_OUTCOME_AUDIT_FAILURE_REPORTS_OPERATION_ALREADY_COMPLETED',
+    callbackRan&&successOutcomeFailure&&
+    successOutcomeFailure.code==='MAINTENANCE_GATE_OPERATOR_OUTCOME_AUDIT_WRITE_FAILED'&&
+    successOutcomeFailure.operationCompleted===true,sink);
+
+  sink=[];
+  let failureOutcomeFailure=null;
+  try {
+    mantulGateExecuteOperatorActionWithDeps_(
+      makeDeps(sink,e=>e.event==='OPERATOR_ACTION_FAILED'),request,()=>{
+        throw new Error('EXPECTED_FAILURE');
+      });
+  } catch(err) { failureOutcomeFailure=err; }
+  check('FAILED_OUTCOME_AUDIT_FAILURE_FLAGS_UNCERTAIN_OPERATION_RESULT',
+    failureOutcomeFailure&&
+    failureOutcomeFailure.code==='MAINTENANCE_GATE_OPERATOR_FAILURE_AUDIT_WRITE_FAILED'&&
+    failureOutcomeFailure.operationMayHaveMutated===true,sink);
+
+  sink=[];
+  let missingCallbackDenied=false;
+  try { mantulGateExecuteOperatorActionWithDeps_(makeDeps(sink),request,null); }
+  catch(err) { missingCallbackDenied=String(err.message)==='MAINTENANCE_GATE_OPERATOR_CALLBACK_REQUIRED'; }
+  check('MISSING_CALLBACK_REJECTED_BEFORE_AUTHORIZATION',
+    missingCallbackDenied&&sink.length===0,sink);
+
+  const report={
+    ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
+    runtimeIntegrated:false,
+    message:failures.length===0
+      ? 'Fake operator action lifecycle tests passed. No runtime gate transition or production resource was accessed.'
+      : 'Operator lifecycle fake tests failed; do not integrate.'
+  };
+  if(typeof Logger!=='undefined')Logger.log('MANTUL MAINTENANCE GATE OPERATOR EXECUTION LIFECYCLE TEST\\n'+JSON.stringify(report,null,2));
   return report;
 }
