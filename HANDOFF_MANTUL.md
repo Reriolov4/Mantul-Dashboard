@@ -3193,3 +3193,10 @@ Hasil ini memvalidasi 29 assertion fake adapter; tidak mengubah batas klaim: rea
 2. Tambahkan mock/static checks untuk kontrak finish receipt dan UI ambiguous outcome bila test harness yang tepat tersedia.
 3. Lanjutkan desain rekonsiliasi full import (tidak punya abort; token expiry tidak membuktikan staging bersih) dan monthly import ambiguous finish sebelum integrasi endpoint.
 4. Integrasi dilakukan bertahap hanya setelah semua kontrak import, recovery, dan UI selesai direview.
+
+
+### Post-change verification — 3 Desember 2026
+- Compare dari adapter lifecycle base `6d2d97a4...` ke HEAD menunjukkan hanya empat file berubah: `DataService.gs`, `Scripts.html`, `HANDOFF_MANTUL.md`, `JURNAL_PEKERJAAN_MANTUL.md` (9 commits ahead, 0 behind).
+- Seluruh lima source commits DataService/Scripts memiliki workflow `Push Mantul Dashboard source to Apps Script` completed SUCCESS: runs `47080120626`, `47080128073`, `47080185774`, `47080270181`, `47080278608`.
+- Handoff push workflow run `47080410814` completed SUCCESS. Run melakukan langkah `Push source to Apps Script`; ini bukan deployment web app. User tetap melakukan deployment sendiri.
+- HEAD branch saat pencatatan: `d2ff6ffb7d98d5c2762fe941b724b55e84bdc805` (journal docs commit). Tidak ada perubahan production data atau runtime Apps Script yang dilakukan oleh assistant.
