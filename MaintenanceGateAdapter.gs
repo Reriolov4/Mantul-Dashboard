@@ -468,6 +468,7 @@ function mantulGateOpenWithDeps_(deps, explicitApproval) {
     });
     if (!result.ok) throw new Error('MAINTENANCE_GATE_OPEN_REJECTED:' + result.error);
     mantulGateWriteState_(deps.props,result.state);
+    deps.props.deleteProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_);
     return result.state;
   });
 }
