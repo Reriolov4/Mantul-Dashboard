@@ -3593,3 +3593,25 @@ Hasil ini memvalidasi 29 assertion fake adapter; tidak mengubah batas klaim: rea
 4. Uji explicit approval ditolak jika false/absent, blocker tetap menahan QUIESCE, dan tidak ada shortcut langsung ke OPEN. Baru setelah desain dan tests lulus, pertimbangkan operator entrypoints private/terbatas.
 
 Audit ini statis terhadap `Code.gs`, `MaintenanceGateAdapter.gs`, dan `MaintenanceGateCore.gs`. Tidak ada source runtime change, Apps Script execution, production spreadsheet/Script Properties/cache/trigger mutation, gate transition, refresh/build/import/restore/publish, atau web-app deployment. Page 1/P1_FACT tetap di luar scope.
+
+
+## 3 Desember 2026 — Fail-closed gate initialization dan operator state-machine simulation
+
+### Source changes
+- `MaintenanceGateAdapter.gs` commit `17a518d5fdaec2147e8bc0869cbc170ebf89f9f6` menambahkan initialization marker `MANTUL_MAINTENANCE_GATE_INITIALIZED_V1`.
+- First-use tanpa state dan tanpa marker tetap menghasilkan initial OPEN agar instalasi pertama kompatibel. Setelah state pertama kali ditulis, marker disimpan lebih dahulu. Jika state kemudian hilang sementara marker masih ada, read/admission melempar `MAINTENANCE_GATE_STATE_MISSING`; marker yang ada tetapi nilainya tidak valid melempar `MAINTENANCE_GATE_INITIALIZATION_MARKER_INVALID`. Marker ditulis sebelum state agar kegagalan write state berikutnya berujung fail-closed.
+- Fake adapter suite menambah 4 assertion: first-use OPEN, missing state setelah initialized menolak admission, invalid marker fail-closed, dan state write menyimpan marker. Target `testMantulMaintenanceGateLeaseAdapter()` menjadi 62 assertions. Fixture reset menghapus state dan marker secara berpasangan.
+- `MaintenanceGateCore.gs` commit `ef2e0696fa8d6bcddc1c711a2df240e88d1ee51a` memperluas `testMantulMaintenanceGateStateMachine()` menjadi 22 assertions dinamis. Tambahan mencakup OPEN hanya dari READY_TO_OPEN, bukti snapshot, preflight restore, writesComplete, seluruh match verification, direct OPEN dari RECOVERY_REQUIRED ditolak, recovery evidence lengkap, dan explicit approval untuk reopen.
+- Static sanity check: braces seimbang pada adapter dan core; 22 check calls terdeteksi pada core test. Ini bukan parser/runtime validation.
+
+### Source sync
+- Adapter commit `17a518d5fdaec2147e8bc0869cbc170ebf89f9f6`: workflow `47107149475` SUCCESS; step `Push source to Apps Script` SUCCESS.
+- Core commit `ef2e0696fa8d6bcddc1c711a2df240e88d1ee51a`: workflow `47107321431` SUCCESS; step `Push source to Apps Script` SUCCESS.
+- Source sync bukan web-app deployment.
+
+### Runtime test yang diminta
+Setelah sync di atas, jalankan hanya dua fungsi test-only berikut dan kirim log:
+1. `testMantulMaintenanceGateLeaseAdapter()` — target 62 tests, 0 failures.
+2. `testMantulMaintenanceGateStateMachine()` — target 22 tests, 0 failures.
+
+Jangan menjalankan `mantulGateCloseAdmission_()`, `mantulGateQuiesce_()`, `mantulGateMarkFailure_()`, `mantulGateOpen_()`, refresh/build/import/restore, atau operator transition apa pun pada production. Tidak ada runtime Apps Script, production spreadsheet/Script Properties/cache/trigger mutation, gate transition, atau web-app deployment yang dilakukan oleh assistant. Initialization marker baru akan tersimpan hanya jika gate state benar-benar ditulis melalui jalur runtime; source sync saja tidak menginisialisasi atau mengubah property production.
