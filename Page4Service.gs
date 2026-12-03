@@ -88,14 +88,14 @@ function page4BuildData_(src,meta,filters){
  const rows=Array.from(map.values()).map(x=>{const last=monthsUsed.length?PAGE4_MONTHS_.indexOf(monthsUsed[monthsUsed.length-1]):-1,tail3=last<0?[]:PAGE4_MONTHS_.slice(Math.max(0,last-2),last+1),tail6=last<0?[]:PAGE4_MONTHS_.slice(Math.max(0,last-5),last+1);x.avg3=tail3.length?tail3.reduce((a,m)=>a+x.monthly[m],0)/3:0;x.avg6=tail6.length?tail6.reduce((a,m)=>a+x.monthly[m],0)/6:0;x.months=PAGE4_MONTHS_.map(m=>x.monthly[m]||0);x.entity=Array.from(x.entities).sort((a,b)=>a.localeCompare(b,'id')).join(' + ');delete x.entities;return x;}).sort((a,b)=>b.totalValue-a.totalValue||a.sku.localeCompare(b.sku,'id'));
  return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'ALL',label:'SUBDIST',year:year,monthsUsed:monthsUsed,monthsVisible:monthsUsed,subdist:selected.size?Array.from(selected).join(', '):'Semua Entitas',rows:rows,skuCount:rows.length,totals:{value:totalValue},matchedSourceRows:matchedSourceRows,sourceRows:meta.sourceRows};
 }
-function getPage4InitialPayload(mode){
+function getPage4InitialPayloadUngated_(mode){
  const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
  const metaStarted=Date.now(),meta=page4BuildMeta_(src),metaMs=Date.now()-metaStarted;
  const year=meta.years.includes('2026')?2026:Number(meta.years[meta.years.length-1]);
  const aggregateStarted=Date.now(),data=page4BuildData_(src,meta,{mode:'SOO',year:year}),dataSO=page4BuildData_(src,meta,{mode:'SO',year:year}),aggregateMs=Date.now()-aggregateStarted;
  return {meta:meta,data:data,dataSO:dataSO,diagnostics:{source:src.sourceName,sourceRows:src.sourceRows,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started}};
 }
-function getPage4BothSkuData(filtersByMode){
+function getPage4BothSkuDataUngated_(filtersByMode){
  const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
  const metaStarted=Date.now(),meta=page4BuildMeta_(src),metaMs=Date.now()-metaStarted;
  filtersByMode=filtersByMode||{};
@@ -134,9 +134,23 @@ function auditPage4SourceIntegrity(){
  return report;
 }
 
-function getPage4SkuData(filters){
+function getPage4SkuDataUngated_(filters){
  const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
  const metaStarted=Date.now(),meta=page4BuildMeta_(src),metaMs=Date.now()-metaStarted;
  const aggregateStarted=Date.now(),data=page4BuildData_(src,meta,filters),aggregateMs=Date.now()-aggregateStarted;
  data.diagnostics={source:src.sourceName,sourceRows:src.sourceRows,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started};return data;
+}
+
+
+/* Maintenance Gate wrappers: admission is checked before source resolution or cache access. */
+function getPage4InitialPayload() {
+  return mantulGateRunRead_('PAGE4_INITIAL',function(){ return getPage4InitialPayloadUngated_(); });
+}
+
+function getPage4BothSkuData(arg) {
+  return mantulGateRunRead_('PAGE4_BOTH_SKU',function(){ return getPage4BothSkuDataUngated_(arg); });
+}
+
+function getPage4SkuData(arg) {
+  return mantulGateRunRead_('PAGE4_SKU',function(){ return getPage4SkuDataUngated_(arg); });
 }
