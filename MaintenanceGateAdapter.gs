@@ -410,6 +410,10 @@ function testMantulMaintenanceGateLeaseAdapter() {
   try { mantulGateAdmitImportContinuationWithDeps_(deps,'FULL','wrong-token','IMPORT_APPEND'); }
   catch (err) { wrongTokenDenied = String(err.message).indexOf('SESSION_NOT_REGISTERED')>=0; }
   check('WRONG_IMPORT_TOKEN_REJECTED',wrongTokenDenied,wrongTokenDenied);
+  let prematureCompletionDenied = false;
+  try { mantulGateCompleteImportSessionWithDeps_(deps,'FULL','full-token'); }
+  catch (err) { prematureCompletionDenied = String(err.message).indexOf('SOURCE_SESSION_STILL_ACTIVE')>=0; }
+  check('SESSION_CANNOT_COMPLETE_WHILE_SOURCE_TOKEN_ACTIVE',prematureCompletionDenied,prematureCompletionDenied);
   props.deleteProperty('SALES_IMPORT_TOKEN');
   check('SESSION_COMPLETION_REMOVES_REGISTERED_BLOCKER',
     mantulGateCompleteImportSessionWithDeps_(deps,'FULL','full-token') &&
