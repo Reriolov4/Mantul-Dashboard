@@ -3979,3 +3979,31 @@ Tidak ada source runtime change pada audit ini. Tidak ada Apps Script execution,
 2. Jalankan dua fake tests di atas dan kirim log.
 3. Jika PASS, audit kembali seluruh call site fail-import dan tentukan cara integrasi yang mempertahankan prioritas fail-closed meski audit gagal. Integrasi runtime harus tetap satu perubahan terisolasi, lalu fake test regression.
 4. Setelah itu review approval khusus `OPEN`; belum ada operator transition wrapper atau endpoint yang boleh diekspos.
+
+
+## 3 Desember 2026 — SYSTEM fail-closed lifecycle PASS dan integrasi call-site import-begin
+
+### Runtime fake tests yang dilaporkan pengguna
+- Pukul 23:05:23: `testMantulGateOperationalAuditSink()` — `ok:true`, `testOnly:true`, 14 checks, `failures:[]`, trust `OPERATIONAL_ONLY_NOT_IMMUTABLE`.
+- Pukul 23:06:50 dan 23:08:30: `testMantulMaintenanceGateOperatorExecutionLifecycle()` — masing-masing 10 checks, `failures:[]`, `runtimeIntegrated:false`. Ini adalah dua eksekusi atas suite operator lifecycle yang sama, bukan SYSTEM suite.
+- Pukul 23:10:39: `testMantulGateSystemFailClosedLifecycle()` — `ok:true`, `testOnly:true`, 11 checks, `failures:[]`, `runtimeIntegrated:false`. Log menyatakan tidak ada gate transition atau resource produksi yang diakses.
+- Bersama hasil sink 14/14 dan operator lifecycle 10/10, seluruh tiga suite prasyarat SYSTEM telah lulus (35/35 assertions).
+
+### Integrasi source terisolasi
+- Commit source: `15bc983432dfca4b1b8173c6500c94ffeeb0b0b6` — `Integrate SYSTEM fail-closed audit into import begin recovery`.
+- Runtime dependency adapter `mantulGateRuntimeDeps_()` kini menyediakan `appendAudit` ke operational ledger.
+- Empat cabang recovery di `mantulGateRunImportBeginWithDeps_()` kini membungkus pemanggilan `mantulGateFailImportBeginWithDeps_()` dengan `mantulGateExecuteSystemFailClosedWithDeps_()`: source-session precheck unreadable, source begin throw dengan state/token tidak pasti, source begin tidak mengembalikan token, dan kegagalan registrasi mirror session.
+- Callback transisi tetap menjalankan helper fail-closed yang mengambil gate lock-nya sendiri. Penulisan audit ledger berlangsung sebelum/sesudah callback, tidak di dalam critical section gate. Bila audit STARTED/outcome gagal atau event ID tidak tersedia, callback fail-closed tetap berjalan. Bila callback transisi gagal, error asli tetap diteruskan dengan metadata audit.
+- Reason audit adalah kode tetap yang di-allowlist; event tidak memuat token, lease ID, pesan exception, atau data bisnis. Kolom ledger `ACTOR_EMAIL` memakai sentinel `SYSTEM` hanya untuk event `SYSTEM_*` sesuai keputusan kompatibilitas schema.
+- Fake adapter fixture kini memiliki sink audit in-memory. Satu assertion tambahan memverifikasi bahwa jalur registration-failure menghasilkan dua event SYSTEM berurutan, correlation ID sama, actor `SYSTEM`, dan reason tetap. Target `testMantulMaintenanceGateLeaseAdapter()` menjadi 70 checks.
+
+### Pemeriksaan dan batas
+- Audit statis menemukan empat call site fail-closed di import-begin; keempatnya kini diarahkan melalui helper SYSTEM. Definisi low-level `mantulGateFailImportBeginWithDeps_()` tetap tersedia dan tidak dipanggil langsung oleh jalur begin di luar callback pembungkus.
+- Source update telah dibuat pada branch `perf/page2-single-pass`. Pada saat catatan ini ditulis, workflow source sync untuk commit `15bc983...` belum terkonfirmasi oleh pemeriksaan workflow; jangan menganggap Apps Script sudah tersinkron sebelum run dan step `Push source to Apps Script` berstatus SUCCESS.
+- Belum ada import dijalankan. Belum ada transisi gate produksi, perubahan Script Properties, ledger write dari jalur SYSTEM, spreadsheet produksi, RAW/FACT/INDEX, P1_FACT, cache, trigger, build, refresh, restore, publish, atau web-app deployment.
+- Ledger tetap `OPERATIONAL_ONLY_NOT_IMMUTABLE`, bukan immutable/tamper-proof. Fake tests tidak membuktikan konkurensi ScriptLock nyata atau integrasi end-to-end Apps Script.
+
+### Langkah validasi berikutnya
+1. Pastikan workflow commit source `15bc983...` selesai SUCCESS dan step `Push source to Apps Script` juga SUCCESS.
+2. Setelah sync terkonfirmasi, jalankan `testMantulMaintenanceGateLeaseAdapter()` (target 70), `testMantulGateOperationalAuditSink()` (target 14), dan `testMantulGateSystemFailClosedLifecycle()` (target 11). Ketiganya test-only; jangan jalankan import atau gate transition.
+3. Jika seluruh regression tests PASS, lakukan audit desain khusus approval `OPEN` dan pemetaan seluruh wrapper transition. Jangan mengaktifkan gate atau mengekspos endpoint operator pada tahap ini.
