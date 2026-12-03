@@ -1026,3 +1026,10 @@ Commits:
 Batas keselamatan tidak berubah: source-only; tidak ada Apps Script runtime, production spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, atau deployment yang disentuh. Gate belum terintegrasi ke endpoint mana pun. Fake adapter PASS bukan bukti concurrency nyata. Dashboard tetap in-place, tidak rebuild.
 
 Berikutnya: verifikasi Actions dan source diff, kemudian lanjutkan desain prosedur rekonsiliasi import sebelum integrasi endpoint.
+
+
+### Verifikasi workflow dan diff — 3 Desember 2026
+- Compare dari base adapter `6d2d97a4...` ke HEAD menunjukkan 4 file berubah saja: DataService.gs, Scripts.html, HANDOFF_MANTUL.md, JURNAL_PEKERJAAN_MANTUL.md; 9 commits ahead, 0 behind.
+- Source push workflow untuk lima commit DataService/Scripts semuanya SUCCESS: `47080120626`, `47080128073`, `47080185774`, `47080270181`, `47080278608`.
+- Handoff push workflow `47080410814` completed SUCCESS, termasuk langkah Push source to Apps Script. Ini bukan web app deployment; deployment tetap dilakukan manual oleh pengguna.
+- HEAD branch: `d2ff6ffb7d98d5c2762fe941b724b55e84bdc805`. Tidak ada Apps Script runtime atau production action yang dijalankan.
