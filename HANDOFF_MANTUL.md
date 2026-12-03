@@ -3148,3 +3148,48 @@ MaintenanceGateAdapter.gs now adds dependency-injected orchestration helpers; th
 - Commit lanjutan: `8aebe9346021228389fbf117d9bdac5e01e0da8c`, `a7983eaf7f225d0eee549a2f326954eef1dd2bab`, `0ea90f574835a75f957612ee85cd2052c6f29980`, `9627f7ec442d172b16ecc7adc875180a81a62731`, `69d5923c946e3ee4ef0f1a9cd4dc6c53aaeb5ff9`, `6d2d97a4d0dfb5e630bb4f3267f6a1d348925407`.
 - Source workflow run `47073567224` untuk commit `6d2d97a4...`: completed SUCCESS. Ini hanya source push; belum ada Apps Script test dari pengguna.
 - Sebelum pengguna diminta menjalankan test, dokumentasi handoff/jurnal harus tersinkron. Test yang diminta nanti hanya `testMantulMaintenanceGateLeaseAdapter()`, target `tests:29`; jangan jalankan runtime wrapper `mantulGate..._`.
+
+
+## 3 Desember 2026 — Maintenance Gate: import finish contract hardening
+
+### Latest user-run fake adapter test
+Pengguna menjalankan `testMantulMaintenanceGateLeaseAdapter()` pada 16:46:52 dan memperoleh:
+- `ok: true`
+- `testOnly: true`
+- `tests: 29`
+- `failures: []`
+- Pesan menyatakan fake adapter tests passed dan tidak menguji real Apps Script ScriptLock concurrency maupun endpoint integration.
+
+Hasil ini memvalidasi 29 assertion fake adapter; tidak mengubah batas klaim: real ScriptLock concurrency dan endpoint integration belum diuji.
+
+### Source contract changes
+1. `finishSalesImport()` tidak lagi memanggil `getDashboardData()` sebagai nested public read setelah publish. Setelah kedua live sheet dipublikasikan, revision/read-model invalidation dilakukan, session source dibersihkan, dan cache diperbarui, fungsi mengembalikan publish receipt:
+   - `ok: true`, `committed: true`
+   - `rowCount`, `rawRowCount`, `updatedAt`
+   - `derivedReadModelsRefreshRequired: true`
+   - pesan bahwa refresh dashboard dapat dilanjutkan setelah maintenance selesai.
+   Repository source search tidak menemukan pemanggil `finishSalesImport()` di file UI yang diperiksa; perubahan ini tetap disiapkan untuk kontrak endpoint ketika integrasi nanti dilakukan.
+2. `finishMonthlyDataImport()` sekarang menyertakan `committed: true` pada receipt sukses.
+3. Monthly import UI menandai `finishAttempted=true` tepat sebelum RPC finish. Jika RPC finish terputus/gagal merespons, UI tidak lagi otomatis memanggil abort dan tidak menyebut import gagal. UI memberi status **HASIL IMPORT BELUM TERKONFIRMASI**, melarang upload ulang/abort otomatis, serta mengarahkan pemeriksaan P1_FACT, RAW_DATA_SALES, MONTHLY_IMPORT_LOG, P1_MONTH_BACKUP, dan RAW_MONTH_BACKUP.
+4. Jika finish sudah mengembalikan sukses tetapi terjadi error pada langkah UI/refresh sesudah commit, UI mempertahankan status bahwa import sudah committed; tidak mencoba abort.
+5. Refresh INDEX/FACT dan reload dashboard dipisahkan dari status commit. Bila refresh ditolak/tertunda, status dan pesan menyatakan source P1/RAW berhasil disimpan dan derived refresh perlu dilanjutkan setelah gate OPEN.
+
+### Source commits
+- `297ea61bf47a4de042fe4cae22ccef602929fc52` — full import publish receipt tanpa nested read.
+- `b8780e71eedd54e4673b943afc89beee0225bf79` — monthly client membedakan finish RPC ambiguity dari pre-publish failure.
+- `1ff9ff2c6f917aa6d707e330490b97ea37ddfed8` — pertahankan committed status saat post-commit UI error.
+- `280c91b1d0d71ea47edf6f33b18434082b0e2463` — explicit `committed:true` pada monthly publish receipt.
+- `661c2a02c89e6ee114157c8dcc3183922bc02b0d` — perjelas pesan bahwa P1_FACT dan RAW_DATA_SALES sudah committed, sementara refresh derived dapat tertunda.
+
+### Safety / current state
+- Semua perubahan masih source-only. Tidak ada Apps Script runtime function yang dijalankan, tidak ada spreadsheet/Script Properties/cache/trigger/import/refresh/build/restore/deployment yang disentuh.
+- Maintenance gate tetap BELUM terintegrasi ke RPC, import, cache, refresh/build, bootstrap trigger, atau doGet.
+- Fake test 29/29 adalah hasil sebelum perubahan kontrak DataService/Scripts; adapter tidak berubah pada rangkaian source ini. Perubahan baru perlu lolos GitHub source validation workflow, bukan meminta pengguna menjalankan fungsi production.
+- Jangan jalankan runtime wrapper `mantulGate..._`, close/quiesce/status/open, import, refresh/build, atau deployment tanpa persetujuan eksplisit.
+- Dashboard tetap in-place; tidak rebuild.
+
+### Next
+1. Verifikasi source workflow untuk commit terakhir dan baca ulang diff DataService/Scripts.
+2. Tambahkan mock/static checks untuk kontrak finish receipt dan UI ambiguous outcome bila test harness yang tepat tersedia.
+3. Lanjutkan desain rekonsiliasi full import (tidak punya abort; token expiry tidak membuktikan staging bersih) dan monthly import ambiguous finish sebelum integrasi endpoint.
+4. Integrasi dilakukan bertahap hanya setelah semua kontrak import, recovery, dan UI selesai direview.
