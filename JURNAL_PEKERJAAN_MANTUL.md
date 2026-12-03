@@ -1330,3 +1330,13 @@ Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync
 - Hitungan session bersama mencakup BUILD + FULL/MONTHLY/legacy import tokens, sehingga benar sebagai blocker quiesce tetapi label `activeImportSessions` perlu diperjelas untuk status operator. Status helper juga mengembalikan session metadata; output endpoint masa depan harus allowlist dan tidak membocorkan token/metadata sensitif.
 - Gate lock untuk close/quiesce hanya mengamankan state/count singkat; jangan menahan gate lock selama pekerjaan spreadsheet.
 - Keputusan: belum menambah public operator endpoint. Langkah berikutnya adalah mendefinisikan model actor (owner-run editor vs UI/RPC), initialization sentinel, dan test-only simulation dengan fake properties/lock untuk jalur normal serta recovery. Tidak ada Apps Script execution, production mutation, gate transition, refresh/build/import/restore/publish, atau web-app deployment pada audit ini. Page 1/P1_FACT tidak disentuh.
+
+
+## 3 Desember 2026 — Fail-closed initialization marker dan operator simulation tests
+
+- Audit operator-control menemukan missing state property sebelumnya kembali ke initial OPEN. Adapter diperkeras pada commit `17a518d5fdaec2147e8bc0869cbc170ebf89f9f6`: initialization marker ditulis sebelum state pertama; jika marker sudah ada tetapi state hilang, read/admission menolak dengan `MAINTENANCE_GATE_STATE_MISSING`; marker invalid juga fail-closed.
+- Fake adapter test bertambah 4 assertion (target 62): initial OPEN sebelum initialization, missing state setelah initialization ditolak, marker invalid ditolak, dan marker tersimpan saat state ditulis. Semua fixture reset state sekarang reset marker juga.
+- Core state-machine test diperluas pada commit `ef2e0696fa8d6bcddc1c711a2df240e88d1ee51a` menjadi target 22 assertions dinamis, mencakup gate sequence normal dan recovery, evidence requirements, larangan direct OPEN, dan explicit approval.
+- Source workflows keduanya SUCCESS: adapter `47107149475`, core `47107321431`; masing-masing step `Push source to Apps Script` SUCCESS. Bukan web-app deployment.
+- Static braces check adapter/core seimbang; bukan parser atau runtime test.
+- User diminta menjalankan hanya `testMantulMaintenanceGateLeaseAdapter()` (62 tests) dan `testMantulMaintenanceGateStateMachine()` (22 tests). Jangan jalankan close/quiesce/fail/open helpers, operator transitions, refresh/build/import/restore, atau gate production. Tidak ada Apps Script runtime atau production mutation oleh assistant.
