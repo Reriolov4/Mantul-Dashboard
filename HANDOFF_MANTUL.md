@@ -1,3 +1,27 @@
+## 3 Desember 2026 — Implementasi BUILD recovery diagnostic (read-only)
+
+### Perubahan source
+- `MaintenanceGateAdapter.gs` menambahkan pure helper `mantulClassifyBuildRecovery_(facts)`. Lima klasifikasi: `IDLE`, `RESUMABLE_CANDIDATE`, `ORPHAN_CHECKPOINT`, `ORPHAN_BUILD_SESSION`, `NEEDS_MANUAL_REVIEW`.
+- Klasifikasi fail-closed menjadi `NEEDS_MANUAL_REVIEW` jika diagnostic error, lease aktif, trigger bootstrap duplikat, checkpoint corrupt/invalid, sourceId mismatch, phase tidak dikenal, staging yang diwajibkan hilang, atau BUILD session corrupt/invalid. Tidak ada klasifikasi yang mengizinkan auto-reconciliation; `safeToReconcile` selalu false.
+- Fake adapter test menambahkan delapan assertion untuk lima klasifikasi dan empat kondisi fail-closed (corrupt session, source mismatch, active lease, duplicate trigger). Target adapter test berubah dari 47 menjadi 55.
+- Status gate menambahkan field aman `kind` untuk session; token BUILD tidak pernah disertakan dalam ringkasan diagnostik.
+- `Code.gs` menambahkan `auditMantulBuildRecoverySnapshotReadOnly()`. Fungsi ini menyatukan best-effort/non-atomic checkpoint summary, source/phase validation, inventory staging/pack, gate phase + active lease/session summary, dan trigger bootstrap yang terlihat. Hanya membaca; tidak membuat/menghapus trigger, tidak menulis Script Properties, tidak memodifikasi sheet, dan tidak menjalankan worker.
+- Snapshot menandai scope trigger sebagai akun eksekutor saat ini. Snapshot tidak atomik: checkpoint, gate, spreadsheet dan trigger dibaca melalui service berbeda. Hasilnya diagnosis saja, bukan izin resume/cleanup.
+- Jika ada pembacaan gagal, checkpoint/session corrupt, lease aktif, source mismatch, phase/staging tidak valid, atau trigger duplikat, klasifikasi harus fail-closed ke `NEEDS_MANUAL_REVIEW`.
+- Tidak ada explicit reconciliation function pada tahap ini. Tidak ada penghapusan session/trigger, gate transition, refresh, build, import, restore, publish, atau perubahan data produksi yang dilakukan assistant.
+
+### Static checks
+- Helper classifier, snapshot function, session safe-field, dan penambahan fake tests terdeteksi pada source.
+- Kurung kurawal `{}` seimbang pada `MaintenanceGateAdapter.gs` dan `Code.gs` (pemeriksaan tekstual sederhana, bukan parser JavaScript).
+- Audit teks pada body snapshot tidak menemukan operasi tulis yang dikenal (`setProperty`, `deleteProperty`, `newTrigger`, `deleteTrigger`, `clearContents`, `setValues`).
+- Belum ada eksekusi Apps Script untuk 55 fake assertions atau snapshot runtime. Belum ada pengujian real ScriptLock concurrency.
+
+### Validasi berikutnya
+1. Jalankan `testMantulMaintenanceGateLeaseAdapter()`; target 55 tests, seluruhnya PASS.
+2. Jika fake test lulus, jalankan `auditMantulBuildRecoverySnapshotReadOnly()` untuk memperoleh snapshot diagnostik read-only. Periksa bahwa tidak ada token session yang tampil dan hasil klasifikasi sesuai kondisi aktual.
+3. Jangan jalankan continuation/rebuild atau mengubah session/trigger berdasarkan snapshot ini tanpa review terpisah.
+4. Sesudah hasil runtime ditinjau, baru rancang explicit reconciliation dengan lock ordering yang bebas deadlock dan preconditions fail-closed.
+
 ## 3 Desember 2026 — Audit BUILD recovery / reconciliation (statis, tanpa mutasi)
 
 ### Ringkasan
