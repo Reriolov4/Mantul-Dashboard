@@ -1654,3 +1654,45 @@ Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync
 1. Pastikan workflow commit source `15bc983...` selesai SUCCESS dan step `Push source to Apps Script` juga SUCCESS.
 2. Setelah sync terkonfirmasi, jalankan `testMantulMaintenanceGateLeaseAdapter()` (target 70), `testMantulGateOperationalAuditSink()` (target 14), dan `testMantulGateSystemFailClosedLifecycle()` (target 11). Ketiganya test-only; jangan jalankan import atau gate transition.
 3. Jika seluruh regression tests PASS, lakukan audit desain khusus approval `OPEN` dan pemetaan seluruh wrapper transition. Jangan mengaktifkan gate atau mengekspos endpoint operator pada tahap ini.
+
+
+## 3 Desember 2026 — Regression 95/95 PASS dan review statis otorisasi OPEN
+
+### Regression setelah integrasi SYSTEM fail-closed
+- Pengguna menjalankan `testMantulMaintenanceGateLeaseAdapter()` pukul 23:17:42: `ok:true`, `testOnly:true`, `tests:70`, `failures:[]`.
+- Hasil yang sudah dilaporkan untuk integrasi yang sama:
+  - `testMantulGateOperationalAuditSink()`: 14/14 PASS.
+  - `testMantulGateSystemFailClosedLifecycle()`: 11/11 PASS.
+- Total regression pasca-integrasi SYSTEM: **95/95 PASS**. Ketiganya fake/test-only; bukan bukti real ScriptLock concurrency, bukan end-to-end endpoint test, dan tidak menjalankan import atau gate transition. Operator execution lifecycle 10/10 merupakan suite prasyarat sebelumnya dan tidak dihitung ke subtotal 95.
+
+### Source review yang dilakukan (read-only)
+Branch: `perf/page2-single-pass`.
+
+File yang ditinjau: `HANDOFF_MANTUL.md`, `JURNAL_PEKERJAAN_MANTUL.md`, `MaintenanceGateAdapter.gs`, `MaintenanceGateCore.gs`, `Code.gs`, `DataService.gs`, `Page2Service.gs`, `Page3Service.gs`, dan `Page4Service.gs`.
+
+Pemetaan transisi:
+- Core state machine mengenal `CLOSE`, `QUIESCE`, `SNAPSHOT_VERIFIED`, `RESTORE_START`, `VERIFY_START`, `VERIFY_PASS`, `RECOVERY_VERIFIED`, `OPEN`, dan `FAIL`.
+- Adapter runtime saat ini mempunyai mutator dependency-injected `mantulGateInitializeWithDeps_`, `mantulGateCloseWithDeps_`, `mantulGateQuiesceWithDeps_`, `mantulGateMarkFailureWithDeps_`, dan `mantulGateOpenWithDeps_`. Belum ditemukan runtime mutator adapter untuk transisi snapshot/restore/verify/recovery.
+- Wrapper privat `mantulGateCloseAdmission_`, `mantulGateQuiesce_`, `mantulGateMarkFailure_`, dan `mantulGateOpen_` langsung meneruskan ke mutator. Wrapper tersebut belum memakai `mantulGateExecuteOperatorActionWithDeps_` dan belum punya runtime operator authorization/audit lifecycle.
+- `mantulGateOpen_(explicitApproval)` hanya meneruskan boolean ke core. Boolean true bukan bukti identitas atau persetujuan operator. Core memang membatasi OPEN pada fase `READY_TO_OPEN` dan meminta `explicitApproval:true`, tetapi lapisan adapter belum memverifikasi actor, allowlist, audit intent/start, atau approval yang terikat pada permintaan.
+- `mantulGateInitializeWithDeps_` juga menulis state awal `OPEN`; bootstrap harus diperlakukan sebagai aksi yang mengubah gate dan memerlukan kontrol operator/audit sebelum runtime exposure.
+- `STATUS` masih tercantum dalam `MANTUL_GATE_OPERATOR_ACTIONS_`; status sebaiknya dipisahkan sebagai read-only, bukan diproses sebagai lifecycle mutasi.
+- `mantulGateExecuteOperatorActionWithDeps_` tetap dependency-injected dan belum terhubung ke runtime. Fake lifecycle 10 checks sebelumnya tidak membuktikan wrapper runtime terlindungi.
+- SYSTEM fail-closed untuk empat cabang import-begin sudah terintegrasi melalui helper SYSTEM. Ini jalur keselamatan otomatis, bukan otorisasi operator manusia.
+- Import FULL/MONTHLY di `DataService.gs` memakai begin/continuation wrappers. READ Page2 memiliki empat guarded RPC, Page3 dua, Page4 tiga. Refresh/build admission dan continuation memakai lease/session wrappers. Tidak ditemukan public operator RPC/UI untuk transition wrapper pada file yang ditinjau; status read-only dipakai oleh diagnostic build snapshot.
+- Trust boundary tetap: email allowlist adalah defense-in-depth, bukan perlindungan dari project editor yang dapat mengubah source/Script Properties. Operational audit ledger bukan immutable/tamper-proof.
+
+### Rekomendasi kontrak OPEN sebelum integrasi
+1. Identitas ActiveUser dan EffectiveUser harus tersedia serta sama; actor harus cocok dengan allowlist server-side.
+2. Reason wajib, dan audit AUTHORIZED serta STARTED harus berhasil diverifikasi sebelum callback mutasi.
+3. Ganti approval boolean bebas dengan kontrak konfirmasi khusus OPEN yang divalidasi server-side dan dicatat; jangan menerima actor atau approval dari client sebagai sumber otoritatif.
+4. Di dalam callback, ambil gate lock dan baca ulang state; hanya `READY_TO_OPEN` yang boleh berubah ke `OPEN`. Pemeriksaan fase tetap wajib meskipun audit awal berhasil.
+5. Catat SUCCEEDED/FAILED dengan event ID lifecycle yang sama. Jika audit awal gagal, jangan mutasi. Jika audit terminal gagal setelah callback, tandai outcome tidak pasti dan larang retry buta.
+6. Pisahkan STATUS read-only dari action allowlist mutasi. INITIALIZE harus mendapat perlindungan setara karena ia menciptakan fase OPEN.
+7. Petakan dan lindungi seluruh mutator, bukan hanya OPEN: CLOSE, QUIESCE, SNAPSHOT_VERIFIED, RESTORE_START, VERIFY_START, VERIFY_PASS, RECOVERY_VERIFIED, MARK_FAILURE, dan INITIALIZE. Jalur SYSTEM fail-closed tetap memiliki prioritas keselamatan tersendiri.
+
+### Keputusan tahap ini dan batas keselamatan
+- Ini adalah review source statis dan pembaruan dokumentasi saja. Tidak ada source runtime yang diubah pada tahap review ini.
+- Tidak ada fungsi gate transition dijalankan, tidak ada gate initialization/open/close, import, restore, build, refresh, publish, deployment, Script Properties, ledger, atau spreadsheet produksi yang disentuh.
+- Langkah berikutnya adalah menyepakati kontrak approval OPEN dan matriks lifecycle seluruh transition, lalu menambah fake tests untuk wrapper runtime (audit-before-mutation, identity mismatch, phase recheck, duplicate/replay, audit start failure, audit outcome uncertainty). Setelah itu baru integrasi satu per satu.
+- Jangan menjalankan `beginSalesImport()`, `beginMonthlyDataImport()`, atau fungsi transisi gate. Gate production tetap belum diinisialisasi/diaktifkan dan tidak ada endpoint operator yang boleh diekspos sampai ada persetujuan eksplisit.
