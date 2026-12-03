@@ -1865,3 +1865,47 @@ Total target 111/111. Fungsi tetap test-only; jangan menjalankan wrapper mutasi 
 - Lanjutkan review desain dan integrasi operator lifecycle untuk tahap INITIALIZE dan snapshot/restore/verification secara bertahap, tetap dependency-injected/fake-first.
 - Sebelum perubahan source berikutnya, baca handoff, jurnal, dan file source relevan terbaru.
 - Tidak ada tindakan produksi sampai seluruh precondition, endpoint contract, dan otorisasi operator ditinjau secara terpisah.
+
+
+## 3 Desember 2026 — Integrasi privat audited INITIALIZE (fake-test validation pending)
+
+### Audit desain sebelum perubahan
+- `mantulGateInitializeWithDeps_()` sudah tersedia sebagai helper dependency-injected. Helper mensyaratkan confirmation literal, mengambil gate ScriptLock, menolak state/marker yang sudah ada atau parsial, menolak residual lease/session/token FULL/MONTHLY/begin-failure, lalu menulis initial state. `mantulGateWriteState_()` menulis initialization marker sebelum state sehingga kegagalan state write tetap fail-closed.
+- Action `INITIALIZE` sudah termasuk allowlist operator. Sebelumnya belum ada operator wrapper yang mengikat action tersebut ke helper initializer.
+- `mantulGateTransition_()` mendefinisikan SNAPSHOT_VERIFIED, RESTORE_START, VERIFY_START, VERIFY_PASS, RECOVERY_VERIFIED, tetapi hanya memeriksa boolean facts. Tidak boleh menerima boolean dari browser/client sebagai bukti backup, preflight, cell parity, metadata, selector, atau recovery.
+- Source backup/restore yang ada ditinjau:
+  - `startMantulProductionFactBackup()` membuat workbook backup terpisah, membaca FACT production, memeriksa source revision sebelum/sesudah copy, dan menulis manifest pada workbook backup.
+  - `verifyMantulProductionFactBackup()` melakukan verifikasi header/dimensi dan full-cell compare secara resumable, serta menandai manifest `PRODUCTION_BACKUP_CELL_VERIFY_PASS` hanya setelah semua sheet selesai dan source revision stabil.
+  - `inspectMantulProductionRestoreReadiness()` adalah read-only preflight untuk identitas source, revision, selector P2/P34, dan grid capacity.
+  - `startMantulInPlaceRestoreRehearsal()`, snapshot pra-restore, restore-from-backup, dan snapshot recovery yang ditinjau beroperasi pada workbook target rehearsal terpisah (`testOnly:true`). Itu bukan production restore/recovery writer.
+- Belum ditemukan production in-place restore writer dan production readback verifier yang bisa menjadi callback sah untuk RESTORE/VERIFY/RECOVERY gate transitions. Karena itu tahap tersebut tidak boleh diintegrasikan hanya dengan membungkus fungsi rehearsal.
+
+### Perubahan source
+- Commit `0833518d419e86bd8510083e4821e2c4c7a3f925` menambahkan confirmation constant `MANTUL_GATE_INITIALIZE_CONFIRMATION_` dan private helper `mantulGateInitializeOperatorWithDeps_()`.
+- Helper memeriksa exact phrase `INITIALIZE_MANTUL_MAINTENANCE_GATE` sebelum authorization atau audit, lalu mengikat request ke fixed action `INITIALIZE` melalui `mantulGateRunAuthorizedMutationWithDeps_()`. Callback hanya memanggil `mantulGateInitializeWithDeps_()` dengan dependency gate yang disediakan server.
+- Ditambahkan private runtime wrapper `mantulGateInitialize_(request)` yang menyusun operator runtime deps + gate runtime deps. Wrapper tidak public RPC, tidak dipanggil, dan tidak menginisialisasi production gate.
+- Commit koreksi fixture `1e533493098941abafb24533d18a6f865b18fb4d` memperbaiki assertion fake test untuk state yang belum diinisialisasi.
+- Ditambahkan `testMantulMaintenanceGateInitializeOperatorLifecycle()` dengan 6 fake assertions: missing confirmation, boolean confirmation, action mismatch, audit STARTED sebelum state write, repeated initialization ditolak dan diaudit, serta terminal audit failure menandai operation sudah completed.
+- Static checks setelah koreksi: 78 function declarations; tidak ada nama fungsi duplikat; wrapper initializer tepat satu; 6 assertions terdeteksi; kurung kurawal/string/comment seimbang. Ini pemeriksaan tekstual, bukan parser Apps Script atau runtime test.
+
+### Source sync
+- Commit awal `0833518d419e86bd8510083e4821e2c4c7a3f925`: workflow `47155137980` SUCCESS; job `push` SUCCESS; step `Push source to Apps Script` SUCCESS.
+- Koreksi test `1e533493098941abafb24533d18a6f865b18fb4d`: workflow `47155181520` SUCCESS; job `push` SUCCESS; step `Push source to Apps Script` SUCCESS.
+- Source sync bukan web-app deployment.
+
+### Batas dan keputusan tahap snapshot/restore/verify/recovery
+- `SNAPSHOT_VERIFIED` harus membaca manifest backup di server dan memverifikasi backup ID/source ID, source revision stabil, semua sheet/header/dimensi cocok, serta verifiedRows lengkap. Bukti harus ditautkan ke satu maintenance operation ID; tidak menerima flag client.
+- `RESTORE_START` wajib memakai preflight server-side dan identitas target/backup yang sama dengan snapshot terverifikasi. Fungsi rehearsal `testOnly` tidak boleh dipakai sebagai production restore.
+- `VERIFY_START` hanya setelah production writer yang benar selesai dan write checkpoint lengkap. `VERIFY_PASS` wajib didasarkan pada full-cell readback terhadap backup, metadata/sheet identity, serta selector P2/P34 yang dibaca ulang di server.
+- `RECOVERY_VERIFIED` harus membuktikan production recovery terhadap snapshot pra-restore dengan full-cell readback dan metadata/selector parity. Lulusnya snapshot recovery pada target rehearsal tidak membuktikan production recovery.
+- Gate state saat ini menyimpan phase/action/count, bukan operation ID, backup ID, snapshot ID, target ID, atau manifest fingerprint. Desain tahap berikutnya perlu operation record yang dikunci dan diikat ke state transition, agar bukti dari backup/restore lain tidak dapat dipakai silang.
+- OPEN juga perlu review tambahan untuk memastikan tidak ada lease/session yang tertinggal pada saat gate dibuka; jangan menganggap boolean approval saja cukup.
+- INITIALIZE menghasilkan initial phase `OPEN`. Karena itu wrapper tetap privat dan belum dipanggil; menjalankannya pada production akan mengaktifkan admission gate, sehingga memerlukan keputusan/otorisasi production terpisah.
+
+### Validasi berikutnya
+1. Pengguna menjalankan `testMantulMaintenanceGateInitializeOperatorLifecycle()`: target 6/6.
+2. Jalankan regression: `testMantulMaintenanceGateOperatorExecutionLifecycle()` (16), `testMantulMaintenanceGateLeaseAdapter()` (70), `testMantulGateOperationalAuditSink()` (14), dan `testMantulGateSystemFailClosedLifecycle()` (11). Target gabungan **117/117**.
+3. Jangan jalankan `mantulGateInitialize_()`, CLOSE, QUIESCE, MARK_FAILURE, atau OPEN.
+4. Tahap berikutnya setelah fake tests PASS: desain operation evidence record dan adapter read-only evidence readers untuk backup/snapshot; belum menambahkan production restore/recovery mutators.
+
+Tidak ada gate transition, production initialization, restore, recovery, spreadsheet production write, refresh/build/import/publish, atau web-app deployment yang dijalankan.
