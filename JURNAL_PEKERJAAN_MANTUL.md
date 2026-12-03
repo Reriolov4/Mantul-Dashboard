@@ -1,3 +1,38 @@
+## 3 Desember 2026 — Audit statis refresh → bootstrap → continuation → finalize
+
+### Hasil audit
+- Jalur utama refresh: `refreshMantulDashboard()` memperoleh `REFRESH_DASHBOARD` lease sebelum masuk ke `refreshMantulDashboardCore_()`. Semua monthly INDEX/P2/P34 work pada orchestrator berjalan di bawah lease luar tersebut; tidak mengambil nested gate lease.
+- Jalur bootstrap dari refresh: BUILD session didaftarkan atomik memakai admitted refresh lease sebelum checkpoint dan trigger dibuat. Bootstrap mandiri memakai `mantulGateBeginBuildSession_('BOOTSTRAP', ...)`, yang mendaftarkan session sebelum callback membuat checkpoint/trigger.
+- Checkpoint lama: wajib memiliki BUILD session valid dan source spreadsheet cocok. Checkpoint tanpa session ditolak fail-closed.
+- Continuation refresh memakai outer refresh lease; trigger handler memakai `mantulGateRunBuildContinuation_('TRIGGER', ...)`; manual resume memakai `mantulGateRunBuildContinuation_('MANUAL', ...)`. Worker core berjalan di luar gate lock dan tetap memakai ScriptLock worker untuk mencegah dua batch berjalan bersamaan.
+- QUIESCE menghitung seluruh session key pada prefix bersama, termasuk BUILD, sehingga BUILD session aktif menjadi blocker sampai diselesaikan.
+- Worker COMPLETE baru menghapus BUILD session jika checkpoint sudah tidak ada. Worker BUSY/IN_PROGRESS tidak menyelesaikan session. Worker error mempertahankan checkpoint/session dan menghapus trigger untuk mencegah retry otomatis; manual continuation yang admitted dapat membuat ulang trigger dan resume. Ini fail-closed yang disengaja, bukan auto-expiry.
+- Standalone `rebuildMantulAllIndexesVerified()` memulai BUILD session terdaftar sebelum checkpoint/trigger, lalu memakai manual continuation gate.
+
+### Temuan dan koreksi
+- Ditemukan celah finalisasi: checkpoint semula dihapus sebelum `cacheDashboardData_()` dan `mantulBootstrapRemoveTrigger_()`. Jika salah satu operasi gagal, BUILD session tertinggal tanpa checkpoint dan continuation normal tidak dapat melanjutkan.
+- Ditemukan juga trigger dapat dibuat ulang pada cabang existing-checkpoint sebelum continuation admission jika helper resume dipanggil langsung.
+- Code.gs commit `3895f1f47b3013800b737ab54f5ed770eb32303e` memperbaiki keduanya:
+  1. Cache update dan trigger removal dijalankan ketika checkpoint masih ada; checkpoint dihapus sebagai operasi terakhir sebelum worker mengembalikan COMPLETE.
+  2. Existing-checkpoint branch tidak lagi membuat trigger. Trigger dibuat oleh refresh continuation di bawah outer REFRESH_DASHBOARD lease, atau manual continuation setelah BUILD continuation admission.
+- Dengan urutan ini, kegagalan cache/trigger cleanup mempertahankan checkpoint + BUILD session sehingga proses masih dapat di-resume. Jika penghapusan BUILD session oleh adapter sendiri gagal setelah checkpoint hilang, blocker tetap fail-closed dan memerlukan rekonsiliasi eksplisit; tidak ada auto-clear yang berisiko mengabaikan build yang belum tervalidasi.
+
+### Validasi dan batas
+- User menjalankan `testMantulMaintenanceGateLeaseAdapter()` pukul 18:38:15: 47/47 PASS.
+- User menjalankan `testMantulBootstrapGateIntegration()` pukul 18:40:23: 3/3 PASS.
+- Kedua hasil tersebut mendahului commit koreksi Code.gs di atas. Keduanya adalah fake tests; belum membuktikan real ScriptLock concurrency, trigger execution, atau endpoint runtime. Ulangi kedua test-only functions setelah source sync commit koreksi selesai.
+- Audit bersifat statis terhadap source branch `perf/page2-single-pass`. Tidak ada Apps Script runtime, spreadsheet produksi, Script Properties, cache, trigger, refresh, build, import, restore, atau publish yang dijalankan/dimodifikasi oleh assistant. Page 1/P1_FACT tidak disentuh. Source sync bukan web-app deployment.
+
+### Preferensi workflow pengguna
+- Pengguna meminta agar instruksi kerja yang sudah jelas langsung dieksekusi sampai tahap yang aman, tanpa meminta persetujuan berulang seperti “oke lanjut/gas”. Jangan menunda langkah rutin yang sudah termasuk dalam instruksi. Tetap minta otorisasi hanya untuk tindakan produksi atau tindakan berisiko yang memang membutuhkan persetujuan eksplisit.
+
+### Next
+- Pastikan source sync workflow untuk commit Code.gs dan workflow dokumentasi selesai SUCCESS.
+- Setelah source sync, jalankan ulang hanya `testMantulMaintenanceGateLeaseAdapter()` (47 assertions) dan `testMantulBootstrapGateIntegration()` (3 assertions). Jangan menjalankan refresh/rebuild/trigger atau mengaktifkan gate produksi pada tahap ini.
+- Berikutnya audit recovery/reconciliation untuk kasus BUILD session tertinggal setelah checkpoint hilang atau adapter completion gagal, tanpa melakukan perubahan pada data produksi.
+
+---
+
 ## 3 Desember 2026 — Integrasi BUILD lifecycle ke Code.gs (source sync PASS; runtime validation pending)
 
 - User menjalankan `testMantulMaintenanceGateLeaseAdapter()` dua kali pada versi adapter 44 assertion: kedua hasil `ok:true`, `tests:44`, `failures:[]`. Fake tests tidak membuktikan ScriptLock concurrency nyata atau Code.gs endpoint integration.
