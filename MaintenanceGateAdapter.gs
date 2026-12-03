@@ -711,8 +711,11 @@ function testMantulMaintenanceGateLeaseAdapter() {
     tests++;
     if (!condition) failures.push({test:name,actual:actual || null});
   };
-  const resetTestStore = () => {
+  const clearTestStore = () => {
     Object.keys(data).forEach(key => delete data[key]);
+  };
+  const resetTestStore = () => {
+    clearTestStore();
     mantulGateInitializeWithDeps_(deps,'INITIALIZE_MANTUL_MAINTENANCE_GATE');
   };
 
@@ -754,21 +757,21 @@ function testMantulMaintenanceGateLeaseAdapter() {
   catch (err) { invalidMarkerFailsClosed=String(err.message)==='MAINTENANCE_GATE_INITIALIZATION_MARKER_INVALID'; }
   check('INVALID_INITIALIZATION_MARKER_FAILS_CLOSED',invalidMarkerFailsClosed,null);
 
-  resetTestStore();
+  clearTestStore();
   props.setProperty(MANTUL_GATE_LEASE_PREFIX_+'orphan','{}');
   let residualLeaseDenied = false;
   try { mantulGateInitializeWithDeps_(deps,'INITIALIZE_MANTUL_MAINTENANCE_GATE'); }
   catch (err) { residualLeaseDenied=String(err.message)==='MAINTENANCE_GATE_INITIALIZATION_BLOCKED'; }
   check('INITIALIZER_REJECTS_RESIDUAL_LEASE',residualLeaseDenied,null);
 
-  resetTestStore();
+  clearTestStore();
   props.setProperty(MANTUL_GATE_SESSION_PREFIX_+'FULL','{}');
   let residualSessionDenied = false;
   try { mantulGateInitializeWithDeps_(deps,'INITIALIZE_MANTUL_MAINTENANCE_GATE'); }
   catch (err) { residualSessionDenied=String(err.message)==='MAINTENANCE_GATE_INITIALIZATION_BLOCKED'; }
   check('INITIALIZER_REJECTS_RESIDUAL_SESSION',residualSessionDenied,null);
 
-  resetTestStore();
+  clearTestStore();
   props.setProperty('SALES_IMPORT_TOKEN','legacy-token');
   let residualImportDenied = false;
   try { mantulGateInitializeWithDeps_(deps,'INITIALIZE_MANTUL_MAINTENANCE_GATE'); }
