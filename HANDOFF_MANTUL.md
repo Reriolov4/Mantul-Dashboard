@@ -4260,3 +4260,27 @@ Total target 111/111. Fungsi tetap test-only; jangan menjalankan wrapper mutasi 
 4. Tahap berikutnya setelah fake tests PASS: desain operation evidence record dan adapter read-only evidence readers untuk backup/snapshot; belum menambahkan production restore/recovery mutators.
 
 Tidak ada gate transition, production initialization, restore, recovery, spreadsheet production write, refresh/build/import/publish, atau web-app deployment yang dijalankan.
+
+
+## 3 Desember 2026 — Retest audited INITIALIZE + operator regression (117/117 PASS)
+
+### Hasil runtime fake-test dari pengguna
+- `testMantulMaintenanceGateInitializeOperatorLifecycle()`: `ok:true`, 6/6, `failures:[]`, `runtimeIntegrated:false`. Pesan test menegaskan tidak ada runtime gate initialization atau production resource yang diakses.
+- `testMantulMaintenanceGateOperatorExecutionLifecycle()`: `ok:true`, 16/16, `failures:[]`, `runtimeIntegrated:false`. Tidak ada runtime gate transition atau production resource yang diakses.
+- `testMantulMaintenanceGateLeaseAdapter()`: `ok:true`, 70/70, `failures:[]`. Test tidak mencakup real Apps Script ScriptLock concurrency atau endpoint integration.
+- `testMantulGateOperationalAuditSink()`: `ok:true`, 14/14, `failures:[]`, trust level `OPERATIONAL_ONLY_NOT_IMMUTABLE`. Fake adapter; tidak mengakses spreadsheet nyata, Script Properties, gate state, atau production resource.
+- `testMantulGateSystemFailClosedLifecycle()`: `ok:true`, 11/11, `failures:[]`, `runtimeIntegrated:false`.
+- Total gabungan: **117/117 PASS**, seluruh suite tanpa failure.
+
+### Kesimpulan dan batas validasi
+- Kontrak dependency-injected untuk audited INITIALIZE, operator action lifecycle, lease/import-session adapter, operational audit sink, dan SYSTEM fail-closed lifecycle lulus fake-test regression.
+- Ini belum membuktikan real ScriptLock concurrency, endpoint integration, atau perilaku mutator terhadap gate state production.
+- Audit ledger tetap `OPERATIONAL_ONLY_NOT_IMMUTABLE`; jangan menyebutnya immutable/tamper-proof.
+- Tidak ada runtime gate initialization, gate transition, production resource access, restore/recovery, import, refresh, build, publish, atau web-app deployment yang dilakukan dalam pengujian ini.
+- Jangan jalankan `mantulGateInitialize_()`, CLOSE, QUIESCE, MARK_FAILURE, atau OPEN. Wrapper tetap privat dan belum dieksekusi.
+
+### Langkah berikutnya
+- Lanjutkan desain operation evidence record yang mengikat operation ID, target/source, backup/snapshot identity, dan manifest fingerprint agar bukti tidak dapat dipakai silang.
+- Tambahkan hanya adapter evidence readers yang read-only dan fake tests terlebih dahulu.
+- SNAPSHOT/RESTORE/VERIFY/RECOVERY tetap belum diintegrasikan ke production mutators. Belum ada production restore writer/readback verifier yang layak dijadikan dasar transisi tersebut; fungsi rehearsal `testOnly` bukan pengganti.
+- Sebelum perubahan source, baca ulang handoff, jurnal, dan source relevan. Tidak ada aktivasi gate atau operasi produksi tanpa review dan otorisasi terpisah.
