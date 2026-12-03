@@ -249,7 +249,8 @@ function mantulGateRunImportBeginWithDeps_(deps, type, metadata, beginWork) {
   catch (readError) {
     let recoveryError = '';
     try {
-      mantulGateFailImportBeginWithDeps_(deps,normalized,lease.id,'SOURCE_SESSION_PRECHECK_UNREADABLE');
+      mantulGateExecuteSystemFailClosedWithDeps_(deps,{type:normalized},() =>
+        mantulGateFailImportBeginWithDeps_(deps,normalized,lease.id,'SOURCE_SESSION_PRECHECK_UNREADABLE'));
     } catch (err) { recoveryError = err.message; }
     const error = new Error('MAINTENANCE_GATE_SOURCE_SESSION_PRECHECK_FAILED; begin lease retained: ' +
       lease.id + (recoveryError ? '; recovery transition error: ' + recoveryError : ''));
@@ -267,8 +268,9 @@ function mantulGateRunImportBeginWithDeps_(deps, type, metadata, beginWork) {
     if (tokenReadFailed || (currentToken && currentToken !== priorToken)) {
       let recoveryError = '';
       try {
-        mantulGateFailImportBeginWithDeps_(deps,normalized,lease.id,
-          tokenReadFailed ? 'SOURCE_BEGIN_THROWN_SESSION_STATE_UNREADABLE' : 'SOURCE_BEGIN_THROWN_AFTER_TOKEN_CREATED');
+        mantulGateExecuteSystemFailClosedWithDeps_(deps,{type:normalized},() =>
+          mantulGateFailImportBeginWithDeps_(deps,normalized,lease.id,
+            tokenReadFailed ? 'SOURCE_BEGIN_THROWN_SESSION_STATE_UNREADABLE' : 'SOURCE_BEGIN_THROWN_AFTER_TOKEN_CREATED'));
       } catch (err) { recoveryError = err.message; }
       const error = new Error('MAINTENANCE_GATE_BEGIN_OUTCOME_UNCERTAIN; source session may exist; ' +
         'begin lease retained for reconciliation: ' + lease.id +
@@ -286,7 +288,8 @@ function mantulGateRunImportBeginWithDeps_(deps, type, metadata, beginWork) {
   if (!token) {
     const reason = 'SOURCE_BEGIN_RETURNED_NO_TOKEN';
     let recoveryError = '';
-    try { mantulGateFailImportBeginWithDeps_(deps,normalized,lease.id,reason); }
+    try { mantulGateExecuteSystemFailClosedWithDeps_(deps,{type:normalized},() =>
+      mantulGateFailImportBeginWithDeps_(deps,normalized,lease.id,reason)); }
     catch (err) { recoveryError = err.message; }
     const error = new Error('MAINTENANCE_GATE_BEGIN_RESULT_UNVERIFIABLE; lease retained: ' +
       lease.id + (recoveryError ? '; recovery transition error: ' + recoveryError : ''));
@@ -299,7 +302,8 @@ function mantulGateRunImportBeginWithDeps_(deps, type, metadata, beginWork) {
     mantulGateRegisterImportSessionWithDeps_(deps,normalized,token,lease.id,metadata || {});
   } catch (registrationError) {
     let recoveryError = '';
-    try { mantulGateFailImportBeginWithDeps_(deps,normalized,lease.id,registrationError.message); }
+    try { mantulGateExecuteSystemFailClosedWithDeps_(deps,{type:normalized},() =>
+      mantulGateFailImportBeginWithDeps_(deps,normalized,lease.id,registrationError.message)); }
     catch (err) { recoveryError = err.message; }
     const error = new Error('MAINTENANCE_GATE_SESSION_REGISTRATION_FAILED; source session may exist; ' +
       'begin lease retained for reconciliation: ' + lease.id +
@@ -852,7 +856,8 @@ function mantulGateRuntimeDeps_() {
     props:PropertiesService.getScriptProperties(),
     lockFactory:() => LockService.getScriptLock(),
     now:() => Date.now(),
-    newId:() => Utilities.getUuid()
+    newId:() => Utilities.getUuid(),
+    appendAudit:event => mantulGateAppendOperationalAudit_(event)
   };
 }
 
@@ -918,9 +923,11 @@ function testMantulMaintenanceGateLeaseAdapter() {
     getProperties:() => Object.assign({},data)
   };
   const lock = {waitLock:() => true,releaseLock:() => true};
+  const systemAuditEvents=[];
   const deps = {
     props:props,lockFactory:() => lock,now:() => clock,
-    newId:() => 'lease-' + (++sequence)
+    newId:() => 'lease-' + (++sequence),
+    appendAudit:event => { systemAuditEvents.push(Object.assign({},event)); return {ok:true,acknowledged:true}; }
   };
   const failures = [];
   const check = (name,condition,actual) => {
@@ -1135,6 +1142,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
 
   // If source begin returned a token but registration failed, retain the lease and fail closed.
   resetTestStore();
+  systemAuditEvents.length=0;
   let registrationFailure = null;
   try {
     mantulGateRunImportBeginWithDeps_(deps,'FULL',{},() => ({ok:true,token:'unmirrored-token'}));
@@ -1147,6 +1155,14 @@ function testMantulMaintenanceGateLeaseAdapter() {
     failedBeginStatus.activeLeases===1 &&
     failedBeginStatus.beginFailure &&
     failedBeginStatus.beginFailure.leaseId===registrationFailure.leaseId,failedBeginStatus);
+  check('IMPORT_BEGIN_REGISTRATION_FAILURE_WRITES_SYSTEM_AUDIT_LIFECYCLE',
+    systemAuditEvents.length===2 &&
+    systemAuditEvents[0].event==='SYSTEM_FAIL_CLOSED_STARTED' &&
+    systemAuditEvents[1].event==='SYSTEM_FAIL_CLOSED_SUCCEEDED' &&
+    systemAuditEvents.every(event=>event.actor==='SYSTEM' &&
+      event.action==='IMPORT_BEGIN_FULL' &&
+      event.eventId===systemAuditEvents[0].eventId &&
+      event.reason==='IMPORT_BEGIN_RECOVERY_REQUIRED'),systemAuditEvents);
 
   // CLOSE may win after begin admission; the in-flight begin must still register and drain.
   resetTestStore();
