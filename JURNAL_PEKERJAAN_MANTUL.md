@@ -1,3 +1,17 @@
+## 3 Desember 2026 — Maintenance Gate: integrasi import FULL/MONTHLY
+
+- Pengguna mengirim hasil `testMantulMaintenanceGateLeaseAdapter()`: `ok:true`, `tests:32`, `failures:[]`. Bukti fake adapter ini tidak menguji ScriptLock concurrency nyata atau endpoint integration.
+- Setelah gate adapter lulus, `DataService.gs` diubah pada commit `407ef50f45e8cf6fc750a4e7f61d7f00c505c21e`.
+- Public FULL import RPC tetap sama: begin/append/finish; ketiganya kini melewati import begin/continuation wrappers.
+- Public MONTHLY import RPC tetap sama: begin/append/finish/abort; seluruhnya kini melewati begin/continuation wrappers. Finish/abort menyelesaikan mirror session hanya setelah callback sukses dan source token tidak lagi aktif.
+- Implementasi lama dipindahkan ke fungsi internal `Ungated_`; isi validasi, stage, backup, publish, rollback, dan business rules tidak diubah.
+- Tidak ada `abortSalesImport` di source; tidak ditambahkan endpoint baru. FULL session yang expired/ambigu tetap fail-closed untuk rekonsiliasi manual.
+- Workflow source sync `47089357745` selesai SUCCESS untuk commit di atas. Ini hanya sinkronisasi source Apps Script, bukan deployment Web App.
+- Tidak ada Apps Script runtime, production spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, atau publish yang dijalankan/dimodifikasi oleh assistant.
+- Next: user menjalankan ulang hanya `testMantulMaintenanceGateLeaseAdapter()` (target 32/32) pada project setelah sync. Jangan menjalankan import sungguhan atau mengaktifkan gate. Setelah hasil PASS, review statis dan integrasi refresh/build/bootstrap/trigger menjadi tahap terpisah.
+
+---
+
 ## 2 Desember 2026 — Inventaris menyeluruh jalur maintenance gate
 
 - Audit source statis pada `Code.gs`, `DataService.gs`, `Page2Service.gs`, `Page3Service.gs`, `Page4Service.gs`, dan client scripts Page 1–4.
