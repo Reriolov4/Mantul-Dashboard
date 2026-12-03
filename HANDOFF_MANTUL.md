@@ -4109,3 +4109,14 @@ Audit dilakukan pada `MaintenanceGateAdapter.gs`, `MaintenanceGateCore.gs`, `Cod
 1. Setelah workflow source SUCCESS, jalankan `testMantulMaintenanceGateOperatorExecutionLifecycle()`; target **13/13**, `failures:[]`.
 2. Jalankan ulang `testMantulMaintenanceGateLeaseAdapter()` (70), `testMantulGateOperationalAuditSink()` (14), dan `testMantulGateSystemFailClosedLifecycle()` (11) sebagai regression suite setelah perubahan adapter.
 3. Jika PASS, lanjutkan desain/integrasi wrapper operator privat dengan lifecycle audit; pastikan OPEN juga memeriksa state `READY_TO_OPEN` dan mutasi dilakukan hanya di callback yang telah diaudit. Jangan expose endpoint atau menjalankan production gate.
+
+
+## 3 Desember 2026 — Koreksi isolasi fixture test operator lifecycle
+
+- Pengguna menjalankan `testMantulGateOperatorExecutionLifecycle()` pada versi 13 assertion. Hasil `ok:false`, 13 tests, dua failure: `AUTHORIZATION_AND_STARTED_AUDITED_BEFORE_MUTATION` dan `ONE_EVENT_ID_CORRELATES_COMPLETE_LIFECYCLE`.
+- Analisis log dan source menunjukkan kedua failure berasal dari fixture test yang memakai ulang array `sink`: tiga event OPEN dari test confirmation sebelumnya masih ada ketika test CLOSE dimulai. Assertion CLOSE mengharapkan tepat tiga event, tetapi menerima enam event (OPEN + CLOSE). Urutan lifecycle dan eventId pada masing-masing aksi sebenarnya konsisten.
+- Koreksi test-only: reset `sink=[]` sebelum menjalankan lifecycle CLOSE dan beri komentar eksplisit tentang isolasi fixture. Tidak mengubah helper produksi `mantulGateExecuteOperatorActionWithDeps_()`, authorization, audit contract, ataupun mutator gate.
+- Source commit: `d54774d83884b603d9ce557048657baa52adbea9` (`Fix operator lifecycle test sink isolation`). Menunggu hasil workflow source sync; belum menyatakan sync berhasil.
+- Retest wajib setelah workflow Push source sukses: `testMantulGateOperatorExecutionLifecycle()` target 13/13 PASS. Setelah itu ulangi adapter 70/70, operational audit sink 14/14, dan SYSTEM lifecycle 11/11 bila source regression ingin ditutup sebagai satu paket.
+- Tidak ada runtime integration, gate transition, import, restore, production spreadsheet operation, atau deployment.
+- Batas validasi tetap: fake tests tidak membuktikan real Apps Script ScriptLock concurrency atau endpoint integration.
