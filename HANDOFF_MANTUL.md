@@ -3055,3 +3055,9 @@ Perluasan source-only sekarang:
 - Fake test adapter kini juga memverifikasi bahwa mirror sesi tidak boleh diselesaikan selama token sesi sumber masih aktif. Jumlah assertion yang diharapkan: 18.
 - Source commit tambahan: b33c5d5068c15f6c09adce066f49f3c75cbc277d.
 - Pada saat handoff ini ditulis, GitHub Actions untuk commit tersebut masih IN_PROGRESS; jangan minta pengguna menjalankan test sebelum source-push berstatus SUCCESS.
+
+
+### Addendum integrasi — temuan jalur finish import
+- Review DataService.gs menunjukkan finishSalesImport() mengembalikan getDashboardData() setelah publish dan clearImportSession_(). Bila getDashboardData() kelak diberi admission gate biasa, pemanggilan internal ini akan ditolak ketika gate CLOSING meskipun publish sudah sukses. Sebelum integrasi, ubah kontrak finish agar tidak memanggil endpoint publik yang memerlukan lease baru (atau desain mekanisme internal yang terikat pada lease finish); jangan sampai UI menerima error palsu setelah data sudah ter-publish.
+- Client monthly import pada Scripts.html memanggil loadDashboardData() dan refreshMantulDashboard() setelah finishMonthlyDataImport(). Saat gate CLOSING, dua request lanjutan tersebut memang akan ditolak; UX perlu menangani kondisi maintenance secara eksplisit agar hasil import yang sudah commit tidak salah ditampilkan sebagai gagal.
+- Karena itu, integrasi endpoint harus memperhitungkan batas RPC client setelah finish, bukan hanya fungsi server finish itu sendiri.
