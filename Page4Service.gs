@@ -143,8 +143,8 @@ function getPage4SkuDataUngated_(filters){
 
 
 /* Maintenance Gate wrappers: admission is checked before source resolution or cache access. */
-function getPage4InitialPayload() {
-  return mantulGateRunRead_('PAGE4_INITIAL',function(){ return getPage4InitialPayloadUngated_(); });
+function getPage4InitialPayload(mode) {
+  return mantulGateRunRead_('PAGE4_INITIAL',function(){ return getPage4InitialPayloadUngated_(mode); });
 }
 
 function getPage4BothSkuData(arg) {
