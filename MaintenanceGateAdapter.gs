@@ -752,6 +752,16 @@ function testMantulMaintenanceGateLeaseAdapter() {
   try { mantulGateOpenWithDeps_(deps,true); }
   catch (err) { openDenied = String(err.message).indexOf('OPEN_REQUIRES_READY_TO_OPEN')>=0; }
   check('RECOVERY_REQUIRED_CANNOT_BE_OPENED_DIRECTLY',failed.phase==='RECOVERY_REQUIRED' && openDenied,failed);
+  props.setProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_,JSON.stringify({
+    type:'FULL',leaseId:'reconciled-lease',reason:'TEST_ONLY',at:clock
+  }));
+  const recoveryVerified = mantulGateTransition_(failed,'RECOVERY_VERIFIED',{
+    snapshotRecoveryVerified:true,cellsMatch:true,metadataMatch:true
+  });
+  if (recoveryVerified.ok) mantulGateWriteState_(props,recoveryVerified.state);
+  const reopened = recoveryVerified.ok ? mantulGateOpenWithDeps_(deps,true) : null;
+  check('VERIFIED_REOPEN_CLEARS_BEGIN_FAILURE_DIAGNOSTIC',
+    !!reopened && reopened.phase==='OPEN' && mantulGateStatusWithDeps_(deps).beginFailure===null,reopened);
 
   const report = {
     ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
