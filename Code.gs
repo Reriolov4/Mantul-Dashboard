@@ -84,6 +84,12 @@ function mantulV2ValidateLiveDatabase_() {
 }
 
 function refreshMantulDashboard() {
+  return mantulGateRunWithLease_('REFRESH_DASHBOARD',function(lease){
+    return refreshMantulDashboardCore_(lease);
+  });
+}
+
+function refreshMantulDashboardCore_(admittedLease) {
   const props=PropertiesService.getScriptProperties();
   const oldSales=props.getProperty('SALES_LAST_UPDATED')||'';
   const oldP2=props.getProperty('PAGE2_RAW_UPDATED')||'';
@@ -91,12 +97,12 @@ function refreshMantulDashboard() {
   try {
     const validation=mantulV2ValidateLiveDatabase_();
     if(mantulBootstrapLoad_()){
-      mantulStartOrResumeBootstrap_();
-      return Object.assign({validation:validation},mantulContinueDashboardBuild_());
+      mantulStartOrResumeBootstrap_(false,admittedLease);
+      return Object.assign({validation:validation},mantulRefreshContinueBootstrap_());
     }
     if(!mantulHasMonthlyRefreshBase_()){
-      mantulStartOrResumeBootstrap_();
-      return Object.assign({validation:validation},mantulContinueDashboardBuild_());
+      mantulStartOrResumeBootstrap_(false,admittedLease);
+      return Object.assign({validation:validation},mantulRefreshContinueBootstrap_());
     }
     let readIndex;
     try{
@@ -105,13 +111,13 @@ function refreshMantulDashboard() {
       const message=String(indexErr&&indexErr.message||indexErr);
       if(/Read index belum siap/.test(message)){
         props.setProperties({PAGE2_FACT_STATUS:'STALE',PAGE34_FACT_STATUS:'STALE'});
-        mantulStartOrResumeBootstrap_();
-        return Object.assign({validation:validation,repairReason:message},mantulContinueDashboardBuild_());
+        mantulStartOrResumeBootstrap_(false,admittedLease);
+        return Object.assign({validation:validation,repairReason:message},mantulRefreshContinueBootstrap_());
       }
       if(/INDEX dan RAW berbeda pada partisi bulan terakhir|Batas partisi INDEX tidak sesuai metadata|Awal partisi bulan berjalan berubah/.test(message)){
         props.setProperties({MANTUL_READ_INDEX_STATUS:'STALE',PAGE2_FACT_STATUS:'STALE',PAGE34_FACT_STATUS:'STALE'});
-        mantulStartOrResumeBootstrap_(true);
-        return Object.assign({validation:validation,repairReason:message},mantulContinueDashboardBuild_());
+        mantulStartOrResumeBootstrap_(true,admittedLease);
+        return Object.assign({validation:validation,repairReason:message},mantulRefreshContinueBootstrap_());
       }
       throw indexErr;
     }
@@ -121,8 +127,8 @@ function refreshMantulDashboard() {
       const p34=refreshPage34EventFactMonthly_(readIndex);
       if(p2.status==='NEEDS_FULL_BUILD'||p34.status==='NEEDS_FULL_BUILD'){
         props.setProperties({PAGE2_FACT_STATUS:'STALE',PAGE34_FACT_STATUS:'STALE'});
-        mantulStartOrResumeBootstrap_();
-        return Object.assign({validation:validation,readIndex:readIndex,monthlyFacts:{page2:p2,page34:p34}},mantulContinueDashboardBuild_());
+        mantulStartOrResumeBootstrap_(false,admittedLease);
+        return Object.assign({validation:validation,readIndex:readIndex,monthlyFacts:{page2:p2,page34:p34}},mantulRefreshContinueBootstrap_());
       }
       materializedFacts={ok:true,page2:p2,page34:p34};
     }
@@ -266,6 +272,12 @@ const MANTUL_READ_INDEX_SHEET_ = 'P2_EVENT_INDEX';
 const MANTUL_READ_INDEX_STAGE_ = 'P2_EVENT_INDEX_BUILD';
 
 function buildMantulReadIndex() {
+  return mantulGateRunWithLease_('BUILD_READ_INDEX',function(){
+    return buildMantulReadIndexCore_();
+  });
+}
+
+function buildMantulReadIndexCore_() {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   const ss = getDatabase_();
@@ -496,7 +508,7 @@ function refreshMantulReadIndexIncremental_() {
 
     if (!ready || rawLastRow < previousLastRow) {
       lock.releaseLock(); lockHeld = false;
-      return buildMantulReadIndex();
+      return buildMantulReadIndexCore_();
     }
     if (rawLastRow === previousLastRow) {
       return {ok:true,status:'UNCHANGED',sheet:MANTUL_READ_INDEX_SHEET_,rows:previousRows,
@@ -916,36 +928,76 @@ function mantulBootstrapPublish_(ss, stage, targetName, prefix, properties) {
   }
 }
 
-function mantulStartOrResumeBootstrap_(forceIndex) {
-  const props = PropertiesService.getScriptProperties();
-  let state = mantulBootstrapLoad_();
+function mantulBootstrapCheckpointExists_() {
+  return !!PropertiesService.getScriptProperties().getProperty(MANTUL_BOOTSTRAP_STATE_KEY_);
+}
+
+function mantulBootstrapAssertBuildSession_() {
+  const raw=PropertiesService.getScriptProperties().getProperty(mantulGateBuildSessionKey_());
+  if(!raw)throw new Error('MANTUL_BOOTSTRAP_BUILD_SESSION_MISSING');
+  let session;
+  try{session=JSON.parse(raw);}catch(err){throw new Error('MANTUL_BOOTSTRAP_BUILD_SESSION_CORRUPT');}
+  if(!session||session.type!=='BUILD'||session.status!=='ACTIVE'||
+     session.kind!=='BOOTSTRAP'||!session.token)
+    throw new Error('MANTUL_BOOTSTRAP_BUILD_SESSION_INVALID');
+  return session;
+}
+
+function mantulBootstrapRequireRegisteredCheckpoint_() {
+  const state=mantulBootstrapLoad_();
+  if(!state)throw new Error('MANTUL_BOOTSTRAP_CHECKPOINT_MISSING');
+  mantulBootstrapAssertBuildSession_();
+  return state;
+}
+
+function mantulStartOrResumeBootstrap_(forceIndex,admittedLease) {
+  const props=PropertiesService.getScriptProperties();
+  let state=mantulBootstrapLoad_();
   if(state&&forceIndex)throw new Error('Bootstrap sedang berjalan. Selesaikan atau audit proses aktif sebelum memulai rebuild paksa.');
-  if (state) {
-    if (state.sourceId !== getDatabase_().getId()) throw new Error('Bootstrap aktif berasal dari spreadsheet berbeda. Hentikan dan audit sebelum melanjutkan.');
+  if(state){
+    // A checkpoint predating BUILD-session registration is an orphan. Do not
+    // recreate its trigger or resume writes automatically; reconcile explicitly.
+    mantulBootstrapAssertBuildSession_();
+    if(state.sourceId!==getDatabase_().getId())
+      throw new Error('Bootstrap aktif berasal dari spreadsheet berbeda. Hentikan dan audit sebelum melanjutkan.');
     mantulBootstrapEnsureTrigger_();
-    return {ok:true,status:'RESUMING',phase:state.phase,offset:state.offset || 0};
+    return {ok:true,status:'RESUMING',phase:state.phase,offset:state.offset||0};
   }
-  const ss = getDatabase_(), raw = ss.getSheetByName(RAW_DATA_SHEET_NAME);
+
+  // Read-only preflight happens before session registration. No checkpoint,
+  // status property, stage, or trigger is changed until admission is proven.
+  const ss=getDatabase_(),raw=ss.getSheetByName(RAW_DATA_SHEET_NAME);
   const rawLastRow=raw?mantulRawLastDataRow_(raw):1;
-  if (!raw || rawLastRow < 2 || raw.getLastColumn() < RAW_SALES_COLUMN_COUNT) throw new Error('RAW_DATA_SALES A:Y belum siap.');
+  if(!raw||rawLastRow<2||raw.getLastColumn()<RAW_SALES_COLUMN_COUNT)
+    throw new Error('RAW_DATA_SALES A:Y belum siap.');
   validateRawDatabaseHeaders_(raw.getRange(1,1,1,RAW_SALES_COLUMN_COUNT).getDisplayValues()[0]);
-  const readyIndex = forceIndex ? null : mantulGetReadyReadIndex_();
-  state = {
-    version:1, sourceId:ss.getId(), sourceLastRow:rawLastRow,
-    sourceRows:rawLastRow-1, sourceTailHash:mantulTailPartition_(raw).hash,
+  const readyIndex=forceIndex?null:mantulGetReadyReadIndex_();
+  const nextState={
+    version:1,sourceId:ss.getId(),sourceLastRow:rawLastRow,
+    sourceRows:rawLastRow-1,sourceTailHash:mantulTailPartition_(raw).hash,
     phase:readyIndex?'P2_INIT':'INDEX_INIT',
-    offset:0, sourceValue:0, verifiedValue:0, chunkRows:[],
-    sourceCount:0, sourceCarton:0, packedRows:0, packIndex:0
+    offset:0,sourceValue:0,verifiedValue:0,chunkRows:[],
+    sourceCount:0,sourceCarton:0,packedRows:0,packIndex:0
   };
-  props.deleteProperty('MANTUL_BOOTSTRAP_ERROR');
-  props.setProperties({
-    PAGE2_FACT_STATUS:'BUILDING',
-    PAGE34_FACT_STATUS:'BUILDING'
-  });
-  if (!readyIndex) props.setProperty('MANTUL_READ_INDEX_STATUS','BUILDING');
-  mantulBootstrapSave_(state);
-  mantulBootstrapEnsureTrigger_();
-  return {ok:true,status:'STARTED',phase:state.phase,sourceRows:state.sourceRows,batchSize:MANTUL_BOOTSTRAP_BATCH_};
+  const createCheckpointAndTrigger=function(){
+    props.deleteProperty('MANTUL_BOOTSTRAP_ERROR');
+    props.setProperties({PAGE2_FACT_STATUS:'BUILDING',PAGE34_FACT_STATUS:'BUILDING'});
+    if(!readyIndex)props.setProperty('MANTUL_READ_INDEX_STATUS','BUILDING');
+    mantulBootstrapSave_(nextState);
+    mantulBootstrapEnsureTrigger_();
+    return {ok:true,status:'STARTED',phase:nextState.phase,
+      sourceRows:nextState.sourceRows,batchSize:MANTUL_BOOTSTRAP_BATCH_};
+  };
+
+  if(admittedLease){
+    // The outer refresh lease already proves admission. Register atomically
+    // under that lease; never take a nested BUILD_BEGIN lease.
+    mantulGateRegisterBuildSessionUnderLease_(admittedLease,'BOOTSTRAP');
+    return createCheckpointAndTrigger();
+  }
+  // Standalone manual bootstrap: adapter registers the persistent session
+  // before this callback creates any checkpoint or trigger.
+  return mantulGateBeginBuildSession_('BOOTSTRAP',createCheckpointAndTrigger);
 }
 
 function mantulBootstrapCheckSource_(state) {
@@ -1173,7 +1225,22 @@ function mantulBootstrapP34Step_(state, ss) {
   }
 }
 
+function mantulRefreshContinueBootstrap_() {
+  mantulBootstrapRequireRegisteredCheckpoint_();
+  const result=mantulContinueDashboardBuildCore_();
+  if(result&&result.status==='COMPLETE')
+    mantulGateCompleteBuildSession_(mantulBootstrapCheckpointExists_);
+  return result;
+}
+
 function mantulContinueDashboardBuild_() {
+  return mantulGateRunBuildContinuation_('TRIGGER',mantulBootstrapCheckpointExists_,function(){
+    mantulBootstrapRequireRegisteredCheckpoint_();
+    return mantulContinueDashboardBuildCore_();
+  });
+}
+
+function mantulContinueDashboardBuildCore_() {
   const lock=LockService.getScriptLock();
   if(!lock.tryLock(1000))return {ok:true,status:'BUSY',message:'Bootstrap lain sedang berjalan.'};
   const started=Date.now();
@@ -1239,14 +1306,17 @@ function mantulContinueDashboardBuild_() {
 function rebuildMantulAllIndexesVerified(){
  if(mantulBootstrapLoad_())throw new Error('Bootstrap sedang aktif. Periksa getMantulDashboardBuildStatus() sebelum memulai rebuild.');
  const started=mantulStartOrResumeBootstrap_(true);
- return Object.assign(started,mantulContinueDashboardBuild_());
+ return Object.assign(started,mantulContinueDashboardBuild());
 }
 
 function mantulContinueDashboardBuild() {
-  // A previous failed batch removes the time trigger to avoid a failing retry loop.
-  // Recreate it whenever the owner manually resumes a persisted checkpoint.
-  if (mantulBootstrapLoad_()) mantulBootstrapEnsureTrigger_();
-  const result = mantulContinueDashboardBuild_();
+  const result=mantulGateRunBuildContinuation_('MANUAL',mantulBootstrapCheckpointExists_,function(){
+    mantulBootstrapRequireRegisteredCheckpoint_();
+    // Trigger recreation is permitted only after the registered continuation
+    // has been admitted. Gate denial leaves trigger/checkpoint untouched.
+    mantulBootstrapEnsureTrigger_();
+    return mantulContinueDashboardBuildCore_();
+  });
   Logger.log('MANTUL BOOTSTRAP RESUME RESULT: ' + JSON.stringify(result));
   return result;
 }
