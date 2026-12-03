@@ -1696,3 +1696,43 @@ Pemetaan transisi:
 - Tidak ada fungsi gate transition dijalankan, tidak ada gate initialization/open/close, import, restore, build, refresh, publish, deployment, Script Properties, ledger, atau spreadsheet produksi yang disentuh.
 - Langkah berikutnya adalah menyepakati kontrak approval OPEN dan matriks lifecycle seluruh transition, lalu menambah fake tests untuk wrapper runtime (audit-before-mutation, identity mismatch, phase recheck, duplicate/replay, audit start failure, audit outcome uncertainty). Setelah itu baru integrasi satu per satu.
 - Jangan menjalankan `beginSalesImport()`, `beginMonthlyDataImport()`, atau fungsi transisi gate. Gate production tetap belum diinisialisasi/diaktifkan dan tidak ada endpoint operator yang boleh diekspos sampai ada persetujuan eksplisit.
+
+
+## 3 Desember 2026 — Regression 105/105 PASS dan audit statis otorisasi OPEN / jalur transisi
+
+### Regression runtime yang dilaporkan pengguna
+- Pukul 23:15:12: `testMantulGateOperationalAuditSink()` — `ok:true`, `testOnly:true`, 14 checks, `failures:[]`, `trustLevel:OPERATIONAL_ONLY_NOT_IMMUTABLE`.
+- Pukul 23:15:53: `testMantulGateSystemFailClosedLifecycle()` — `ok:true`, `testOnly:true`, 11 checks, `failures:[]`, `runtimeIntegrated:false`.
+- Pukul 23:17:42: `testMantulMaintenanceGateLeaseAdapter()` — `ok:true`, `testOnly:true`, 70 checks, `failures:[]`. Pesan hasil menegaskan fake test tidak membuktikan real Apps Script ScriptLock concurrency atau endpoint integration.
+- Regression tambahan yang telah dilaporkan sebelumnya: `testMantulMaintenanceGateOperatorExecutionLifecycle()` — 10/10 PASS.
+- Total empat suite tersebut: **105/105 fake assertions/checks PASS**. Tidak ada import, gate transition, atau resource produksi yang dijalankan oleh test ini.
+
+### Hasil audit statis source branch
+Audit dilakukan pada `MaintenanceGateAdapter.gs`, `MaintenanceGateCore.gs`, `Code.gs`, dan `DataService.gs` di branch `perf/page2-single-pass`.
+
+1. **OPEN belum terikat ke operator authorization/audit.** `mantulGateOpenWithDeps_(deps, explicitApproval)` hanya meneruskan boolean ke pure state machine, lalu menulis state dan menghapus begin-failure diagnostic. Runtime-private wrapper `mantulGateOpen_(explicitApproval)` meneruskan nilai itu langsung; wrapper tidak memanggil `mantulGateExecuteOperatorActionWithDeps_()`, tidak memeriksa ActiveUser/EffectiveUser, tidak meminta reason, dan tidak menulis lifecycle operator audit.
+2. **Operator lifecycle helper belum runtime-integrated.** `mantulGateAuthorizeOperatorWithDeps_()` dan `mantulGateExecuteOperatorActionWithDeps_()` sudah punya fake tests, tetapi referensi pemanggilannya hanya definisi dan fake tests. Runtime adapter `mantulGateOperatorRuntimeDeps_()` menyediakan identitas/sink, tetapi belum ada transition wrapper yang menggunakannya.
+3. **Mutator operator yang ada:** `mantulGateCloseAdmission_()` → `mantulGateCloseWithDeps_()`; `mantulGateQuiesce_()` → `mantulGateQuiesceWithDeps_()`; `mantulGateMarkFailure_()` → `mantulGateMarkFailureWithDeps_()`; `mantulGateOpen_()` → `mantulGateOpenWithDeps_()`. Keempat wrapper privat ini langsung meneruskan ke mutator dan belum diaudit dengan lifecycle operator.
+4. **System fail-closed terpisah:** `mantulGateRunImportBeginWithDeps_()` memiliki empat recovery branch yang sudah melewati `mantulGateExecuteSystemFailClosedWithDeps_()`. Ini harus tetap menjadi actor SYSTEM; jangan membungkusnya sebagai operator manusia atau membiarkan kegagalan audit menghalangi transisi fail-closed.
+5. **Initialization:** `mantulGateInitializeWithDeps_()` adalah helper dependency-injected yang meminta confirmation literal dan menolak state/marker/residual activity yang sudah ada. Tidak ada runtime initializer/operator wrapper; helper dipakai fake tests. Inisialisasi production tetap belum dilakukan.
+6. **Tahap snapshot/restore/verify:** pure core state machine mendefinisikan `SNAPSHOT_VERIFIED`, `RESTORE_START`, `VERIFY_START`, `VERIFY_PASS`, dan `RECOVERY_VERIFIED`, tetapi adapter saat ini belum memiliki mutator/runtime wrapper untuk aksi-aksi tersebut. Jadi lifecycle operator end-to-end belum lengkap; jangan menganggap tahap restore/verify siap dipanggil.
+7. **Exposure:** pencarian pada `Code.gs` dan `DataService.gs` tidak menemukan pemanggil wrapper CLOSE/QUIESCE/MARK_FAILURE/OPEN atau endpoint operator. Wrapper berakhiran underscore bersifat privat untuk `google.script.run`; tidak ada public operator RPC/UI yang ditemukan. Ini bukan bukti kontrol keamanan terhadap project editor yang dapat mengubah source atau menjalankan kode editor.
+8. **Audit write path:** mutator gate menulis state di bawah gate ScriptLock. Lifecycle operator helper saat ini menulis audit sebelum callback dan outcome sesudah callback; bila diintegrasikan, audit ledger harus tetap berada di luar gate critical section agar tidak membuat nested lock/deadlock. Untuk OPEN, audit AUTHORIZED/STARTED wajib berhasil sebelum mutasi; kegagalan audit terminal sesudah state OPEN berarti operasi mungkin sudah selesai dan tidak boleh diulang secara buta.
+
+### Keputusan / rekomendasi desain
+- Jangan langsung menghubungkan OPEN hanya dengan `explicitApproval:true`. OPEN harus menjadi aksi operator khusus: actor diambil dari server (ActiveUser dan EffectiveUser tersedia dan sama), actor ada di allowlist, reason wajib, audit AUTHORIZED dan STARTED berhasil sebelum mutasi, state wajib `READY_TO_OPEN`, dan persetujuan eksplisit harus berupa konfirmasi terpisah yang tidak berasal dari boolean client yang tidak tervalidasi. Event terminal SUCCEEDED/FAILED harus berkorelasi dengan satu eventId.
+- Konfirmasi OPEN yang disarankan adalah literal yang spesifik (misalnya `OPEN_MANTUL_MAINTENANCE_GATE`) yang divalidasi di wrapper khusus; jangan menyimpan secret/token dan jangan menganggap literal ini melindungi dari project editor yang menguasai source.
+- Terapkan pola lifecycle operator secara terpisah pada CLOSE, QUIESCE, dan MARK_FAILURE. MARK_FAILURE operator perlu dibedakan dari SYSTEM fail-closed. STATUS tetap read-only dan tidak perlu event mutasi.
+- Sebelum mengintegrasikan wrapper runtime, tambahkan fake tests untuk exact OPEN confirmation, wrong/missing confirmation, actor mismatch, allowlist denial, audit start failure before mutation, state not READY_TO_OPEN, successful OPEN event sequence, and terminal audit uncertainty. Lanjutkan dengan CLOSE/QUIESCE/MARK_FAILURE matrix.
+- Jangan expose endpoint operator, menginisialisasi gate production, menjalankan CLOSE/QUIESCE/OPEN, import, restore, build, refresh, publish, atau deployment sampai desain dan pengujian selesai serta pengguna memberi otorisasi eksplisit untuk tindakan production yang bersangkutan.
+
+### Batas dan status
+- Audit ini statis; tidak ada source runtime diubah pada tahap review ini. Tidak ada Apps Script runtime, Script Properties, ledger write, spreadsheet, cache, trigger, gate state, import/build/refresh/restore/publish, production RAW/FACT/INDEX, P1_FACT, atau web-app deployment yang dijalankan/dimodifikasi.
+- Source SYSTEM fail-closed commit `15bc983432dfca4b1b8173c6500c94ffeeb0b0b6` sudah tersinkron: workflow `47147954979` SUCCESS dan step `Push source to Apps Script` SUCCESS. Source sync bukan web-app deployment.
+- Ledger audit tetap `OPERATIONAL_ONLY_NOT_IMMUTABLE`; bukan immutable/tamper-proof. Fake tests bukan bukti real ScriptLock concurrency atau endpoint integration.
+
+### Next
+1. Implementasikan kontrak OPEN khusus dan fake tests dependency-injected terlebih dahulu; belum ada runtime mutator yang dipanggil.
+2. Setelah OPEN contract tests PASS, integrasikan operator lifecycle ke mutator runtime privat secara terisolasi, lalu uji fake adapter regression.
+3. Audit dan lengkapi wrapper untuk SNAPSHOT/RESTORE/VERIFY sebelum menyebut maintenance lifecycle end-to-end siap.
+4. Gate production tetap belum diinisialisasi/diaktifkan; tidak ada public operator endpoint.
