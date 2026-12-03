@@ -3677,3 +3677,30 @@ Tidak ada source runtime change pada audit ini. Tidak ada Apps Script execution,
 - Static recheck setelah koreksi: 69 pemanggilan assertion `check(...)`; 26 pemanggilan reset helper; satu raw fake-store clear hanya di helper `clearTestStore()`; brace depth 0/minimum 0. Ini pemeriksaan tekstual, bukan parser/runtime validation.
 - Runtime result sebelumnya adalah FAIL dan tidak dihitung sebagai 69 PASS. Tunggu source workflow commit koreksi selesai SUCCESS termasuk `Push source to Apps Script`, lalu user ulang hanya `testMantulMaintenanceGateLeaseAdapter()`; target tetap `tests:69`, `failures:[]`.
 - Jangan menjalankan initializer production atau fungsi maintenance/build/import/restore. Tidak ada production property/cache/trigger/spreadsheet mutation atau web-app deployment. Page 1/P1_FACT tidak disentuh.
+
+## 3 Desember 2026 — Runtime adapter 69/69 PASS dan rancangan kontrak operator
+
+### Validasi sebelumnya
+- Pengguna menjalankan `testMantulMaintenanceGateLeaseAdapter()` pukul 20:40:35: `ok:true`, `testOnly:true`, `tests:69`, `failures:[]`. Fake lease/import-session adapter suite lulus setelah koreksi fixture.
+- Pesan test menegaskan bahwa suite ini tidak menguji real Apps Script ScriptLock concurrency atau endpoint integration.
+- Sinkronisasi dokumen koreksi sebelumnya terkonfirmasi: handoff commit `87af106feec2a3062332f917ecb8957b55e80d18` workflow `47117950415` SUCCESS dan journal commit `c568f32838a6ca32a407fb527b513d7f1b82574c` workflow `47117971003` SUCCESS; keduanya termasuk step `Push source to Apps Script` SUCCESS.
+
+### Audit identitas dan trust boundary
+- Runtime adapter saat ini belum membaca identitas actor; `mantulGateRuntimeDeps_()` hanya memasok Script Properties, ScriptLock, clock, dan UUID. Belum ada pemanggilan `Session.getEffectiveUser().getEmail()`, allowlist operator, atau persistent audit writer.
+- Model fase pertama dipilih sebagai operator-only dari Apps Script editor; tidak ada dashboard RPC/UI untuk maintenance control.
+- Project editor adalah trust boundary utama karena editor dapat mengubah source dan Script Properties. Email allowlist yang diperiksa server-side hanya defense-in-depth, bukan penghalang terhadap project editor jahat/kompromi. Identitas kosong/tidak tersedia wajib ditolak; jangan fallback ke email dari request/client.
+- Audit trail harus mencatat actor hasil observasi server, timestamp, action, reason, dan outcome. Jangan simpan token import, payload, backup data, atau secret. Audit write harus fail-closed sebelum state-changing operation. Apps Script Sheet/Properties yang dapat diedit oleh project editor bukan audit store immutable; sink production belum dipilih dan tidak boleh diklaim append-only/immutable sebelum desainnya terbukti.
+
+### Source-only contract helper
+- Adapter commit `b7289b355e8f623db8bd80d29f7d39811d35a1ae` menambahkan `mantulGateAuthorizeOperatorWithDeps_()` dan `testMantulMaintenanceGateOperatorAuthorization()`. Helper memvalidasi action allowlist, alasan 1–500 karakter, identitas email dari dependency server-side, allowlist email, dan audit sink. Jika identity/allowlist/audit sink tidak tersedia atau gagal, helper menolak.
+- Audit event minimal hanya berisi `event`, `actor`, `action`, `reason`, `at`; helper tidak menerima actor dari request dan tidak menyalin token/payload. Audit ditulis sebelum mengembalikan otorisasi.
+- Helper sengaja dependency-injected saja: belum dihubungkan ke `Session`, Script Properties, Sheet, Cloud Logging, editor entrypoint, gate transitions, atau endpoint. Belum ada runtime operator wrapper maupun persistent audit sink.
+- Test-only suite baru memiliki 9 assertion fake dependency; hasil runtime masih PENDING. Static check setelah penambahan: 9 check calls, brace depth 0/min 0. Ini bukan parser/runtime validation.
+- Commit koreksi separator log `550962040941f21668951008575f34ed7af37209` memperbaiki format newline logger pada test baru.
+
+### Batas dan langkah berikutnya
+1. Tunggu source workflow commit adapter dan dokumen selesai SUCCESS, termasuk step `Push source to Apps Script`.
+2. Setelah sync, pengguna jalankan hanya `testMantulMaintenanceGateOperatorAuthorization()`; target `ok:true`, `tests:9`, `failures:[]`.
+3. Jika lulus, lakukan review threat model untuk pilihan audit sink dan cara memperoleh effective-user identity pada eksekusi manual Apps Script. Identitas kosong harus fail-closed.
+4. Jangan membuat runtime initializer/operator entrypoint atau menghubungkan helper ke gate transitions sebelum audit sink, actor allowlist administration, failure handling, dan bukti actor/outcome disepakati.
+5. Tidak ada production gate initialization/transition, Script Properties/cache/trigger/spreadsheet mutation, refresh/build/import/restore/publish, atau web-app deployment. Page 1/P1_FACT tidak disentuh.
