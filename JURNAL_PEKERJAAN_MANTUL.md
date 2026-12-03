@@ -1,3 +1,16 @@
+## 3 Desember 2026 — BUILD bootstrap registration dari refresh lease (adapter prerequisite; 44-test retest pending)
+
+- User menjalankan `testMantulMaintenanceGateLeaseAdapter()` pada versi atomic registration: `ok:true`, `tests:42`, `failures:[]`. Ini mengonfirmasi fake adapter checks, bukan ScriptLock concurrency nyata atau endpoint integration.
+- Audit Code.gs menemukan `refreshMantulDashboard()` dapat memulai bootstrap di tengah monthly refresh. Mengambil nested `BUILD_BEGIN_BOOTSTRAP` lease setelah refresh admission berisiko gagal bila CLOSE terjadi di antara kedua langkah; nested lease juga melanggar kontrak adapter.
+- Adapter diperluas agar lease `REFRESH_DASHBOARD` yang sudah admitted dapat mendaftarkan hanya session `BOOTSTRAP` secara atomik. Lease khusus `BUILD_BEGIN_BOOTSTRAP` tetap berlaku untuk bootstrap yang dimulai mandiri.
+- Source commits: `b16f656d8b12f47c60f3bbfb45495d26004628c9` (perluasan validasi) dan `d527dd2655123ab018aa925f62b9af136994fc2f` (isolasi fake-test tambahan). Target fake test menjadi 44 assertions.
+- Fake tests baru mencakup refresh lease yang admitted sebelum CLOSE tetap dapat mendaftarkan BUILD session, session menahan QUIESCE, dan refresh lease tidak boleh memulai jenis BUILD lain.
+- Status integrasi: `Code.gs` BELUM diubah. Belum ada refresh/build/bootstrap/trigger wrapper baru. Belum ada Apps Script runtime atau production operation oleh assistant.
+- Next: tunggu source sync kedua commit, user jalankan hanya `testMantulMaintenanceGateLeaseAdapter()` target 44/44. Setelah PASS, integrasikan Code.gs dengan outer refresh lease, orphan-checkpoint fail-closed, persistent continuation wrapper, dan pemisahan worker/core. Tidak boleh ada nested lease atau cleanup saat admission ditolak.
+- Handoff dan jurnal diperbarui untuk mencatat keputusan ini. Page 1/P1_FACT tetap di luar scope.
+
+---
+
 ## 3 Desember 2026 — BUILD session registration atomicity correction
 
 - Review menemukan race pada BUILD session check-and-set: session record sebelumnya dibaca/ditulis di luar gate lock setelah lease diperoleh.
