@@ -1370,3 +1370,11 @@ Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync
 - Static sanity: brace depth adapter 0/minimum 0; 69 pemanggilan check terdeteksi. Ini bukan parser atau runtime validation.
 - Runtime test belum dilakukan. Setelah source sync workflow SUCCESS dan step Push source to Apps Script SUCCESS, jalankan hanya `testMantulMaintenanceGateLeaseAdapter()` dengan target 69 dan failures kosong. Jangan jalankan runtime initializer atau fungsi gate/refresh/build/import/restore di production.
 - Keputusan operator belum berubah: runtime bootstrap ditahan sampai actor/authorization dan audit trail direview. Gate production tetap belum initialized/activated; tidak ada web-app deployment. Tidak ada production properties/cache/trigger/spreadsheet mutation. Page 1/P1_FACT tidak disentuh.
+
+## 3 Desember 2026 — Perbaikan fixture adapter test pasca runtime failure
+
+- Runtime test pertama setelah fail-closed first-use gagal pukul 20:37:55 dengan `MAINTENANCE_GATE_NOT_INITIALIZED` pada BUILD session test. Root cause: skenario test lama melakukan direct clear pada fake Script Properties, lalu tidak menginisialisasi gate fake sebelum memanggil BUILD helpers.
+- Commit adapter `50a547be4e75f3cb76ca3da1c0c65195358ea72f` mengganti direct clear pada 9 titik skenario menjadi `resetTestStore()` (clear + explicit fake initialization). Direct clear yang tersisa hanya satu di `clearTestStore()` untuk setup residual blocker yang memang harus diuji sebelum initialization.
+- Static recheck: 69 `check(...)` assertions, 26 reset helper calls, one intentional low-level clear in helper, brace depth 0/minimum 0. Ini bukan runtime validation.
+- Test gagal sebelumnya tidak dihitung PASS. Setelah workflow source sync berhasil, ulang hanya `testMantulMaintenanceGateLeaseAdapter()` dan verifikasi `tests:69`, `failures:[]`. Tidak perlu menjalankan fungsi lain.
+- Tidak ada Apps Script runtime/production operation, gate initialization/transition, properties/cache/trigger/spreadsheet mutation, refresh/build/import/restore/publish, atau web-app deployment. Page 1/P1_FACT tidak disentuh.
