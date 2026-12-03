@@ -4179,3 +4179,13 @@ Tidak ada Apps Script runtime execution oleh assistant, gate transition, import,
   4. `testMantulGateSystemFailClosedLifecycle()`: target 11/11.
 - Target gabungan 111/111, belum dinyatakan lulus sampai log aktual diterima.
 - Jangan menjalankan CLOSE/QUIESCE/MARK_FAILURE/OPEN atau fungsi production lainnya. Setelah 111 assertion lulus, lanjutkan review desain wrapper untuk INITIALIZE dan transisi snapshot/restore/verify/recovery; tetap tanpa gate transition produksi.
+
+
+## Koreksi nama fungsi test — 3 Desember 2026
+
+Koreksi instruksi validasi sebelumnya: nama fungsi yang benar di `MaintenanceGateAdapter.gs` adalah **`testMantulMaintenanceGateOperatorExecutionLifecycle()`**, bukan `testMantulGateOperatorExecutionLifecycle()`. Nama yang salah tersebut tidak ada di source. Target pemeriksaan tetap 16 assertion. Empat fungsi yang benar:
+1. `testMantulMaintenanceGateOperatorExecutionLifecycle()` — target 16/16.
+2. `testMantulMaintenanceGateLeaseAdapter()` — target 70/70.
+3. `testMantulGateOperationalAuditSink()` — target 14/14.
+4. `testMantulGateSystemFailClosedLifecycle()` — target 11/11.
+Total target 111/111. Fungsi tetap test-only; jangan menjalankan wrapper mutasi gate produksi.
