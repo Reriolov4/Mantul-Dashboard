@@ -3615,3 +3615,13 @@ Setelah sync di atas, jalankan hanya dua fungsi test-only berikut dan kirim log:
 2. `testMantulMaintenanceGateStateMachine()` — target 22 tests, 0 failures.
 
 Jangan menjalankan `mantulGateCloseAdmission_()`, `mantulGateQuiesce_()`, `mantulGateMarkFailure_()`, `mantulGateOpen_()`, refresh/build/import/restore, atau operator transition apa pun pada production. Tidak ada runtime Apps Script, production spreadsheet/Script Properties/cache/trigger mutation, gate transition, atau web-app deployment yang dilakukan oleh assistant. Initialization marker baru akan tersimpan hanya jika gate state benar-benar ditulis melalui jalur runtime; source sync saja tidak menginisialisasi atau mengubah property production.
+
+
+## 3 Desember 2026 — Runtime test-only fail-closed adapter dan state machine (84/84 PASS)
+
+- Pengguna menjalankan `testMantulMaintenanceGateLeaseAdapter()` pukul 19:41:35: `ok:true`, `testOnly:true`, `tests:62`, `failures:[]`. Fake adapter tests tidak menguji real Apps Script ScriptLock concurrency atau endpoint integration.
+- Pengguna menjalankan `testMantulMaintenanceGateStateMachine()` pukul 19:42:05: `ok:true`, `testOnly:true`, `tests:22`, `failures:[]`, `finalPhase:"OPEN"`. Pure state-machine test tidak menguji Apps Script locks, leases, endpoint integration, atau production.
+- Total 84/84 assertions lulus. Ini memvalidasi regression fake adapter termasuk initialization marker dan pure state-machine guard conditions pada test harness. `finalPhase:"OPEN"` adalah akhir simulasi, bukan transisi gate production.
+- Batas validasi: bukan real ScriptLock concurrency, lease lifecycle integration dengan Apps Script services, endpoint/RPC integration, maupun production rehearsal.
+- Tidak ada operator transition production, refresh/build/import/restore, cleanup/reconciliation, spreadsheet/Script Properties/cache/trigger mutation, atau web-app deployment dilakukan oleh assistant. Gate production tetap belum diaktifkan; Page 1/P1_FACT tidak disentuh.
+- Berikutnya sebelum aktivasi: mitigasi kasus state dan marker terhapus bersamaan, tetapkan model actor/otorisasi operator, lalu rancang integration test terisolasi. Jangan menguji close/quiesce/open di production.
