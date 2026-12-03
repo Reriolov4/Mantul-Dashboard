@@ -940,3 +940,9 @@ Meninjau `Code.gs`, `DataService.gs`, `Page2Service.gs`, `Page3Service.gs`, `Pag
 - Status: adapter masih belum terintegrasi ke endpoint mana pun. Fake test belum dijalankan pengguna; belum membuktikan ScriptLock/concurrency Apps Script. Tidak ada Apps Script runtime atau perubahan produksi.
 - Full import belum punya abort; sesi tidak boleh dihapus otomatis. Jika source token kedaluwarsa, gate mirror harus tetap menjadi blocker sampai rekonsiliasi/abort aman tersedia.
 - Berikutnya: tunggu Actions SUCCESS, lalu pengguna menjalankan testMantulMaintenanceGateLeaseAdapter() saja. Jangan jalankan wrapper runtime yang mengakses ScriptLock/Script Properties. Integrasi ditunda sampai test dan desain full-import abort/reconciliation lulus.
+
+
+### Addendum — 3 Desember 2026
+- Menambah assertion bahwa completeSession ditolak jika token sesi sumber masih aktif; setelah token sumber hilang barulah mirror dapat dihapus.
+- Source commit tambahan: b33c5d5068c15f6c09adce066f49f3c75cbc277d. GitHub Actions masih IN_PROGRESS saat catatan dibuat.
+- Fake adapter test ditargetkan 18 assertion dan belum dijalankan pengguna.
