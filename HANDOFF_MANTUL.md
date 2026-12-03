@@ -3649,3 +3649,23 @@ Jangan menjalankan `mantulGateCloseAdmission_()`, `mantulGateQuiesce_()`, `mantu
 4. Setelah fake tests lulus, lakukan review source dan workflow sync. Aktivasi/initialization production tetap memerlukan instruksi eksplisit terpisah dari pengguna.
 
 Tidak ada source runtime change pada audit ini. Tidak ada Apps Script execution, Script Properties/cache/trigger/spreadsheet mutation, gate transition, refresh/build/import/restore/publish, atau web-app deployment. Page 1/P1_FACT tidak disentuh.
+
+## 3 Desember 2026 — Implementasi fail-closed first-use (source-only; runtime test pending)
+
+### Perubahan source
+- Adapter commit `cf74148a3b03fea1f5f7df6b92e8133cf16c5679` mengubah `mantulGateReadState_()`: state kosong + marker kosong sekarang melempar `MAINTENANCE_GATE_NOT_INITIALIZED`, bukan initial OPEN. State ada tanpa marker melempar `MAINTENANCE_GATE_INITIALIZATION_MARKER_MISSING`; state hilang setelah marker tersimpan tetap `MAINTENANCE_GATE_STATE_MISSING`; marker invalid tetap fail-closed.
+- Ditambahkan `mantulGateInitializeWithDeps_()` sebagai explicit first-use bootstrap dependency-injected. Helper mensyaratkan confirmation phrase internal, menolak state/marker yang sudah ada atau parsial, dan menolak residual lease, BUILD/import session, FULL/MONTHLY legacy import token, maupun begin-failure diagnostic sebelum menulis initial OPEN + marker.
+- Helper bootstrap belum memiliki runtime wrapper dan tidak dipanggil endpoint dashboard. Ini disengaja: model actor/authorization operator masih harus direview. Tidak ada fungsi yang menginisialisasi gate production.
+- Fake adapter test menambah 7 assertion bersih (target dinamis sekarang 69): uninitialized fail-closed, confirmation required, explicit initialization, repeat initialization denied, state tanpa marker denied, residual lease/session/import token ditolak, serta existing missing-state/invalid-marker protections tetap diuji. Fixture reset kini memakai explicit fake initialization, bukan implicit OPEN.
+- Koreksi fixture residual blocker commit `27e1553986b7b757718805dbcbf4235430d14b72` memastikan lease/session/import token diuji pada store yang benar-benar belum initialized; bukan store yang sudah punya state.
+
+### Static sanity
+- `MaintenanceGateAdapter.gs` brace balance tekstual: depth 0, minimum depth 0.
+- Teridentifikasi 69 pemanggilan assertion `check(...)` di fake adapter test. Ini hitungan source statis, bukan hasil runtime Apps Script.
+- Belum ada Apps Script runtime test setelah perubahan ini. Jangan menganggap target 69 sudah PASS sampai pengguna menjalankan fungsi test-only.
+
+### Batas dan langkah berikutnya
+- Source workflow untuk commit adapter `27e1553986b7b757718805dbcbf4235430d14b72` masih perlu dipastikan selesai SUCCESS termasuk step `Push source to Apps Script`.
+- Setelah sync terkonfirmasi, pengguna jalankan hanya `testMantulMaintenanceGateLeaseAdapter()` dengan target `tests:69`, `failures:[]`. Jangan menjalankan initializer, close/quiesce/open, refresh/build/import/restore, atau operator transition.
+- Setelah test PASS, lanjutkan review actor/operator wrapper dan integration test terisolasi. Gate production belum diinisialisasi/diaktifkan; jangan deploy web app sampai prosedur bootstrap dan operator authorization selesai direview.
+- Tidak ada Apps Script runtime, production Script Properties/cache/trigger/spreadsheet mutation, gate transition, refresh/build/import/restore/publish, atau web-app deployment oleh assistant. Page 1/P1_FACT tidak disentuh.
