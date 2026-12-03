@@ -122,6 +122,25 @@ function mantulGateAcquireLeaseWithDeps_(deps, kind) {
   });
 }
 
+function mantulGateAcquireImportBeginLeaseWithDeps_(deps, type) {
+  return mantulGateWithLock_(deps, () => {
+    const state = mantulGateReadState_(deps.props);
+    if (state.phase !== 'OPEN') throw new Error('MAINTENANCE_GATE_CLOSED:' + state.phase);
+    const activeBegin = mantulGateLeaseKeys_(deps.props).some(key => {
+      const raw = deps.props.getProperty(key);
+      let lease;
+      try { lease = JSON.parse(raw); }
+      catch (err) { throw new Error('MAINTENANCE_GATE_LEASE_CORRUPT'); }
+      return String(lease.kind || '').indexOf('IMPORT_BEGIN') === 0;
+    });
+    if (activeBegin) throw new Error('MAINTENANCE_GATE_IMPORT_BEGIN_ALREADY_ACTIVE');
+    if (mantulGateImportSessionCount_(deps.props) > 0) {
+      throw new Error('MAINTENANCE_GATE_IMPORT_SESSION_ALREADY_ACTIVE');
+    }
+    return mantulGateCreateLeaseRecord_(deps,'IMPORT_BEGIN_' + String(type || '').toUpperCase());
+  });
+}
+
 function mantulGateReleaseLeaseWithDeps_(deps, leaseId) {
   if (!leaseId) return false;
   return mantulGateWithLock_(deps, () => {
@@ -180,7 +199,7 @@ function mantulGateFailImportBeginWithDeps_(deps, type, beginLeaseId, reason) {
 function mantulGateRunImportBeginWithDeps_(deps, type, metadata, beginWork) {
   if (typeof beginWork !== 'function') throw new Error('MAINTENANCE_GATE_BEGIN_CALLBACK_REQUIRED');
   const normalized = String(type || '').trim().toUpperCase();
-  const lease = mantulGateAcquireLeaseWithDeps_(deps,'IMPORT_BEGIN_' + normalized);
+  const lease = mantulGateAcquireImportBeginLeaseWithDeps_(deps,normalized);
   const sourceKey = mantulGateLegacyImportTokenKey_(normalized);
   let priorToken = null;
   try { priorToken = deps.props.getProperty(sourceKey); }
@@ -607,6 +626,15 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('LEASE_RELEASES_IN_FINALLY',finallyReleased && mantulGateLeaseKeys_(props).length===0,mantulGateLeaseKeys_(props));
   const status = mantulGateStatusWithDeps_(deps);
   check('STATUS_REPORTS_CLEAN_LEASE_COUNT',status.activeLeases===0,status);
+
+  // Only one import-begin transaction may be in flight across FULL and MONTHLY.
+  Object.keys(data).forEach(key => delete data[key]);
+  const exclusiveBegin = mantulGateAcquireImportBeginLeaseWithDeps_(deps,'FULL');
+  let secondBeginDenied = false;
+  try { mantulGateAcquireImportBeginLeaseWithDeps_(deps,'MONTHLY'); }
+  catch (err) { secondBeginDenied = String(err.message).indexOf('IMPORT_BEGIN_ALREADY_ACTIVE')>=0; }
+  check('IMPORT_BEGIN_LEASE_IS_EXCLUSIVE',secondBeginDenied && mantulGateLeaseKeys_(props).length===1,secondBeginDenied);
+  mantulGateReleaseLeaseWithDeps_(deps,exclusiveBegin.id);
 
   // Import lifecycle wrapper: success registers before releasing the begin lease.
   Object.keys(data).forEach(key => delete data[key]);
