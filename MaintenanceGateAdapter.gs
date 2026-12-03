@@ -666,7 +666,8 @@ function mantulGateAuthorizeOperatorWithDeps_(deps, request) {
   }
   if (!deps || typeof deps.getActorEmail !== 'function' ||
       typeof deps.getAllowedEmails !== 'function' ||
-      typeof deps.appendAudit !== 'function' || typeof deps.now !== 'function') {
+      typeof deps.appendAudit !== 'function' || typeof deps.now !== 'function' ||
+      typeof deps.newId !== 'function') {
     throw new Error('MAINTENANCE_GATE_OPERATOR_DEPENDENCIES_INVALID');
   }
   const actor = mantulGateNormalizeOperatorEmail_(deps.getActorEmail());
@@ -676,12 +677,16 @@ function mantulGateAuthorizeOperatorWithDeps_(deps, request) {
   if (!allowed.length || allowed.indexOf(actor) < 0) {
     throw new Error('MAINTENANCE_GATE_OPERATOR_NOT_AUTHORIZED');
   }
+  const eventId = String(deps.newId() || '').trim();
+  if (!eventId) throw new Error('MAINTENANCE_GATE_OPERATOR_EVENT_ID_UNAVAILABLE');
   const event = {
+    eventId:eventId,
     event:'OPERATOR_ACTION_AUTHORIZED',
     actor:actor,
     action:action,
     reason:reason,
-    at:Number(deps.now())
+    at:Number(deps.now()),
+    outcome:'AUTHORIZED'
   };
   try {
     deps.appendAudit(event);
@@ -702,10 +707,12 @@ function testMantulMaintenanceGateOperatorAuthorization() {
     tests++;
     if (!condition) failures.push({test:name,actual:actual || null});
   };
+  let eventSequence = 0;
   const makeDeps = (actor, allowed, sink) => ({
     getActorEmail:() => actor,
     getAllowedEmails:() => allowed,
     now:() => 1764700000000,
+    newId:() => 'operator-event-' + (++eventSequence),
     appendAudit:event => sink.push(event)
   });
   const baseRequest = {action:'CLOSE',reason:'Scheduled maintenance rehearsal'};
@@ -752,6 +759,7 @@ function testMantulMaintenanceGateOperatorAuthorization() {
     getActorEmail:() => 'operator@example.com',
     getAllowedEmails:() => ['operator@example.com'],
     now:() => 1764700000000,
+    newId:() => 'operator-event-failure',
     appendAudit:() => { throw new Error('sink unavailable'); }
   };
   try { mantulGateAuthorizeOperatorWithDeps_(brokenDeps,baseRequest); }
@@ -763,8 +771,9 @@ function testMantulMaintenanceGateOperatorAuthorization() {
     makeDeps('operator@example.com',['operator@example.com'],sink),baseRequest);
   const keys = Object.keys(sink[0] || {}).sort().join(',');
   check('AUDIT_EVENT_HAS_MINIMAL_ALLOWLISTED_FIELDS',
-    result.ok && keys==='action,actor,at,event,reason' &&
-    sink[0].event==='OPERATOR_ACTION_AUTHORIZED' && sink[0].action==='CLOSE' &&
+    result.ok && keys==='action,actor,at,event,eventId,outcome,reason' &&
+    sink[0].event==='OPERATOR_ACTION_AUTHORIZED' && sink[0].eventId.indexOf('operator-event-')===0 &&
+    sink[0].outcome==='AUTHORIZED' && sink[0].action==='CLOSE' &&
     sink[0].reason===baseRequest.reason && sink[0].at===1764700000000,true);
 
   sink = [];
@@ -1377,5 +1386,302 @@ function testMantulMaintenanceGateLeaseAdapter() {
       : 'Lease/import-session adapter fake test failed; do not integrate.'
   };
   if (typeof Logger!=='undefined') Logger.log('MANTUL MAINTENANCE GATE LEASE ADAPTER TEST\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
+
+
+const MANTUL_GATE_OPERATOR_ALLOWLIST_PROPERTY_ = 'MANTUL_MAINTENANCE_GATE_OPERATOR_ALLOWLIST_V1';
+const MANTUL_GATE_AUDIT_SPREADSHEET_ID_PROPERTY_ = 'MANTUL_MAINTENANCE_GATE_AUDIT_SPREADSHEET_ID_V1';
+const MANTUL_GATE_AUDIT_SPREADSHEET_NAME_ = 'MANTUL MAINTENANCE GATE OPERATIONAL AUDIT';
+const MANTUL_GATE_AUDIT_SHEET_NAME_ = 'AUDIT_LOG';
+const MANTUL_GATE_AUDIT_HEADERS_ = ['EVENT_ID','EVENT','ACTOR_EMAIL','ACTION','REASON_JSON','AT_EPOCH_MS','OUTCOME'];
+
+/**
+ * No-GCP operational audit adapter. This is not immutable: trusted project editors
+ * can edit Script Properties and the ledger spreadsheet. Write acknowledgement
+ * requires append, flush, and exact read-back before authorization can proceed.
+ */
+function mantulGateAppendOperationalAuditWithDeps_(deps,event) {
+  if(!deps || typeof deps.getSpreadsheetId!=='function' || typeof deps.lockFactory!=='function' ||
+     typeof deps.openSpreadsheetById!=='function' || typeof deps.flush!=='function') {
+    throw new Error('MAINTENANCE_GATE_AUDIT_DEPENDENCIES_INVALID');
+  }
+  const spreadsheetId=String(deps.getSpreadsheetId()||'').trim();
+  if(!spreadsheetId) throw new Error('MAINTENANCE_GATE_AUDIT_NOT_CONFIGURED');
+  const e=event||{};
+  const eventId=String(e.eventId||'').trim();
+  const eventName=String(e.event||'').trim();
+  const actor=mantulGateNormalizeOperatorEmail_(e.actor);
+  const action=String(e.action||'').trim().toUpperCase();
+  const reason=String(e.reason||'');
+  const at=Number(e.at);
+  const outcome=String(e.outcome||'').trim().toUpperCase();
+  if(!eventId || !eventName || !actor || !action || !reason || !isFinite(at) || !outcome) {
+    throw new Error('MAINTENANCE_GATE_AUDIT_EVENT_INVALID');
+  }
+  let lock;
+  try {
+    lock=deps.lockFactory();
+    if(!lock || typeof lock.waitLock!=='function' || typeof lock.releaseLock!=='function') throw new Error('LOCK_UNAVAILABLE');
+    lock.waitLock(MANTUL_GATE_LOCK_TIMEOUT_MS_);
+  } catch(err) { throw new Error('MAINTENANCE_GATE_AUDIT_LOCK_FAILED'); }
+  try {
+    let ss;
+    try { ss=deps.openSpreadsheetById(spreadsheetId); }
+    catch(err) { throw new Error('MAINTENANCE_GATE_AUDIT_WRITE_FAILED'); }
+    if(!ss || (typeof ss.getId==='function' && String(ss.getId())!==spreadsheetId)) {
+      throw new Error('MAINTENANCE_GATE_AUDIT_SPREADSHEET_ID_MISMATCH');
+    }
+    const sh=ss.getSheetByName(MANTUL_GATE_AUDIT_SHEET_NAME_);
+    if(!sh) throw new Error('MAINTENANCE_GATE_AUDIT_SHEET_MISSING');
+    const header=sh.getRange(1,1,1,MANTUL_GATE_AUDIT_HEADERS_.length).getValues()[0]||[];
+    if(header.length!==MANTUL_GATE_AUDIT_HEADERS_.length ||
+       !MANTUL_GATE_AUDIT_HEADERS_.every((value,index)=>String(header[index]||'')===value)) {
+      throw new Error('MAINTENANCE_GATE_AUDIT_SCHEMA_INVALID');
+    }
+    const nextRow=Math.max(1,Number(sh.getLastRow())||1)+1;
+    const row=[eventId,eventName,actor,action,JSON.stringify(reason),String(at),outcome];
+    try {
+      sh.getRange(nextRow,1,1,row.length).setValues([row]);
+      deps.flush();
+    } catch(err) { throw new Error('MAINTENANCE_GATE_AUDIT_WRITE_FAILED'); }
+    let saved;
+    try { saved=sh.getRange(nextRow,1,1,row.length).getValues()[0]||[]; }
+    catch(err) { throw new Error('MAINTENANCE_GATE_AUDIT_READBACK_FAILED'); }
+    let savedReason=null;
+    try { savedReason=JSON.parse(String(saved[4])); } catch(err) {}
+    const matches=String(saved[0]||'')===eventId && String(saved[1]||'')===eventName &&
+      String(saved[2]||'')===actor && String(saved[3]||'')===action && savedReason===reason &&
+      String(saved[5]||'')===String(at) && String(saved[6]||'')===outcome;
+    if(!matches) throw new Error('MAINTENANCE_GATE_AUDIT_READBACK_FAILED');
+    return {ok:true,eventId:eventId,row:nextRow,acknowledged:true};
+  } finally { lock.releaseLock(); }
+}
+
+function mantulGateAppendOperationalAudit_(event) {
+  const props=PropertiesService.getScriptProperties();
+  return mantulGateAppendOperationalAuditWithDeps_({
+    getSpreadsheetId:()=>props.getProperty(MANTUL_GATE_AUDIT_SPREADSHEET_ID_PROPERTY_),
+    lockFactory:()=>LockService.getScriptLock(),
+    openSpreadsheetById:id=>SpreadsheetApp.openById(id),
+    flush:()=>SpreadsheetApp.flush()
+  },event);
+}
+
+function mantulGateRequireMatchingEditorIdentity_() {
+  let active='',effective='';
+  try { active=mantulGateNormalizeOperatorEmail_(Session.getActiveUser().getEmail()); } catch(err) {}
+  try { effective=mantulGateNormalizeOperatorEmail_(Session.getEffectiveUser().getEmail()); } catch(err) {}
+  if(!active || !effective) throw new Error('MAINTENANCE_GATE_OPERATOR_IDENTITY_UNAVAILABLE');
+  if(active!==effective) throw new Error('MAINTENANCE_GATE_OPERATOR_IDENTITY_MISMATCH');
+  return active;
+}
+
+function mantulGateOperatorRuntimeDeps_() {
+  const props=PropertiesService.getScriptProperties();
+  return {
+    getActorEmail:()=>mantulGateRequireMatchingEditorIdentity_(),
+    getAllowedEmails:()=>{
+      const raw=props.getProperty(MANTUL_GATE_OPERATOR_ALLOWLIST_PROPERTY_);
+      if(!raw) return [];
+      try { const parsed=JSON.parse(raw); return Array.isArray(parsed)?parsed:[]; }
+      catch(err) { return []; }
+    },
+    appendAudit:event=>mantulGateAppendOperationalAudit_(event),
+    now:()=>Date.now(),
+    newId:()=>Utilities.getUuid()
+  };
+}
+
+/** Private runtime helper only; it is not connected to any gate transition yet. */
+function mantulGateAuthorizeOperator_(request) {
+  return mantulGateAuthorizeOperatorWithDeps_(mantulGateOperatorRuntimeDeps_(),request);
+}
+
+function initializeMantulGateOperationalAuditLedger() {
+  const props=PropertiesService.getScriptProperties();
+  if(props.getProperty(MANTUL_GATE_AUDIT_SPREADSHEET_ID_PROPERTY_)) throw new Error('MAINTENANCE_GATE_AUDIT_ALREADY_CONFIGURED');
+  mantulGateRequireMatchingEditorIdentity_();
+  let created=null;
+  try {
+    created=SpreadsheetApp.create(MANTUL_GATE_AUDIT_SPREADSHEET_NAME_);
+    const sheets=created.getSheets();
+    if(!sheets || !sheets.length) throw new Error('AUDIT_LEDGER_DEFAULT_SHEET_MISSING');
+    const sh=sheets[0];
+    sh.setName(MANTUL_GATE_AUDIT_SHEET_NAME_);
+    sh.getRange(1,1,1,MANTUL_GATE_AUDIT_HEADERS_.length).setValues([MANTUL_GATE_AUDIT_HEADERS_]);
+    sh.setFrozenRows(1);
+    SpreadsheetApp.flush();
+    const actual=sh.getRange(1,1,1,MANTUL_GATE_AUDIT_HEADERS_.length).getValues()[0]||[];
+    if(!MANTUL_GATE_AUDIT_HEADERS_.every((value,index)=>String(actual[index]||'')===value)) {
+      throw new Error('AUDIT_LEDGER_HEADER_VERIFY_FAILED');
+    }
+    props.setProperty(MANTUL_GATE_AUDIT_SPREADSHEET_ID_PROPERTY_,created.getId());
+    if(String(props.getProperty(MANTUL_GATE_AUDIT_SPREADSHEET_ID_PROPERTY_)||'')!==String(created.getId())) {
+      throw new Error('AUDIT_LEDGER_PROPERTY_VERIFY_FAILED');
+    }
+  } catch(err) {
+    const orphanId=created&&created.getId?created.getId():'';
+    Logger.log('MANTUL AUDIT LEDGER SETUP FAILED; inspect any created file manually. spreadsheetId='+orphanId+' error='+String(err&&err.message||err));
+    throw err;
+  }
+  const report={ok:true,configured:true,operationalOnly:true,immutable:false,
+    spreadsheetId:created.getId(),spreadsheetName:created.getName(),sheetName:MANTUL_GATE_AUDIT_SHEET_NAME_,
+    message:'Operational audit ledger created. This is not an immutable/tamper-proof security log.'};
+  Logger.log('MANTUL OPERATIONAL AUDIT LEDGER SETUP\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
+function registerCurrentMantulGateOperator() {
+  const actor=mantulGateRequireMatchingEditorIdentity_();
+  const props=PropertiesService.getScriptProperties();
+  const raw=props.getProperty(MANTUL_GATE_OPERATOR_ALLOWLIST_PROPERTY_);
+  let allowed=[];
+  if(raw) {
+    try {
+      const parsed=JSON.parse(raw);
+      if(!Array.isArray(parsed)) throw new Error('INVALID');
+      allowed=parsed.map(mantulGateNormalizeOperatorEmail_).filter(Boolean);
+    } catch(err) { throw new Error('MAINTENANCE_GATE_OPERATOR_ALLOWLIST_INVALID'); }
+  }
+  if(allowed.indexOf(actor)<0) allowed.push(actor);
+  props.setProperty(MANTUL_GATE_OPERATOR_ALLOWLIST_PROPERTY_,JSON.stringify(allowed));
+  const saved=JSON.parse(String(props.getProperty(MANTUL_GATE_OPERATOR_ALLOWLIST_PROPERTY_)||'[]'));
+  if(!Array.isArray(saved) || saved.map(mantulGateNormalizeOperatorEmail_).indexOf(actor)<0) {
+    throw new Error('MAINTENANCE_GATE_OPERATOR_ALLOWLIST_WRITE_FAILED');
+  }
+  const report={ok:true,registered:true,operatorCount:saved.length,identityMatched:true};
+  Logger.log('MANTUL OPERATOR ALLOWLIST REGISTERED '+JSON.stringify(report));
+  return report;
+}
+
+function inspectMantulGateOperationalAuditLedger() {
+  const props=PropertiesService.getScriptProperties();
+  const id=String(props.getProperty(MANTUL_GATE_AUDIT_SPREADSHEET_ID_PROPERTY_)||'').trim();
+  if(!id) return {ok:false,readOnly:true,configured:false,operatorCount:0};
+  const raw=props.getProperty(MANTUL_GATE_OPERATOR_ALLOWLIST_PROPERTY_);
+  let operatorCount=0,allowlistValid=false;
+  try {
+    const parsed=JSON.parse(String(raw||''));
+    allowlistValid=Array.isArray(parsed);
+    operatorCount=allowlistValid?parsed.map(mantulGateNormalizeOperatorEmail_).filter(Boolean).length:0;
+  } catch(err) {}
+  const ss=SpreadsheetApp.openById(id),sh=ss.getSheetByName(MANTUL_GATE_AUDIT_SHEET_NAME_);
+  const header=sh?sh.getRange(1,1,1,MANTUL_GATE_AUDIT_HEADERS_.length).getValues()[0]||[]:[];
+  const schemaValid=!!sh && MANTUL_GATE_AUDIT_HEADERS_.every((value,index)=>String(header[index]||'')===value);
+  const report={ok:schemaValid && allowlistValid,readOnly:true,configured:true,
+    schemaValid:schemaValid,allowlistValid:allowlistValid,operatorCount:operatorCount,
+    auditRows:sh?Math.max(0,sh.getLastRow()-1):null,spreadsheetName:ss.getName(),
+    sheetName:MANTUL_GATE_AUDIT_SHEET_NAME_,trustLevel:'OPERATIONAL_ONLY_NOT_IMMUTABLE'};
+  Logger.log('MANTUL OPERATIONAL AUDIT LEDGER INSPECTION '+JSON.stringify(report));
+  return report;
+}
+
+function testMantulGateOperationalAuditSink() {
+  const failures=[];
+  let tests=0;
+  const check=(name,condition,actual)=>{tests++;if(!condition)failures.push({test:name,actual:actual||null});};
+  const headers=MANTUL_GATE_AUDIT_HEADERS_.slice();
+  const event={eventId:'operator-event-test-1',event:'OPERATOR_ACTION_AUTHORIZED',
+    actor:'operator@example.com',action:'CLOSE',reason:'=IMPORTXML("https://invalid.example","//x")',
+    at:1764700000000,outcome:'AUTHORIZED'};
+  const makeFixture=options=>{
+    const opts=options||{},rows=[(opts.headers||headers).slice()];
+    let released=0,waited=0,flushed=0;
+    const sh={
+      getLastRow:()=>rows.length,
+      getRange:(row,col,numRows,numCols)=>({
+        getValues:()=>{
+          const values=[];
+          for(let r=0;r<numRows;r++){
+            const source=rows[row-1+r]||[];
+            values.push(source.slice(col-1,col-1+numCols));
+            while(values[r].length<numCols) values[r].push('');
+          }
+          if(opts.corruptReadback && row>1 && values[0]) values[0][0]='tampered-event-id';
+          return values;
+        },
+        setValues:values=>{
+          if(opts.writeFailure) throw new Error('FAKE_WRITE_FAILURE');
+          values.forEach((source,r)=>{
+            const targetRow=row-1+r;
+            while(rows.length<=targetRow) rows.push([]);
+            for(let c=0;c<source.length;c++) rows[targetRow][col-1+c]=source[c];
+          });
+        }
+      })
+    };
+    const spreadsheet={getId:()=>opts.spreadsheetIdMismatch?'another-id':'audit-sheet-id',
+      getName:()=>MANTUL_GATE_AUDIT_SPREADSHEET_NAME_,
+      getSheetByName:name=>opts.missingSheet||name!==MANTUL_GATE_AUDIT_SHEET_NAME_?null:sh};
+    const lock={waitLock:()=>{waited++;if(opts.lockFailure)throw new Error('FAKE_LOCK_FAILURE');},
+      releaseLock:()=>{released++;}};
+    return {rows,stats:()=>({released,waited,flushed}),
+      deps:{getSpreadsheetId:()=>opts.unconfigured?'':'audit-sheet-id',lockFactory:()=>lock,
+        openSpreadsheetById:()=>spreadsheet,flush:()=>{if(opts.flushFailure)throw new Error('FAKE_FLUSH_FAILURE');flushed++;}}};
+  };
+
+  let noConfig=false;
+  try { const f=makeFixture({unconfigured:true});mantulGateAppendOperationalAuditWithDeps_(f.deps,event); }
+  catch(err) { noConfig=String(err.message)==='MAINTENANCE_GATE_AUDIT_NOT_CONFIGURED'; }
+  check('MISSING_LEDGER_ID_FAILS_CLOSED',noConfig,true);
+
+  let invalidEvent=false;
+  try { const f=makeFixture({});mantulGateAppendOperationalAuditWithDeps_(f.deps,{event:'OPERATOR_ACTION_AUTHORIZED'}); }
+  catch(err) { invalidEvent=String(err.message)==='MAINTENANCE_GATE_AUDIT_EVENT_INVALID'; }
+  check('INVALID_EVENT_FAILS_CLOSED',invalidEvent,true);
+
+  const success=makeFixture({});
+  const ack=mantulGateAppendOperationalAuditWithDeps_(success.deps,event),stats=success.stats();
+  check('APPEND_ACK_REQUIRES_FULL_READBACK',ack.ok && ack.acknowledged && success.rows.length===2 &&
+    success.rows[1][0]===event.eventId && success.rows[1][1]===event.event &&
+    success.rows[1][2]===event.actor && success.rows[1][3]===event.action &&
+    success.rows[1][4]===JSON.stringify(event.reason) && success.rows[1][5]===String(event.at) &&
+    success.rows[1][6]===event.outcome,success.rows[1]);
+  check('LOCK_RELEASED_AFTER_SUCCESS',stats.waited===1 && stats.released===1,stats);
+  check('FLUSH_COMPLETED_BEFORE_ACK',stats.flushed===1,stats);
+
+  let missingSheet=false;const noSheet=makeFixture({missingSheet:true});
+  try { mantulGateAppendOperationalAuditWithDeps_(noSheet.deps,event); }
+  catch(err) { missingSheet=String(err.message)==='MAINTENANCE_GATE_AUDIT_SHEET_MISSING'; }
+  check('MISSING_AUDIT_TAB_FAILS_CLOSED',missingSheet && noSheet.stats().released===1,missingSheet);
+
+  let badSchema=false;const wrongSchema=makeFixture({headers:['EVENT','ACTOR']});
+  try { mantulGateAppendOperationalAuditWithDeps_(wrongSchema.deps,event); }
+  catch(err) { badSchema=String(err.message)==='MAINTENANCE_GATE_AUDIT_SCHEMA_INVALID'; }
+  check('INVALID_AUDIT_SCHEMA_FAILS_CLOSED',badSchema && wrongSchema.stats().released===1,badSchema);
+
+  let wrongSpreadsheet=false;const wrongId=makeFixture({spreadsheetIdMismatch:true});
+  try { mantulGateAppendOperationalAuditWithDeps_(wrongId.deps,event); }
+  catch(err) { wrongSpreadsheet=String(err.message)==='MAINTENANCE_GATE_AUDIT_SPREADSHEET_ID_MISMATCH'; }
+  check('WRONG_SPREADSHEET_ID_FAILS_CLOSED',wrongSpreadsheet && wrongId.stats().released===1,wrongSpreadsheet);
+
+  let writeDenied=false;const writeFail=makeFixture({writeFailure:true});
+  try { mantulGateAppendOperationalAuditWithDeps_(writeFail.deps,event); }
+  catch(err) { writeDenied=String(err.message)==='MAINTENANCE_GATE_AUDIT_WRITE_FAILED'; }
+  check('WRITE_FAILURE_FAILS_CLOSED',writeDenied && writeFail.stats().released===1,writeDenied);
+
+  let flushDenied=false;const flushFail=makeFixture({flushFailure:true});
+  try { mantulGateAppendOperationalAuditWithDeps_(flushFail.deps,event); }
+  catch(err) { flushDenied=String(err.message)==='MAINTENANCE_GATE_AUDIT_WRITE_FAILED'; }
+  check('FLUSH_FAILURE_FAILS_CLOSED',flushDenied && flushFail.stats().released===1,flushDenied);
+
+  let readbackDenied=false;const readbackFail=makeFixture({corruptReadback:true});
+  try { mantulGateAppendOperationalAuditWithDeps_(readbackFail.deps,event); }
+  catch(err) { readbackDenied=String(err.message)==='MAINTENANCE_GATE_AUDIT_READBACK_FAILED'; }
+  check('READBACK_MISMATCH_FAILS_CLOSED',readbackDenied && readbackFail.stats().released===1,readbackDenied);
+
+  let lockDenied=false;const lockFail=makeFixture({lockFailure:true});
+  try { mantulGateAppendOperationalAuditWithDeps_(lockFail.deps,event); }
+  catch(err) { lockDenied=String(err.message)==='MAINTENANCE_GATE_AUDIT_LOCK_FAILED' && lockFail.stats().released===0; }
+  check('LOCK_FAILURE_FAILS_CLOSED',lockDenied,true);
+
+  const report={ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
+    trustLevel:'OPERATIONAL_ONLY_NOT_IMMUTABLE',
+    message:failures.length===0
+      ? 'Fake operational audit spreadsheet adapter tests passed. No real spreadsheet, Script Properties, gate state, or production resource was accessed.'
+      : 'Operational audit sink fake tests failed; do not connect the sink to operator actions.'};
+  if(typeof Logger!=='undefined') Logger.log('MANTUL OPERATIONAL AUDIT SINK TEST\n'+JSON.stringify(report,null,2));
   return report;
 }
