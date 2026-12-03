@@ -637,6 +637,9 @@ function attachUploadHandler(){
    if(finishAttempted&&!importCommitted){
     status.textContent='HASIL IMPORT BELUM TERKONFIRMASI • Finish RPC terputus/gagal merespons. Jangan upload ulang atau abort otomatis. Periksa P1_FACT, RAW_DATA_SALES, MONTHLY_IMPORT_LOG, dan backup periode sebelum rekonsiliasi.';
     alert('Hasil commit import belum dapat dipastikan. Sistem sengaja tidak menjalankan abort otomatis karena server mungkin sudah mempublikasikan data. Jangan upload ulang atau hapus staging. Periksa P1_FACT, RAW_DATA_SALES, MONTHLY_IMPORT_LOG, P1_MONTH_BACKUP, dan RAW_MONTH_BACKUP; jika maintenance gate aktif, biarkan sesi tetap menjadi blocker sampai rekonsiliasi manual.');
+   }else if(importCommitted){
+    status.textContent='IMPORT BERHASIL • P1_FACT dan RAW_DATA_SALES sudah committed. Ada kendala saat memperbarui tampilan/refresh: '+err.message;
+    alert('Import sudah berhasil disimpan. Jangan upload ulang. Periksa status refresh INDEX/FACT dan lanjutkan setelah maintenance gate OPEN.');
    }else{
     if(session&&session.token){try{await gasCall('abortMonthlyDataImport',{token:session.token});}catch(abortError){}}
     status.textContent='Import gagal sebelum tahap publish: '+err.message;
