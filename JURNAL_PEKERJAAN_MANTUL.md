@@ -1340,3 +1340,12 @@ Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync
 - Source workflows keduanya SUCCESS: adapter `47107149475`, core `47107321431`; masing-masing step `Push source to Apps Script` SUCCESS. Bukan web-app deployment.
 - Static braces check adapter/core seimbang; bukan parser atau runtime test.
 - User diminta menjalankan hanya `testMantulMaintenanceGateLeaseAdapter()` (62 tests) dan `testMantulMaintenanceGateStateMachine()` (22 tests). Jangan jalankan close/quiesce/fail/open helpers, operator transitions, refresh/build/import/restore, atau gate production. Tidak ada Apps Script runtime atau production mutation oleh assistant.
+
+
+## 3 Desember 2026 — Hasil test-only maintenance gate 84/84 PASS
+
+- 19:41:35 — `testMantulMaintenanceGateLeaseAdapter()`: `ok:true`, `testOnly:true`, `tests:62`, `failures:[]`. Fake adapter tests; bukan uji real ScriptLock concurrency atau endpoint integration.
+- 19:42:05 — `testMantulMaintenanceGateStateMachine()`: `ok:true`, `testOnly:true`, `tests:22`, `failures:[]`, `finalPhase:"OPEN"`. Pure state-machine tests; bukan uji Apps Script locks, leases, endpoint integration, atau production. OPEN adalah final phase simulasi, bukan gate production.
+- Total 84/84 PASS. Validasi menutup test-only regression untuk adapter initialization marker dan state-machine guard conditions, dengan batasan seperti di atas.
+- Tidak ada gate transition, production mutation, refresh/build/import/restore, cleanup/reconciliation, atau web-app deployment oleh assistant. Page 1/P1_FACT tetap di luar scope.
+- Next: mitigasi kasus state dan marker terhapus bersamaan, definisikan actor/authorization operator, lalu rancang integration test di lingkungan test terisolasi. Production gate tetap belum diaktifkan.
