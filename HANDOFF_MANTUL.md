@@ -4189,3 +4189,30 @@ Koreksi instruksi validasi sebelumnya: nama fungsi yang benar di `MaintenanceGat
 3. `testMantulGateOperationalAuditSink()` — target 14/14.
 4. `testMantulGateSystemFailClosedLifecycle()` — target 11/11.
 Total target 111/111. Fungsi tetap test-only; jangan menjalankan wrapper mutasi gate produksi.
+
+
+## 3 Desember 2026 — Retest lifecycle operator setelah integrasi private mutator (111/111 PASS)
+
+### Hasil runtime fake-test dari pengguna
+- `testMantulMaintenanceGateOperatorExecutionLifecycle()`: `ok:true`, 16/16, `failures:[]`, `runtimeIntegrated:false`.
+- `testMantulMaintenanceGateLeaseAdapter()`: `ok:true`, 70/70, `failures:[]`. Output secara eksplisit menyatakan belum menguji real Apps Script ScriptLock concurrency atau endpoint integration.
+- `testMantulGateOperationalAuditSink()`: `ok:true`, 14/14, `failures:[]`, trust level `OPERATIONAL_ONLY_NOT_IMMUTABLE`. Fake sink; tidak mengakses spreadsheet nyata, Script Properties, gate state, atau production resource.
+- `testMantulGateSystemFailClosedLifecycle()`: `ok:true`, 11/11, `failures:[]`, `runtimeIntegrated:false`.
+- Total regression suite: **111/111 PASS**, tanpa failure.
+
+### Kesimpulan dan batas validasi
+- Fake tests mengonfirmasi kontrak lifecycle, dispatcher action binding, adapter/lease behavior, audit sink contract, dan SYSTEM fail-closed lifecycle pada dependency fakes.
+- Hasil ini bukan bukti real ScriptLock concurrency, endpoint integration, atau validasi mutator terhadap state production.
+- Ledger tetap operasional, bukan immutable/tamper-proof.
+- Tidak ada gate transition, mutator produksi, import, restore, refresh, build, publish, atau web-app deployment yang dijalankan sebagai bagian dari retest ini.
+- Jangan menjalankan CLOSE, QUIESCE, MARK_FAILURE, atau OPEN produksi. Belum ada public endpoint/UI/menu operator. INITIALIZE dan SNAPSHOT/RESTORE/VERIFY/RECOVERY juga belum terintegrasi.
+
+### Source sync dokumentasi
+- Handoff correction commit `33490fbf3b134093cde9bd78e432c621ce3d8b61`: workflow `47153576598` completed SUCCESS; job `push` SUCCESS; step `Push source to Apps Script` SUCCESS.
+- Journal correction commit `ef5a37c4bbb99f181aeac30924ff7112d7cbb29a`: workflow `47153589022` completed SUCCESS; job `push` SUCCESS; step `Push source to Apps Script` SUCCESS.
+- Kedua workflow tersebut menyinkronkan source Apps Script, bukan melakukan web-app deployment.
+
+### Next
+- Lanjutkan review desain dan integrasi operator lifecycle untuk tahap INITIALIZE dan snapshot/restore/verification secara bertahap, tetap dependency-injected/fake-first.
+- Sebelum perubahan source berikutnya, baca handoff, jurnal, dan file source relevan terbaru.
+- Tidak ada tindakan produksi sampai seluruh precondition, endpoint contract, dan otorisasi operator ditinjau secara terpisah.
