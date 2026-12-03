@@ -992,7 +992,7 @@ function mantulStartOrResumeBootstrap_(forceIndex,admittedLease) {
     mantulBootstrapAssertBuildSession_();
     if(state.sourceId!==getDatabase_().getId())
       throw new Error('Bootstrap aktif berasal dari spreadsheet berbeda. Hentikan dan audit sebelum melanjutkan.');
-    mantulBootstrapEnsureTrigger_();
+    // Trigger recreation is deferred to an admitted continuation entrypoint.
     return {ok:true,status:'RESUMING',phase:state.phase,offset:state.offset||0};
   }
 
@@ -1260,6 +1260,8 @@ function mantulBootstrapP34Step_(state, ss) {
 function mantulRefreshContinueBootstrap_() {
   mantulBootstrapRequireRegisteredCheckpoint_();
   // refreshMantulDashboardCore_ already holds the outer REFRESH_DASHBOARD lease.
+  // Trigger maintenance is therefore covered by the admitted refresh lease.
+  mantulBootstrapEnsureTrigger_();
   return mantulGateRunRefreshBuildContinuation_(mantulBootstrapCheckpointExists_,function(){
     return mantulContinueDashboardBuildCore_();
   });
@@ -1309,9 +1311,13 @@ function mantulContinueDashboardBuildCore_() {
         const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'dd MMM yyyy HH:mm');
         props.setProperties({SALES_LAST_UPDATED:stamp,PAGE2_RAW_UPDATED:stamp});
         props.deleteProperty('MANTUL_V2_DATA_STALE');
-        props.deleteProperty(MANTUL_BOOTSTRAP_STATE_KEY_);
+        // Run fallible cache/trigger cleanup while the checkpoint still exists.
+        // If either operation fails, the registered BUILD session remains resumable.
         cacheDashboardData_();
         mantulBootstrapRemoveTrigger_();
+        // Delete the checkpoint last: the adapter may clear BUILD only after this
+        // worker returns COMPLETE and independently verifies that it is absent.
+        props.deleteProperty(MANTUL_BOOTSTRAP_STATE_KEY_);
         return {ok:true,status:'COMPLETE',message:'Bootstrap INDEX, Page 2 FACT, dan Page 3/4 FACT selesai dan tervalidasi.',sourceRows:state.sourceRows,elapsedMs:Date.now()-started};
       }else{
         throw new Error('Fase bootstrap tidak dikenal: '+state.phase);
