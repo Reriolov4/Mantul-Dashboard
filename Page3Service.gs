@@ -212,16 +212,26 @@ function page3BuildData_(rows,filters,meta){
  displayRows.sort((a,b)=>(mv(b.total)-mv(a.total))||a.customerName.localeCompare(b.customerName,'id'));
  return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'Semua',label:'SUBDIST',year:year,months:months,metric:metric,rows:displayRows.slice(0,25),totalRows:displayRows.length,page:1,pageSize:25,totals:totals,monthTotals:monthTotals,summary:summary,matchedSourceRows:matchedSourceRows,noTrxOnly:!!filters.noTrxOnly,noTrxMonth:calendarMonth,source:'P34_EVENT_FACT'};
 }
-function getPage3InitialPayload(mode){
+function getPage3InitialPayloadUngated_(mode){
  const started=Date.now(),readStarted=Date.now(),src=page34ReadEventIndex_(),readMs=Date.now()-readStarted;
  const metaStarted=Date.now(),meta=page3BuildMeta_(src.rows),metaMs=Date.now()-metaStarted;
  const selectedMode=page34Mode_(mode),year=meta.years.includes('2026')?'2026':meta.years[meta.years.length-1],months=meta.monthsByYear[year]||[];
  const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,{mode:selectedMode,year:year,months:months,page:1,pageSize:25,metric:'value'},meta),aggregateMs=Date.now()-aggregateStarted;
  return {meta:meta,data:data,diagnostics:{source:src.sheet.getName(),sourceRows:src.rows.length,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started}};
 }
-function getPage3OutletData(filters){
+function getPage3OutletDataUngated_(filters){
  const started=Date.now(),readStarted=Date.now(),src=page34ReadEventIndex_(),readMs=Date.now()-readStarted;
  const metaStarted=Date.now(),meta=page3BuildMeta_(src.rows),metaMs=Date.now()-metaStarted;
  const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,filters,meta),aggregateMs=Date.now()-aggregateStarted;
  data.diagnostics={source:src.sheet.getName(),sourceRows:src.rows.length,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started};return data;
+}
+
+
+/* Maintenance Gate wrappers: admission is checked before source resolution or cache access. */
+function getPage3InitialPayload() {
+  return mantulGateRunRead_('PAGE3_INITIAL',function(){ return getPage3InitialPayloadUngated_(); });
+}
+
+function getPage3OutletData(arg) {
+  return mantulGateRunRead_('PAGE3_OUTLET',function(){ return getPage3OutletDataUngated_(arg); });
 }
