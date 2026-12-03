@@ -3762,3 +3762,32 @@ Tidak ada source runtime change pada audit ini. Tidak ada Apps Script execution,
 - Audit source terkini: `mantulGateRuntimeDeps_()` belum memasok Session identity, allowlist, audit writer, atau correlation ID. Helper `mantulGateAuthorizeOperatorWithDeps_()` masih dependency-injected dan belum tersambung ke runtime.
 - Langkah berikutnya bukan mengaktifkan gate: tetapkan dan siapkan project Google Cloud audit TEST yang terpisah, API/scope/IAM minimum, log bucket/retention, lalu uji satu event non-sensitif dengan HTTP acknowledgement dan read-back di Logs Explorer. Baru setelah uji tersebut terbukti, rancang adapter runtime sink dan test kegagalannya. Jangan menghubungkan helper ke state transition sebelum itu.
 - Tidak ada perubahan gate state, Script Properties, spreadsheet, cache, trigger, import/build/refresh/restore/publish, atau deployment. P1_FACT/Page 1 tetap tidak disentuh.
+
+## 3 Desember 2026 — No-GCP operational audit ledger (source-only; runtime test pending)
+
+### Keputusan setelah pengguna menyatakan tidak memiliki Google Cloud
+- Tidak memaksa pembuatan project GCP atau Cloud Logging. Untuk tahap awal dipilih ledger Google Sheets terpisah sebagai **catatan operasional**, bukan audit keamanan yang immutable/tamper-proof.
+- Batas trust harus dinyatakan jelas: project editor dapat mengubah source, Script Properties, dan spreadsheet ledger. Karena itu pendekatan ini hanya layak bila project editor adalah operator tepercaya; jangan menyebutnya append-only/immutable atau setara Cloud Logging terpisah.
+- Gate production tetap belum diinisialisasi/diaktifkan. Tidak ada gate transition, close/quiesce/open, restore, refresh, build, import, atau publish yang dijalankan.
+
+### Implementasi source pada MaintenanceGateAdapter.gs
+- Commit f89748f134c82865d8f86a24b798744b067d0907: helper authorization menambahkan eventId unik dan outcome AUTHORIZED; menambahkan adapter ledger Sheets yang dependency-injected, runtime deps untuk ActiveUser/EffectiveUser + allowlist + ledger, serta fungsi setup/inspect/register operator.
+- Commit 16d9177883df0558b6ebd6fb2476400ae9ad1245: menambahkan testMantulGateOperationalAuditLedgerWrite() sebagai satu event uji non-mutating dan memastikan inspector tidak menyatakan siap bila allowlist kosong.
+- Nama Script Properties: MANTUL_MAINTENANCE_GATE_AUDIT_SPREADSHEET_ID_V1 dan MANTUL_MAINTENANCE_GATE_OPERATOR_ALLOWLIST_V1.
+- initializeMantulGateOperationalAuditLedger() (belum dijalankan) membuat spreadsheet terpisah bernama MANTUL MAINTENANCE GATE OPERATIONAL AUDIT, tab AUDIT_LOG, header 7 kolom, lalu menyimpan ID ke Script Properties. Jika gagal setelah file dibuat, log menyebut ID file untuk inspeksi manual; jangan membuat file kedua sebelum memeriksa.
+- registerCurrentMantulGateOperator() (belum dijalankan) mendaftarkan identitas editor saat ini ke allowlist hanya jika ActiveUser dan EffectiveUser tersedia serta sama. Identitas tidak pernah diterima dari payload/client.
+- Append helper mengunci penambahan baris, memeriksa spreadsheet ID dan header, menulis event, flush, lalu membaca ulang seluruh row sebelum mengakui keberhasilan. Kegagalan lock/write/flush/read-back menolak otorisasi. Alasan disimpan sebagai JSON text agar teks yang diawali = tidak dieksekusi sebagai formula.
+- Runtime authorization helper masih private dan **belum dihubungkan ke gate transition**. Tidak ada operator RPC/UI baru. Event saat ini mencatat OPERATOR_ACTION_AUTHORIZED, bukan bukti bahwa transisi/operasi setelahnya selesai.
+- testMantulGateOperationalAuditSink() berisi 12 fake assertions; tidak mengakses spreadsheet sungguhan. testMantulGateOperationalAuditLedgerWrite() adalah uji runtime terpisah yang menulis satu baris TEST_ONLY ke ledger setelah ledger dan allowlist dikonfigurasi.
+
+### Validasi yang masih wajib
+1. Tunggu workflow terbaru untuk commit 16d9177883df0558b6ebd6fb2476400ae9ad1245 berstatus SUCCESS dan pastikan step Push source to Apps Script SUCCESS.
+2. Jalankan hanya tiga fake suites: testMantulMaintenanceGateLeaseAdapter() (target 69), testMantulMaintenanceGateOperatorAuthorization() (target 9), dan testMantulGateOperationalAuditSink() (target 12). Ketiganya harus ok:true dan failures:[].
+3. Jangan jalankan setup ledger, registrasi allowlist, runtime audit write, initializer gate, atau fungsi transisi sebelum hasil fake tests ditinjau dan pengguna menyetujui pembuatan ledger operasional.
+4. Setelah persetujuan terpisah, urutan setup adalah: initializeMantulGateOperationalAuditLedger() satu kali; registerCurrentMantulGateOperator(); inspectMantulGateOperationalAuditLedger(); kemudian testMantulGateOperationalAuditLedgerWrite() satu kali. Jangan ulangi initializer bila error setelah spreadsheet dibuat; inspeksi ID dari log dahulu.
+5. Baru setelah runtime write/read-back lulus, rancang event outcome setelah operasi dan integrasi per-transition secara terpisah. Gate tetap belum boleh diaktifkan production.
+
+### Batas keselamatan
+- Source sync adalah clasp push --force, bukan Web App deployment.
+- Tidak ada runtime Apps Script yang dijalankan assistant. Tidak ada Script Properties, spreadsheet, cache, trigger, gate state, production FACT/RAW/INDEX, P1_FACT, atau deployment yang dimodifikasi.
+- Ledger Sheets hanya catatan operasional; project editor tetap dapat mengubahnya. Bila kelak dibutuhkan bukti audit tahan manipulasi oleh project editor, diperlukan sink eksternal dengan admin/IAM terpisah (misalnya Cloud Logging), yang belum tersedia saat ini.
