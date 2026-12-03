@@ -1411,3 +1411,14 @@ Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync
 - Ditambahkan entrypoint editor `testMantulOperatorIdentityContextReadOnly()` tanpa underscore. Entry point memanggil probe private; nilai email lengkap hanya dicatat di Execution log, sedangkan return object disanitasi (availability flags, sameIdentity, status) agar pemanggilan tidak sengaja dari client tidak mengembalikan alamat email.
 - Fungsi ini read-only: tidak mengubah gate, Script Properties, spreadsheet, cache, trigger, atau audit sink.
 - Tunggu workflow source-push untuk commit perbaikan ini SUCCESS, khususnya step Push source to Apps Script, sebelum menjalankan fungsi baru.
+
+
+## 3 Desember 2026 — Probe identitas operator runtime PASS dan verifikasi source sync
+
+- Pengguna menjalankan `testMantulOperatorIdentityContextReadOnly()` pukul 21:02:51. Hasil: `ok:true`, `testOnly:true`, `readOnly:true`, Active User dan Effective User sama-sama `reriolov4@gmail.com`, `sameIdentity:true`.
+- Interpretasi: identitas tersedia dan cocok pada konteks eksekusi manual Apps Script editor yang diuji. Ini bukan bukti untuk semua execution context (mis. trigger atau web app); runtime authorization tetap wajib menolak jika salah satu identitas kosong atau berbeda.
+- Tiga workflow telah diverifikasi selesai SUCCESS termasuk langkah `Push source to Apps Script`: source commit `599432163554a4d206d57fff9ee9b0c096149ccd` / run `47121083608`; handoff `d2b66be1932a731ca7362401e8a1246dbe321c15` / run `47121093313`; journal `b13bf18b06a8ef7c9cc401d7ab0dd395bedaa598` / run `47121102556`.
+- Review adapter terkini: `mantulGateRuntimeDeps_()` belum menyediakan Session identity, operator allowlist, audit writer, atau correlation ID. `mantulGateAuthorizeOperatorWithDeps_()` masih helper dependency-injected; belum ada runtime integration maupun persistent audit sink.
+- Keputusan kandidat editor-only: baca ActiveUser dan EffectiveUser dari server; keduanya wajib ada dan sama; actor berasal dari ActiveUser yang dinormalisasi dan harus cocok allowlist. Tidak ada actor yang dipercaya dari request/client, tidak ada fallback identity.
+- Next: siapkan project GCP audit TEST terpisah, aktifkan API dan konfigurasi OAuth scope/IAM minimum, tentukan bucket/retention dan pembatasan pembaca; lakukan satu event uji non-sensitif, periksa HTTP acknowledgement dan read-back di Logs Explorer. Setelah bukti berhasil, implementasikan sink adapter dengan fail-closed test. Belum menghubungkan otorisasi ke gate transition.
+- Tidak ada mutasi gate/Script Properties/spreadsheet/cache/trigger, tidak ada import/build/refresh/restore/publish, dan tidak ada web-app deployment. Page 1/P1_FACT tidak disentuh.
