@@ -786,6 +786,24 @@ function testMantulMaintenanceGateOperatorAuthorization() {
 
 
 /**
+ * Editor-runnable read-only identity probe.
+ * The detailed email values are written only to the Apps Script execution log;
+ * the return value is sanitized for any accidental client invocation.
+ */
+function testMantulOperatorIdentityContextReadOnly() {
+  const report = testMantulOperatorIdentityContextReadOnly_();
+  return {
+    ok:report.ok,
+    testOnly:true,
+    readOnly:true,
+    activeUserAvailable:!!report.activeUserEmail,
+    effectiveUserAvailable:!!report.effectiveUserEmail,
+    sameIdentity:report.sameIdentity,
+    message:report.message
+  };
+}
+
+/**
  * Read-only identity probe for manual Apps Script editor execution.
  * This does not authorize an operator or change gate state.
  * Keep the trailing underscore so it is not callable through google.script.run.
