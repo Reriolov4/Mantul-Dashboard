@@ -1769,3 +1769,34 @@ Audit dilakukan pada `MaintenanceGateAdapter.gs`, `MaintenanceGateCore.gs`, `Cod
 - Retest setelah source sync: operator lifecycle 13 assertion; target 13/13 PASS.
 - Gate tetap tidak terintegrasi ke runtime operator wrappers. Tidak ada gate transition, import, restore, production data operation, atau deployment.
 - Fake tests tidak membuktikan ScriptLock concurrency nyata atau endpoint integration.
+
+
+## 3 Desember 2026 — Integrasi audited operator lifecycle ke private gate mutators (runtime validation pending)
+
+### Regression sebelum integrasi
+- Pengguna menjalankan empat suite test-only: operator execution lifecycle 13/13, lease adapter 70/70, operational audit sink 14/14, SYSTEM fail-closed lifecycle 11/11. Total 108/108 assertion PASS, failures kosong.
+- Seluruh hasil fake-only; tidak mengakses gate state/production resource dan tidak membuktikan real ScriptLock concurrency atau endpoint integration.
+
+### Perubahan source
+- Commit `18ac913234b8cd44bec7979877ca9bbdb7b70a68`: `Integrate audited authorization into private gate mutators`.
+- Ditambahkan `mantulGateRunAuthorizedMutationWithDeps_()` untuk mengikat request ke action yang ditentukan wrapper. Mismatch action ditolak sebelum audit/callback.
+- Private wrappers `mantulGateCloseAdmission_(request)`, `mantulGateQuiesce_(request)`, `mantulGateMarkFailure_(request)`, dan `mantulGateOpen_(request)` kini menjalankan operator authorization + lifecycle audit sebelum memanggil mutator gate.
+- OPEN memerlukan confirmation string persis `OPEN_MANTUL_MAINTENANCE_GATE`; wrapper meneruskan explicitApproval=true hanya setelah helper lifecycle menguji confirmation dan authorization/audit STARTED berhasil.
+- Urutan yang dimaksud: AUTHORIZED audit → STARTED audit → gate mutator memperoleh/melepas ScriptLock → SUCCEEDED/FAILED audit. Tidak ada audit sink yang dipanggil ketika gate ScriptLock sedang dipegang. Bila terminal audit gagal setelah mutasi, helper mengembalikan error dengan penanda operationCompleted/operationMayHaveMutated; jangan retry mutasi secara buta.
+- `mantulGateStatus_()` tetap read-only dan tidak memerlukan operator mutation lifecycle.
+- Static check pada source commit: tidak ada duplicate function name; operator execution lifecycle suite berisi 16 assertion; fixed-action dispatcher dan empat private wrappers masing-masing terdefinisi satu kali.
+
+### Batas dan larangan
+- Wrapper tetap private (suffix underscore); tidak ada public google.script.run endpoint, UI, menu operator, atau deployment yang ditambahkan.
+- Belum ada pemanggilan wrapper dan belum ada gate transition. Jangan jalankan CLOSE, QUIESCE, MARK_FAILURE, atau OPEN pada production sebelum hasil test runtime fake dan review integrasi dinyatakan memadai serta ada otorisasi operasional eksplisit.
+- Integrasi ini hanya mencakup empat mutator yang memang sudah tersedia. INITIALIZE dan state transition SNAPSHOT/RESTORE/VERIFY/RECOVERY belum diintegrasikan.
+- Identitas ActiveUser=EffectiveUser + allowlist adalah defense-in-depth untuk editor tepercaya, bukan perlindungan dari project editor yang dapat mengubah source/Script Properties. Ledger tetap `OPERATIONAL_ONLY_NOT_IMMUTABLE`.
+- Source workflow untuk commit ini harus selesai SUCCESS dan step `Push source to Apps Script` SUCCESS sebelum user menjalankan test.
+
+### Retest wajib setelah source sync
+1. `testMantulGateOperatorExecutionLifecycle()`: target 16/16.
+2. `testMantulMaintenanceGateLeaseAdapter()`: target 70/70.
+3. `testMantulGateOperationalAuditSink()`: target 14/14.
+4. `testMantulGateSystemFailClosedLifecycle()`: target 11/11.
+
+Tidak ada Apps Script runtime execution oleh assistant, gate transition, import, restore, production spreadsheet operation, atau web-app deployment.
