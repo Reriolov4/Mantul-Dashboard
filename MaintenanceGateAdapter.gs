@@ -497,6 +497,7 @@ function mantulGateRegisterBuildSessionUnderLease_(lease,kind){
   return mantulGateRegisterBuildSessionWithDeps_(mantulGateRuntimeDeps_(),lease&&lease.id,kind);
 }
 function mantulGateRunBuildContinuation_(kind,checkpointExists,work){return mantulGateRunBuildContinuationWithDeps_(mantulGateRuntimeDeps_(),kind,checkpointExists,work);}
+function mantulGateCompleteBuildSession_(checkpointExists){return mantulGateCompleteBuildSessionWithDeps_(mantulGateRuntimeDeps_(),checkpointExists);}
 
 function mantulGateStatusWithDeps_(deps) {
   return mantulGateWithLock_(deps, () => ({
