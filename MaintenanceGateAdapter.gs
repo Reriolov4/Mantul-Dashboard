@@ -1969,7 +1969,7 @@ function testMantulGateSystemFailClosedLifecycle() {
     message:failures.length===0
       ? 'Fake SYSTEM fail-closed lifecycle tests passed. No gate transition or production resource was accessed.'
       : 'SYSTEM fail-closed lifecycle tests failed; do not integrate.'};
-  Logger.log('MANTUL MAINTENANCE GATE SYSTEM FAIL-CLOSED LIFECYCLE TEST\\n'+JSON.stringify(report,null,2));
+  Logger.log('MANTUL MAINTENANCE GATE SYSTEM FAIL-CLOSED LIFECYCLE TEST\n'+JSON.stringify(report,null,2));
   return report;
 }
 
