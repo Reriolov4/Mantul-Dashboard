@@ -3850,3 +3850,26 @@ Tidak ada source runtime change pada audit ini. Tidak ada Apps Script execution,
 1. Jalankan `inspectMantulGateOperationalAuditLedger()` sekali lagi (read-only). Harapan: `ok:true`, `configured:true`, `schemaValid:true`, `allowlistValid:true`, `operatorCount:1`, dan `auditRows:0`.
 2. Tinjau hasil inspeksi. Hanya setelah itu minta persetujuan terpisah untuk `testMantulGateOperationalAuditLedgerWrite()`, yang menulis tepat satu baris bertanda TEST_ONLY dan tidak menjalankan transisi gate.
 3. Setelah uji write/read-back berhasil, evaluasi desain integrasi audit per aksi dan pencatatan outcome sebelum/sesudah operasi. Jangan menghubungkan authorization helper ke transisi atau mengaktifkan production gate pada tahap ini.
+
+
+## 3 Desember 2026 — Operational audit ledger inspection PASS setelah registrasi operator (21:57)
+
+### Hasil runtime yang dilaporkan pengguna
+- Pengguna menjalankan `inspectMantulGateOperationalAuditLedger()` pukul 21:57:36.
+- Hasil: `ok:true`, `readOnly:true`, `configured:true`, `schemaValid:true`, `allowlistValid:true`, `operatorCount:1`, `auditRows:0`, `trustLevel:OPERATIONAL_ONLY_NOT_IMMUTABLE`.
+- Artinya konfigurasi ledger dan schema valid, satu operator telah terdaftar, dan belum ada event audit yang ditulis. Inspeksi tidak mengubah konfigurasi atau ledger.
+
+### Status saat jeda
+- Rangkaian setup ledger selesai: spreadsheet terpisah dibuat, operator terdaftar, dan inspeksi read-only mengonfirmasi kesiapan konfigurasi.
+- Belum ada event `TEST_ONLY`; `auditRows:0` adalah kondisi yang diharapkan sebelum uji write.
+- Belum ada transisi Maintenance Gate, initialization gate production, CLOSE/QUIESCE/SNAPSHOT/RESTORE/VERIFY/OPEN, atau integrasi authorization helper ke transisi.
+- Tidak ada perubahan RAW/FACT/INDEX produksi, P1_FACT, cache, trigger, import/build/refresh/publish, atau web-app deployment.
+- Ledger tetap catatan operasional, bukan immutable/tamper-proof; project editor tetap dapat mengubah source, Script Properties, dan spreadsheet.
+
+### Langkah berikutnya (belum dijalankan)
+1. Setelah pengguna siap dan memberi persetujuan terpisah, jalankan `testMantulGateOperationalAuditLedgerWrite()` tepat satu kali. Fungsi ini menulis satu baris bertanda `TEST_ONLY` ke ledger dan memverifikasi read-back; tidak menjalankan gate transition atau menyentuh data produksi.
+2. Periksa hasil `ok:true`, event/test marker, dan bukti read-back. Jika hasil ambigu/gagal, jangan mengulang write sebelum memeriksa ledger untuk kemungkinan baris sudah tertulis.
+3. Setelah runtime write/read-back PASS, lakukan audit desain event lifecycle (authorized/started/succeeded/failed) dan integrasi per transition secara terpisah. Jangan menghubungkan helper authorization atau mengaktifkan Maintenance Gate production tanpa review desain dan persetujuan eksplisit.
+
+### Catatan source sync
+- Tidak ada perubahan source runtime pada langkah inspeksi ini. Source commit sebelumnya tetap menjadi baseline; pembaruan bagian ini hanya mendokumentasikan hasil runtime dan handoff berikutnya.
