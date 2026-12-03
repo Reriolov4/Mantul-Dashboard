@@ -1510,3 +1510,13 @@ Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync
 1. Jalankan `inspectMantulGateOperationalAuditLedger()` sekali lagi (read-only). Harapan: `ok:true`, `configured:true`, `schemaValid:true`, `allowlistValid:true`, `operatorCount:1`, dan `auditRows:0`.
 2. Tinjau hasil inspeksi. Hanya setelah itu minta persetujuan terpisah untuk `testMantulGateOperationalAuditLedgerWrite()`, yang menulis tepat satu baris bertanda TEST_ONLY dan tidak menjalankan transisi gate.
 3. Setelah uji write/read-back berhasil, evaluasi desain integrasi audit per aksi dan pencatatan outcome sebelum/sesudah operasi. Jangan menghubungkan authorization helper ke transisi atau mengaktifkan production gate pada tahap ini.
+
+
+## 3 Desember 2026 — Inspeksi ledger operasional PASS (21:57:36)
+
+- Pengguna melaporkan hasil `inspectMantulGateOperationalAuditLedger()`: `ok:true`, `readOnly:true`, `configured:true`, `schemaValid:true`, `allowlistValid:true`, `operatorCount:1`, `auditRows:0`, `trustLevel:OPERATIONAL_ONLY_NOT_IMMUTABLE`.
+- Rangkaian setup ledger dan registrasi satu operator telah terverifikasi. Belum ada event audit yang ditulis; nol baris adalah kondisi normal sebelum runtime write test.
+- Tidak ada gate transition, production data operation, cache/trigger/import/build/refresh/publish, atau deployment pada langkah ini.
+- Ledger Google Sheets hanya operational trail dan tidak immutable/tamper-proof.
+- Next setelah pengguna siap dan menyetujui secara terpisah: jalankan `testMantulGateOperationalAuditLedgerWrite()` satu kali untuk menulis satu event `TEST_ONLY` dan memverifikasi read-back. Jika hasil ambigu, inspeksi ledger dahulu dan jangan mengulang write secara membabi buta.
+- Setelah PASS, review desain audit lifecycle dan integrasi per-transition. Gate production tetap belum diinisialisasi/diaktifkan.
