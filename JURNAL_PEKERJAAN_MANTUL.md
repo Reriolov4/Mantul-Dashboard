@@ -1319,3 +1319,14 @@ Belum ada hasil retest dan belum ada klaim bahwa gate lulus. Setelah source sync
 - Hasil ini menutup retest classifier setelah koreksi fixture orphan BUILD session. Kesimpulan dibatasi pada fake test dan snapshot read-only non-atomic; bukan bukti concurrency nyata atau inventaris trigger semua akun.
 - Tidak ada resume/reconcile/cleanup, perubahan gate, refresh/build/import/restore/publish, atau mutasi production yang dilakukan. Page 1/P1_FACT tidak disentuh.
 - Next: review statis kontrak operator-control dan test-only simulation; tetap source-only dan jangan mengaktifkan gate production atau menjalankan close/quiesce/open.
+
+
+## 3 Desember 2026 — Audit statis operator-control contract
+
+- Dokumentasi retest BUILD recovery tersinkron ke Apps Script: workflow `47106514294` SUCCESS, termasuk step `Push source to Apps Script`.
+- Audit statis menemukan belum ada public operator RPC/API. Helper runtime close/quiesce/status/fail/open masih private (suffix underscore). Adapter belum memiliki runtime wrappers untuk snapshot verification, restore start, verify start/pass, dan recovery verification; core state machine saja belum menyediakan alur operator lengkap.
+- `mantulGateOpen_(explicitApproval)` hanya memeriksa boolean, bukan identitas atau otorisasi actor. Jangan expose ke client/UI sebagai endpoint sebelum autentikasi, allowlist, approval eksplisit, dan audit trail dirancang.
+- Missing gate state property saat ini kembali ke initial OPEN. Sebelum production activation, perlu initialization sentinel/prosedur first-use agar missing-state setelah aktivasi dapat fail-closed. State corrupt/invalid sudah melempar error.
+- Hitungan session bersama mencakup BUILD + FULL/MONTHLY/legacy import tokens, sehingga benar sebagai blocker quiesce tetapi label `activeImportSessions` perlu diperjelas untuk status operator. Status helper juga mengembalikan session metadata; output endpoint masa depan harus allowlist dan tidak membocorkan token/metadata sensitif.
+- Gate lock untuk close/quiesce hanya mengamankan state/count singkat; jangan menahan gate lock selama pekerjaan spreadsheet.
+- Keputusan: belum menambah public operator endpoint. Langkah berikutnya adalah mendefinisikan model actor (owner-run editor vs UI/RPC), initialization sentinel, dan test-only simulation dengan fake properties/lock untuk jalur normal serta recovery. Tidak ada Apps Script execution, production mutation, gate transition, refresh/build/import/restore/publish, atau web-app deployment pada audit ini. Page 1/P1_FACT tidak disentuh.
