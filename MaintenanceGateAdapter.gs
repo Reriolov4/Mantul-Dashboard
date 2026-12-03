@@ -1570,7 +1570,7 @@ function inspectMantulGateOperationalAuditLedger() {
   const ss=SpreadsheetApp.openById(id),sh=ss.getSheetByName(MANTUL_GATE_AUDIT_SHEET_NAME_);
   const header=sh?sh.getRange(1,1,1,MANTUL_GATE_AUDIT_HEADERS_.length).getValues()[0]||[]:[];
   const schemaValid=!!sh && MANTUL_GATE_AUDIT_HEADERS_.every((value,index)=>String(header[index]||'')===value);
-  const report={ok:schemaValid && allowlistValid,readOnly:true,configured:true,
+  const report={ok:schemaValid && allowlistValid && operatorCount>0,readOnly:true,configured:true,
     schemaValid:schemaValid,allowlistValid:allowlistValid,operatorCount:operatorCount,
     auditRows:sh?Math.max(0,sh.getLastRow()-1):null,spreadsheetName:ss.getName(),
     sheetName:MANTUL_GATE_AUDIT_SHEET_NAME_,trustLevel:'OPERATIONAL_ONLY_NOT_IMMUTABLE'};
@@ -1683,5 +1683,35 @@ function testMantulGateOperationalAuditSink() {
       ? 'Fake operational audit spreadsheet adapter tests passed. No real spreadsheet, Script Properties, gate state, or production resource was accessed.'
       : 'Operational audit sink fake tests failed; do not connect the sink to operator actions.'};
   if(typeof Logger!=='undefined') Logger.log('MANTUL OPERATIONAL AUDIT SINK TEST\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
+
+
+
+/** Writes one clearly marked, non-mutating test event to the configured ledger. */
+function testMantulGateOperationalAuditLedgerWrite() {
+  const actor=mantulGateRequireMatchingEditorIdentity_();
+  const props=PropertiesService.getScriptProperties();
+  let allowed=[];
+  try {
+    const parsed=JSON.parse(String(props.getProperty(MANTUL_GATE_OPERATOR_ALLOWLIST_PROPERTY_)||'[]'));
+    allowed=Array.isArray(parsed)?parsed.map(mantulGateNormalizeOperatorEmail_).filter(Boolean):[];
+  } catch(err) { throw new Error('MAINTENANCE_GATE_OPERATOR_ALLOWLIST_INVALID'); }
+  if(allowed.indexOf(actor)<0) throw new Error('MAINTENANCE_GATE_OPERATOR_NOT_AUTHORIZED');
+  const event={
+    eventId:Utilities.getUuid(),event:'OPERATOR_AUDIT_SINK_TEST',
+    actor:actor,action:'AUDIT_TEST',
+    reason:'Non-mutating operational audit sink write/read-back test',
+    at:Date.now(),outcome:'TEST_ONLY'
+  };
+  const ack=mantulGateAppendOperationalAudit_(event);
+  const report={
+    ok:!!(ack && ack.ok && ack.acknowledged),testOnly:true,writePerformed:true,
+    gateStateTouched:false,productionSpreadsheetTouched:false,
+    auditRow:ack&&ack.row,eventId:ack&&ack.eventId,
+    trustLevel:'OPERATIONAL_ONLY_NOT_IMMUTABLE'
+  };
+  Logger.log('MANTUL OPERATIONAL AUDIT LEDGER WRITE TEST '+JSON.stringify(report));
   return report;
 }
