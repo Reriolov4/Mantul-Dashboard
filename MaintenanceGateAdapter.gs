@@ -49,12 +49,15 @@ function mantulGateWithLock_(deps, callback) {
 
 function mantulGateReadState_(props) {
   const raw = props.getProperty(MANTUL_GATE_STATE_PROPERTY_);
+  const initialized = props.getProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
   if (!raw) {
-    const initialized = props.getProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
     if (initialized === '1') throw new Error('MAINTENANCE_GATE_STATE_MISSING');
     if (initialized !== null) throw new Error('MAINTENANCE_GATE_INITIALIZATION_MARKER_INVALID');
-    return mantulGateInitialState_();
+    throw new Error('MAINTENANCE_GATE_NOT_INITIALIZED');
   }
+  if (initialized === null) throw new Error('MAINTENANCE_GATE_INITIALIZATION_MARKER_MISSING');
+  if (initialized !== '1') throw new Error('MAINTENANCE_GATE_INITIALIZATION_MARKER_INVALID');
+
   let state;
   try { state = JSON.parse(raw); }
   catch (err) { throw new Error('MAINTENANCE_GATE_STATE_CORRUPT'); }
@@ -69,6 +72,34 @@ function mantulGateWriteState_(props, state) {
   // Persist the sentinel first: if the state write fails, subsequent reads fail closed.
   props.setProperty(MANTUL_GATE_INITIALIZED_PROPERTY_, '1');
   props.setProperty(MANTUL_GATE_STATE_PROPERTY_, JSON.stringify(state));
+}
+
+/**
+ * Explicit first-use bootstrap. This dependency-injected helper is not exposed
+ * as a runtime RPC or editor entrypoint; an operator wrapper requires a separate
+ * actor/authorization contract before production use.
+ */
+function mantulGateInitializeWithDeps_(deps, confirmation) {
+  if (confirmation !== 'INITIALIZE_MANTUL_MAINTENANCE_GATE') {
+    throw new Error('MAINTENANCE_GATE_INITIALIZATION_CONFIRMATION_REQUIRED');
+  }
+  return mantulGateWithLock_(deps, () => {
+    const stateRaw = deps.props.getProperty(MANTUL_GATE_STATE_PROPERTY_);
+    const marker = deps.props.getProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
+    if (stateRaw !== null || marker !== null) {
+      throw new Error('MAINTENANCE_GATE_ALREADY_INITIALIZED_OR_PARTIAL');
+    }
+    const hasResidualActivity =
+      mantulGateLeaseKeys_(deps.props).length > 0 ||
+      mantulGateSessionKeys_(deps.props).length > 0 ||
+      !!deps.props.getProperty(mantulGateLegacyImportTokenKey_('FULL')) ||
+      !!deps.props.getProperty(mantulGateLegacyImportTokenKey_('MONTHLY')) ||
+      !!deps.props.getProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_);
+    if (hasResidualActivity) throw new Error('MAINTENANCE_GATE_INITIALIZATION_BLOCKED');
+    const initial = mantulGateInitialState_();
+    mantulGateWriteState_(deps.props, initial);
+    return {ok:true,phase:initial.phase,initialized:true};
+  });
 }
 
 function mantulGateLeaseKeys_(props) {
@@ -680,21 +711,71 @@ function testMantulMaintenanceGateLeaseAdapter() {
     tests++;
     if (!condition) failures.push({test:name,actual:actual || null});
   };
+  const resetTestStore = () => {
+    Object.keys(data).forEach(key => delete data[key]);
+    mantulGateInitializeWithDeps_(deps,'INITIALIZE_MANTUL_MAINTENANCE_GATE');
+  };
 
-  // Missing state is OPEN only before the gate has ever persisted a state.
-  check('UNINITIALIZED_GATE_DEFAULTS_OPEN',mantulGateReadState_(props).phase==='OPEN',null);
+  let uninitializedFailsClosed = false;
+  try { mantulGateReadState_(props); }
+  catch (err) { uninitializedFailsClosed=String(err.message)==='MAINTENANCE_GATE_NOT_INITIALIZED'; }
+  check('UNINITIALIZED_GATE_FAILS_CLOSED',uninitializedFailsClosed,null);
+
+  let missingConfirmationDenied = false;
+  try { mantulGateInitializeWithDeps_(deps,''); }
+  catch (err) { missingConfirmationDenied=String(err.message)==='MAINTENANCE_GATE_INITIALIZATION_CONFIRMATION_REQUIRED'; }
+  check('INITIALIZER_REQUIRES_CONFIRMATION',missingConfirmationDenied,null);
+
+  const initialized = mantulGateInitializeWithDeps_(deps,'INITIALIZE_MANTUL_MAINTENANCE_GATE');
+  check('EXPLICIT_INITIALIZER_CREATES_OPEN_GATE',
+    initialized.ok && initialized.initialized && mantulGateReadState_(props).phase==='OPEN',initialized);
+
+  let repeatedInitializationDenied = false;
+  try { mantulGateInitializeWithDeps_(deps,'INITIALIZE_MANTUL_MAINTENANCE_GATE'); }
+  catch (err) { repeatedInitializationDenied=String(err.message)==='MAINTENANCE_GATE_ALREADY_INITIALIZED_OR_PARTIAL'; }
+  check('INITIALIZER_REJECTS_REPEAT',repeatedInitializationDenied,null);
+
+  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
+  let missingMarkerFailsClosed = false;
+  try { mantulGateReadState_(props); }
+  catch (err) { missingMarkerFailsClosed=String(err.message)==='MAINTENANCE_GATE_INITIALIZATION_MARKER_MISSING'; }
+  check('STATE_WITHOUT_INITIALIZATION_MARKER_FAILS_CLOSED',missingMarkerFailsClosed,null);
   props.setProperty(MANTUL_GATE_INITIALIZED_PROPERTY_,'1');
+
+  props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
   let missingStateFailsClosed=false;
   try { mantulGateAcquireLeaseWithDeps_(deps,'MUST_NOT_ADMIT_WITH_MISSING_STATE'); }
   catch (err) { missingStateFailsClosed=String(err.message)==='MAINTENANCE_GATE_STATE_MISSING'; }
   check('INITIALIZED_GATE_MISSING_STATE_REJECTS_ADMISSION',missingStateFailsClosed,null);
-  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
+
   props.setProperty(MANTUL_GATE_INITIALIZED_PROPERTY_,'invalid');
   let invalidMarkerFailsClosed=false;
   try { mantulGateReadState_(props); }
   catch (err) { invalidMarkerFailsClosed=String(err.message)==='MAINTENANCE_GATE_INITIALIZATION_MARKER_INVALID'; }
   check('INVALID_INITIALIZATION_MARKER_FAILS_CLOSED',invalidMarkerFailsClosed,null);
-  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
+
+  resetTestStore();
+  props.setProperty(MANTUL_GATE_LEASE_PREFIX_+'orphan','{}');
+  let residualLeaseDenied = false;
+  try { mantulGateInitializeWithDeps_(deps,'INITIALIZE_MANTUL_MAINTENANCE_GATE'); }
+  catch (err) { residualLeaseDenied=String(err.message)==='MAINTENANCE_GATE_INITIALIZATION_BLOCKED'; }
+  check('INITIALIZER_REJECTS_RESIDUAL_LEASE',residualLeaseDenied,null);
+
+  resetTestStore();
+  props.setProperty(MANTUL_GATE_SESSION_PREFIX_+'FULL','{}');
+  let residualSessionDenied = false;
+  try { mantulGateInitializeWithDeps_(deps,'INITIALIZE_MANTUL_MAINTENANCE_GATE'); }
+  catch (err) { residualSessionDenied=String(err.message)==='MAINTENANCE_GATE_INITIALIZATION_BLOCKED'; }
+  check('INITIALIZER_REJECTS_RESIDUAL_SESSION',residualSessionDenied,null);
+
+  resetTestStore();
+  props.setProperty('SALES_IMPORT_TOKEN','legacy-token');
+  let residualImportDenied = false;
+  try { mantulGateInitializeWithDeps_(deps,'INITIALIZE_MANTUL_MAINTENANCE_GATE'); }
+  catch (err) { residualImportDenied=String(err.message)==='MAINTENANCE_GATE_INITIALIZATION_BLOCKED'; }
+  check('INITIALIZER_REJECTS_LEGACY_IMPORT_TOKEN',residualImportDenied,null);
+
+  resetTestStore();
 
   // Existing state-machine test path: request lease -> CLOSE -> QUIESCE.
   const first = mantulGateAcquireLeaseWithDeps_(deps,'TEST_READ');
@@ -714,8 +795,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('ZERO_LEASES_REACH_MAINTENANCE_READY',ready.ok && ready.ready && ready.phase==='MAINTENANCE_READY',ready);
 
   // Full import can register after CLOSE because its begin lease is still active.
-  props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
-  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
+  resetTestStore();
   const begin = mantulGateAcquireImportBeginLeaseWithDeps_(deps,'FULL');
   props.setProperty('SALES_IMPORT_TOKEN','full-token');
   const closeWithSession = mantulGateCloseWithDeps_(deps);
@@ -745,8 +825,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
     mantulGateQuiesceWithDeps_(deps).ready,true);
 
   // Legacy sessions begun before adapter integration can still drain by token.
-  props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
-  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
+  resetTestStore();
   props.setProperty('MANTUL_MONTHLY_IMPORT_TOKEN','legacy-month-token');
   const legacyClose = mantulGateCloseWithDeps_(deps);
   const legacyContinuation = mantulGateAdmitImportContinuationWithDeps_(deps,'MONTHLY','legacy-month-token','IMPORT_APPEND');
@@ -757,8 +836,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('LEGACY_SESSION_COMPLETION_UNBLOCKS',mantulGateQuiesceWithDeps_(deps).ready,true);
 
   // Neither lease nor registered session expires merely because time passed.
-  props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
-  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
+  resetTestStore();
   const oldLease = mantulGateAcquireLeaseWithDeps_(deps,'NO_TTL_TEST');
   mantulGateCloseWithDeps_(deps);
   clock += 3*60*60*1000;
@@ -766,8 +844,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('LEASE_DOES_NOT_AUTO_EXPIRE',staleLease.activeLeases===1 && !staleLease.ready,staleLease);
   mantulGateReleaseLeaseWithDeps_(deps,oldLease.id);
 
-  props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
-  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
+  resetTestStore();
   const oldBegin = mantulGateAcquireImportBeginLeaseWithDeps_(deps,'MONTHLY');
   props.setProperty('MANTUL_MONTHLY_IMPORT_TOKEN','old-month-token');
   mantulGateRegisterImportSessionWithDeps_(deps,'MONTHLY','old-month-token',oldBegin.id);
@@ -778,7 +855,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('IMPORT_SESSION_DOES_NOT_AUTO_EXPIRE',staleSession.activeImportSessions===1 && !staleSession.ready,staleSession);
 
   // finally release and fail-closed behavior.
-  Object.keys(data).forEach(key => delete data[key]);
+  resetTestStore();
   let finallyReleased = false;
   try {
     mantulGateRunWithLeaseWithDeps_(deps,'THROWING_TEST',() => { throw new Error('EXPECTED_TEST_ERROR'); });
@@ -788,7 +865,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('STATUS_REPORTS_CLEAN_LEASE_COUNT',status.activeLeases===0,status);
 
   // Only one import-begin transaction may be in flight across FULL and MONTHLY.
-  Object.keys(data).forEach(key => delete data[key]);
+  resetTestStore();
   const exclusiveBegin = mantulGateAcquireImportBeginLeaseWithDeps_(deps,'FULL');
   let secondBeginDenied = false;
   try { mantulGateAcquireImportBeginLeaseWithDeps_(deps,'MONTHLY'); }
@@ -797,7 +874,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   mantulGateReleaseLeaseWithDeps_(deps,exclusiveBegin.id);
 
   // Import lifecycle wrapper: success registers before releasing the begin lease.
-  Object.keys(data).forEach(key => delete data[key]);
+  resetTestStore();
   const beginSuccess = mantulGateRunImportBeginWithDeps_(deps,'FULL',{filename:'wrapped.xlsx'},() => {
     props.setProperty('SALES_IMPORT_TOKEN','wrapped-full-token');
     return {ok:true,token:'wrapped-full-token',expected:10};
@@ -812,7 +889,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('NEW_IMPORT_BEGIN_BLOCKED_WHILE_SESSION_ACTIVE',activeSessionBeginDenied,activeSessionBeginDenied);
 
   // A source begin failure before creating a token safely releases its lease.
-  Object.keys(data).forEach(key => delete data[key]);
+  resetTestStore();
   let beginSourceError = false;
   try {
     mantulGateRunImportBeginWithDeps_(deps,'MONTHLY',{},() => { throw new Error('EXPECTED_BEGIN_FAILURE'); });
@@ -822,7 +899,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
     mantulGateReadState_(props).phase==='OPEN',beginSourceError);
 
   // If source begin throws after persisting its token, the outcome is uncertain: retain lease.
-  Object.keys(data).forEach(key => delete data[key]);
+  resetTestStore();
   let uncertainBeginError = null;
   try {
     mantulGateRunImportBeginWithDeps_(deps,'FULL',{},() => {
@@ -838,7 +915,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
     uncertainBeginStatus.activeLeases===1,uncertainBeginStatus);
 
   // If source begin returned a token but registration failed, retain the lease and fail closed.
-  Object.keys(data).forEach(key => delete data[key]);
+  resetTestStore();
   let registrationFailure = null;
   try {
     mantulGateRunImportBeginWithDeps_(deps,'FULL',{},() => ({ok:true,token:'unmirrored-token'}));
@@ -853,7 +930,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
     failedBeginStatus.beginFailure.leaseId===registrationFailure.leaseId,failedBeginStatus);
 
   // CLOSE may win after begin admission; the in-flight begin must still register and drain.
-  Object.keys(data).forEach(key => delete data[key]);
+  resetTestStore();
   const beginDuringClose = mantulGateRunImportBeginWithDeps_(deps,'MONTHLY',{},() => {
     props.setProperty('MANTUL_MONTHLY_IMPORT_TOKEN','close-race-token');
     mantulGateCloseWithDeps_(deps);
@@ -867,7 +944,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
     closeRaceStatus.activeImportSessions===1,closeRaceStatus);
 
   // A successful finish clears the source token, then removes the mirror and releases its lease.
-  Object.keys(data).forEach(key => delete data[key]);
+  resetTestStore();
   mantulGateRunImportBeginWithDeps_(deps,'FULL',{},() => {
     props.setProperty('SALES_IMPORT_TOKEN','finish-token');
     return {ok:true,token:'finish-token'};
@@ -884,7 +961,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
     mantulGateQuiesceWithDeps_(deps).ready,true);
 
   // A failed continuation releases only its request lease; the session remains a blocker.
-  Object.keys(data).forEach(key => delete data[key]);
+  resetTestStore();
   mantulGateRunImportBeginWithDeps_(deps,'MONTHLY',{},() => {
     props.setProperty('MANTUL_MONTHLY_IMPORT_TOKEN','failed-finish-token');
     return {ok:true,token:'failed-finish-token'};
@@ -904,7 +981,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
     failedContinuationStatus.phase==='CLOSING',failedContinuationStatus);
 
   // Recovery failure remains closed until an explicit open approval.
-  Object.keys(data).forEach(key => delete data[key]);
+  resetTestStore();
   mantulGateCloseWithDeps_(deps);
   const failed = mantulGateMarkFailureWithDeps_(deps);
   let openDenied = false;
@@ -923,7 +1000,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
     !!reopened && reopened.phase==='OPEN' && mantulGateStatusWithDeps_(deps).beginFailure===null,reopened);
 
   // Read RPC admission: lease spans the callback, always releases, and rejects after CLOSE.
-  Object.keys(data).forEach(key => delete data[key]);
+  resetTestStore();
   let readRan = false;
   const readValue = mantulGateRunReadWithDeps_(deps,'PAGE2_INITIAL',() => { readRan=true; return 'read-ok'; });
   check('READ_RPC_RUNS_UNDER_LEASE_AND_RELEASES',readValue==='read-ok' && readRan && mantulGateLeaseKeys_(props).length===0,readValue);
@@ -1029,8 +1106,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   // Gate denial must not invoke worker or mutate its checkpoint/trigger.
   // The preceding refresh-worker-failure scenario intentionally leaves a BUILD
   // blocker behind; clear that fake session so this orphan-checkpoint case is isolated.
-  props.deleteProperty(MANTUL_GATE_STATE_PROPERTY_);
-  props.deleteProperty(MANTUL_GATE_INITIALIZED_PROPERTY_);
+  resetTestStore();
   props.deleteProperty(mantulGateBuildSessionKey_());
   fakeCheckpoint=true;fakeTrigger=true;buildWorkRan=false;
   let missingBuildDenied=false;
