@@ -3061,3 +3061,40 @@ Perluasan source-only sekarang:
 - Review DataService.gs menunjukkan finishSalesImport() mengembalikan getDashboardData() setelah publish dan clearImportSession_(). Bila getDashboardData() kelak diberi admission gate biasa, pemanggilan internal ini akan ditolak ketika gate CLOSING meskipun publish sudah sukses. Sebelum integrasi, ubah kontrak finish agar tidak memanggil endpoint publik yang memerlukan lease baru (atau desain mekanisme internal yang terikat pada lease finish); jangan sampai UI menerima error palsu setelah data sudah ter-publish.
 - Client monthly import pada Scripts.html memanggil loadDashboardData() dan refreshMantulDashboard() setelah finishMonthlyDataImport(). Saat gate CLOSING, dua request lanjutan tersebut memang akan ditolak; UX perlu menangani kondisi maintenance secara eksplisit agar hasil import yang sudah commit tidak salah ditampilkan sebagai gagal.
 - Karena itu, integrasi endpoint harus memperhitungkan batas RPC client setelah finish, bukan hanya fungsi server finish itu sendiri.
+
+
+## 3 Desember 2026 — Maintenance Gate Lease Adapter fake test PASS (18/18)
+
+### Bukti runtime terbaru dari pengguna
+- Pengguna menjalankan hanya `testMantulMaintenanceGateLeaseAdapter()` pada 15:58:18.
+- Hasil: `ok:true`, `testOnly:true`, `tests:18`, `failures:[]`.
+- Pesan hasil: fake lease/import-session adapter tests passed; test ini TIDAK menguji real Apps Script ScriptLock concurrency atau endpoint integration.
+- Dengan demikian, pure state machine sebelumnya PASS 14/14 dan fake lease/import-session adapter sekarang PASS 18/18. Keduanya tetap test-only.
+
+### Verifikasi source-push workflow dan source review
+- GitHub Actions source-push untuk adapter commit `b33c5d5068c15f6c09adce066f49f3c75cbc277d`: run `47067493362`, completed SUCCESS.
+- Handoff commit `89b2c7edc18c755c4136d51d1539e17630772c98`: run `47067732484`, completed SUCCESS.
+- Journal commit `8ae838957d4ab9c91affdcf688a337a071820d92`: run `47067740756`, completed SUCCESS.
+- HANDOFF_MANTUL.md, JURNAL_PEKERJAAN_MANTUL.md, MaintenanceGateAdapter.gs, DataService.gs, dan Scripts.html dibaca ulang dari branch `perf/page2-single-pass` sebelum langkah berikutnya.
+
+### Temuan yang tetap menjadi blocker integrasi
+1. **Begin lease harus dipertahankan jika registrasi session mirror gagal.** Saat begin import source berhasil membuat token/staging tetapi adapter gagal mendaftarkan mirror, lease IMPORT_BEGIN tidak boleh dilepas begitu saja. Lease harus tetap menjadi blocker dan kondisi ditandai untuk rekonsiliasi/recovery.
+2. **Full import tidak memiliki abort.** Source aktual hanya memiliki beginSalesImport, appendSalesImportChunk, finishSalesImport. Helper assertImportSession_() menghapus token ketika sesi berumur 2 jam, tetapi tidak membuktikan staging dibersihkan. Jangan menganggap expiry sebagai abort atau membersihkan mirror/lease otomatis.
+3. **finishSalesImport nested read.** Setelah publish dan clear session, finishSalesImport memanggil getDashboardData(). Jika public read endpoint ditutup saat CLOSING, nested call dapat gagal setelah publish sukses. Ubah kontrak finish agar mengembalikan status publish tanpa membuka public read baru, atau gunakan jalur internal yang terikat pada lease finish.
+4. **Monthly import client post-finish calls.** Scripts.html memanggil loadDashboardData() dan refreshMantulDashboard() setelah finishMonthlyDataImport(). Saat gate CLOSING, kedua panggilan dapat ditolak. UI harus mempertahankan status bahwa RAW/P1 sudah committed dan menyatakan derived refresh tertunda, bukan menampilkan import gagal.
+5. **Monthly finish publish/rollback semantics.** finishMonthlyDataImport melakukan backup partisi, publish ke P1/RAW, invalidasi read models, cache write, log write, stage clear, dan session clear. Integrasi gate harus mempertahankan rollback/RECOVERY_REQUIRED jika ada kegagalan; session mirror baru boleh complete setelah token sumber benar-benar hilang.
+
+### Status dan keputusan
+- Fake test 18/18 PASS; ini meningkatkan keyakinan terhadap aturan adapter mock, bukan bukti ScriptLock concurrency.
+- Adapter masih BELUM diintegrasikan ke endpoint read/cache, import, refresh/build/bootstrap, trigger, atau doGet(). Gate belum aktif.
+- Jangan jalankan wrapper runtime `mantulGate..._` atau fungsi close/quiesce/status yang menyentuh ScriptLock/Script Properties production.
+- Tidak ada spreadsheet, Script Properties, cache, trigger, import, refresh/build, restore, atau deployment yang diubah/dijalankan pada tahap ini.
+- **Tidak rebuild dashboard.** Lanjutkan arsitektur yang ada.
+
+### Next — desain kontrak import sebelum integrasi
+1. Tetapkan lifecycle lease begin → source begin → session mirror registration; bila registration gagal, retain lease + fail closed/reconciliation.
+2. Tentukan policy drain full import tanpa abort: finish-only dengan timeout operasional yang tidak menghapus blocker, serta prosedur manual recovery; jangan menambahkan abort yang menghapus staging tanpa audit publish state.
+3. Refactor finishSalesImport response agar tidak memanggil getDashboardData() secara nested setelah publish.
+4. Refactor client monthly import untuk memisahkan status import committed dari load/refresh yang dapat ditunda oleh maintenance.
+5. Tambahkan mock tests untuk semua failure/interleaving di atas, lalu review lagi sebelum mengintegrasikan satu kelompok endpoint.
+6. Setelah kontrak import aman, lanjutkan integrasi endpoint baca/cache dan refresh/build/trigger secara bertahap. Semua runtime Apps Script dan production action tetap memerlukan persetujuan eksplisit.
