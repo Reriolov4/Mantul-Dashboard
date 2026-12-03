@@ -643,6 +643,7 @@ function mantulGateOpenWithDeps_(deps, explicitApproval) {
  * Audit persistence is injected and MUST fail closed; no production writer exists.
  */
 const MANTUL_GATE_OPEN_CONFIRMATION_ = 'OPEN_MANTUL_MAINTENANCE_GATE';
+const MANTUL_GATE_INITIALIZE_CONFIRMATION_ = 'INITIALIZE_MANTUL_MAINTENANCE_GATE';
 
 const MANTUL_GATE_OPERATOR_ACTIONS_ = [
   'STATUS','INITIALIZE','CLOSE','QUIESCE','SNAPSHOT_VERIFIED',
@@ -913,6 +914,25 @@ function mantulGateRunAuthorizedMutationWithDeps_(operatorDeps,request,expectedA
     reason:input.reason,
     confirmation:input.confirmation
   },operation);
+}
+
+/**
+ * Initialize the maintenance gate only through an audited operator lifecycle.
+ * Exact confirmation is checked before authorization/audit; the gate helper
+ * still performs its own independent confirmation and residual-state checks.
+ */
+function mantulGateInitializeOperatorWithDeps_(operatorDeps,gateDeps,request) {
+  const input=request||{};
+  if(input.confirmation!==MANTUL_GATE_INITIALIZE_CONFIRMATION_) {
+    throw new Error('MAINTENANCE_GATE_INITIALIZATION_CONFIRMATION_REQUIRED');
+  }
+  return mantulGateRunAuthorizedMutationWithDeps_(operatorDeps,input,'INITIALIZE',
+    ()=>mantulGateInitializeWithDeps_(gateDeps,MANTUL_GATE_INITIALIZE_CONFIRMATION_));
+}
+
+function mantulGateInitialize_(request) {
+  return mantulGateInitializeOperatorWithDeps_(
+    mantulGateOperatorRuntimeDeps_(),mantulGateRuntimeDeps_(),request);
 }
 
 function mantulGateCloseAdmission_(request) {
@@ -2039,6 +2059,128 @@ function testMantulGateSystemFailClosedLifecycle() {
  * Fake lifecycle tests only. No Apps Script services or production resources.
  * These tests prove ordering/contract behavior, not real Spreadsheet/Lock concurrency.
  */
+/**
+ * Fake-only initialization operator lifecycle tests.
+ * No Session, Script Properties, real lock, spreadsheet, or production gate.
+ */
+function testMantulMaintenanceGateInitializeOperatorLifecycle() {
+  const failures=[];
+  let tests=0,sequence=0,clock=1764702000000;
+  const check=(name,condition,actual)=>{
+    tests++;
+    if(!condition)failures.push({test:name,actual:actual||null});
+  };
+  const makeOperatorDeps=(sink,failEvent)=>({
+    getActorEmail:()=> 'operator@example.com',
+    getAllowedEmails:()=> ['operator@example.com'],
+    now:()=> ++clock,
+    newId:()=> 'initialize-action-'+(++sequence),
+    appendAudit:event=>{
+      if(typeof failEvent==='function'&&failEvent(event))throw new Error('FAKE_AUDIT_FAILURE');
+      sink.push(Object.assign({},event));
+    }
+  });
+  const makeGateDeps=(sink,options)=>{
+    const store={},opts=options||{};
+    const props={
+      getProperty:key=>Object.prototype.hasOwnProperty.call(store,key)?store[key]:null,
+      setProperty:(key,value)=>{
+        if(opts.observeAudit && sink.length!==2)opts.observeAudit.ok=false;
+        store[key]=String(value);return props;
+      },
+      deleteProperty:key=>{delete store[key];return props;},
+      getProperties:()=>Object.assign({},store)
+    };
+    const lock={waitLock:()=>true,releaseLock:()=>true};
+    return {props:props,lockFactory:()=>lock,now:()=>++clock,newId:()=> 'fake-init-id'};
+  };
+  const request={action:'INITIALIZE',reason:'Approved first-time gate setup',
+    confirmation:MANTUL_GATE_INITIALIZE_CONFIRMATION_};
+
+  let sink=[],gateDeps=makeGateDeps(sink),denied=false;
+  try {
+    mantulGateInitializeOperatorWithDeps_(makeOperatorDeps(sink),gateDeps,
+      {action:'INITIALIZE',reason:request.reason});
+  } catch(err) {
+    denied=String(err.message)==='MAINTENANCE_GATE_INITIALIZATION_CONFIRMATION_REQUIRED';
+  }
+  check('INITIALIZE_MISSING_CONFIRMATION_DENIED_BEFORE_AUDIT',
+    denied&&sink.length===0&&mantulGateReadState_(gateDeps.props)===null?false:
+    denied&&sink.length===0&&gateDeps.props.getProperty(MANTUL_GATE_STATE_PROPERTY_)===null,
+    {denied,sink});
+
+  sink=[];gateDeps=makeGateDeps(sink);denied=false;
+  try {
+    mantulGateInitializeOperatorWithDeps_(makeOperatorDeps(sink),gateDeps,
+      {action:'INITIALIZE',reason:request.reason,confirmation:true});
+  } catch(err) {
+    denied=String(err.message)==='MAINTENANCE_GATE_INITIALIZATION_CONFIRMATION_REQUIRED';
+  }
+  check('INITIALIZE_BOOLEAN_CONFIRMATION_REJECTED',
+    denied&&sink.length===0&&gateDeps.props.getProperty(MANTUL_GATE_STATE_PROPERTY_)===null,
+    {denied,sink});
+
+  sink=[];gateDeps=makeGateDeps(sink);denied=false;
+  try {
+    mantulGateInitializeOperatorWithDeps_(makeOperatorDeps(sink),gateDeps,
+      {action:'CLOSE',reason:request.reason,confirmation:MANTUL_GATE_INITIALIZE_CONFIRMATION_});
+  } catch(err) {
+    denied=String(err.message)==='MAINTENANCE_GATE_OPERATOR_ACTION_MISMATCH';
+  }
+  check('INITIALIZE_ACTION_MISMATCH_DENIED_BEFORE_AUDIT',
+    denied&&sink.length===0&&gateDeps.props.getProperty(MANTUL_GATE_STATE_PROPERTY_)===null,
+    {denied,sink});
+
+  sink=[];let auditBeforeWrite={ok:true};
+  gateDeps=makeGateDeps(sink,{observeAudit:auditBeforeWrite});
+  const success=mantulGateInitializeOperatorWithDeps_(makeOperatorDeps(sink),gateDeps,request);
+  const initializedState=mantulGateReadState_(gateDeps.props);
+  check('INITIALIZE_AUDIT_START_PRECEDES_GATE_STATE_WRITE',
+    auditBeforeWrite.ok&&success.ok&&success.action==='INITIALIZE'&&
+    sink.length===3&&sink[0].event==='OPERATOR_ACTION_AUTHORIZED'&&
+    sink[1].event==='OPERATOR_ACTION_STARTED'&&sink[2].event==='OPERATOR_ACTION_SUCCEEDED'&&
+    sink.every(e=>e.action==='INITIALIZE'&&e.eventId===success.eventId)&&
+    initializedState.phase==='OPEN',
+    {auditBeforeWrite,success,sink,initializedState});
+
+  sink=[];gateDeps=makeGateDeps(sink);
+  const first=mantulGateInitializeOperatorWithDeps_(makeOperatorDeps(sink),gateDeps,request);
+  let repeatedDenied=false,repeatedError='';
+  try {
+    mantulGateInitializeOperatorWithDeps_(makeOperatorDeps(sink),gateDeps,request);
+  } catch(err) {
+    repeatedDenied=true;repeatedError=String(err.message);
+  }
+  check('INITIALIZE_REPEAT_IS_DENIED_AND_AUDITED',
+    first.ok&&repeatedDenied&&repeatedError==='MAINTENANCE_GATE_ALREADY_INITIALIZED_OR_PARTIAL'&&
+    sink.length===6&&sink[3].event==='OPERATOR_ACTION_AUTHORIZED'&&
+    sink[4].event==='OPERATOR_ACTION_STARTED'&&sink[5].event==='OPERATOR_ACTION_FAILED'&&
+    mantulGateReadState_(gateDeps.props).phase==='OPEN',
+    {repeatedDenied,repeatedError,sink});
+
+  sink=[];gateDeps=makeGateDeps(sink);
+  let terminalError=null;
+  try {
+    mantulGateInitializeOperatorWithDeps_(makeOperatorDeps(sink,e=>e.event==='OPERATOR_ACTION_SUCCEEDED'),
+      gateDeps,request);
+  } catch(err) { terminalError=err; }
+  check('INITIALIZE_TERMINAL_AUDIT_FAILURE_FLAGS_COMPLETED_OPERATION',
+    terminalError&&terminalError.code==='MAINTENANCE_GATE_OPERATOR_OUTCOME_AUDIT_WRITE_FAILED'&&
+    terminalError.operationCompleted===true&&
+    gateDeps.props.getProperty(MANTUL_GATE_STATE_PROPERTY_)!==null&&
+    mantulGateReadState_(gateDeps.props).phase==='OPEN'&&sink.length===2,
+    {terminalError:terminalError&&terminalError.code,sink,
+      state:gateDeps.props.getProperty(MANTUL_GATE_STATE_PROPERTY_)});
+
+  const report={ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
+    runtimeIntegrated:false,
+    message:failures.length===0
+      ? 'Fake initialization operator lifecycle tests passed. No runtime gate initialization or production resource was accessed.'
+      : 'Initialization operator lifecycle fake tests failed; do not integrate.'};
+  if(typeof Logger!=='undefined')Logger.log('MANTUL MAINTENANCE GATE INITIALIZE OPERATOR LIFECYCLE TEST\\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
 function testMantulMaintenanceGateOperatorExecutionLifecycle() {
   const failures=[];
   let tests=0,sequence=0,clock=1764700000000;
