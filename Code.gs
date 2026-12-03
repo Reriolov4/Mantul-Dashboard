@@ -1449,8 +1449,10 @@ function auditMantulBuildRecoverySnapshotReadOnly() {
         {name:name,exists:false};
       result.stagingInventory.push(item);inventory[name]=!!sh;
     });
-    if(!state) stagingConsistent=true;
-    else {
+    if(!state) {
+      // IDLE is valid only when no orphan staging/pack sheet remains.
+      stagingConsistent=inventoryNames.every(name=>!inventory[name]);
+    } else {
       const phase=String(state.phase||'');
       const needsIndex=phase==='INDEX_COPY'||phase==='INDEX_VERIFY';
       const needsP2=phase==='P2_BUILD'||phase==='P2_PACK_INIT'||phase==='P2_PACK'||phase==='P2_VERIFY';
