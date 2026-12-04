@@ -2466,3 +2466,18 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Setelah workflow #1301 sukses dan Apps Script editor di-refresh, jalankan hanya `testMantulProductionRestoreInPlacePlanner()`; target 13/13 PASS, seluruhnya fake-only.
 - Kirim log lengkap. Jangan jalankan fungsi restore/preflight production, gate transition, restore writer, import, refresh/build, publish, deployment, atau perubahan manual apa pun pada source/backup/FACT.
 - Jika test gagal, perbaiki planner/test saja dan ulangi fake test. Setelah planner lulus, tahap berikutnya adalah implementasi backup-only reader (fake-first), bukan writer runtime.
+
+
+## 4 Desember 2026 — Planner test diagnosis and schema correction
+
+- Operator ran `testMantulProductionRestoreInPlacePlanner()` at 16:22:41. Result: `ok:false`, 13 tests, 9 failures. It was explicitly fake-only: `runtimeIntegrated:false`, `productionResourcesAccessed:false`, no gate transition and no production mutation.
+- Root cause found by comparing `FactCompactionProductionRestoreCore.gs` with the actual persisted record contract in `mantulGateNormalizeOperationEvidenceInput_` and `mantulGateValidateOperationEvidenceRecord_` in `MaintenanceGateAdapter.gs`:
+  1. The fixture omitted persisted fields `createdAt`, `backupName`, `backupVerifiedAt`, `fingerprintStrength`, and `currentness.batchesCompared`.
+  2. It omitted `currentness.sheets`, whose entries are `{name, rows, comparedRows}`.
+  3. It omitted `kind` on persisted `record.sheets` entries.
+  4. The verified backup reader returns `backup.sheets[].rows`, not `dataRows`.
+  These caused the first valid-plan path to fail at Operation Evidence structural validation; downstream tests then observed the wrong earlier error instead of the expected fingerprint/revision/sentinel/target-capacity error.
+- Corrected the fake fixture to match the persisted Operation Evidence v2 schema and actual verified backup evidence result schema. Planner now reads backup `rows` and validates required persisted metadata, both currentness sheet summaries, and each record sheet's kind/row summary.
+- Added a required `validateOperationEvidence(record)` dependency to the pure planner. The future runtime adapter must wire this to the existing strict server-side Operation Evidence validator with digest recomputation; a structurally plausible record alone is insufficient.
+- No production adapter or writer was added. This is still a pure planner and fake-only test suite. The test must be rerun by operator only after the latest source sync workflow succeeds.
+- Next: wait for source push success, then rerun only `testMantulProductionRestoreInPlacePlanner()`. Do not start any production restore, preflight mutation, gate transition, or import/refresh/build operation.
