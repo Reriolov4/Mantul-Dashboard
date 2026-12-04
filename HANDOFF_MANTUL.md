@@ -4904,3 +4904,25 @@ Setelah workflow source push untuk commit terbaru selesai SUCCESS dan exact step
 2. `testMantulProductionRestoreInPlacePlanner()` — target 13/13 PASS terhadap status evidence backup-only terbaru.
 
 Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhadap production, restore writer, gate transition, import, refresh/build, publish, deployment, atau perubahan manual pada source/backup/FACT. Gate tetap `MAINTENANCE_READY` dan external/manual write freeze tetap aktif.
+
+
+## 4 Desember 2026 — Backup-only reader fake-test fixture correction
+
+### Operator result and diagnosis
+- Operator menjalankan `testMantulProductionRestoreBackupOnlyEvidenceReader()` pukul 16:35:40: `ok:false`, 13 tests, dengan dua failure: `EMPTY_ID_REJECTED` dan `DUPLICATE_SHEET_REJECTED`.
+- Hasil tetap fake-only: `runtimeIntegrated:false`, `productionResourcesAccessed:false`, `sourceSpreadsheetAccessed:false`, `gateTransitionAllowed:false`, dan `productionMutationAllowed:false`.
+- Audit terhadap source di branch menemukan kedua failure berasal dari assertion/fixture test, bukan alasan untuk melonggarkan validasi reader:
+  1. Assertion empty ID memakai helper `rejects()` yang selalu mengirim literal `BACKUP-1`; jadi test tidak pernah mengirim ID kosong. Test diganti agar memanggil reader dengan whitespace-only ID, memeriksa error `ID_REQUIRED`, dan memastikan digest tidak dijalankan.
+  2. Duplicate fixture mengganti nama sheet kedua menjadi `P2_OUTLET_FACT`. Reader memeriksa P2 terlebih dahulu dan dengan benar menemukan dua match untuk P2, sehingga error yang benar adalah `SHEET_SET_INVALID_P2_OUTLET_FACT`, bukan P34. Ekspektasi test diperbaiki; validasi reader tidak dilonggarkan.
+- Tidak ada perubahan pada aturan manifest, identity, exact sheet set, header, row counts, verified rows, fingerprint, maupun planner.
+
+### Source change
+- Commit: `97e15b5aacd08327eb92b7b659f3dfba90ec8a3d` — `Fix backup-only reader test inputs and duplicate expectation`.
+- Perubahan hanya pada fake-test assertions dalam `FactCompactionProductionBackupOnlyReader.gs`; reader production logic tetap sama.
+- Source push workflow otomatis berjalan pada push ke branch ini. Status workflow dan exact step `Push source to Apps Script` harus diverifikasi sebelum operator menjalankan tes ulang.
+
+### Next
+1. Verifikasi workflow source push commit tersebut: workflow SUCCESS dan step `Push source to Apps Script` SUCCESS.
+2. Setelah source sync terkonfirmasi, refresh Apps Script editor lalu jalankan `testMantulProductionRestoreBackupOnlyEvidenceReader()` (target 13/13) dan `testMantulProductionRestoreInPlacePlanner()` (target 13/13).
+3. Kirim kedua log. Tetap jangan jalankan runtime restore, restore writer, gate transition, import, refresh/build, publish, atau deployment. Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap aktif.
+4. Belum ada runtime restore adapter, writer, independent verifier, session store, worker lease, atau production restore readiness.
