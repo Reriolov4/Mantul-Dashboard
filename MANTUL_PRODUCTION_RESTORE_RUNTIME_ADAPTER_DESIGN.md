@@ -179,3 +179,19 @@ The operator ran `testMantulProductionRestoreIndependentVerifierRecoveryContract
 A combined review is recorded in `MANTUL_PRODUCTION_RESTORE_RUNTIME_READINESS_REVIEW.md`. Key blockers before a real adapter: canonical FACT schema must be sourced from server-owned constants rather than caller-supplied verifier headers; recovery boundary must strictly validate the complete persisted verifier session/envelope and all operation/evidence bindings; persistence/audit lease-preservation fake tests need strengthening; existing operational audit append does not yet provide restore-specific event-ID reconciliation; real Apps Script service semantics, quotas, timeouts, concurrency, and external edit races remain untested.
 
 Next stage is fake-only contract hardening plus cross-layer coordinator tests. Do not implement or invoke real PropertiesService/ScriptLock/SpreadsheetApp adapter, writer, verifier, recovery endpoint, or restore entrypoint until these gaps are closed and a separate implementation review is approved. Gate remains documented as MAINTENANCE_READY, external/manual write freeze remains mandatory, P1_FACT is untouched, and no Manage deployments action is allowed.
+
+
+## 10. Canonical FACT schema binding hardening (4 Dec 2026)
+
+The independent verifier contract now derives its schema from the existing server-owned `MANTUL_PROD_RESTORE_SHEETS_` constant in `FactCompactionProductionRestore.gs` through `mantulProdRestoreVerifyCanonicalSchema_()`. This avoids maintaining a second copy of production headers and prevents caller/backup-provided headers from becoming authoritative.
+
+The verifier binding includes the canonical schema version. Session creation rejects:
+- an unknown caller schema version;
+- any sheet name/order mismatch;
+- a header array that differs from the canonical headers, even if its width is unchanged;
+- a width that differs from the canonical header count;
+- invalid or duplicate backup/target sheet IDs.
+
+Persisted session validation repeats the schema-version, exact-header, exact-width, and sheet-ID checks. The fake suite now uses the canonical full-width schemas (P2: 16 columns; P34: 19 columns) and adds five assertions. The Apps Script operator test target is now 31 assertions.
+
+This closes only the pure schema-trust gap. A future runtime binding must still independently prove spreadsheet IDs, actual sheet IDs, backup manifest identity/fingerprint, currentness binding, source revision, and gate generation using server-side evidence. This change does not implement or authorize any runtime writer, verifier, persistence adapter, recovery endpoint, or production restore.
