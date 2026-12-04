@@ -2647,3 +2647,16 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 ### Source and documentation safety
 - No production spreadsheet, FACT data, P1_FACT, Script Properties, ScriptLock, audit ledger, trigger, cache, gate state, import, refresh/build, publish, or deployment was accessed or changed.
 - No Manage deployments action was performed.
+
+
+## 4 Desember 2026 — Koreksi test fake restore runtime adapter
+
+- 17:44:29 pengguna menjalankan `testMantulProductionRestoreFakeRuntimeAdapter()`: 23/25 lulus; dua assertion gagal.
+- Diagnosis pertama: test akuisisi lease memakai fixture `make()` yang sudah memiliki lease aktif. Test seharusnya memulai dari lease kosong; penolakan core merupakan perilaku yang benar.
+- Diagnosis kedua: test release memanggil runner yang menyelesaikan batch terlebih dahulu, sehingga tidak ada active batch unresolved saat release diuji. Test seharusnya menyimpan prepared batch tanpa melakukan I/O/confirmation.
+- Source diperbaiki pada commit `bc3f4d1397634becf66b2e34c5ffe2d44fd206c6`:
+  - acquisition test mengosongkan lease dan memverifikasi urutan metadata lock + save lease;
+  - unresolved-release test menyimpan active batch yang belum dikonfirmasi dan memastikan release ditolak tanpa menghapus lease.
+- Koreksi ini hanya pada fake test harness. Tidak ada Apps Script service, spreadsheet, Script Properties, LockService, audit ledger, gate, atau resource produksi yang diakses.
+- Belum ada hasil retest setelah koreksi. Source push harus terverifikasi SUCCESS pada step `Push source to Apps Script`; berikutnya pengguna menjalankan hanya `testMantulProductionRestoreFakeRuntimeAdapter()`, target 25/25 PASS.
+- Status dan batas keselamatan tidak berubah: gate `MAINTENANCE_READY`, external/manual write freeze tetap berlaku; tidak ada restore/import/refresh/build/publish/cache/trigger/gate transition/deployment.
