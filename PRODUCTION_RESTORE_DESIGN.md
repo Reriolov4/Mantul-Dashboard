@@ -137,3 +137,13 @@ The runtime adapter, backup-only reader, session store, writer, independent veri
 - No modification to RAW_DATA_SALES, P2_EVENT_INDEX, P1_FACT, Page 1, cache, selector, trigger, or web-app deployment.
 - No deletion/renaming/recreation of production FACT tabs.
 - No auto-retry, TTL lease expiry, auto-cleanup, or automatic gate opening.
+
+
+## 10 Progress update — 4 December 2026
+
+- `testMantulProductionRestoreInPlacePlanner()` passed 13/13 in the operator's Apps Script editor. The suite was fake-only and accessed no production resources.
+- Added pure `mantulProdRestoreReadBackupOnlyEvidenceWithDeps_(deps, backupSpreadsheetId)` in `FactCompactionProductionBackupOnlyReader.gs`.
+- The backup-only reader validates manifest and backup workbook tabs, but deliberately does not read live source dimensions or current source revision. It returns evidence status `BACKUP_CELL_VERIFY_PASS_BACKUP_ONLY` and explicitly reports those source checks as false.
+- The planner now requires this backup-only status and separately performs its own source revision and bound-sentinel drift checks.
+- Added `testMantulProductionRestoreBackupOnlyEvidenceReader()` (13 fake-only assertions). Awaiting operator execution.
+- After source sync, run the backup-only reader suite and rerun the planner suite. No runtime adapter or production mutation is authorized.
