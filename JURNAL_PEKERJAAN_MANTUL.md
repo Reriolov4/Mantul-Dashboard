@@ -2370,3 +2370,13 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Jika CLOSE menunjukkan active lease/import session, biarkan proses yang sudah admitted selesai melalui jalur normal. Jangan menghapus lease/session, mengubah Script Properties manual, atau memaksa QUIESCE. Sesudah CLOSE terverifikasi, jalankan `runMantulQuiesceMaintenanceGate()`; jika hasilnya QUIESCING dengan blocker, kirim log dan lakukan review sebelum percobaan berikutnya.
 - Tidak ada gate CLOSE/QUIESCE yang dijalankan oleh assistant. Tidak ada production spreadsheet yang diubah. Initialization yang berhasil tetap fase OPEN sampai operator menjalankan CLOSE.
 - Batas: operational audit ledger bersifat `OPERATIONAL_ONLY_NOT_IMMUTABLE`; ActiveUser/EffectiveUser equality + allowlist adalah defense-in-depth, bukan trust boundary terhadap project editor lain. No web-app deployment.
+
+
+## 4 Desember 2026 — Operator CLOSE result verified
+
+- Operator menjalankan `runMantulCloseMaintenanceGate()` pukul 15:44:10.
+- Result: `ok:true`, `action:CLOSE`, phase `CLOSING`, `activeLeases:0`, `activeImportSessions:0`, `blockers:[]`, `auditOutcomeRecorded:true`.
+- Audit event ID: `a3034f8c-fbff-45ca-9b3c-105622fe76e3`; actor reported `reriolov4@gmail.com`.
+- Kesimpulan: admission baru sudah ditutup dan tidak ada lease/import session aktif pada snapshot CLOSE. Ini belum sama dengan `MAINTENANCE_READY`; QUIESCE masih harus dijalankan secara terpisah dan diaudit.
+- Next operator action: jalankan `runMantulQuiesceMaintenanceGate()` setelah refresh editor. Kirim log lengkap. Jangan jalankan backup/currentness inspection sebelum hasil QUIESCE membuktikan phase `MAINTENANCE_READY` dan readiness true.
+- Tidak ada lease/session yang dihapus manual; tidak ada spreadsheet/data produksi yang diubah oleh tindakan CLOSE.
