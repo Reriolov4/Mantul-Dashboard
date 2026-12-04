@@ -790,3 +790,17 @@ function testMantulProductionBackupCurrentnessReadOnlyAdapter() {
   Logger.log('MANTUL PRODUCTION BACKUP CURRENTNESS READ-ONLY ADAPTER TEST\\n'+JSON.stringify(report,null,2));
   return report;
 }
+
+/**
+ * Operator-friendly editor entrypoint for the one approved read-only backup
+ * currentness inspection. The backup ID is pinned server-side so the operator
+ * does not need to paste or supply any identifier.
+ *
+ * SAFETY: This reads the production source and backup FACT sheets in full.
+ * Run only during an operational write freeze. It does not create operation
+ * evidence, write the audit ledger, transition the gate, or mutate production.
+ */
+function runMantulProductionBackupCurrentnessInspection() {
+  const backupSpreadsheetId = '1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc';
+  return inspectMantulProductionBackupCurrentnessReadOnly(backupSpreadsheetId);
+}
