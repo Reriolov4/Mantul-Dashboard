@@ -274,3 +274,43 @@ The runtime adapter, backup-only reader, session store, writer, independent veri
 - \`P1_FACT\` tetap di luar cakupan dan tidak disentuh.
 - Gate terakhir tercatat \`MAINTENANCE_READY\`; status itu hanya menandakan jalur yang berpartisipasi telah quiesced, bukan mencegah edit manual/external. External/manual write freeze tetap wajib.
 - User tetap mengelola deployment sendiri; jangan gunakan Manage deployments.
+
+
+## 10. 5 December 2026 — Runtime adapter readiness review (design-only)
+
+The combined source review is recorded in `MANTUL_PRODUCTION_RESTORE_RUNTIME_ADAPTER_CONTRACT.md`. This section clarifies the implementation boundary and does not authorize a production writer.
+
+### Architecture clarification
+- `MaintenanceGateAdapter.gs` already contains real Apps Script gate, admission/lease, operator authorization, and operational audit runtime paths. Do not recreate or replace it.
+- The missing work is the restore-specific runtime adapter: persistent restore envelope/worker lease, backup and target range adapter, restore-idempotent audit reconciliation, persistent independent verifier, recovery inspection/reconciliation, and audited restore-phase transitions.
+- Existing restore planner, backup-only evidence reader, writer session core, fake runtime adapter, persistence/audit contract, independent verifier/recovery contract, and cross-layer coordinator remain non-production/pure/fake components.
+
+### Runtime constraints found in source
+1. Maintenance Gate and restore metadata use the same script-wide ScriptLock. Never nest a lock-owning gate wrapper inside a restore metadata lock. Gate state/blocker validation and restore envelope/lease update must be composed inside one short lock acquisition using low-level non-locking helpers. All spreadsheet range I/O occurs after releasing the lock.
+2. Gate state and restore envelope are separate Script Properties records. They cannot be treated as one atomic transaction. Persist deterministic transition intent, perform the server-derived gate transition, read it back, then confirm the restore envelope. A restart between these steps must be handled by read-only reconciliation.
+3. Existing operational audit append holds the shared ScriptLock while opening the audit workbook, appending, flushing, and reading back; it does not deduplicate event IDs. Restore needs a separate deterministic event-ID reconciliation contract. Audit ambiguity must block range I/O or cursor advancement as appropriate. The shared-lock latency/timeout impact must be measured before selecting a sink strategy.
+4. Fake persistence uses an 8,000-character envelope cap and an injected non-authenticating digest. Real Script Properties behavior and maximum combined writer/verifier envelope size remain untested.
+5. 1,000 rows is only the current pure-core batch ceiling, not a proven safe runtime slice. Benchmark 250/500/1,000 rows for 16-column P2 and 19-column P34 ranges.
+6. The pure planner's target capacity checks are fake-tested only in this review. No current live production in-place capacity was inspected or certified.
+
+### Mandatory adapter ordering
+Persist active batch → reconcile STARTED audit event → read backup and target ranges → write or clear the exact deterministic range only when needed → read target back and compare every cell → persist receipt/cursor confirmation → reconcile terminal audit event. On any ambiguous result, retain the active batch and worker lease; never advance or start another batch.
+
+The independent verifier must re-read Operation Evidence and backup-only evidence, use a cursor separate from the writer, compare headers/all cells/tail blanks, and mark pass only after both FACT sheets are complete. Writer completion is not verification evidence.
+
+### Failure and recovery rules
+- Property write/read-back ambiguity: no range I/O; inspect exact persisted revision/payload.
+- STARTED audit ambiguity: no range I/O until the exact event is reconciled.
+- Write/clear/read-back ambiguity: retain active batch and lease; re-read the exact target range; only replay the same batch after validating all bindings.
+- Terminal audit ambiguity: operation may already have mutated data; reconcile target and audit event before continuing.
+- Mismatch, source drift, missing/recreated tab, capacity failure, gate/envelope disagreement, or invalid lease: stop and fail closed.
+- No automatic TTL expiry, lease takeover, session deletion, cursor reset, or gate opening.
+
+### Implementation sequence after separate approval
+1. Isolated Apps Script project: real Script Properties envelope and ScriptLock adapter tests.
+2. Isolated restore audit reconciliation tests, including duplicate/concurrent/ambiguous append.
+3. Isolated SpreadsheetApp range adapter tests and batch/quota/timeout measurements.
+4. Integrated writer, independent verifier, forced interruption/restart, and recovery tests.
+5. Separate production proposal and explicit production approval.
+
+Status remains **DESIGN ONLY / NO PRODUCTION WRITER**. No production resource or Apps Script service was accessed by this review; no gate transition or deployment occurred. Never use Manage deployments.
