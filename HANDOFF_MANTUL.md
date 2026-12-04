@@ -5161,3 +5161,12 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Source commits untuk contract dan wrapper harus diverifikasi workflow sampai exact step `Push source to Apps Script` SUCCESS.
 - Setelah sync, operator menjalankan hanya `testMantulProductionRestoreIndependentVerifierRecoveryContract()` dan mengirim log JSON penuh. Target 26/26, `failures:[]`, seluruh flags runtime/resource/gate/mutation false.
 - Jangan jalankan verifier produksi, restore, import, refresh/build, publish, cache, trigger, gate transition, atau deployment. Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap wajib; P1_FACT tidak disentuh.
+
+
+### Source sync verification — independent verifier contract
+- Verifier source commit `c88863b8d90621df2f18c2f83890a51cccaffd42`: workflow #1353 / run `47323663374` SUCCESS; exact `Push source to Apps Script` SUCCESS.
+- Header pinning hardening commit `7c1a23e6dc8c79e20b20de5a7b4f17de7f907e56`: workflow #1354 / run `47323731547` SUCCESS; exact push step SUCCESS.
+- Handoff commit `ac1a5e329ccdd81b170d7b6fa28d203ccb059d0b`: workflow #1355 / run `47323784980`; exact push step SUCCESS.
+- Journal commit `8fc624d745d9c238c8e8ef22a5a21bedf0df1b6b`: workflow #1356 / run `47323797927` SUCCESS; exact push step SUCCESS.
+- Design commit `6c4794153168e2dfb74e361c8763125be26a2544`: workflow #1357 / run `47323809566`; exact push step SUCCESS (workflow finalization was still in progress at last check).
+- After the latest Apps Script source push step succeeds, refresh editor and run only `testMantulProductionRestoreIndependentVerifierRecoveryContract()`. Expected 26/26 and all flags false. No runtime verifier is authorized.
