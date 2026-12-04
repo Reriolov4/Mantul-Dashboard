@@ -2200,3 +2200,21 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Source commits: adapter `806ed627af3cc1cea6481423c34309db50d0daac`; currentness orchestration `738d9702beecbd72c2273187640a8fea95e2341c`. Workflow adapter #1239 (run `47290406324`) dan currentness #1240 (run `47290412188`) masih berjalan saat catatan dibuat; verifikasi final workflow dan step `Push source to Apps Script` sebelum menginstruksikan test.
 - Operator berikutnya, setelah source push SUCCESS, jalankan hanya dua fake suites: `testMantulMaintenanceOperationEvidenceRecord()` (target 26/26) dan `testMantulProductionCurrentnessOrchestration()` (target 12/12). Jangan jalankan runtime reader, runtime binding, create record production, gate transition, restore/recovery, import, refresh/build, publish, atau deployment.
 - Fingerprint tetap consistency checksum, bukan tanda tangan/authenticated proof. Tidak ada runtime integration atau production resource access.
+
+## 4 Desember 2026 — Recompute currentness binding fingerprint (fake-first, belum diuji operator)
+
+- Menindaklanjuti hasil operator pukul 14:37:49: `testMantulMaintenanceOperationEvidenceRecord()` gagal pada `TAMPERED_CURRENTNESS_FINGERPRINT_REJECTED` (25/26). Penyebab: validator hanya memeriksa format hex 64 karakter, belum menghitung ulang fingerprint dari payload.
+- Source diperbaiki:
+  - Menambahkan builder payload kanonis `mantulGateOperationEvidenceBindingPayload_()` untuk sourceId, backupId, manifest fingerprint, sentinel, row/batch count, dan ringkasan dua sheet.
+  - `mantulGateValidateOperationEvidenceRecord_()` sekarang menerima digest dependency, menghitung ulang fingerprint dari payload record, dan menolak mismatch.
+  - Jalur create dan read sama-sama memakai validasi recompute.
+  - Orchestrator membangun fingerprint melalui payload kanonis yang sama, dengan proyeksi sheet yang sama seperti record.
+  - Fake fixture memakai digest deterministik khusus test dan menghasilkan fingerprint sesuai payload; tidak menggunakan layanan Apps Script.
+- Source commits:
+  - Adapter validator: `8588f4f959dced10fb137ad64274bfcc21fc2e48` — workflow run `47291210049`, overall SUCCESS, step `Push source to Apps Script` SUCCESS.
+  - Orchestrator payload: `da98071f7f13d98bf5dd47c2ec19d90da1361bd4` — workflow run `47291216548`, overall SUCCESS, step push SUCCESS.
+  - Read-path recompute: `036d7a47dae3a8a068d9ee223fd7bc8b7d076e32` — workflow run `47291260758`, overall SUCCESS, step push SUCCESS.
+  - Fixture diselaraskan: `f152ab761cba314ee14d0f059db235d8b2ca58f1` — workflow run `47291389961`, overall SUCCESS, step push SUCCESS.
+- **Belum ada hasil tes pasca-patch.** Operator harus menjalankan ulang hanya dua fake suites setelah source push ini: `testMantulMaintenanceOperationEvidenceRecord()` target 26/26 dan `testMantulProductionCurrentnessOrchestration()` target 12/12.
+- Batas keselamatan: tidak ada runtime wrapper/integrasi baru, pembacaan spreadsheet, perubahan gate, audit ledger, restore, import, refresh/build, publish, atau deployment. `mantulGateSha256Hex_()` adalah helper SHA-256 untuk integrasi runtime berikutnya; jalur fake test menginjeksi digest deterministik.
+- Fingerprint adalah checksum konsistensi, bukan signature/authentication. Recompute mendeteksi perubahan payload yang tidak diikuti perhitungan ulang fingerprint; tidak membuktikan autentisitas terhadap pihak yang dapat mengubah keduanya.
