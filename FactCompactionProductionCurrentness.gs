@@ -507,3 +507,269 @@ function testMantulProductionCurrentnessOrchestration() {
   Logger.log('MANTUL PRODUCTION CURRENTNESS ORCHESTRATION TEST\\n'+JSON.stringify(report,null,2));
   return report;
 }
+
+
+/**
+ * READ-ONLY orchestration for backup/currentness diagnostics.
+ * This deliberately stops before Operation Evidence creation. It accepts
+ * only a backup ID; every evidence item and sheet locator is freshly read
+ * from the pinned server-side source and backup manifest.
+ */
+function mantulProdInspectCurrentBackupReadinessWithDeps_(deps, backupSpreadsheetId) {
+  if (typeof backupSpreadsheetId !== 'string' || !backupSpreadsheetId.trim())
+    throw new Error('CURRENTNESS_BACKUP_ID_REQUIRED');
+  const backupId=backupSpreadsheetId.trim();
+  if(!deps||typeof deps.readGateSnapshot!=='function'||
+     typeof deps.readEvidence!=='function'||typeof deps.compareCurrentness!=='function'||
+     typeof deps.expectedSourceId!=='string'||!deps.expectedSourceId)
+    throw new Error('CURRENTNESS_READ_ONLY_DEPENDENCIES_INVALID');
+
+  function assertReady(gate,stage) {
+    if(!gate||gate.phase!=='MAINTENANCE_READY'||
+       gate.activeLeases!==0||gate.activeSessions!==0||
+       gate.beginFailure!==false||gate.legacyImportActive!==false||
+       typeof gate.generation!=='string'||!gate.generation.trim()||
+       gate.readOnly!==true||gate.gateTransitionAllowed!==false||
+       gate.productionMutationAllowed!==false)
+      throw new Error('CURRENTNESS_READ_ONLY_GATE_BLOCKED_'+stage);
+  }
+
+  const initialGate=deps.readGateSnapshot();
+  assertReady(initialGate,'BEFORE_COMPARE');
+  const evidence=deps.readEvidence(backupId);
+  if(!evidence||evidence.ok!==true||evidence.readOnly!==true||
+     evidence.operationBinding!==null||evidence.gateTransitionAllowed!==false||
+     !evidence.source||evidence.source.id!==deps.expectedSourceId||
+     !evidence.backup||evidence.backup.id!==backupId||
+     evidence.fingerprintStrength!=='CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED'||
+     !/^[a-f0-9]{64}$/i.test(String(evidence.manifestFingerprint||''))||
+     !Array.isArray(evidence.sheets)||evidence.sheets.length!==2)
+    throw new Error('CURRENTNESS_READ_ONLY_BACKUP_EVIDENCE_INVALID');
+
+  const specs=MANTUL_PROD_BACKUP_SPECS_;
+  const required=['P2_OUTLET_FACT','P34_EVENT_FACT'];
+  const expectedSheets=required.map(name=>{
+    const matches=evidence.sheets.filter(x=>x&&x.name===name);
+    const spec=specs.find(x=>x.name===name);
+    if(matches.length!==1||!spec)throw new Error('CURRENTNESS_READ_ONLY_SHEET_SET_INVALID');
+    const item=matches[0];
+    if(item.kind!==spec.kind||!Number.isSafeInteger(item.rows)||item.rows<1||
+       item.verifiedRows!==item.rows||item.columns!==spec.headers.length||
+       item.lastColumn!==spec.headers.length||!Number.isSafeInteger(item.lastRow)||
+       item.lastRow!==item.rows+1||!Number.isSafeInteger(item.sourceSheetId)||
+       !Number.isSafeInteger(item.backupSheetId)||
+       JSON.stringify(item.headers)!==JSON.stringify(spec.headers))
+      throw new Error('CURRENTNESS_READ_ONLY_SHEET_METADATA_INVALID:'+name);
+    return {
+      name:name,sourceSheetId:item.sourceSheetId,backupSheetId:item.backupSheetId,
+      lastRow:item.lastRow,lastColumn:item.lastColumn,dataRows:item.rows
+    };
+  });
+
+  const comparison=deps.compareCurrentness({
+    sourceId:deps.expectedSourceId,backupId:backupId,
+    specs:specs,expectedSheets:expectedSheets,batchRows:500
+  });
+  const totalRows=expectedSheets.reduce((n,x)=>n+x.dataRows,0);
+  if(!comparison||comparison.ok!==true||comparison.complete!==true||
+     comparison.readOnly!==true||comparison.evidenceUsable!==false||
+     comparison.gateTransitionAllowed!==false||comparison.productionMutationAllowed!==false||
+     comparison.sourceId!==deps.expectedSourceId||comparison.backupId!==backupId||
+     typeof comparison.sentinelStart!=='string'||!comparison.sentinelStart.trim()||
+     comparison.sentinelStart!==comparison.sentinelEnd||
+     comparison.rowsCompared!==totalRows||
+     !Number.isSafeInteger(comparison.batchesCompared)||comparison.batchesCompared<1||
+     !Array.isArray(comparison.sheets)||comparison.sheets.length!==2)
+    throw new Error('CURRENTNESS_READ_ONLY_FULL_COMPARE_INCOMPLETE');
+  required.forEach(name=>{
+    const expected=expectedSheets.find(x=>x.name===name);
+    const found=comparison.sheets.filter(x=>x&&x.name===name);
+    if(found.length!==1||found[0].rows!==expected.dataRows||
+       found[0].comparedRows!==expected.dataRows)
+      throw new Error('CURRENTNESS_READ_ONLY_COMPARE_SHEET_INVALID:'+name);
+  });
+
+  const finalGate=deps.readGateSnapshot();
+  assertReady(finalGate,'AFTER_COMPARE');
+  if(finalGate.generation!==initialGate.generation)
+    throw new Error('CURRENTNESS_READ_ONLY_GATE_GENERATION_CHANGED');
+
+  return {
+    ok:true,ready:true,readOnly:true,evidenceUsable:false,
+    sourceId:deps.expectedSourceId,backupId:backupId,
+    manifestFingerprint:evidence.manifestFingerprint,
+    fingerprintStrength:'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED',
+    rowsCompared:comparison.rowsCompared,batchesCompared:comparison.batchesCompared,
+    sentinelStart:comparison.sentinelStart,sentinelEnd:comparison.sentinelEnd,
+    gateGeneration:initialGate.generation,
+    sheets:comparison.sheets,
+    operationEvidenceCreated:false,
+    gateTransitionAllowed:false,productionMutationAllowed:false,
+    message:'Read-only backup/currentness diagnostic passed for this invocation. No operation record, audit entry, gate transition, or production mutation was performed. Sentinels are drift detectors, not an atomic snapshot.'
+  };
+}
+
+/**
+ * Editor-invoked server-side diagnostic only. Not called by doGet, RPC,
+ * menus, triggers, or client code. No writes, operation-record creation,
+ * audit writes, gate transitions, cache changes, or trigger changes.
+ */
+function inspectMantulProductionBackupCurrentnessReadOnly(backupSpreadsheetId) {
+  if(typeof backupSpreadsheetId!=='string'||!backupSpreadsheetId.trim())
+    throw new Error('CURRENTNESS_BACKUP_ID_REQUIRED');
+  const source=mantulProdBackupSource_();
+  const sourceId=MANTUL_PROD_BACKUP_SOURCE_ID_;
+  const backupId=backupSpreadsheetId.trim();
+  if(backupId===sourceId)throw new Error('CURRENTNESS_BACKUP_ID_REQUIRED');
+  const backup=SpreadsheetApp.openById(backupId);
+  if(backup.getId()!==backupId)throw new Error('CURRENTNESS_BACKUP_IDENTITY_MISMATCH');
+
+  const evidenceDeps={
+    sourceId:sourceId,specs:MANTUL_PROD_BACKUP_SPECS_,
+    openBackup:id=>({id:backup.getId(),name:backup.getName(),spreadsheet:backup}),
+    readManifest:item=>mantulProdBackupReadManifest_(item.spreadsheet),
+    getSourceRevision:()=>mantulProdBackupRevision_(),
+    readBackupSheetMeta:(item,name)=>{
+      const sh=item.spreadsheet.getSheetByName(name);if(!sh)return null;
+      return {sheetId:sh.getSheetId(),lastRow:sh.getLastRow(),lastColumn:sh.getLastColumn(),
+        headers:sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(String)};
+    },
+    readSourceSheetMeta:name=>{
+      const sh=source.getSheetByName(name);if(!sh)return null;
+      return {sheetId:sh.getSheetId(),lastRow:sh.getLastRow(),lastColumn:sh.getLastColumn(),
+        headers:sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(String)};
+    },
+    digest:payload=>mantulGateSha256Hex_(payload)
+  };
+  const gateDeps={
+    props:PropertiesService.getScriptProperties(),
+    lockFactory:()=>LockService.getScriptLock()
+  };
+  const getDriveStamp=id=>{
+    const file=DriveApp.getFileById(id);
+    return String(file.getLastUpdated().getTime());
+  };
+  const currentnessDeps={
+    getSentinel:()=>[
+      mantulProdBackupRevision_(),
+      getDriveStamp(sourceId),
+      getDriveStamp(backupId)
+    ].join('|'),
+    readSheetMeta:(role,id,name)=>{
+      const ss=role==='SOURCE'?source:backup;
+      const sh=ss.getSheetByName(name);if(!sh)return null;
+      return {sheetId:sh.getSheetId(),lastRow:sh.getLastRow(),
+        lastColumn:sh.getLastColumn(),
+        headers:sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(String)};
+    },
+    readRows:(role,id,name,start,count,width)=>{
+      const ss=role==='SOURCE'?source:backup;
+      const sh=ss.getSheetByName(name);
+      if(!sh)throw new Error('CURRENTNESS_RUNTIME_SHEET_MISSING:'+name);
+      return sh.getRange(start,1,count,width).getValues();
+    }
+  };
+  const deps={
+    expectedSourceId:sourceId,
+    readGateSnapshot:()=>mantulGateEvidenceSnapshotWithDeps_(gateDeps),
+    readEvidence:id=>mantulProdBackupReadVerifiedEvidenceWithDeps_(evidenceDeps,id),
+    compareCurrentness:req=>mantulProdCurrentnessCompareWithDeps_(currentnessDeps,{
+      sourceId:req.sourceId,backupId:req.backupId,
+      specs:req.specs,expectedSheets:req.expectedSheets,batchRows:req.batchRows
+    })
+  };
+  const result=mantulProdInspectCurrentBackupReadinessWithDeps_(deps,backupId);
+  Logger.log('MANTUL PRODUCTION BACKUP CURRENTNESS READ-ONLY\\n'+JSON.stringify(result,null,2));
+  return result;
+}
+
+/** Fake-only tests for read-only orchestration; no runtime services are touched. */
+function testMantulProductionBackupCurrentnessReadOnlyAdapter() {
+  const state={gateReads:0,evidenceReads:0,compareCalls:0,gate:{
+    phase:'MAINTENANCE_READY',activeLeases:0,activeSessions:0,
+    beginFailure:false,legacyImportActive:false,generation:'GEN-1',
+    readOnly:true,gateTransitionAllowed:false,productionMutationAllowed:false
+  }};
+  const evidence={ok:true,readOnly:true,operationBinding:null,gateTransitionAllowed:false,
+    source:{id:'SOURCE-1'},backup:{id:'BACKUP-1'},
+    manifestFingerprint:'a'.repeat(64),
+    fingerprintStrength:'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED',
+    sheets:[
+      {name:'P2_OUTLET_FACT',kind:'P2',rows:2,verifiedRows:2,columns:16,lastColumn:16,
+       lastRow:3,sourceSheetId:11,backupSheetId:21,headers:MANTUL_PROD_BACKUP_SPECS_[0].headers.slice()},
+      {name:'P34_EVENT_FACT',kind:'P34',rows:3,verifiedRows:3,columns:19,lastColumn:19,
+       lastRow:4,sourceSheetId:12,backupSheetId:22,headers:MANTUL_PROD_BACKUP_SPECS_[1].headers.slice()}
+    ]};
+  const comparison={ok:true,complete:true,readOnly:true,evidenceUsable:false,
+    gateTransitionAllowed:false,productionMutationAllowed:false,
+    sourceId:'SOURCE-1',backupId:'BACKUP-1',
+    sentinelStart:'REV|SRC-1|BAK-1',sentinelEnd:'REV|SRC-1|BAK-1',
+    rowsCompared:5,batchesCompared:2,
+    sheets:[{name:'P2_OUTLET_FACT',rows:2,comparedRows:2},
+      {name:'P34_EVENT_FACT',rows:3,comparedRows:3}]};
+  const deps={expectedSourceId:'SOURCE-1',
+    readGateSnapshot:()=>{state.gateReads++;return Object.assign({},state.gate);},
+    readEvidence:id=>{state.evidenceReads++;return id==='BACKUP-1'?evidence:null;},
+    compareCurrentness:req=>{state.compareCalls++;state.compareRequest=req;return comparison;}
+  };
+  let tests=0,failures=[];
+  const check=(name,fn)=>{tests++;try{if(fn()!==true)failures.push(name);}
+    catch(e){failures.push(name+':'+String(e&&e.message||e));}};
+  const reset=()=>{state.gateReads=0;state.evidenceReads=0;state.compareCalls=0;
+    state.gate=Object.assign({},state.gate,{generation:'GEN-1',phase:'MAINTENANCE_READY',
+      activeLeases:0,activeSessions:0,beginFailure:false,legacyImportActive:false});
+    comparison.ok=true;comparison.complete=true;comparison.sentinelEnd=comparison.sentinelStart;
+    comparison.rowsCompared=5;comparison.sheets[1].comparedRows=3;};
+  check('READ_ONLY_SUCCESS_NO_RECORD_OR_GATE_MUTATION',()=>{
+    reset();const out=mantulProdInspectCurrentBackupReadinessWithDeps_(deps,'BACKUP-1');
+    return out.ok&&out.ready&&out.readOnly&&out.evidenceUsable===false&&
+      out.operationEvidenceCreated===false&&out.gateTransitionAllowed===false&&
+      out.productionMutationAllowed===false&&state.gateReads===2&&
+      state.evidenceReads===1&&state.compareCalls===1&&
+      state.compareRequest.expectedSheets[0].sourceSheetId===11;
+  });
+  check('NON_PRIMITIVE_CLIENT_INPUT_REJECTED',()=>{
+    reset();try{mantulProdInspectCurrentBackupReadinessWithDeps_(deps,{id:'BACKUP-1'});return false;}
+    catch(e){return e.message==='CURRENTNESS_BACKUP_ID_REQUIRED'&&state.evidenceReads===0;}
+  });
+  check('GATE_BLOCKED_BEFORE_EVIDENCE_READ',()=>{
+    reset();state.gate.activeLeases=1;
+    try{mantulProdInspectCurrentBackupReadinessWithDeps_(deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='CURRENTNESS_READ_ONLY_GATE_BLOCKED_BEFORE_COMPARE'&&state.evidenceReads===0;}
+  });
+  check('GATE_GENERATION_DRIFT_AFTER_COMPARE_REJECTED',()=>{
+    reset();deps.readGateSnapshot=()=>{state.gateReads++;const g=Object.assign({},state.gate);
+      if(state.gateReads===2)g.generation='GEN-2';return g;};
+    try{mantulProdInspectCurrentBackupReadinessWithDeps_(deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='CURRENTNESS_READ_ONLY_GATE_GENERATION_CHANGED';}
+    finally{deps.readGateSnapshot=()=>{state.gateReads++;return Object.assign({},state.gate);};}
+  });
+  check('INCOMPLETE_FULL_COMPARE_REJECTED',()=>{
+    reset();comparison.complete=false;
+    try{mantulProdInspectCurrentBackupReadinessWithDeps_(deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='CURRENTNESS_READ_ONLY_FULL_COMPARE_INCOMPLETE';}
+  });
+  check('SENTINEL_DRIFT_REJECTED',()=>{
+    reset();comparison.sentinelEnd='CHANGED';
+    try{mantulProdInspectCurrentBackupReadinessWithDeps_(deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='CURRENTNESS_READ_ONLY_FULL_COMPARE_INCOMPLETE';}
+  });
+  check('TAMPERED_MANIFEST_SHEET_LOCATOR_REJECTED',()=>{
+    reset();evidence.sheets[0].backupSheetId=0;
+    try{mantulProdInspectCurrentBackupReadinessWithDeps_(deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='CURRENTNESS_READ_ONLY_SHEET_METADATA_INVALID:P2_OUTLET_FACT';}
+    finally{evidence.sheets[0].backupSheetId=21;}
+  });
+  check('NO_OPERATION_CREATOR_DEPENDENCY_REQUIRED',()=>{
+    reset();return typeof deps.createOperationEvidence==='undefined'&&
+      typeof deps.createRecord==='undefined';
+  });
+  const report={ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
+    runtimeIntegrated:false,productionResourcesAccessed:false,
+    operationEvidenceCreated:false,gateTransitionAllowed:false,productionMutationAllowed:false,
+    message:failures.length===0
+      ? 'Fake read-only backup/currentness adapter tests passed. No Apps Script service, spreadsheet, gate, audit ledger, or production resource was accessed.'
+      : 'Fake read-only backup/currentness adapter tests found failures. No Apps Script service, spreadsheet, gate, audit ledger, or production resource was accessed.'};
+  Logger.log('MANTUL PRODUCTION BACKUP CURRENTNESS READ-ONLY ADAPTER TEST\\n'+JSON.stringify(report,null,2));
+  return report;
+}
