@@ -617,16 +617,26 @@ function mantulProdInspectCurrentBackupReadinessWithDeps_(deps, backupSpreadshee
 function inspectMantulProductionBackupCurrentnessReadOnly(backupSpreadsheetId) {
   if(typeof backupSpreadsheetId!=='string'||!backupSpreadsheetId.trim())
     throw new Error('CURRENTNESS_BACKUP_ID_REQUIRED');
-  const source=mantulProdBackupSource_();
   const sourceId=MANTUL_PROD_BACKUP_SOURCE_ID_;
   const backupId=backupSpreadsheetId.trim();
   if(backupId===sourceId)throw new Error('CURRENTNESS_BACKUP_ID_REQUIRED');
-  const backup=SpreadsheetApp.openById(backupId);
-  if(backup.getId()!==backupId)throw new Error('CURRENTNESS_BACKUP_IDENTITY_MISMATCH');
 
+  // Defer all spreadsheet opens until after the first locked gate snapshot
+  // has admitted the read-only inspection.
+  let source=null,backup=null;
+  const ensureOpened=()=>{
+    if(!source)source=mantulProdBackupSource_();
+    if(!backup) {
+      backup=SpreadsheetApp.openById(backupId);
+      if(backup.getId()!==backupId)throw new Error('CURRENTNESS_BACKUP_IDENTITY_MISMATCH');
+    }
+  };
   const evidenceDeps={
     sourceId:sourceId,specs:MANTUL_PROD_BACKUP_SPECS_,
-    openBackup:id=>({id:backup.getId(),name:backup.getName(),spreadsheet:backup}),
+    openBackup:id=>{
+      ensureOpened();
+      return {id:backup.getId(),name:backup.getName(),spreadsheet:backup};
+    },
     readManifest:item=>mantulProdBackupReadManifest_(item.spreadsheet),
     getSourceRevision:()=>mantulProdBackupRevision_(),
     readBackupSheetMeta:(item,name)=>{
@@ -635,6 +645,7 @@ function inspectMantulProductionBackupCurrentnessReadOnly(backupSpreadsheetId) {
         headers:sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(String)};
     },
     readSourceSheetMeta:name=>{
+      ensureOpened();
       const sh=source.getSheetByName(name);if(!sh)return null;
       return {sheetId:sh.getSheetId(),lastRow:sh.getLastRow(),lastColumn:sh.getLastColumn(),
         headers:sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(String)};
@@ -656,6 +667,7 @@ function inspectMantulProductionBackupCurrentnessReadOnly(backupSpreadsheetId) {
       getDriveStamp(backupId)
     ].join('|'),
     readSheetMeta:(role,id,name)=>{
+      ensureOpened();
       const ss=role==='SOURCE'?source:backup;
       const sh=ss.getSheetByName(name);if(!sh)return null;
       return {sheetId:sh.getSheetId(),lastRow:sh.getLastRow(),
@@ -663,6 +675,7 @@ function inspectMantulProductionBackupCurrentnessReadOnly(backupSpreadsheetId) {
         headers:sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(String)};
     },
     readRows:(role,id,name,start,count,width)=>{
+      ensureOpened();
       const ss=role==='SOURCE'?source:backup;
       const sh=ss.getSheetByName(name);
       if(!sh)throw new Error('CURRENTNESS_RUNTIME_SHEET_MISSING:'+name);
@@ -672,7 +685,10 @@ function inspectMantulProductionBackupCurrentnessReadOnly(backupSpreadsheetId) {
   const deps={
     expectedSourceId:sourceId,
     readGateSnapshot:()=>mantulGateEvidenceSnapshotWithDeps_(gateDeps),
-    readEvidence:id=>mantulProdBackupReadVerifiedEvidenceWithDeps_(evidenceDeps,id),
+    readEvidence:id=>{
+      ensureOpened();
+      return mantulProdBackupReadVerifiedEvidenceWithDeps_(evidenceDeps,id);
+    },
     compareCurrentness:req=>mantulProdCurrentnessCompareWithDeps_(currentnessDeps,{
       sourceId:req.sourceId,backupId:req.backupId,
       specs:req.specs,expectedSheets:req.expectedSheets,batchRows:MANTUL_PROD_BACKUP_BATCH_ROWS_
