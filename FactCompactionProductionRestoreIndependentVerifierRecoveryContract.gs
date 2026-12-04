@@ -176,12 +176,19 @@ function mantulProdRestoreVerifyCompareBatch_(session, batch, backupMatrix, targ
       mantulProdRestoreVerifyFail_('ROW_WIDTH_MISMATCH');
     }
     for (let c=0;c<cols;c++) {
-      const expected=a.startRow+r<=sheet.backupLastRow?backupMatrix[r][c]:'';
+      const absoluteRow=a.startRow+r;
+      const expected=absoluteRow<=sheet.backupLastRow?backupMatrix[r][c]:'';
       const actual=targetMatrix[r][c];
+      if (absoluteRow===1 && !mantulProdRestoreVerifyCellEqual_(sheet.headers[c],expected)) {
+        mismatch={sheetName:sheet.name,row:1,column:c+1,
+          expected:mantulProdRestoreVerifyNormalizeCell_(sheet.headers[c]),
+          actual:mantulProdRestoreVerifyNormalizeCell_(expected),source:'BACKUP_HEADER'};
+        break;
+      }
       if (!mantulProdRestoreVerifyCellEqual_(expected,actual)) {
-        mismatch={sheetName:sheet.name,row:a.startRow+r,column:c+1,
+        mismatch={sheetName:sheet.name,row:absoluteRow,column:c+1,
           expected:mantulProdRestoreVerifyNormalizeCell_(expected),
-          actual:mantulProdRestoreVerifyNormalizeCell_(actual)};
+          actual:mantulProdRestoreVerifyNormalizeCell_(actual),source:'TARGET_CELL'};
         break;
       }
     }
@@ -344,6 +351,14 @@ function testMantulProductionRestoreIndependentVerifierRecoveryContract() {
     const c=mantulProdRestoreVerifyCompareBatch_(p.session,p.batch,m.backup,m.target,2000);
     return !c.ok&&c.session.phase==='RECOVERY_REQUIRED'&&c.session.mismatch.row===1&&
       c.session.mismatch.column===1&&!c.session.verificationPassed;
+  });
+  check('BACKUP_HEADERS_MUST_MATCH_PINNED_SCHEMA',()=>{
+    const p=mantulProdRestoreVerifyPrepareBatch_(make(),2),m=matrices(p.batch,false);
+    m.backup[0][1]='WRONG_HEADER';m.target[0][1]='WRONG_HEADER';
+    const x=mantulProdRestoreVerifyCompareBatch_(p.session,p.batch,m.backup,m.target,2000);
+    return !x.ok&&x.session.phase==='RECOVERY_REQUIRED'&&
+      x.session.mismatch.row===1&&x.session.mismatch.column===2&&
+      x.session.mismatch.source==='BACKUP_HEADER';
   });
   check('TAIL_ROWS_EXPECT_BLANKS',()=>{
     const p=mantulProdRestoreVerifyPrepareBatch_(make(),3),m=matrices(p.batch,false);
