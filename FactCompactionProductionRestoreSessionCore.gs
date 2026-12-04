@@ -118,7 +118,8 @@ function mantulProdRestoreValidateSession_(session) {
       !/^[a-f0-9]{64}$/.test(String(session.currentnessBindingFingerprint || '')) ||
       !String(session.gateGeneration || '').trim() ||
       !['READY_TO_WRITE','WRITING','COMPLETE'].includes(session.phase) ||
-      session.status !== (session.phase === 'COMPLETE' ? 'COMPLETE' : 'ACTIVE') ||
+      session.status !== (session.phase === 'COMPLETE' ? 'COMPLETE' :
+        (session.phase === 'READY_TO_WRITE' ? 'READY' : 'ACTIVE')) ||
       !Array.isArray(session.sheets) || session.sheets.length !== 2 ||
       session.gateTransitionAllowed !== false || session.productionMutationAllowed !== false) {
     mantulProdRestoreSessionFail_('SESSION_INVALID');
@@ -146,10 +147,29 @@ function mantulProdRestoreValidateSession_(session) {
   });
   if (session.activeBatch !== null) {
     const b=session.activeBatch;
-    if (!b || typeof b.batchKey!=='string' || !b.batchKey ||
-        !['WRITE_VALUES','CLEAR_TAIL'].includes(b.action) ||
+    const matches=b&&session.sheets.filter(x=>x&&x.name===b.sheetName);
+    const sheet=matches&&matches.length===1?matches[0]:null;
+    const binding=[
+      session.operationId,session.targetId,session.backupId,session.manifestFingerprint,
+      session.currentnessBindingFingerprint,session.sourceRevision,session.gateGeneration
+    ].join('|');
+    const write=b&&b.action==='WRITE_VALUES';
+    const clear=b&&b.action==='CLEAR_TAIL';
+    if (!b || !sheet || b.sessionId!==session.sessionId ||
+        b.operationId!==session.operationId ||
+        b.manifestFingerprint!==session.manifestFingerprint ||
+        b.bindingFingerprint!==binding || (!write&&!clear) ||
         !Number.isSafeInteger(b.startRow) || !Number.isSafeInteger(b.endRow) ||
-        b.startRow<1 || b.endRow<b.startRow) {
+        b.startRow<1 || b.endRow<b.startRow ||
+        b.endRow-b.startRow+1>MANTUL_PROD_RESTORE_MAX_BATCH_ROWS_ ||
+        b.sheetId!==sheet.targetSheetId || b.backupSheetId!==sheet.backupSheetId ||
+        b.columns!==sheet.columns ||
+        !Array.isArray(b.headers) || JSON.stringify(b.headers)!==JSON.stringify(sheet.headers) ||
+        !Number.isSafeInteger(b.preparedAt) || b.preparedAt<session.createdAt ||
+        (write && (b.startRow!==sheet.writeNextRow || b.endRow>sheet.lastRow)) ||
+        (clear && (sheet.clearTailNextRow===null ||
+          b.startRow!==sheet.clearTailNextRow || b.endRow>sheet.targetLastRow)) ||
+        b.batchKey!==mantulProdRestoreBatchKey_(session,sheet,b.action,b.startRow,b.endRow)) {
       mantulProdRestoreSessionFail_('ACTIVE_BATCH_INVALID');
     }
   }
@@ -190,7 +210,9 @@ function mantulProdRestoreAcquireWorkerLease_(session, currentLease, workerId, t
 
 function mantulProdRestoreBatchKey_(session, sheet, action, startRow, endRow) {
   return [
-    session.operationId,session.manifestFingerprint,sheet.name,
+    session.sessionId,session.operationId,session.targetId,session.backupId,
+    session.manifestFingerprint,session.currentnessBindingFingerprint,
+    session.sourceRevision,session.gateGeneration,sheet.name,
     action,String(startRow),String(endRow)
   ].join('|');
 }
@@ -278,7 +300,7 @@ function mantulProdRestoreConfirmWriteBatch_(session, lease, receipt, confirmedA
     mantulProdRestoreSessionFail_('WRITE_RECEIPT_INVALID');
   }
   const at=Number(confirmedAt);
-  if (!Number.isSafeInteger(at)||at<=0) mantulProdRestoreSessionFail_('CONFIRM_TIME_INVALID');
+  if (!Number.isSafeInteger(at)||at<=0||at<Number(session.updatedAt)) mantulProdRestoreSessionFail_('CONFIRM_TIME_INVALID');
   const next=mantulProdRestoreClone_(session);
   const s=next.sheets.filter(x=>x.name===b.sheetName)[0];
   const count=b.endRow-b.startRow+1;
@@ -405,7 +427,7 @@ function testMantulProductionRestoreSessionOrchestrator() {
     const s=make(),l=leaseFor(s),a=mantulProdRestorePrepareWriteBatch_(s,l,2);
     return a.batch.action==='WRITE_VALUES'&&a.batch.sheetName==='P2_OUTLET_FACT'&&
       a.batch.startRow===1&&a.batch.endRow===2&&a.batch.batchKey===
-      'OP-SESSION-1|'+('a'.repeat(64))+'|P2_OUTLET_FACT|WRITE_VALUES|1|2'&&
+      'SESSION-1|OP-SESSION-1|SOURCE-1|BACKUP-1|'+('a'.repeat(64))+'|'+('b'.repeat(64))+'|REV-7|GEN-1|P2_OUTLET_FACT|WRITE_VALUES|1|2'&&
       a.session.activeBatch.batchKey===a.batch.batchKey&&a.replay===false;
   });
   check('BATCH_SIZE_OVER_LIMIT_REJECTED',()=>{
