@@ -2710,3 +2710,16 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Status validasi saat jurnal ini ditulis: **pending workflow source push dan runtime log**. Belum boleh dicatat sebagai 25/25 PASS.
 - Langkah berikut: verifikasi workflow sampai exact step `Push source to Apps Script` SUCCESS; setelah itu pengguna refresh editor dan menjalankan hanya `logMantulProductionRestorePersistenceAuditContract()`. Kirim JSON log lengkap untuk review.
 - Safety: gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap berlaku; tidak ada restore/import/refresh/build/publish/cache/trigger/gate transition/deployment; P1_FACT tidak disentuh.
+
+## 4 Desember 2026 — Hasil persistence/audit fake contract dan penambahan verifier/recovery contract
+
+- 18:14:01 pengguna menjalankan `logMantulProductionRestorePersistenceAuditContract()`: `ok:true`, 25/25, `failures:[]`.
+- Semua flags runtime/resource/spreadsheet/Script Properties/LockService/audit/gate/mutation false. Status ini hanya PASS untuk in-memory fake contract.
+- Ditambahkan `FactCompactionProductionRestoreIndependentVerifierRecoveryContract.gs` sebagai pure state machine + in-memory fake harness, bukan runtime verifier.
+- Independent verifier memakai sesi dan cursor terpisah dari writer; memindai kedua FACT dari row 1 sampai targetLastRow, termasuk schema-width tail yang wajib blank setelah backupLastRow.
+- Batch comparison harus exact per cell; header backup dibandingkan dengan pinned schema header, lalu target dibandingkan dengan backup. Mismatch berhenti di RECOVERY_REQUIRED dengan lokasi cell.
+- Cursor hanya maju setelah batch lengkap cocok. Batch replay mempertahankan key/range; maksimal 1.000 row. Incomplete/timeout tidak menghasilkan PASS. PASS hanya setelah kedua sheet selesai.
+- Recovery inspection memblokir ambiguous persistence/audit, unresolved batch, lease, source drift, backup identity tidak valid, gate di luar MAINTENANCE_READY, atau mismatch. Tidak ada auto-release/auto-clear/gate transition.
+- Test suite fake baru: `testMantulProductionRestoreIndependentVerifierRecoveryContract()`; target 26 assertions setelah penambahan pemeriksaan pinned header. Belum dijalankan pengguna.
+- Next: verifikasi workflow source push untuk seluruh commit; setelah source sinkron, pengguna jalankan hanya suite baru dan kirim log lengkap. Tidak ada real runtime adapter, full-cell verifier service, recovery endpoint, writer, atau restore entrypoint.
+- Gate tetap MAINTENANCE_READY; external/manual write freeze tetap wajib. P1_FACT, RAW/INDEX/FACT, cache, trigger, import, refresh/build, publish, dan deployment tidak disentuh.
