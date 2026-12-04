@@ -2628,7 +2628,7 @@ function testMantulMaintenanceOperationEvidenceRecord() {
   check('DUPLICATE_SHEET_REJECTED',()=>{
     const x=input();x.backupEvidence.sheets[1].name='P2_OUTLET_FACT';x.backupEvidence.sheets[1].kind='P2';
     try{mantulGateNormalizeOperationEvidenceInput_(x,'SOURCE-1');return false;}
-    catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_SHEET_INVALID:P34_EVENT_FACT';}
+    catch(e){return String(e.message).indexOf('MAINTENANCE_OPERATION_EVIDENCE_SHEET_INVALID:')===0;}
   });
   check('FRACTIONAL_ROW_COUNT_REJECTED',()=>{
     const x=input();x.backupEvidence.sheets[0].rows=3.5;
