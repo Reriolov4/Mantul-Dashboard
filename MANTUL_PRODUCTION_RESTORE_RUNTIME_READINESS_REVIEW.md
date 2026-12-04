@@ -196,3 +196,50 @@ The persistence/audit test had no explicit `Logger.log` call; it only returned i
 - \`P1_FACT\` tetap di luar cakupan dan tidak disentuh.
 - Gate terakhir tercatat \`MAINTENANCE_READY\`; status itu hanya menandakan jalur yang berpartisipasi telah quiesced, bukan mencegah edit manual/external. External/manual write freeze tetap wajib.
 - User tetap mengelola deployment sendiri; jangan gunakan Manage deployments.
+
+
+## 12. 5 December 2026 — Combined source review and runtime adapter contract
+
+### Repository checkpoint
+- Reviewed branch head `06408f2075b23b7b5b3f878581a5b7d61768ff2f`; the 81/81 operator contract baseline remains the latest recorded checkpoint.
+- Workflow #1413 / run `47370232963`: completed SUCCESS; exact `Push source to Apps Script` step completed SUCCESS.
+- Added the dedicated design-only contract `MANTUL_PRODUCTION_RESTORE_RUNTIME_ADAPTER_CONTRACT.md` in commit `4e7f97ce7ba21f1f6226e07190b4b45f22aef540`. Its source-push workflow must be checked independently before claiming sync.
+
+### Important architecture clarification
+- `MaintenanceGateAdapter.gs` already contains real Apps Script runtime code for gate state, Script Properties, ScriptLock, leases/import/build sessions, operator authorization, and operational audit. Do not rebuild this subsystem.
+- The missing component is specifically the **restore runtime adapter**: real restore session persistence/worker lease, backup/target range I/O, restore-idempotent audit reconciliation, persistent independent verifier, recovery endpoint, and restore-specific audited gate transition lifecycle.
+- The existing restore planner, backup-only reader, writer session core, fake runtime adapter, persistence/audit contract, independent verifier/recovery contract, and cross-layer coordinator remain pure/fake layers.
+
+### Static source findings
+1. Gate and restore metadata both use the script-wide `LockService.getScriptLock()`. A restore adapter must use one lock acquisition per metadata transaction and must never call a gate wrapper that reacquires the same lock. Spreadsheet range I/O must be outside the metadata lock.
+2. Gate and restore session are separate Script Properties records; there is no multi-key atomic transaction. Persist phase intent, apply one server-derived gate transition, read it back, then confirm the restore envelope. Interruption requires read-only reconciliation.
+3. Existing `mantulGateAppendOperationalAuditWithDeps_()` acquires the same ScriptLock while it opens the audit spreadsheet, appends, flushes, and reads back. It does not deduplicate by event ID. Repeating an ambiguous append can create duplicate rows. The fake deterministic audit contract is not yet wired to this sink.
+4. The fake persistence contract enforces an 8,000-character envelope cap and tests an injected non-authenticating checksum. Real Script Properties serialization, size behavior, read-back, durability, and contention remain untested.
+5. The restore batch ceiling is 1,000 rows. This is not a measured safe runtime batch size; a 1,000-row batch covers up to 16,000 P2 cells or 19,000 P34 cells before read-back.
+6. The pure planner checks in-place target sheet IDs and grid capacity through injected dependencies. This review did not read production metadata and establishes no current in-place capacity proof. The prior replacement-copy cell estimate is not evidence that in-place capacity is sufficient.
+7. The gate core defines restore phases, but the runtime adapter does not yet provide the complete restore-specific audited transition and reconciliation lifecycle.
+8. The Operation Evidence slot is immutable binding evidence, not a progress store. Its fingerprints are consistency checksums, not authenticated signatures; source revision/Drive timestamps are non-atomic drift sentinels.
+
+### Required interface and failure controls
+The dedicated runtime adapter contract defines:
+- one bounded versioned restore envelope with revision/CAS, strict parse, digest/binding validation, and exact property read-back;
+- one short shared ScriptLock critical section for gate/blocker check + restore metadata/lease update, without nested lock acquisition;
+- deterministic active batches persisted before range I/O, exact target read-back before cursor advancement, and same-batch replay only after binding validation;
+- restore-specific deterministic audit event IDs and event-ID/payload reconciliation before retry; STARTED ambiguity blocks range I/O, terminal ambiguity preserves the unresolved batch/lease;
+- independent full-cell verifier with its own persistent cursor and fresh backup/evidence validation;
+- read-only recovery inspection and no automatic TTL expiry, lease takeover, session clear, cursor reset, or gate open;
+- explicit handling for property ambiguity, audit ambiguity, lock timeout, range failure, read-back mismatch, process termination, source drift, and gate/envelope disagreement.
+
+### Required test strategy
+After separate approval, implement only in a separate non-production Apps Script project first:
+1. persistence + lock adapter and real property-size/read-back/concurrency tests;
+2. restore audit adapter including duplicate/concurrent/ambiguous append reconciliation;
+3. Spreadsheet range adapter with 250/500/1,000-row measurements, date/blank/type cases and replay;
+4. integrated writer, independent verifier, forced interruption, restart and recovery tests;
+5. only then prepare a separate production proposal and seek fresh approval.
+
+### Decision
+- Continue the current architecture; no evidence justifies a rebuild.
+- Production restore remains **NOT READY**.
+- Current work is design-only. The next approval request is limited to Stage 1 isolated runtime adapter implementation, after confirming the separate test Apps Script project and resolving the shared ScriptLock/audit strategy.
+- No production resource, gate, Script Properties, audit ledger, spreadsheet, trigger, cache, import, build, refresh, restore, publish, or deployment was accessed or changed by this review. `P1_FACT` remains untouched.
