@@ -138,11 +138,13 @@ function testMantulProductionFactCurrentnessVerifier() {
     {name:'P34_EVENT_FACT',sourceSheetId:12,backupSheetId:22,lastRow:3,lastColumn:3,dataRows:2}
   ];
   function make() {
-    const rows = {
+    const sourceRows = {
       P2_OUTLET_FACT:[[2026,10],[2026,20],[2026,30]],
       P34_EVENT_FACT:[[2026,1,2],[2026,3,4]]
     };
-    const state = {sentinel:'REV-1|DRIVE-1',rows:rows,readCount:0,driftAtRead:0};
+    const backupRows = JSON.parse(JSON.stringify(sourceRows));
+    const state = {sentinel:'REV-1|DRIVE-1',sourceRows:sourceRows,
+      backupRows:backupRows,readCount:0,driftAtRead:0};
     const deps = {
       getSentinel:()=>state.sentinel,
       readSheetMeta:(role,id,name)=>{
@@ -154,7 +156,8 @@ function testMantulProductionFactCurrentnessVerifier() {
       readRows:(role,id,name,start,count,width)=>{
         state.readCount++;
         if(state.driftAtRead && state.readCount===state.driftAtRead) state.sentinel='REV-2|DRIVE-2';
-        return state.rows[name].slice(start-2,start-2+count).map(row=>row.slice(0,width));
+        const rows = role==='SOURCE' ? state.sourceRows[name] : state.backupRows[name];
+        return rows.slice(start-2,start-2+count).map(row=>row.slice(0,width));
       }
     };
     return {state:state,deps:deps};
@@ -181,7 +184,7 @@ function testMantulProductionFactCurrentnessVerifier() {
       out.gateTransitionAllowed===false&&out.productionMutationAllowed===false&&
       out.evidenceUsable===false&&out.batchesCompared===3;
   });
-  rejects('CELL_MISMATCH_REJECTED',x=>{x.state.rows.P2_OUTLET_FACT[1][1]=999;},
+  rejects('CELL_MISMATCH_REJECTED',x=>{x.state.backupRows.P2_OUTLET_FACT[1][1]=999;},
     'CURRENTNESS_CELL_MISMATCH:P2_OUTLET_FACT:3');
   rejects('SOURCE_SENTINEL_DRIFT_REJECTED',x=>{x.state.driftAtRead=1;},
     'CURRENTNESS_SOURCE_SENTINEL_DRIFT');
@@ -215,7 +218,9 @@ function testMantulProductionFactCurrentnessVerifier() {
   const report={ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
     runtimeIntegrated:false,productionResourcesAccessed:false,
     gateTransitionAllowed:false,productionMutationAllowed:false,
-    message:'Fake full-cell currentness verifier tests passed. No Apps Script service, spreadsheet, gate, audit ledger, or production resource was accessed.'};
+    message:failures.length===0
+      ? 'Fake full-cell currentness verifier tests passed. No Apps Script service, spreadsheet, gate, audit ledger, or production resource was accessed.'
+      : 'Fake full-cell currentness verifier tests found failures. No Apps Script service, spreadsheet, gate, audit ledger, or production resource was accessed.'};
   Logger.log('MANTUL PRODUCTION FACT CURRENTNESS VERIFIER TEST\n'+JSON.stringify(report,null,2));
   return report;
 }
