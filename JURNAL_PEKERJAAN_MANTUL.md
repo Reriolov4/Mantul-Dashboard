@@ -2314,3 +2314,20 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Patch `FactCompactionProductionCurrentness.gs`: sekarang `sourceSheetId` dan `backupSheetId` harus safe integer dan `>=1`. Tidak mengubah runtime wrapper, operasi production, gate, atau alur evidence.
 - Commit patch: `5f5b108d31b8dc3dd2ec37340d99e38f4e20fdf5`.
 - Tes ulang yang diminta: `testMantulProductionBackupCurrentnessReadOnlyAdapter()`, target 8/8 PASS. Jangan jalankan wrapper `inspectMantulProductionBackupCurrentnessReadOnly()` sampai fake test lulus dan static review selesai.
+
+
+## 4 Desember 2026 — Read-only backup/currentness adapter fake test PASS 8/8
+
+- 15:18:56 — Operator menjalankan `testMantulProductionBackupCurrentnessReadOnlyAdapter()`: `ok:true`, `tests:8`, `failures:[]`.
+- Report: `testOnly:true`, `runtimeIntegrated:false`, `productionResourcesAccessed:false`, `operationEvidenceCreated:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`. Tidak ada Apps Script service, spreadsheet, gate, audit ledger, atau resource produksi yang disentuh.
+- Perbaikan validasi manifest sheet locator (sourceSheetId dan backupSheetId harus safe integer positif) kini lulus.
+- Static review source:
+  - Wrapper menerima backup ID primitive saja; source ID dan sheet specs dipin dari konstanta server.
+  - Gate snapshot awal dijalankan sebelum open spreadsheet; snapshot mengambil state, lease/session, legacy import, begin-failure, generation dalam ScriptLock.
+  - Evidence reader memvalidasi backup identity, manifest phase/checkpoint, source revision, sheet IDs/dimensions/headers, lalu membuat consistency fingerprint.
+  - Currentness comparator membaca metadata dan seluruh nilai sel P2/P34 secara batch, membandingkan row-by-row, serta memeriksa sentinel awal/akhir.
+  - Tidak ditemukan pemanggilan writer, audit append, operation evidence creator, gate transition, cache, trigger, import, refresh/build, publish, atau deployment di jalur wrapper.
+- Batas yang harus dipertahankan: gate lock tidak mengunci spreadsheet/Drive; revision token + Drive modified timestamp hanya best-effort drift sentinels, bukan atomic snapshot; fingerprint bukan signature/authentication. Full compare batch 1000 belum dibuktikan runtime performance dan berpotensi timeout.
+- Wrapper runtime belum dijalankan. Eksekusinya akan membaca spreadsheet produksi + backup dan seluruh sel P2/P34. Tidak boleh dijalankan tanpa persetujuan eksplisit dan maintenance write freeze. Bila timeout/gagal, jangan gunakan hasil parsial sebagai bukti.
+- Tidak ada Operation Evidence baru, gate transition, restore/recovery, import, refresh/build, publish, atau deployment pada tahap ini.
+- Next gate: tunggu persetujuan eksplisit operator untuk satu kali diagnostic read-only runtime inspection; sebelum itu pastikan gate MAINTENANCE_READY, zero blockers, dan write freeze aktif. Hasil diagnostic tidak mengizinkan SNAPSHOT_VERIFIED atau restore; production restore writer/readback verifier belum tersedia.
