@@ -2166,3 +2166,20 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Sembilan assertion meliputi server read/compare/bind happy path, missing ID, gate blocker sebelum compare, client evidence input ditolak, incomplete compare, sentinel drift, gate blocker setelah compare, generation drift, dan create-record tidak terkonfirmasi.
 - Perbaikan input contract source commit `a2847ee2f91f2363e049a8ead07b0a8004be402f`; workflow #1228 run `47288644965` dan step `Push source to Apps Script` SUCCESS.
 - Next: static review end-to-end reader → comparator → orchestrator → locked adapter, verifikasi field mapping dan failure/race semantics sebelum mempertimbangkan runtime integration. Belum ada evidence record produksi, gate transition, restore, atau production mutation.
+
+
+## 4 Desember 2026 — Currentness binding hardening (fake-first; retest pending)
+
+- Static review end-to-end atas backup evidence reader, full-cell comparator, orchestration helper, dan operation-evidence adapter menemukan dua celah validasi pada orchestration:
+  1. Snapshot gate tidak mewajibkan token generation. Jika field tidak tersedia di kedua snapshot, perbandingan string kosong dapat lolos tanpa mendeteksi transisi gate.
+  2. Hasil compare belum memvalidasi ringkasan dua sheet, jumlah row per sheet, total row dibanding evidence backup, serta batch count sebelum fingerprint binding dibuat.
+- Source FactCompactionProductionCurrentness.gs diperketat pada commit 880defaa4da0a0cd2926949848d2612ccb3edd60 dan 569e0e6ff980de68a8a45d4092d9e7bbe3c3d22e:
+  - Gate snapshot sekarang wajib menyediakan generation berupa string non-kosong; generation awal dan akhir harus identik.
+  - Evidence harus memuat tepat P2_OUTLET_FACT/P2 dan P34_EVENT_FACT/P34, dengan row count integer positif dan verifiedRows sama dengan rows.
+  - Compare harus selesai, sentinel stabil, total rows sama dengan jumlah rows evidence, batch count integer positif, serta kedua ringkasan sheet harus cocok penuh (rows === comparedRows === evidence.rows).
+  - Ditambahkan tiga fake assertions: missing gate generation ditolak, sheet summary tidak lengkap ditolak, dan batch count invalid ditolak. Target suite kini 12 assertions.
+- Kontrak runtime yang akan datang harus membentuk generation dari state gate yang dibaca atomik di bawah ScriptLock, minimal kombinasi version/phase/transitionCount/lastAction. MaintenanceGateCore menyimpan transitionCount dan lastAction; status publik saat ini belum mengembalikan generation. Jangan gunakan timestamp bebas atau nilai dari client.
+- Static review mengonfirmasi adapter record creator mengunci ulang gate dan memeriksa phase MAINTENANCE_READY, semua lease/session, begin-failure, legacy import token, slot tunggal, lalu write/read-back. Namun record saat ini hanya menyimpan satu fingerprint pada field manifestFingerprint; orchestration memasukkan binding fingerprint di sana sehingga fingerprint manifest asli dan detail compare tidak tersimpan terpisah. Sebelum runtime integration, desain schema evidence perlu memisahkan manifest fingerprint asli dari currentness-binding fingerprint dan menyimpan ringkasan compare yang tervalidasi.
+- Belum ada runtime wrapper untuk currentness reader/comparator/orchestrator. Sentinel runtime belum dipasang; harus menggabungkan sumber perubahan yang relevan dan tetap dianggap drift detector, bukan lock/snapshot transaksional. Full-cell compare tetap membutuhkan write freeze operasional.
+- Hasil test orchestration sebelumnya 9/9 PASS adalah untuk source sebelum hardening ini; operator perlu menjalankan ulang testMantulProductionCurrentnessOrchestration() dengan target 12/12 PASS. Jangan menjalankan inspectMantulProductionFactBackupEvidence(), runtime binding, membuat record production, gate transition, restore/recovery, import, refresh/build, publish, atau deployment.
+- Source workflow untuk commit 880defaa4da0a0cd2926949848d2612ccb3edd60 (run 47289820538) dan commit 569e0e6ff980de68a8a45d4092d9e7bbe3c3d22e (run 47289855341) masih berjalan saat catatan ini dibuat; status akhir dan step Push source to Apps Script wajib diverifikasi sebelum menyatakan source sync sukses.
