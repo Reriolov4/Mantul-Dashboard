@@ -204,3 +204,10 @@ The pure verifier contract now validates the complete session before recovery in
 The recovery inspector now requires exact evidence binding for operation ID, source ID, target ID, backup ID, manifest fingerprint, currentness binding fingerprint, source revision, gate generation, and canonical schema version. A forged VERIFIED status with incomplete cursors, an INCOMPLETE session, corrupt/stale active batch, or mismatched operation evidence is rejected. Five additional fake assertions bring the verifier/recovery suite to 36 tests.
 
 The isolated V8 fake harness passed 36/36. This is not an Apps Script operator run and does not test persistent serialization, actual locks, audit storage, SpreadsheetApp, quotas, concurrent executions, or production state. The source commit was pushed by workflow #1376 / run `47363267920`; the exact `Push source to Apps Script` step completed SUCCESS. Operator Apps Script retest remains required.
+
+
+## 12. Persistence ambiguity must preserve unresolved lease/batch (4 Dec 2026)
+
+The fake persistence/audit suite now exercises a persisted envelope containing an active worker lease and unresolved active batch. The strengthened `NO_AUTOMATIC_LEASE_RELEASE` case injects a property write that applies but returns an ambiguous outcome; it then proves the exact batch key and lease token remain persisted, release is blocked, takeover/acquisition is blocked, and prepare returns the same replay batch rather than a fresh batch. Two additional cases cover ambiguous property read-back and ambiguous STARTED audit append with the same fail-closed preservation requirements.
+
+The persistence/audit fake suite target is now 27 assertions and passed 27/27 in an isolated V8 harness. This still does not test real PropertiesService, ScriptLock, audit spreadsheet append/read-back, or Apps Script execution interruption. Operator Apps Script retest is required after workflow #1381's exact source-push step succeeds.
