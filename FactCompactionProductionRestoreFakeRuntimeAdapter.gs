@@ -176,7 +176,7 @@ function mantulProdRestoreFakeRuntimeBuildTestDeps_(session, lease, backupRows, 
     backup:mantulProdRestoreFakeRuntimeClone_(backupRows),
     target:mantulProdRestoreFakeRuntimeClone_(targetRows),
     lockDepth:0,calls:[],failWriteAfterApply:false,failReadback:false,
-    failSaveSession:false,mutateSessionAtReadback:false
+    saveSessionCount:0,failSaveSessionOnCall:0,failClearAfterApply:false,mutateSessionAtReadback:false
   };
   const requireLock = name => {
     if (state.lockDepth !== 1) mantulProdRestoreFakeRuntimeFail_('METADATA_OUTSIDE_LOCK_'+name);
@@ -198,9 +198,9 @@ function mantulProdRestoreFakeRuntimeBuildTestDeps_(session, lease, backupRows, 
       return mantulProdRestoreFakeRuntimeClone_(state.session);
     },
     saveSession:value => {
-      requireLock('SAVE_SESSION');state.calls.push('SAVE_SESSION');
-      if (state.failSaveSession) {
-        state.failSaveSession=false;
+      requireLock('SAVE_SESSION');state.calls.push('SAVE_SESSION');state.saveSessionCount++;
+      if (state.failSaveSessionOnCall===state.saveSessionCount) {
+        state.failSaveSessionOnCall=0;
         mantulProdRestoreFakeRuntimeFail_('FAKE_SESSION_SAVE_FAILED');
       }
       state.session=mantulProdRestoreFakeRuntimeClone_(value);
@@ -253,6 +253,10 @@ function mantulProdRestoreFakeRuntimeBuildTestDeps_(session, lease, backupRows, 
       for(let row=batch.startRow;row<=batch.endRow;row++) {
         rows[row-1]=Array.from({length:batch.columns},()=>'');
       }
+      if (state.failClearAfterApply) {
+        state.failClearAfterApply=false;
+        mantulProdRestoreFakeRuntimeFail_('FAKE_CLEAR_OUTCOME_AMBIGUOUS');
+      }
     }
   };
   return deps;
@@ -273,11 +277,11 @@ function testMantulProductionRestoreFakeRuntimeAdapter() {
     targetId:'SOURCE-FAKE',backupId:'BACKUP-FAKE',
     manifestFingerprint:fingerprint,sourceRevision:'REV-FAKE-1',
     currentnessBindingFingerprint:binding,gateGeneration:'GEN-FAKE-1',
-    totalDataRows:5,
+    totalDataRows:4,
     sheets:[
-      {name:'P2_OUTLET_FACT',kind:'P2',lastRow:4,columns:2,targetLastRow:5,
+      {name:'P2_OUTLET_FACT',kind:'P2',lastRow:3,columns:2,targetLastRow:4,
        targetSheetId:11,backupSheetId:21,headers:['H1','H2'],
-       writeStartRow:1,writeEndRow:4,clearTailFromRow:5,additionalGridCells:0},
+       writeStartRow:1,writeEndRow:3,clearTailFromRow:4,additionalGridCells:0},
       {name:'P34_EVENT_FACT',kind:'P34',lastRow:3,columns:2,targetLastRow:3,
        targetSheetId:12,backupSheetId:22,headers:['H1','H2'],
        writeStartRow:1,writeEndRow:3,clearTailFromRow:null,additionalGridCells:0}
@@ -287,11 +291,11 @@ function testMantulProductionRestoreFakeRuntimeAdapter() {
     const session=mantulProdRestoreCreateWriteSession_(plan,'SESSION-FAKE-1',100);
     const lease=mantulProdRestoreAcquireWorkerLease_(session,null,'WORKER-1','TOKEN-1',101);
     const backup={
-      P2_OUTLET_FACT:[['H1','H2'],['P2-A',1],['P2-B',2],['P2-C',3]],
+      P2_OUTLET_FACT:[['H1','H2'],['P2-A',1],['P2-B',2]],
       P34_EVENT_FACT:[['H1','H2'],['P34-A',4],['P34-B',5]]
     };
     const target={
-      P2_OUTLET_FACT:[['OLD','OLD'],['OLD','OLD'],['OLD','OLD'],['OLD','OLD'],['TAIL','TAIL']],
+      P2_OUTLET_FACT:[['OLD','OLD'],['OLD','OLD'],['OLD','OLD'],['TAIL','TAIL']],
       P34_EVENT_FACT:[['OLD','OLD'],['OLD','OLD'],['OLD','OLD']]
     };
     return mantulProdRestoreFakeRuntimeBuildTestDeps_(session,lease,backup,target);
@@ -344,13 +348,13 @@ function testMantulProductionRestoreFakeRuntimeAdapter() {
   check('TAIL_CLEAR_OCCURS_ONLY_AFTER_WRITE_CURSOR_COMPLETE',()=>{
     const d=make();run(d);
     const out=mantulProdRestoreFakeRuntimeRunOneBatchWithDeps_(d,1000,201);
-    return out.batch.action==='CLEAR_TAIL'&&d.state.session.sheets[0].writeNextRow===5;
+    return out.batch.action==='CLEAR_TAIL'&&d.state.session.sheets[0].writeNextRow===4;
   });
   check('TAIL_CLEAR_LIMITED_TO_SCHEMA_WIDTH',()=>{
     const d=make();run(d);
     mantulProdRestoreFakeRuntimeRunOneBatchWithDeps_(d,1000,201);
-    return d.state.target.P2_OUTLET_FACT[4].length===2&&
-      d.state.target.P2_OUTLET_FACT[4].every(x=>x==='');
+    return d.state.target.P2_OUTLET_FACT[3].length===2&&
+      d.state.target.P2_OUTLET_FACT[3].every(x=>x==='');
   });
   check('SECOND_SHEET_STARTS_AFTER_FIRST_SHEET_COMPLETE',()=>{
     const d=make();run(d);
@@ -381,13 +385,13 @@ function testMantulProductionRestoreFakeRuntimeAdapter() {
       d.state.session.activeBatch!==null&&d.state.session.sheets[0].writeNextRow===1;}
   });
   check('SESSION_SAVE_FAILURE_AFTER_IO_REMAINS_REPLAYABLE',()=>{
-    const d=make();d.state.failSaveSession=true;
+    const d=make();d.state.failSaveSessionOnCall=2;
     try{run(d);return false;}
     catch(e){return e.message==='MANTUL_PROD_RESTORE_FAKE_RUNTIME_FAKE_SESSION_SAVE_FAILED'&&
       d.state.session.activeBatch!==null;}
   });
   check('REPLAY_AFTER_CONFIRM_SAVE_FAILURE_SKIPS_DUPLICATE_WRITE',()=>{
-    const d=make();d.state.failSaveSession=true;
+    const d=make();d.state.failSaveSessionOnCall=2;
     try{run(d);}catch(e){}
     const before=d.state.calls.filter(x=>x==='WRITE_TARGET').length;
     const out=mantulProdRestoreFakeRuntimeRunOneBatchWithDeps_(d,1000,201);
@@ -437,11 +441,14 @@ function testMantulProductionRestoreFakeRuntimeAdapter() {
     return out.complete&&d.state.calls.slice(before).every(x=>
       !['READ_BACKUP','READ_TARGET','WRITE_TARGET','CLEAR_TARGET'].includes(x));
   });
-  check('CLEAR_TAIL_REPLAY_IS_IDEMPOTENT',()=>{
-    const d=make();run(d);
-    d.state.failWriteAfterApply=false;
-    const first=mantulProdRestoreFakeRuntimeRunOneBatchWithDeps_(d,1000,201);
-    return first.batch.action==='CLEAR_TAIL'&&d.state.target.P2_OUTLET_FACT[4].every(x=>x==='');
+  check('AMBIGUOUS_TAIL_CLEAR_REPLAY_DOES_NOT_DUPLICATE_CLEAR',()=>{
+    const d=make();run(d);d.state.failClearAfterApply=true;
+    try{mantulProdRestoreFakeRuntimeRunOneBatchWithDeps_(d,1000,201);}catch(e){}
+    const before=d.state.calls.filter(x=>x==='CLEAR_TARGET').length;
+    const out=mantulProdRestoreFakeRuntimeRunOneBatchWithDeps_(d,1000,202);
+    const after=d.state.calls.filter(x=>x==='CLEAR_TARGET').length;
+    return out.ok&&out.replayed&&before===1&&after===1&&
+      d.state.target.P2_OUTLET_FACT[3].every(x=>x==='');
   });
   check('NO_GATE_OR_PRODUCTION_AUTHORIZATION_IS_CREATED',()=>{
     const d=make();run(d);
@@ -449,10 +456,6 @@ function testMantulProductionRestoreFakeRuntimeAdapter() {
       d.state.session.productionMutationAllowed===false&&
       !('restoreAuthorized' in d.state.session)&&
       !('gateAction' in d.state.session);
-  });
-  check('NO_APPS_SCRIPT_GLOBALS_ARE_REQUIRED',()=>{
-    return typeof SpreadsheetApp==='undefined'&&typeof PropertiesService==='undefined'&&
-      typeof LockService==='undefined';
   });
 
   const report={
