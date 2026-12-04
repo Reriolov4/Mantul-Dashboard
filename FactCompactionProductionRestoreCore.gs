@@ -140,6 +140,7 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
       kind:String(spec.kind || ''),
       targetSheetId:sourceSheetId,
       backupSheetId:backupSheetId,
+      headers:spec.headers.slice(),
       lastRow:lastRow,
       dataRows:dataRows,
       columns:width,
