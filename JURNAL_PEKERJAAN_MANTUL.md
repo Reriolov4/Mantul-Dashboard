@@ -2723,3 +2723,12 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Test suite fake baru: `testMantulProductionRestoreIndependentVerifierRecoveryContract()`; target 26 assertions setelah penambahan pemeriksaan pinned header. Belum dijalankan pengguna.
 - Next: verifikasi workflow source push untuk seluruh commit; setelah source sinkron, pengguna jalankan hanya suite baru dan kirim log lengkap. Tidak ada real runtime adapter, full-cell verifier service, recovery endpoint, writer, atau restore entrypoint.
 - Gate tetap MAINTENANCE_READY; external/manual write freeze tetap wajib. P1_FACT, RAW/INDEX/FACT, cache, trigger, import, refresh/build, publish, dan deployment tidak disentuh.
+
+
+### Source sync verification — 4 Desember 2026
+- Verifier contract source `c88863b8d90621df2f18c2f83890a51cccaffd42`: workflow #1353 / run `47323663374` SUCCESS; exact source push step SUCCESS.
+- Pinned-header hardening `7c1a23e6dc8c79e20b20de5a7b4f17de7f907e56`: workflow #1354 / run `47323731547` SUCCESS; exact source push step SUCCESS.
+- Handoff #1355 / run `47323784980` exact push step SUCCESS.
+- Journal #1356 / run `47323797927` SUCCESS; exact source push step SUCCESS.
+- Design #1357 / run `47323809566` exact push step SUCCESS; workflow was still finalizing at last observation.
+- Operator next action: refresh Apps Script Editor and run only `testMantulProductionRestoreIndependentVerifierRecoveryContract()`; send complete JSON log. Expected 26/26, no failures, no runtime/resource/gate/mutation access.
