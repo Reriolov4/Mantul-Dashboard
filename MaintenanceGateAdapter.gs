@@ -583,6 +583,135 @@ function mantulGateRunBuildContinuation_(kind,checkpointExists,work){return mant
 function mantulGateRunRefreshBuildContinuation_(checkpointExists,work){return mantulGateRunRefreshBuildContinuationWithDeps_(mantulGateRuntimeDeps_(),checkpointExists,work);}
 function mantulGateCompleteBuildSession_(checkpointExists){return mantulGateCompleteBuildSessionWithDeps_(mantulGateRuntimeDeps_(),checkpointExists);}
 
+/**
+ * Atomic read-only snapshot for server-side evidence binding.
+ * The generation is derived under the same ScriptLock as phase/blocker counts.
+ * This is a consistency token, not a cryptographic authenticator.
+ */
+function mantulGateEvidenceSnapshotWithDeps_(deps) {
+  return mantulGateWithLock_(deps,()=>{
+    const state=mantulGateReadState_(deps.props);
+    const all=deps.props.getProperties();
+    const leaseKeys=Object.keys(all).filter(k=>k.indexOf(MANTUL_GATE_LEASE_PREFIX_)===0);
+    const sessionKeys=Object.keys(all).filter(k=>k.indexOf(MANTUL_GATE_SESSION_PREFIX_)===0);
+    leaseKeys.forEach(key=>{
+      let item;
+      try{item=JSON.parse(all[key]);}catch(err){throw new Error('MAINTENANCE_GATE_LEASE_CORRUPT');}
+      if(!item||typeof item!=='object'||Array.isArray(item)||
+         String(item.id||'')!==key.slice(MANTUL_GATE_LEASE_PREFIX_.length)||
+         typeof item.kind!=='string'||!item.kind.trim())
+        throw new Error('MAINTENANCE_GATE_LEASE_CORRUPT');
+    });
+    sessionKeys.forEach(key=>{
+      let item;
+      try{item=JSON.parse(all[key]);}catch(err){throw new Error('MAINTENANCE_GATE_SESSION_CORRUPT');}
+      if(!item||typeof item!=='object'||Array.isArray(item)||
+         typeof item.type!=='string'||!item.type.trim()||
+         typeof item.status!=='string'||!item.status.trim())
+        throw new Error('MAINTENANCE_GATE_SESSION_CORRUPT');
+    });
+    const transitionCount=Number(state.transitionCount);
+    const lastAction=String(state.lastAction||'').trim();
+    if(!Number.isSafeInteger(transitionCount)||transitionCount<0||!lastAction)
+      throw new Error('MAINTENANCE_GATE_STATE_INVALID');
+    const legacyImportActive=!!(
+      deps.props.getProperty(mantulGateLegacyImportTokenKey_('FULL'))||
+      deps.props.getProperty(mantulGateLegacyImportTokenKey_('MONTHLY'))
+    );
+    const beginFailure=!!deps.props.getProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_);
+    return {
+      phase:state.phase,activeLeases:leaseKeys.length,activeSessions:sessionKeys.length,
+      beginFailure:beginFailure,legacyImportActive:legacyImportActive,
+      generation:JSON.stringify({
+        version:state.version,phase:state.phase,
+        transitionCount:transitionCount,lastAction:lastAction
+      }),
+      readOnly:true,gateTransitionAllowed:false,productionMutationAllowed:false
+    };
+  });
+}
+
+/** Fake-only tests: snapshot reads fake properties and a fake lock only. */
+function testMantulGateEvidenceSnapshotAdapter() {
+  const data={};
+  const props={
+    getProperty:key=>Object.prototype.hasOwnProperty.call(data,key)?data[key]:null,
+    setProperty:(key,value)=>{data[key]=String(value);return props;},
+    deleteProperty:key=>{delete data[key];return props;},
+    getProperties:()=>Object.assign({},data)
+  };
+  const lock={waitLock:()=>true,releaseLock:()=>true};
+  const deps={props:props,lockFactory:()=>lock};
+  let tests=0;const failures=[];
+  const check=(name,fn)=>{tests++;try{if(fn()!==true)failures.push(name);}
+    catch(err){failures.push(name+':'+String(err&&err.message||err));}};
+  const reset=()=>{
+    Object.keys(data).forEach(k=>delete data[k]);
+    mantulGateInitializeWithDeps_({props:props,lockFactory:()=>lock,now:()=>1764800000000,
+      newId:()=> 'snapshot-test'},'INITIALIZE_MANTUL_MAINTENANCE_GATE');
+    const state=mantulGateReadState_(props);state.phase='MAINTENANCE_READY';
+    mantulGateWithLock_({lockFactory:()=>lock},()=>mantulGateWriteState_(props,state));
+  };
+  reset();
+  check('READY_ZERO_BLOCKERS_AND_GENERATION',()=>{
+    const x=mantulGateEvidenceSnapshotWithDeps_(deps);
+    return x.phase==='MAINTENANCE_READY'&&x.activeLeases===0&&x.activeSessions===0&&
+      x.beginFailure===false&&x.legacyImportActive===false&&!!x.generation&&
+      x.readOnly===true&&x.gateTransitionAllowed===false&&x.productionMutationAllowed===false;
+  });
+  check('ACTIVE_LEASE_COUNTED',()=>{
+    props.setProperty(MANTUL_GATE_LEASE_PREFIX_+'lease-1',
+      JSON.stringify({id:'lease-1',kind:'TEST',startedAt:1}));
+    const x=mantulGateEvidenceSnapshotWithDeps_(deps);
+    return x.activeLeases===1;
+  });
+  check('ACTIVE_SESSION_COUNTED',()=>{
+    props.setProperty(MANTUL_GATE_SESSION_PREFIX_+'TEST',
+      JSON.stringify({type:'TEST',status:'ACTIVE'}));
+    const x=mantulGateEvidenceSnapshotWithDeps_(deps);
+    return x.activeSessions===1;
+  });
+  check('LEGACY_IMPORT_TOKEN_BLOCKS',()=>{
+    props.setProperty('SALES_IMPORT_TOKEN','legacy-token');
+    const x=mantulGateEvidenceSnapshotWithDeps_(deps);
+    return x.legacyImportActive===true;
+  });
+  check('BEGIN_FAILURE_BLOCKS',()=>{
+    props.setProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_,JSON.stringify({type:'FULL'}));
+    const x=mantulGateEvidenceSnapshotWithDeps_(deps);
+    return x.beginFailure===true;
+  });
+  check('CORRUPT_LEASE_FAILS_CLOSED',()=>{
+    props.setProperty(MANTUL_GATE_LEASE_PREFIX_+'broken','{');
+    try{mantulGateEvidenceSnapshotWithDeps_(deps);return false;}
+    catch(err){return err.message==='MAINTENANCE_GATE_LEASE_CORRUPT';}
+  });
+  check('CORRUPT_SESSION_FAILS_CLOSED',()=>{
+    props.deleteProperty(MANTUL_GATE_LEASE_PREFIX_+'broken');
+    props.setProperty(MANTUL_GATE_SESSION_PREFIX_+'BROKEN','{');
+    try{mantulGateEvidenceSnapshotWithDeps_(deps);return false;}
+    catch(err){return err.message==='MAINTENANCE_GATE_SESSION_CORRUPT';}
+  });
+  check('GENERATION_CHANGES_WITH_GATE_TRANSITION',()=>{
+    props.deleteProperty(MANTUL_GATE_SESSION_PREFIX_+'BROKEN');
+    const before=mantulGateEvidenceSnapshotWithDeps_(deps).generation;
+    const state=mantulGateReadState_(props);
+    state.transitionCount=Number(state.transitionCount)+1;
+    state.lastAction='TEST_TRANSITION';
+    mantulGateWithLock_({lockFactory:()=>lock},()=>mantulGateWriteState_(props,state));
+    const after=mantulGateEvidenceSnapshotWithDeps_(deps).generation;
+    return before!==after;
+  });
+  const report={ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
+    runtimeIntegrated:false,productionResourcesAccessed:false,
+    gateTransitionAllowed:false,productionMutationAllowed:false,
+    message:failures.length===0
+      ? 'Fake evidence gate snapshot adapter tests passed. No Apps Script service, spreadsheet, gate, audit ledger, or production resource was accessed.'
+      : 'Fake evidence gate snapshot adapter tests found failures. No Apps Script service, spreadsheet, gate, audit ledger, or production resource was accessed.'};
+  Logger.log('MANTUL EVIDENCE GATE SNAPSHOT ADAPTER TEST\\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
 function mantulGateStatusWithDeps_(deps) {
   return mantulGateWithLock_(deps, () => ({
     phase:mantulGateReadState_(deps.props).phase,
