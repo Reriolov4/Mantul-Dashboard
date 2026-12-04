@@ -4973,3 +4973,35 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Session cursor totals, tail-clear counts, target/backup sheet-ID uniqueness, phase/cursor consistency, and monotonic confirmation timestamps are checked.
 - Latest core hardening commit: `7c6de2b59514739d19b529d13a950314c51dd4a4` (workflow verification pending at time of this documentation update).
 - Operator test command remains `testMantulProductionRestoreSessionOrchestrator()`; expected report: 38 tests, no failures, and all runtime/resource/mutation flags false.
+
+
+## 4 Desember 2026 — Koreksi sequencing fake test restore session (38 assertions)
+
+### Operator result and diagnosis
+- Operator menjalankan `testMantulProductionRestoreSessionOrchestrator()` pukul 17:33:17: `ok:false`, 38 tests, dengan dua failure: `TAIL_CLEAR_FOLLOWS_DATA_WRITE` dan `SECOND_SHEET_STARTS_AFTER_FIRST_COMPLETE`.
+- Report memastikan pengujian fake-only: `runtimeIntegrated:false`, `productionResourcesAccessed:false`, `spreadsheetAccessed:false`, `scriptPropertiesAccessed:false`, `lockServiceAccessed:false`, `auditLedgerAccessed:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`.
+- Audit state-machine dan urutan batch menunjukkan kedua failure berasal dari jumlah iterasi test:
+  1. Fixture P2 hanya membutuhkan satu batch `WRITE_VALUES` (row 1–3), lalu satu batch `CLEAR_TAIL` (row 4–5). Test sebelumnya mengonfirmasi dua batch sebelum memeriksa batch berikutnya, sehingga yang diperiksa sudah batch P34.
+  2. Setelah dua batch P2 tersebut, batch ketiga memang batch `WRITE_VALUES` P34. Test sebelumnya mengonfirmasi tiga batch lalu meminta batch keempat; sesi sudah COMPLETE sehingga `batch:null` adalah hasil yang benar.
+- Tidak ditemukan alasan untuk mengubah algoritme pemilihan batch, cursor, urutan sheet, receipt validation, atau fail-closed checks. Validasi inti dipertahankan.
+
+### Source correction
+- File: `FactCompactionProductionRestoreSessionCore.gs`.
+- Hanya loop fixture/assertion disesuaikan:
+  - Dua loop pada pengujian tail-clear: 2 iterasi menjadi 1, agar memeriksa CLEAR_TAIL setelah tepat satu WRITE_VALUES.
+  - Loop pengujian perpindahan sheet: 3 iterasi menjadi 2, agar memeriksa P34 setelah P2 selesai dan sebelum P34 dikonfirmasi.
+- Jumlah suite tetap 38 assertions. Tidak ada perubahan runtime logic atau permission flags.
+- Source commit: `296bee5d7029c58910c9f69748a24114152f12ed` — `Fix restore session orchestration test batch sequencing`.
+- Workflow source push otomatis terpicu; status run dan exact step `Push source to Apps Script` harus diperiksa sebelum operator menjalankan tes ulang.
+
+### Kondisi dan batas operasional
+- Maintenance Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap wajib.
+- Tidak ada runtime adapter, session persistence, production writer, independent verifier, restore entrypoint, atau production restore readiness yang ditambahkan.
+- Tidak ada spreadsheet, Script Properties, lock, audit ledger, gate, trigger, cache, data FACT, P1_FACT, import, refresh/build, publish, atau deployment yang diakses/diubah.
+- Tidak melakukan Manage deployments.
+
+### Next
+1. Verifikasi workflow untuk source commit di atas berstatus SUCCESS dan job/step `Push source to Apps Script` SUCCESS.
+2. Setelah source sync terkonfirmasi, operator refresh Apps Script editor dan jalankan hanya `testMantulProductionRestoreSessionOrchestrator()`; target 38/38, `failures:[]`, semua flags runtime/resource/mutation tetap false.
+3. Jika lulus, lanjutkan review pure state machine lalu desain fake runtime adapter terisolasi. Jangan langsung membuat production writer/adapter.
+4. Jangan menjalankan restore, import, refresh/build, publish, cache, trigger, atau transisi gate. Gate tetap tertutup pada `MAINTENANCE_READY`.
