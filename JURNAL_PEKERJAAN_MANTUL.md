@@ -2183,3 +2183,20 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Belum ada runtime wrapper untuk currentness reader/comparator/orchestrator. Sentinel runtime belum dipasang; harus menggabungkan sumber perubahan yang relevan dan tetap dianggap drift detector, bukan lock/snapshot transaksional. Full-cell compare tetap membutuhkan write freeze operasional.
 - Hasil test orchestration sebelumnya 9/9 PASS adalah untuk source sebelum hardening ini; operator perlu menjalankan ulang testMantulProductionCurrentnessOrchestration() dengan target 12/12 PASS. Jangan menjalankan inspectMantulProductionFactBackupEvidence(), runtime binding, membuat record production, gate transition, restore/recovery, import, refresh/build, publish, atau deployment.
 - Source workflow untuk commit 880defaa4da0a0cd2926949848d2612ccb3edd60 (run 47289820538) dan commit 569e0e6ff980de68a8a45d4092d9e7bbe3c3d22e (run 47289855341) masih berjalan saat catatan ini dibuat; status akhir dan step Push source to Apps Script wajib diverifikasi sebelum menyatakan source sync sukses.
+
+
+## 4 Desember 2026 — Currentness orchestration 12/12 PASS dan pemisahan fingerprint (fake-first)
+
+- Log operator pukul 14:33:31 untuk `testMantulProductionCurrentnessOrchestration()`: `ok:true`, `testOnly:true`, `tests:12`, `failures:[]`; `runtimeIntegrated:false`, `productionResourcesAccessed:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`.
+- 12 assertion mencakup happy path, input ID invalid/client evidence, gate generation wajib, blocker sebelum/sesudah compare, incomplete compare, sentinel drift, ketidakcocokan sheet summary, batch count invalid, gate generation drift, dan create record tidak terkonfirmasi.
+- Setelah 12/12 PASS, static review menegaskan masalah representasi bukti: orchestration sebelumnya menimpa `manifestFingerprint` dari backup manifest dengan fingerprint binding hasil currentness compare. Ini mencampur dua bukti yang berbeda.
+- Source diperbarui untuk record schema version 2:
+  - `manifestFingerprint` tetap fingerprint asli dari manifest backup.
+  - `currentnessBindingFingerprint` menyimpan fingerprint hasil binding currentness yang terpisah.
+  - `currentness` menyimpan sentinel awal/akhir, rowsCompared, batchesCompared, dan ringkasan dua sheet yang sudah divalidasi.
+  - Adapter normalizer dan strict record validator memeriksa kedua fingerprint, sentinel stabil, jumlah row total, dan setiap sheet summary. Record tidak menerima field tambahan yang tidak dikenal.
+  - Orchestrator mengirim evidence backup tanpa menimpa fingerprint manifest; hasil compare dibawa sebagai currentness terpisah. Konfirmasi create memeriksa `currentnessBindingFingerprint`.
+- Fake-only test `testMantulMaintenanceOperationEvidenceRecord()` bertambah dari 21 menjadi target 26 assertions, termasuk pemisahan fingerprint, currentness wajib, tamper fingerprint, tamper row summary, dan sentinel drift. Test orchestration tetap target 12 assertions dengan fixture callback disesuaikan ke schema baru.
+- Source commits: adapter `806ed627af3cc1cea6481423c34309db50d0daac`; currentness orchestration `738d9702beecbd72c2273187640a8fea95e2341c`. Workflow adapter #1239 (run `47290406324`) dan currentness #1240 (run `47290412188`) masih berjalan saat catatan dibuat; verifikasi final workflow dan step `Push source to Apps Script` sebelum menginstruksikan test.
+- Operator berikutnya, setelah source push SUCCESS, jalankan hanya dua fake suites: `testMantulMaintenanceOperationEvidenceRecord()` (target 26/26) dan `testMantulProductionCurrentnessOrchestration()` (target 12/12). Jangan jalankan runtime reader, runtime binding, create record production, gate transition, restore/recovery, import, refresh/build, publish, atau deployment.
+- Fingerprint tetap consistency checksum, bukan tanda tangan/authenticated proof. Tidak ada runtime integration atau production resource access.
