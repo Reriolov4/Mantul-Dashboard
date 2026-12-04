@@ -2952,3 +2952,28 @@ function testMantulMaintenanceOperationEvidenceRecord() {
   if(typeof Logger!=='undefined')Logger.log('MANTUL MAINTENANCE OPERATION EVIDENCE RECORD TEST\\n'+JSON.stringify(report,null,2));
   return report;
 }
+
+/**
+ * Operator entrypoint: initialize the production maintenance gate only.
+ * This is an audited mutation of Script Properties and the operational audit
+ * ledger. It deliberately does not close admission or quiesce in the same run;
+ * verify the initialization result before the separately audited CLOSE step.
+ */
+function runMantulInitializeMaintenanceGate() {
+  const result = mantulGateInitialize_({
+    action: 'INITIALIZE',
+    reason: 'Initialize the production maintenance gate after the read-only backup currentness inspection was blocked because the gate was not initialized.',
+    confirmation: 'INITIALIZE_MANTUL_MAINTENANCE_GATE'
+  });
+  const report = {
+    ok: !!(result && result.ok && result.result && result.result.ok),
+    action: 'INITIALIZE',
+    auditEventId: result && result.eventId || null,
+    actor: result && result.actor || null,
+    auditOutcomeRecorded: !!(result && result.audited),
+    gate: result && result.result || null,
+    nextStep: 'Verify this report, then perform separately audited CLOSE and QUIESCE actions.'
+  };
+  Logger.log('MANTUL MAINTENANCE GATE INITIALIZATION\n' + JSON.stringify(report, null, 2));
+  return report;
+}
