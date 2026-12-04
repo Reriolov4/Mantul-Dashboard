@@ -106,9 +106,9 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
 
     const target = deps.readTargetSheetMeta(name);
     if (!target || Number(target.sheetId) !== sourceSheetId ||
-        Number(target.lastColumn) !== width ||
-        JSON.stringify(target.headers) !== JSON.stringify(spec.headers) ||
-        !Number.isSafeInteger(Number(target.lastRow)) || Number(target.lastRow) < 1 ||
+        !Number.isSafeInteger(Number(target.lastColumn)) ||
+        Number(target.lastColumn) < 0 || Number(target.lastColumn) > width ||
+        !Number.isSafeInteger(Number(target.lastRow)) || Number(target.lastRow) < 0 ||
         !Number.isSafeInteger(Number(target.maxRows)) ||
         !Number.isSafeInteger(Number(target.maxColumns)) ||
         Number(target.lastRow) > Number(target.maxRows) ||
@@ -309,6 +309,14 @@ function testMantulProductionRestoreInPlacePlanner() {
       headers:name==='P2_OUTLET_FACT'?['H1','H2']:['H1','H2','H3']});
     try { mantulProdRestoreBuildInPlacePlanWithDeps_(deps); return false; }
     catch(e) { return e.message==='MANTUL_PROD_RESTORE_PLAN_IN_PLACE_TARGET_INCOMPATIBLE_P34_EVENT_FACT'; }
+    finally { deps.readTargetSheetMeta=originalTargetReader; }
+  });
+  check('BLANK_EXISTING_TAB_CAN_BE_RESTORED_WITHOUT_RESIZE',()=>{
+    reset();deps.readTargetSheetMeta=name=>name==='P2_OUTLET_FACT'
+      ? {sheetId:11,lastRow:0,lastColumn:0,maxRows:100,maxColumns:2,headers:[]}
+      : {sheetId:12,lastRow:6,lastColumn:3,maxRows:100,maxColumns:3,headers:['H1','H2','H3']};
+    try { const out=mantulProdRestoreBuildInPlacePlanWithDeps_(deps);
+      return out.ok&&out.sheets[0].targetLastRow===0&&out.sheets[0].additionalGridCells===0; }
     finally { deps.readTargetSheetMeta=originalTargetReader; }
   });
   check('GATE_GENERATION_DRIFT_BLOCKS_PLAN',()=>{
