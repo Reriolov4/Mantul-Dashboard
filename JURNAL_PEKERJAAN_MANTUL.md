@@ -2126,3 +2126,25 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Tidak ada runtime reader, spreadsheet, Script Properties, audit ledger, gate, cache, trigger, import, refresh/build, restore, atau publish yang dijalankan/dimodifikasi.
 - Source commit perbaikan fixture: `3f80565`; handoff `bb8d24f`; journal `02d9777`. Test pass ini adalah validasi fake-only atas source yang telah disinkronkan, bukan deployment web app.
 - Next: desain dan implementasikan runtime currentness orchestration yang menerima hanya backup ID (bukan evidence dari client), membaca ulang source/backup dan manifest di server, menjalankan full-cell compare dengan batas waktu yang eksplisit, memeriksa gate/blocker sebelum dan sesudah pembacaan, serta mengikat hasil fresh compare ke record secara atomik dalam critical section singkat. Jika full compare tidak selesai dalam satu invocation, jangan membuat evidence; desain resumable harus membuktikan satu snapshot yang konsisten atau tetap menolak evidence. Tetap tidak menjalankan runtime wrapper atau menyentuh produksi tanpa otorisasi eksplisit.
+
+
+## 4 Desember 2026 — Fake-first server-side currentness orchestration
+
+- Source baru ditambahkan di `FactCompactionProductionCurrentness.gs`: `mantulProdBindCurrentBackupEvidenceWithDeps_(deps, backupSpreadsheetId)`.
+- Kontrak caller hanya menerima backup spreadsheet ID. Tidak ada parameter untuk evidence/fingerprint/status dari client.
+- Orchestrator dependency-injected:
+  1. membaca gate snapshot awal dan mensyaratkan `MAINTENANCE_READY`, nol active leases/sessions, tanpa begin-failure atau legacy import blocker;
+  2. membaca ulang verified backup evidence melalui dependency server-side;
+  3. meminta full-cell currentness compare;
+  4. menolak hasil incomplete, sentinel drift, identity mismatch, atau compare tanpa seluruh flag read-only;
+  5. membaca gate snapshot kedua dan menolak blocker/generation drift;
+  6. membuat fingerprint binding baru dari backup manifest fingerprint + sentinel + jumlah row/batch + ringkasan sheet;
+  7. menyerahkan input yang dibentuk server ke dependency create-record.
+- Dependency `createOperationEvidence` pada integrasi nyata wajib memanggil adapter record creator yang mengambil ScriptLock sendiri dan secara atomik memeriksa ulang phase `MAINTENANCE_READY`, active leases/sessions, begin-failure diagnostic, legacy import token, slot kosong, serta read-back property. Pemeriksaan gate snapshot di orchestrator hanya early rejection; bukan pengganti lock tersebut.
+- Helper mengembalikan `gateTransitionAllowed:false` dan `productionMutationAllowed:false`. Tidak ada runtime wrapper, menu, endpoint, Script Properties write, spreadsheet open/read, audit write, gate transition, atau production resource access.
+- Fake test baru `testMantulProductionCurrentnessOrchestration()` berisi 9 assertion: happy path server-read/compare/bind, missing ID, gate blocker sebelum compare, client evidence ditolak, incomplete compare, sentinel drift, gate blocker setelah compare, gate generation drift, dan create-record unconfirmed.
+- Penting: fake suite belum dijalankan oleh pengguna. Jangan integrasikan runtime wrapper sampai hasil 9/9 PASS dan static review selesai.
+- Batas race: perubahan eksternal setelah compare/sentinel dan sebelum commit record tetap tidak dapat dieliminasi oleh revision sentinel saja. Maintenance write freeze tetap prasyarat operasional. Fingerprint adalah consistency checksum, bukan authenticated signature.
+- Belum ada lifecycle archive/clear. Slot tunggal tetap tidak dapat ditimpa; jangan menghapus record untuk membuka slot.
+- Source commit: `49cae313202528b36589d31eae236462026f39e4`. Belum ada workflow status yang diklaim pada saat catatan ini ditulis.
+- Next: jalankan static review source + test helper, sinkronkan handoff/journal, pastikan workflow source push SUCCESS, lalu minta pengguna menjalankan hanya `testMantulProductionCurrentnessOrchestration()`. Tidak ada runtime currentness reader, operation record creation, gate transition, restore, import, refresh/build, atau publish.
