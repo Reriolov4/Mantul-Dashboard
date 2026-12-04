@@ -5137,3 +5137,27 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Status test suite tetap **BELUM TERVERIFIKASI**. Dua eksekusi yang terlihat di screenshot hanya menunjukkan status Selesai; tidak ada hasil assertion yang bisa dibaca.
 - Next: setelah source push terkonfirmasi, refresh Apps Script Editor dan jalankan hanya `logMantulProductionRestorePersistenceAuditContract()`. Kirim log JSON lengkap. Target `ok:true`, `tests:25`, `failures:[]`, dan semua flag runtime/resource/gate/mutation false.
 - Jika suite lulus, lanjutkan review dan desain fake independent verifier/recovery invariants. Jangan implementasikan real service adapter/restore writer atau menjalankan operasi produksi. Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap wajib; P1_FACT tidak disentuh.
+
+## 4 Desember 2026 — Persistence/audit contract 25/25 PASS; independent verifier/recovery fake contract
+
+### Operator validation completed
+- Pengguna menjalankan `logMantulProductionRestorePersistenceAuditContract()` pukul 18:14:01.
+- Result: `ok:true`, `testOnly:true`, `tests:25`, `failures:[]`.
+- Semua safety flags false: runtime integration, production resource, spreadsheet, Script Properties, LockService, audit ledger, gate transition, dan production mutation.
+- Ini mengesahkan kontrak fake in-memory saja; bukan PropertiesService/ScriptLock/audit runtime, bukan production readiness.
+
+### Next contract layer added
+- File baru: `FactCompactionProductionRestoreIndependentVerifierRecoveryContract.gs`.
+- Entrypoint: `testMantulProductionRestoreIndependentVerifierRecoveryContract()`; target 26 assertions setelah schema-header pinning.
+- Pure verifier state machine + in-memory fake matrix harness. Bukan runtime verifier/adapter.
+- Verifier memakai verify session ID dan cursor sendiri, tidak membaca write receipts sebagai bukti.
+- Scope membandingkan semua cell FACT dalam dua sheet dari row 1 sampai targetLastRow; baris setelah backupLastRow harus blank pada target.
+- Header row backup harus cocok dengan pinned schema headers; target dibandingkan terhadap backup. Mismatch menghasilkan RECOVERY_REQUIRED dengan koordinat, bukan auto-repair.
+- Cursor hanya maju setelah seluruh matrix batch cocok; batch replay identik; batch dibatasi maksimum 1.000 row; timeout/incomplete tidak bisa PASS.
+- Recovery inspection fail-closed pada mismatch, active batch, persistence/audit ambiguity, lease, source drift, backup identity yang belum valid, atau gate bukan MAINTENANCE_READY. Tidak auto-clear lease/session dan tidak membuka gate.
+- Batas: seluruh pengujian masih pure/in-memory. Belum menguji range reads, persistent verifier cursor, real timeout, real service behavior, atau audit lifecycle.
+
+### Safety / next
+- Source commits untuk contract dan wrapper harus diverifikasi workflow sampai exact step `Push source to Apps Script` SUCCESS.
+- Setelah sync, operator menjalankan hanya `testMantulProductionRestoreIndependentVerifierRecoveryContract()` dan mengirim log JSON penuh. Target 26/26, `failures:[]`, seluruh flags runtime/resource/gate/mutation false.
+- Jangan jalankan verifier produksi, restore, import, refresh/build, publish, cache, trigger, gate transition, atau deployment. Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap wajib; P1_FACT tidak disentuh.
