@@ -2610,3 +2610,40 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 2. Setelah source sync terkonfirmasi, operator refresh Apps Script editor dan jalankan hanya `testMantulProductionRestoreSessionOrchestrator()`; target 38/38, `failures:[]`, semua flags runtime/resource/mutation tetap false.
 3. Jika lulus, lanjutkan review pure state machine lalu desain fake runtime adapter terisolasi. Jangan langsung membuat production writer/adapter.
 4. Jangan menjalankan restore, import, refresh/build, publish, cache, trigger, atau transisi gate. Gate tetap tertutup pada `MAINTENANCE_READY`.
+
+
+## 4 Desember 2026 — Isolated fake runtime adapter (25 assertions)
+
+### Operator validation completed
+- Operator menjalankan `testMantulProductionRestoreSessionOrchestrator()` pukul 17:37:25: `ok:true`, 38/38, `failures:[]`.
+- Runtime/resource flags semuanya false: `runtimeIntegrated:false`, `productionResourcesAccessed:false`, `spreadsheetAccessed:false`, `scriptPropertiesAccessed:false`, `lockServiceAccessed:false`, `auditLedgerAccessed:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`.
+- Ini meluluskan pure restore-session/resumable orchestration core, bukan production restore readiness.
+
+### New isolated fake adapter
+- Added `FactCompactionProductionRestoreFakeRuntimeAdapter.gs`.
+- Public test entrypoint: `testMantulProductionRestoreFakeRuntimeAdapter()`, 25 assertions.
+- Ini adalah dependency-injected in-memory fake adapter/orchestration harness, bukan Apps Script runtime adapter. Tidak ada referensi operasional untuk SpreadsheetApp, PropertiesService, LockService, Drive, audit spreadsheet, atau production endpoint.
+- Contract yang disimulasikan:
+  1. Session dan worker-lease metadata hanya dibaca/ditulis di dalam `withMetadataLock`.
+  2. Active batch harus dipersist sebelum backup/target range I/O.
+  3. Backup read, target read, write, clear, dan read-back terjadi di luar metadata lock.
+  4. Cursor hanya dikonfirmasi setelah exact-range read-back sama dengan expected values/blank cells.
+  5. Ambiguous write/clear dan gagal menyimpan confirmation mempertahankan active batch; replay memakai batch identik, membaca kondisi target, dan menghindari duplicate write/clear jika target sudah sesuai.
+  6. Perubahan lease/session selama I/O memblokir commit; unresolved batch memblokir lease release; tidak ada TTL.
+  7. Tail clear dibatasi pada kolom schema FACT dan urutan tetap WRITE_VALUES lalu CLEAR_TAIL lalu sheet berikutnya.
+- Suite meliputi dependency contract, lease lifecycle, lock boundaries, persist-before-I/O, exact batch write/read-back, tail ordering, sheet ordering, ambiguous write replay, read-back mismatch, confirmation persistence failure, lease drift, bounded batch, completion no-op, dan no gate/production authorization.
+- Batas eksplisit: fake harness belum menguji concurrency ScriptLock sungguhan, Script Properties serialization/size/atomicity, SpreadsheetApp range behavior, audit lifecycle, Apps Script quotas/timeouts, atau external/manual edits. Tidak ada independent full-cell restore verifier, recovery orchestration, production adapter, atau production restore entrypoint.
+- Source hardening commit: `f5d27731fb9dcedfd5a3340b5d7bbc3c04ad912c` — `Harden fake restore adapter replay and test fixtures`.
+- Workflow #1336 / run `47318013836`: SUCCESS; exact step `Push source to Apps Script`: SUCCESS.
+- Initial adapter commit `5fea75051fa192f149af54262765302093cb443c` also pushed successfully in workflow #1335.
+
+### Next operator validation
+1. Refresh Apps Script Editor after source push confirmation.
+2. Run only `testMantulProductionRestoreFakeRuntimeAdapter()`; expected `ok:true`, `tests:25`, `failures:[]`, and all runtime/resource/gate/mutation flags false. Send full log.
+3. Do not run any restore, production writer, import, refresh/build, publish, cache, trigger, or gate-transition function.
+4. Keep Maintenance Gate at `MAINTENANCE_READY` and preserve external/manual write freeze.
+5. If 25/25 passes, next work is review of persistence/locking/audit failure semantics and a separate design for actual Apps Script adapter. Production integration remains blocked pending that review and explicit approval.
+
+### Source and documentation safety
+- No production spreadsheet, FACT data, P1_FACT, Script Properties, ScriptLock, audit ledger, trigger, cache, gate state, import, refresh/build, publish, or deployment was accessed or changed.
+- No Manage deployments action was performed.
