@@ -307,8 +307,14 @@ function testMantulProductionRestoreFakeRuntimeAdapter() {
   });
   check('LEASE_ACQUISITION_USES_METADATA_LOCK',()=>{
     const d=make();
+    // Acquisition starts with no lease; make() normally seeds one for worker tests.
+    d.state.lease=null;
     const got=mantulProdRestoreFakeRuntimeAcquireLeaseWithDeps_(d,'WORKER-2','TOKEN-2',102);
-    return got.ok&&d.state.lease.token==='TOKEN-2'&&d.state.lockDepth===0;
+    return got.ok&&d.state.lease.token==='TOKEN-2'&&
+      d.state.lease.workerId==='WORKER-2'&&d.state.lockDepth===0&&
+      d.state.calls.indexOf('LOCK_BEGIN')===0&&
+      d.state.calls.indexOf('SAVE_LEASE')>d.state.calls.indexOf('LOCK_BEGIN')&&
+      d.state.calls.indexOf('LOCK_END')>d.state.calls.indexOf('SAVE_LEASE');
   });
   check('SECOND_WORKER_IS_REJECTED',()=>{
     const d=make();
@@ -415,9 +421,24 @@ function testMantulProductionRestoreFakeRuntimeAdapter() {
       d.state.session.activeBatch!==null;}
   });
   check('RELEASE_BLOCKED_WHILE_BATCH_UNRESOLVED',()=>{
-    const d=make();run(d);
-    try{mantulProdRestoreFakeRuntimeReleaseLeaseWithDeps_(d,d.state.lease);return false;}
-    catch(e){return e.message==='MANTUL_PROD_RESTORE_SESSION_UNRESOLVED_BATCH_BLOCKS_RELEASE';}
+    const d=make();
+    // Persist a prepared batch but deliberately do not perform range I/O/confirm it.
+    d.withMetadataLock(()=>{
+      const prepared=mantulProdRestorePrepareWriteBatch_(
+        d.readSession(),d.readLease(),1000
+      );
+      d.saveSession(prepared.session);
+    });
+    return d.state.session.activeBatch!==null&&
+      d.state.session.sheets[0].writeNextRow===1&&
+      d.state.calls.indexOf('SAVE_SESSION')>=0&&
+      (()=>{try{
+        mantulProdRestoreFakeRuntimeReleaseLeaseWithDeps_(d,d.state.lease);
+        return false;
+      }catch(e){
+        return e.message==='MANTUL_PROD_RESTORE_SESSION_UNRESOLVED_BATCH_BLOCKS_RELEASE'&&
+          d.state.lease!==null;
+      }})();
   });
   check('LEASE_RELEASE_ALLOWED_AFTER_CONFIRMED_BATCH',()=>{
     const d=make();run(d);
