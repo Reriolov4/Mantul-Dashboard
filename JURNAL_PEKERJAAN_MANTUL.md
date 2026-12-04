@@ -2793,3 +2793,12 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Semua perubahan masih pure/fake; tidak ada SpreadsheetApp, PropertiesService, ScriptLock, audit ledger, gate, data produksi, cache, trigger, restore, refresh/build, import, publish, atau deployment yang diakses/dijalankan. P1_FACT tidak disentuh.
 - Next fake-only task: strict validation pada recovery inspector terhadap keseluruhan verifier session dan evidence binding, termasuk forged VERIFIED, incomplete cursor, stale/forged active batch, dan operation mismatch. Setelah itu perkuat lease preservation pada persistence/audit ambiguous outcomes, lalu cross-layer writer → verifier → recovery tests.
 - Jangan membuat production runtime adapter/endpoint/writer atau menjalankan restore sampai semua contract hardening dan review terpisah selesai.
+
+
+### Verifikasi source sync dan keterhubungan — 4 Desember 2026
+- Source canonical schema commit `4d52ed315b26663915a429b2b486a08a012f086c`: workflow #1368 / run `47362578056` SUCCESS; langkah `Push source to Apps Script` SUCCESS.
+- Handoff commit `b78fb66f86889c6e1d0268ae9da136fd7319ab24`: workflow #1369 / run `47362649330` SUCCESS; langkah source push SUCCESS.
+- Journal commit `798cb15cac5ca36c1483cc4c0e54624ef6ba3a08`: workflow #1370 / run `47362690486` SUCCESS; langkah source push SUCCESS.
+- Design commit `e64078e34025d05704ae71f605297d61f65ea483`: workflow #1371 / run `47362725686` SUCCESS; langkah source push SUCCESS.
+- Readiness review commit `27c12dfaefaa1bad4761df4da57e3868d799d631`: workflow #1372 / run `47362764691` SUCCESS; langkah source push SUCCESS.
+- Kesimpulan: lima commit tersebut berhasil melewati source push workflow ke Apps Script. Ini membuktikan source sync, bukan deployment web app. Handoff/journal terbaru tetap mencatat retest operator 31 assertions sebagai pending.
