@@ -675,7 +675,7 @@ function inspectMantulProductionBackupCurrentnessReadOnly(backupSpreadsheetId) {
     readEvidence:id=>mantulProdBackupReadVerifiedEvidenceWithDeps_(evidenceDeps,id),
     compareCurrentness:req=>mantulProdCurrentnessCompareWithDeps_(currentnessDeps,{
       sourceId:req.sourceId,backupId:req.backupId,
-      specs:req.specs,expectedSheets:req.expectedSheets,batchRows:req.batchRows
+      specs:req.specs,expectedSheets:req.expectedSheets,batchRows:MANTUL_PROD_BACKUP_BATCH_ROWS_
     })
   };
   const result=mantulProdInspectCurrentBackupReadinessWithDeps_(deps,backupId);
