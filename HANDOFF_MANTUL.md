@@ -5170,3 +5170,21 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Journal commit `8fc624d745d9c238c8e8ef22a5a21bedf0df1b6b`: workflow #1356 / run `47323797927` SUCCESS; exact push step SUCCESS.
 - Design commit `6c4794153168e2dfb74e361c8763125be26a2544`: workflow #1357 / run `47323809566`; exact push step SUCCESS (workflow finalization was still in progress at last check).
 - After the latest Apps Script source push step succeeds, refresh editor and run only `testMantulProductionRestoreIndependentVerifierRecoveryContract()`. Expected 26/26 and all flags false. No runtime verifier is authorized.
+
+
+## 4 Desember 2026 — Koreksi independent verifier/recovery fake contract (26 assertions)
+
+### Hasil diagnosis runtime operator
+- Pengguna menjalankan `testMantulProductionRestoreIndependentVerifierRecoveryContract()` pukul 22:01:46: `ok:false`, 26 assertions, 9 failures. Seluruh safety flags menyatakan test-only; tidak ada Apps Script service, spreadsheet, Script Properties, LockService, audit ledger, gate transition, atau production mutation.
+- Audit source menemukan dua kesalahan fixture/assertion, bukan bukti kegagalan data produksi:
+  1. Matrix fake mengisi row 1 dengan nilai data (`R1/V1`), padahal row 1 wajib menggunakan pinned schema headers (`H1/H2`). Akibatnya pemeriksaan header gagal lebih dahulu dan menutupi test exact match, tail, partial completion, kedua-sheet completion, serta recovery review.
+  2. Dua assertion binding memeriksa prefix tanpa prefix error helper `MANTUL_PROD_RESTORE_VERIFY_`, sehingga expected rejection yang benar justru dianggap gagal.
+- Source dikoreksi pada `FactCompactionProductionRestoreIndependentVerifierRecoveryContract.gs`: fixture kini membuat row 1 sebagai header, row 2 sebagai data, dan row 3 sebagai blank tail; dua assertion kini memeriksa error code lengkap.
+- Tidak ada perubahan algoritma verifier/recovery, batas batch, cursor, atau production code. Ini koreksi fake harness dan ekspektasi error saja.
+
+### Validasi berikutnya
+- Source correction commit: `24987da9fd2b91badad2de8fed2aa38b52dfd93a`. Tunggu workflow dan verifikasi exact step `Push source to Apps Script` SUCCESS.
+- Setelah sinkron, pengguna jalankan ulang hanya `testMantulProductionRestoreIndependentVerifierRecoveryContract()`; target 26/26, `failures:[]`, seluruh runtime/resource/gate/mutation flags false.
+- Jika masih gagal, jangan mengubah target assertion atau menganggap hasil PASS; telusuri setiap failure dari log baru.
+- Kontrak tetap fake-only. Belum ada independent verifier runtime, persistent cursor, recovery endpoint, production writer, atau restore entrypoint.
+- Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap wajib. Tidak ada restore/import/refresh/build/publish/cache/trigger/gate transition/deployment. P1_FACT dan data produksi tidak disentuh.
