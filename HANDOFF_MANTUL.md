@@ -5271,3 +5271,19 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 2. Retest operator 36/36.
 3. Berikutnya perkuat persistence/audit lease preservation pada ambiguous outcomes dan unresolved batch, lalu buat cross-layer writer → verifier → recovery coordinator fake tests.
 4. Setelah semua fake contracts pass, lakukan review runtime checklist terpisah. Jangan mulai real service adapter tanpa review/otorisasi eksplisit.
+
+
+## 4 Desember 2026 — Persistence/audit lease-preservation fake contract diperkuat
+
+- Source commit: `fc73b86ac525fc3d50dd906a495b3e47a795d178`.
+- Assertion lama `NO_AUTOMATIC_LEASE_RELEASE` yang sebelumnya hanya memeriksa objek lokal diganti dengan skenario persisted envelope yang memiliki active batch dan worker lease.
+- Skenario ambiguous property write membuktikan envelope setelah apply tetap memuat batch key dan lease token yang sama; release ditolak, takeover/acquire ditolak, dan prepare mengembalikan replay batch lama alih-alih membuat batch baru.
+- Ditambahkan dua assertion: ambiguous property read-back tetap mempertahankan lease/batch dan memblokir release/takeover; ambiguous STARTED audit append juga mempertahankan persisted session/lease dan memaksa replay batch yang sama.
+- Isolated V8 fake suite lokal: **27/27 PASS**, semua runtime/resource/gate/mutation flags false. Apps Script operator retest belum dilakukan.
+- Target operator test: `testMantulProductionRestorePersistenceAuditContract()` — **27 assertions**. Source workflow #1381 / run `47363732066` perlu ditunggu sampai exact step `Push source to Apps Script` SUCCESS.
+- Tidak ada real persistence adapter, ScriptLock, PropertiesService, audit spreadsheet, writer, verifier runtime, recovery endpoint, gate transition, restore, atau production resource yang diakses.
+
+### Next
+1. Verifikasi source workflow #1381 exact push step SUCCESS.
+2. Setelah sinkron, operator jalankan dua test-only functions: `testMantulProductionRestoreIndependentVerifierRecoveryContract()` (36) dan `testMantulProductionRestorePersistenceAuditContract()` (27). Kirim kedua JSON log lengkap.
+3. Jika keduanya PASS di Apps Script, lanjutkan cross-layer writer → verifier → recovery coordinator fake tests. Runtime adapter tetap belum diimplementasikan.
