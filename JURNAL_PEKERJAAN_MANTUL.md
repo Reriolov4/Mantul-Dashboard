@@ -2779,3 +2779,17 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Gate terakhir tercatat `MAINTENANCE_READY`; live state harus diverifikasi sebelum operasi berikutnya. External/manual write freeze tetap wajib.
 - Tidak ada restore, production writer/verifier/recovery endpoint, import, refresh/build, publish, cache/trigger mutation, gate transition, atau deployment. P1_FACT tidak disentuh.
 - Jangan gunakan Manage deployments.
+
+
+## 4 Desember 2026 — Canonical FACT schema hardening pada independent verifier
+
+- Setelah source/doc sync sebelumnya diverifikasi (#1366 dan #1367), pekerjaan dilanjutkan pada fake-only contract sesuai readiness review.
+- Static review menemukan verifier constructor masih mempercayai header yang disediakan binding dan hanya memeriksa panjang array. Perbaikan dibuat pada commit `4d52ed315b26663915a429b2b486a08a012f086c`.
+- Helper `mantulProdRestoreVerifyCanonicalSchema_()` mengambil exact sheet name, kind, headers, dan width dari konstanta server-owned `MANTUL_PROD_RESTORE_SHEETS_` di `FactCompactionProductionRestore.gs`. Tidak ada duplikasi definisi header atau fallback ke header backup/caller.
+- Binding constructor kini mensyaratkan `schemaVersion` yang cocok, exact ordered sheet set, exact canonical headers, dan exact width. Session menyimpan `factSchemaVersion`; validator mengulang validasi schema/header/width dan memastikan IDs positif serta tidak duplikat dalam masing-masing workbook.
+- Test fixture menggunakan canonical header produksi dan dimensi penuh P2 (16 kolom) serta P34 (19 kolom), bukan header sintetis H1/H2.
+- Ditambahkan lima fake assertions untuk caller schema version mismatch, forged header same-width, width tampering, persisted schema version tampering, dan persisted header tampering. Target suite sekarang 31 assertions.
+- Belum ada hasil Apps Script runtime untuk commit ini. Workflow harus diverifikasi pada exact step `Push source to Apps Script`, lalu operator menjalankan hanya `testMantulProductionRestoreIndependentVerifierRecoveryContract()`.
+- Semua perubahan masih pure/fake; tidak ada SpreadsheetApp, PropertiesService, ScriptLock, audit ledger, gate, data produksi, cache, trigger, restore, refresh/build, import, publish, atau deployment yang diakses/dijalankan. P1_FACT tidak disentuh.
+- Next fake-only task: strict validation pada recovery inspector terhadap keseluruhan verifier session dan evidence binding, termasuk forged VERIFIED, incomplete cursor, stale/forged active batch, dan operation mismatch. Setelah itu perkuat lease preservation pada persistence/audit ambiguous outcomes, lalu cross-layer writer → verifier → recovery tests.
+- Jangan membuat production runtime adapter/endpoint/writer atau menjalankan restore sampai semua contract hardening dan review terpisah selesai.
