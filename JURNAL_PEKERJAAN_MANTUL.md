@@ -2393,3 +2393,29 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Inspeksi tersebut tidak membuat Operation Evidence, tidak melakukan gate transition, tidak restore/recovery, dan tidak mengubah data produksi. Hasil lengkap perlu diperiksa sebelum desain langkah selanjutnya.
 - Tidak ada restore writer atau production readback verifier yang tersedia/tervalidasi; tidak boleh menyimpulkan restore readiness dari inspeksi currentness.
 - No deployment dilakukan.
+
+
+## 4 Desember 2026 — Audited Operation Evidence binding entrypoint ditambahkan
+
+- Operator melaporkan hasil runtime `runMantulProductionBackupCurrentnessInspection()` pukul 15:50:23: `ok:true`, `ready:true`, `readOnly:true`, seluruh 216.907 baris P2/P34 dibandingkan dalam 218 batch, sentinel start/end identik, gate generation tetap `MAINTENANCE_READY`. Hasil ini hanya diagnostic; `evidenceUsable:false`, `operationEvidenceCreated:false`, `gateTransitionAllowed:false`, dan `productionMutationAllowed:false`.
+- Implementasi tahap berikutnya ditambahkan:
+  - Operator action allowlist kini memuat action tetap `BIND_BACKUP_EVIDENCE`.
+  - `mantulProdRunAuditedOperationEvidenceBindingWithDeps_()` menjalankan lifecycle AUTHORIZED/STARTED/SUCCEEDED/FAILED, preflight slot single-record sebelum full compare, server-side bind, lalu readback record dan verifikasi operationId/backupId.
+  - `mantulProdOperationEvidenceRuntimeDeps_()` membangun dependencies runtime server-side. Backup ID dan source ID dipin di source; bukti backup dibaca fresh; currentness compare membaca full-cell P2/P34; creator tetap melakukan pemeriksaan generation dan blocker secara atomik di ScriptLock.
+  - Editor entrypoint baru: `runMantulBindProductionBackupEvidence()`. Tidak terhubung ke doGet/RPC/menu/trigger.
+  - Fake lifecycle suite baru: `testMantulProductionOperationEvidenceBindingLifecycle()`, target 7 assertions.
+- Mutasi yang dapat dilakukan oleh entrypoint hanya membuat satu Operation Evidence Record di Script Properties dan menambah baris audit operasional. Tidak ada perubahan cell/sheet produksi, gate phase, import, cache, trigger, refresh/build, publish, atau deployment.
+- Existing operation evidence slot bersifat single-slot dan tidak boleh ditimpa. Wrapper membaca slot lebih dahulu sebelum menjalankan full compare. Jika slot sudah terisi, fungsi berhenti tanpa membandingkan ulang. Jika hasil runtime ambigu, audit terminal gagal, atau timeout, jangan retry; periksa record dan audit ledger terlebih dahulu.
+- Source commits:
+  - Adapter action allowlist: `82410c2ff1272f52dd81372edd0608c0671b1097`; workflow #1290 / run `47301894911` completed SUCCESS, exact step `Push source to Apps Script` SUCCESS.
+  - Runtime entrypoint/lifecycle: `6b519230a7c6346d530ac9465ade88796126517e`; workflow #1291 / run `47301902760` completed SUCCESS, exact step `Push source to Apps Script` SUCCESS.
+- Fake test baru belum dijalankan operator. Setelah refresh Apps Script editor, jalankan hanya fake suites berikut sebelum runtime entrypoint:
+  1. `testMantulProductionOperationEvidenceBindingLifecycle()` — target 7/7.
+  2. `testMantulMaintenanceOperationEvidenceRecord()` — target 29/29.
+  3. `testMantulProductionCurrentnessOrchestration()` — target 12/12.
+  4. `testMantulProductionBackupCurrentnessReadOnlyAdapter()` — target 8/8.
+  Semua suite fake; tidak boleh mengakses spreadsheet, Drive, gate, audit ledger, atau resource produksi.
+- **Jangan jalankan `runMantulBindProductionBackupEvidence()` sebelum semua fake suite lulus dan hasilnya direview.** Entry point runtime melakukan full-cell read terhadap 216.907 baris, menulis audit lifecycle, dan membuat record Script Properties. Maintenance write freeze wajib tetap aktif. Gate harus masih `MAINTENANCE_READY`, tanpa blocker.
+- Bila runtime binding sukses, hasil yang diharapkan: action `BIND_BACKUP_EVIDENCE`, audit lifecycle tercatat, operation record dapat dibaca ulang, rowsCompared 216.907, gate tetap `MAINTENANCE_READY`, dan kedua flag gate transition/production mutation false. Ini hanya mengikat bukti backup/currentness; tidak menyatakan restore siap.
+- Operational audit ledger tetap `OPERATIONAL_ONLY_NOT_IMMUTABLE`; fingerprint adalah consistency checksum, bukan signature/authentication; revision/Drive sentinels bukan atomic snapshot. Production restore writer dan full-cell post-restore verifier tetap belum tersedia.
+- No restore, gate transition, import, refresh/build, publish, atau deployment dilakukan pada tahap ini.
