@@ -124,6 +124,11 @@ function mantulProdRestoreValidateSession_(session) {
       session.gateTransitionAllowed !== false || session.productionMutationAllowed !== false) {
     mantulProdRestoreSessionFail_('SESSION_INVALID');
   }
+  const targetIds=session.sheets.map(s=>s&&s.targetSheetId);
+  const backupIds=session.sheets.map(s=>s&&s.backupSheetId);
+  if (new Set(targetIds).size!==2 || new Set(backupIds).size!==2) {
+    mantulProdRestoreSessionFail_('SESSION_SHEET_IDS_NOT_UNIQUE');
+  }
   MANTUL_PROD_RESTORE_SESSION_SHEETS_.forEach(expected => {
     const matches = session.sheets.filter(s=>s&&s.name===expected.name);
     if (matches.length !== 1) mantulProdRestoreSessionFail_('SESSION_SHEET_SET_INVALID');
@@ -141,10 +146,22 @@ function mantulProdRestoreValidateSession_(session) {
         (s.clearTailNextRow!==null &&
           (!Number.isSafeInteger(s.clearTailNextRow) ||
            s.clearTailNextRow<s.lastRow+1 || s.clearTailNextRow>s.targetLastRow+1)) ||
-        !Number.isSafeInteger(s.clearTailRows) || s.clearTailRows<0) {
+        !Number.isSafeInteger(s.clearTailRows) || s.clearTailRows<0 ||
+        (s.clearTailNextRow===null && s.clearTailRows!==0) ||
+        (s.clearTailNextRow!==null &&
+          s.clearTailRows!==s.clearTailNextRow-(s.lastRow+1))) {
       mantulProdRestoreSessionFail_('SESSION_SHEET_INVALID_'+expected.name);
     }
   });
+  const allWritesAtStart=session.sheets.every(s=>s.writeNextRow===1&&s.rowsWritten===0&&
+    s.clearTailRows===0&&
+    s.clearTailNextRow===(s.targetLastRow>s.lastRow?s.lastRow+1:null));
+  const allWorkComplete=session.sheets.every(s=>s.writeNextRow===s.lastRow+1&&
+    (s.clearTailNextRow===null||s.clearTailNextRow===s.targetLastRow+1));
+  if ((session.phase==='READY_TO_WRITE' && (!allWritesAtStart || session.activeBatch!==null)) ||
+      (session.phase==='COMPLETE' && !allWorkComplete)) {
+    mantulProdRestoreSessionFail_('SESSION_PHASE_CURSOR_MISMATCH');
+  }
   if (session.activeBatch !== null) {
     const b=session.activeBatch;
     const matches=b&&session.sheets.filter(x=>x&&x.name===b.sheetName);
@@ -566,6 +583,16 @@ function testMantulProductionRestoreSessionOrchestrator() {
     const s=make();s.backupId='SOURCE-1';
     try{mantulProdRestoreValidateSession_(s);return false;}
     catch(e){return e.message==='MANTUL_PROD_RESTORE_SESSION_SESSION_INVALID';}
+  });
+  check('SESSION_VALIDATION_REJECTS_TAMPERED_TAIL_COUNT',()=>{
+    const s=make();s.sheets[0].clearTailRows=1;
+    try{mantulProdRestoreValidateSession_(s);return false;}
+    catch(e){return e.message==='MANTUL_PROD_RESTORE_SESSION_SESSION_SHEET_INVALID_P2_OUTLET_FACT';}
+  });
+  check('SESSION_VALIDATION_REJECTS_FALSE_COMPLETE_PHASE',()=>{
+    const s=make();s.phase='COMPLETE';s.status='COMPLETE';
+    try{mantulProdRestoreValidateSession_(s);return false;}
+    catch(e){return e.message==='MANTUL_PROD_RESTORE_SESSION_SESSION_PHASE_CURSOR_MISMATCH';}
   });
   check('SESSION_VALIDATION_REJECTS_CURSOR_DRIFT',()=>{
     const s=make();s.sheets[0].writeNextRow=2;
