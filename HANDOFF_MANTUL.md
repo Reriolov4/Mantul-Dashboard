@@ -4735,3 +4735,14 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Operator cukup memilih `runMantulProductionBackupCurrentnessInspection` pada dropdown Apps Script dan menjalankan sekali. Sebelum eksekusi, hentikan sementara import, refresh/build, dan manual write selama seluruh pemeriksaan. Jangan mengubah gate secara manual. Jika gate menolak atau pemeriksaan timeout/gagal, kirim log lengkap dan jangan pakai hasil parsial sebagai bukti.
 - Hasil yang sukses hanya membuktikan kesamaan pada invocation tersebut; sentinel revision/Drive adalah drift detector best-effort, bukan atomic lock/signature. `evidenceUsable:false`, `operationEvidenceCreated:false`, `gateTransitionAllowed:false`, dan `productionMutationAllowed:false` tetap wajib.
 - Production restore writer dan readback verifier belum tersedia. Tidak ada dasar untuk SNAPSHOT_VERIFIED/RESTORE_START/VERIFY_PASS/RECOVERY_VERIFIED/OPEN. Tidak ada web-app deployment.
+
+
+## 4 Desember 2026 — Audited gate initialization entrypoint siap
+
+- Production read-only currentness inspection berhenti pada `MAINTENANCE_GATE_NOT_INITIALIZED` saat gate snapshot awal. Karena gate-first, wrapper berhenti sebelum membuka source/backup spreadsheet; tidak ada currentness compare atau production mutation.
+- Menambahkan editor entrypoint `runMantulInitializeMaintenanceGate()` di `MaintenanceGateAdapter.gs`. Entry point menjalankan hanya audited INITIALIZE via `mantulGateInitialize_()`, dengan actor identity dari ActiveUser/EffectiveUser yang harus cocok dan ada di allowlist, reason tetap, exact confirmation, audit AUTHORIZED/STARTED/SUCCEEDED/FAILED. Tidak menutup admission, tidak quiesce, tidak membuka spreadsheet.
+- Gate initializer menolak bila state/marker sudah ada/partial atau residual lease/session/legacy import token/begin-failure diagnostic ditemukan. Jika berhasil, fase awal adalah OPEN. Karena itu jangan mulai import/refresh/build/manual write; lanjutkan close admission segera setelah hasil initialize diverifikasi.
+- Source commit `76474d7cb7280ac94179be57951c912c49bfdc4e`; workflow #1280 / run `47298717287` SUCCESS, termasuk step `Push source to Apps Script` SUCCESS.
+- Operator next action: setelah source sync, pilih `runMantulInitializeMaintenanceGate` dan jalankan satu kali. Kirim log lengkap. Jangan jalankan initializer ulang bila ada error audit/outcome ambiguity atau bila gate ternyata sudah terbentuk; inspect status dan audit terlebih dahulu.
+- Setelah inisialisasi sukses terverifikasi, langkah berikutnya adalah audited CLOSE lalu QUIESCE. QUIESCE dapat berhenti pada QUIESCING jika lease/session masih aktif; jangan menghapus blocker manual. Gate `MAINTENANCE_READY` baru tercapai setelah zero active leases/import sessions.
+- Hasil initialization bukan bukti backup currentness dan tidak mengizinkan restore. Production restore writer/readback verifier tetap belum ada. No deployment.
