@@ -467,12 +467,14 @@ function testMantulProductionRestoreCrossLayerCoordinator() {
     const w=mantulProdRestoreCrossLayerRunWriter_(f,{ambiguousTerminalAudit:true});
     const persisted=mantulRestoreParseEnvelope_(
       f.store.state.raw,f.coordinator.operationId,mantulRestoreFakeDigest_);
+    const d=readyDecision(f);
     return !w.ok && w.stoppedAt==='TERMINAL_AUDIT' &&
       persisted.session.writerSession.activeBatch===null &&
       persisted.session.writerSession.sheets[0].writeNextRow===3 &&
       persisted.workerLease.token===f.workerLease.token &&
       f.coordinator.auditAmbiguous===true &&
-      f.rangeIO===1;
+      d.ok===false && d.blockers.indexOf('AUDIT_OUTCOME_AMBIGUOUS')>=0 &&
+      f.workerLease.status==='ACTIVE' && f.rangeIO===1;
   });
 
   check('AMBIGUOUS_VERIFIER_STARTED_AUDIT_BLOCKS_COMPARE_IO',()=>{
