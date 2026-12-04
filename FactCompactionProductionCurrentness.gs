@@ -235,7 +235,10 @@ function testMantulProductionFactCurrentnessVerifier() {
  * The real record creator MUST recheck phase/blockers under its own ScriptLock.
  */
 function mantulProdBindCurrentBackupEvidenceWithDeps_(deps, backupSpreadsheetId) {
-  const backupId = String(backupSpreadsheetId || '').trim();
+  // Accept only a primitive string ID. Never coerce objects or client evidence.
+  if (typeof backupSpreadsheetId !== 'string')
+    throw new Error('CURRENTNESS_BACKUP_ID_REQUIRED');
+  const backupId = backupSpreadsheetId.trim();
   if (!backupId) throw new Error('CURRENTNESS_BACKUP_ID_REQUIRED');
   if (!deps || typeof deps.readEvidence !== 'function' ||
       typeof deps.compareCurrentness !== 'function' ||
