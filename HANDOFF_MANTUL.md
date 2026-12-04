@@ -4706,3 +4706,20 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Patch `FactCompactionProductionCurrentness.gs`: sekarang `sourceSheetId` dan `backupSheetId` harus safe integer dan `>=1`. Tidak mengubah runtime wrapper, operasi production, gate, atau alur evidence.
 - Commit patch: `5f5b108d31b8dc3dd2ec37340d99e38f4e20fdf5`.
 - Tes ulang yang diminta: `testMantulProductionBackupCurrentnessReadOnlyAdapter()`, target 8/8 PASS. Jangan jalankan wrapper `inspectMantulProductionBackupCurrentnessReadOnly()` sampai fake test lulus dan static review selesai.
+
+
+## 4 Desember 2026 — Read-only backup/currentness adapter fake test PASS 8/8
+
+- Operator menjalankan ulang `testMantulProductionBackupCurrentnessReadOnlyAdapter()` pukul 15:18:56: `ok:true`, `tests:8`, `failures:[]`.
+- Report menegaskan `testOnly:true`, `runtimeIntegrated:false`, `productionResourcesAccessed:false`, `operationEvidenceCreated:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`. Tidak ada Apps Script service, spreadsheet, gate, audit ledger, atau production resource yang diakses.
+- Root-cause fix sheet locator ID positif kini terverifikasi oleh fake test; hasil adapter test 8/8 PASS.
+- Static review pada source terbaru:
+  - Runtime wrapper hanya menerima primitive backup ID; source ID/spec berasal dari konstanta server.
+  - Gate snapshot dilakukan sebelum spreadsheet dibuka; gate snapshot memakai ScriptLock dan fail-closed pada corrupt lease/session.
+  - Evidence reader hanya membaca manifest/metadata/revision dan menghitung checksum; currentness comparator hanya membaca metadata dan nilai sel.
+  - Wrapper tidak memanggil Operation Evidence creator, audit append, gate transition, cache, trigger, import, refresh/build, publish, atau deployment.
+  - Gate generation diperiksa sebelum dan sesudah compare; full-cell compare mewajibkan seluruh row/batch/sheet summary cocok dan sentinel stabil.
+- Static review bukan runtime verification. Sentinel revision + Drive lastUpdated tetap drift detector best-effort, bukan atomic snapshot/lock; edit manual yang race atau tidak mengubah sentinel secara terdeteksi tetap menjadi batas. Fingerprint bukan signature/authentication.
+- Full compare membaca dua FACT pada batch 1000 rows dan belum punya checkpoint/continuation; potensi timeout tetap ada. Bila wrapper gagal/timeout, tidak ada hasil parsial yang boleh dipakai sebagai bukti lengkap; ulangi hanya setelah gate dan write freeze diperiksa ulang.
+- **Jangan jalankan wrapper runtime secara otomatis.** `inspectMantulProductionBackupCurrentnessReadOnly(backupSpreadsheetId)` akan membuka spreadsheet produksi + backup dan membaca seluruh sel P2/P34 serta metadata Drive. Minta izin eksplisit operator sebelum menjalankannya.
+- Tahap berikutnya: bila operator menyetujui production read-only inspection, verifikasi dulu gate benar-benar `MAINTENANCE_READY`, nol lease/session/import blocker, dan maintenance write freeze aktif; kemudian jalankan hanya wrapper diagnostic tersebut. Hasilnya tetap tidak boleh dipakai untuk transisi gate/restore karena belum ada production restore writer dan full readback verifier.
