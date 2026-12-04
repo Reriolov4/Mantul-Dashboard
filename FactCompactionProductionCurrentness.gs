@@ -418,7 +418,9 @@ function testMantulProductionCurrentnessOrchestration() {
       createOperationEvidence:input=>{
         state.createCalls++;state.lastInput=input;
         return {ok:true,created:true,record:{operationId:'OP-1',
-          backupId:input.backupId,manifestFingerprint:input.backupEvidence.manifestFingerprint},
+          backupId:input.backupId,
+          manifestFingerprint:input.backupEvidence.manifestFingerprint,
+          currentnessBindingFingerprint:input.backupEvidence.currentness.bindingFingerprint},
           gateTransitionAllowed:false,productionMutationAllowed:false};
       }
     };
@@ -431,6 +433,8 @@ function testMantulProductionCurrentnessOrchestration() {
       x.state.evidenceReads===1&&x.state.compareCalls===1&&x.state.createCalls===1&&
       x.state.lastInput.sourceId==='SOURCE-1'&&
       x.state.lastInput.backupEvidence.currentness.verified===true&&
+      x.state.lastInput.backupEvidence.manifestFingerprint==='a'.repeat(64)&&
+      x.state.lastInput.backupEvidence.currentness.bindingFingerprint==='b'.repeat(64)&&
       out.gateTransitionAllowed===false&&out.productionMutationAllowed===false;
   });
   check('MISSING_BACKUP_ID_REJECTED',()=>{
