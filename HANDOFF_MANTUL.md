@@ -5100,3 +5100,29 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 1. Implementasikan test-only persistence/audit contract core + fake harness, tanpa Apps Script services. Prioritas: envelope serialization/revision/digest/size, ambiguous property write/read-back, lock contention/order, audit idempotency/ambiguous append, and verifier/recovery invariants.
 2. Jalankan seluruh test-only suites. Jangan implementasikan service adapter sungguhan sampai hasil fake suite dan desain ditinjau.
 3. Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap berlaku. Tidak ada restore/import/refresh/build/publish/cache/trigger/gate transition/deployment. P1_FACT tidak disentuh.
+
+
+## 4 Desember 2026 — Persistence/audit contract core (test-only; 25 assertions)
+
+### Source
+- File baru: `FactCompactionProductionRestorePersistenceAuditContract.gs`.
+- Entrypoint test-only: `testMantulProductionRestorePersistenceAuditContract()`.
+- Pure contract + in-memory fake store. Tidak memakai Apps Script services; tidak ada production adapter/endpoint.
+- Contract envelope tunggal: schema version, operation binding, monotonic revision, session, worker lease, updatedAt, injected digest, canonical serialization, dan batas payload 8.000 karakter.
+- Fake persistence menguji read-after-write dan kondisi gagal sebelum write, ambiguous setelah write, read-back ambiguous, revision conflict, lock contention, lock release, serta nested lock rejection.
+- Fake audit menguji event ID idempotency untuk payload identik, menolak event ID dengan payload berbeda, reconcile append ambigu dengan retry event ID yang sama, dan melarang audit saat metadata lock masih dipegang.
+- Test sequencing memastikan kegagalan STARTED audit mencegah range I/O; kegagalan terminal audit tetap unresolved. Tidak ada auto-release, gate transition, atau production mutation.
+- Digest hanya injected consistency checksum untuk fake; bukan MAC, signature, atau autentikasi.
+
+### Batas penting
+- Ini bukan implementasi PropertiesService/LockService/audit spreadsheet sungguhan.
+- Fake store tidak membuktikan atomicity/serialization/size limits layanan Apps Script, ScriptLock contention lintas eksekusi, append ledger concurrency, SpreadsheetApp behavior, quota, atau timeout.
+- Belum ada independent full-cell verifier runtime, recovery orchestration, production writer, maupun restore entrypoint.
+- Tidak ada resource produksi, spreadsheet, Script Properties, lock, audit ledger, gate, trigger, cache, import, refresh/build, publish, atau deployment yang diakses/diubah.
+
+### Next operator validation
+1. Tunggu workflow source push SUCCESS dan verifikasi exact step `Push source to Apps Script` SUCCESS.
+2. Refresh Apps Script Editor.
+3. Jalankan hanya `testMantulProductionRestorePersistenceAuditContract()`; target `ok:true`, `tests:25`, `failures:[]`, seluruh runtime/resource/gate/mutation flags false.
+4. Kirim full log. Jika lulus, lakukan review static test contract dan baru rancang fake independent verifier/recovery invariants.
+5. Jangan jalankan production restore/writer/verifier, import, refresh/build, publish, cache, trigger, gate transition, atau Manage deployments. Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap wajib.
