@@ -40,6 +40,9 @@ function mantulProdRestoreCrossLayerBuildFixture_() {
       rows.push(headers.map((h, col) => spec.kind + '-R' + row + '-C' + (col + 1)));
     }
     backupRows[spec.name] = mantulProdRestoreCrossLayerClone_(rows);
+    while (backupRows[spec.name].length < targetLastRow) {
+      backupRows[spec.name].push(Array(spec.columns).fill(''));
+    }
     targetRows[spec.name] = Array.from({length:targetLastRow}, () =>
       Array(spec.columns).fill('STALE-TARGET'));
     sheets.push({
