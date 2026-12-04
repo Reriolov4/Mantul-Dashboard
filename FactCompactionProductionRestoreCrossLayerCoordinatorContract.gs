@@ -182,6 +182,24 @@ function mantulProdRestoreCrossLayerCoordinateRecovery_(coordinator, evidence) {
   const c=coordinator||{}, blockers=[];
   if(!c.writerSession || c.writerSession.phase!=='COMPLETE') blockers.push('WRITER_NOT_COMPLETE');
   if(c.writerSession && c.writerSession.activeBatch!==null) blockers.push('WRITER_BATCH_UNRESOLVED');
+  if(c.writerSession && c.operationId!==c.writerSession.operationId) {
+    blockers.push('WRITER_OPERATION_BINDING_MISMATCH');
+  }
+  if(c.writerSession && c.verifierSession) {
+    const w=c.writerSession, v=c.verifierSession;
+    const scalarFields=['operationId','sourceId','targetId','backupId',
+      'manifestFingerprint','currentnessBindingFingerprint','sourceRevision','gateGeneration'];
+    const scalarMismatch=scalarFields.some(key=>w[key]!==v[key]);
+    const sheetMismatch=!Array.isArray(w.sheets)||!Array.isArray(v.sheets)||
+      w.sheets.length!==v.sheets.length||w.sheets.some(ws=>{
+        const vs=v.sheets.find(x=>x&&x.name===ws.name);
+        return !vs || vs.backupSheetId!==ws.backupSheetId ||
+          vs.targetSheetId!==ws.targetSheetId ||
+          vs.backupLastRow!==ws.lastRow || vs.targetLastRow!==ws.targetLastRow ||
+          vs.columns!==ws.columns || JSON.stringify(vs.headers)!==JSON.stringify(ws.headers);
+      });
+    if(scalarMismatch||sheetMismatch) blockers.push('WRITER_VERIFIER_BINDING_MISMATCH');
+  }
   if(c.persistenceAmbiguous===true) blockers.push('PERSISTENCE_OUTCOME_AMBIGUOUS');
   if(c.auditAmbiguous===true) blockers.push('AUDIT_OUTCOME_AMBIGUOUS');
   if(!c.verifierSession) blockers.push('VERIFY_SESSION_MISSING');
@@ -523,6 +541,15 @@ function testMantulProductionRestoreCrossLayerCoordinator() {
     evidence.backupId='WRONG-BACKUP';
     const d=mantulProdRestoreCrossLayerCoordinateRecovery_(f.coordinator,evidence);
     return !d.ok && d.blockers.indexOf('EVIDENCE_BINDING_MISMATCH')>=0;
+  });
+
+  check('WRITER_VERIFIER_SHEET_BINDING_MISMATCH_BLOCKS_READY',()=>{
+    const f=mantulProdRestoreCrossLayerBuildFixture_();
+    if(!mantulProdRestoreCrossLayerRunWriter_(f).ok ||
+       !mantulProdRestoreCrossLayerRunVerifier_(f).ok) return false;
+    f.coordinator.verifierSession.sheets[0].targetSheetId=999;
+    const d=readyDecision(f);
+    return !d.ok && d.blockers.indexOf('WRITER_VERIFIER_BINDING_MISMATCH')>=0;
   });
 
   check('AUDIT_EVENT_ID_IS_STABLE_FOR_REPLAY',()=>{
