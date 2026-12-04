@@ -54,10 +54,10 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
   const backup = deps.readBackupEvidence(record.backupId);
   if (!backup || backup.ok !== true ||
       backup.evidenceStatus !== 'BACKUP_CELL_VERIFY_PASS_CURRENT_SOURCE_REVISION_MATCH' ||
-      backup.sourceId !== record.sourceId ||
-      backup.backupId !== record.backupId ||
+      !backup.source || backup.source.id !== record.sourceId ||
+      !backup.backup || backup.backup.id !== record.backupId ||
       backup.manifestFingerprint !== record.manifestFingerprint ||
-      backup.sourceRevision !== record.sourceRevision ||
+      backup.source.revision !== record.sourceRevision ||
       !Array.isArray(backup.sheets) || backup.sheets.length !== 2) {
     fail('BACKUP_EVIDENCE_MISMATCH');
   }
@@ -199,13 +199,13 @@ function testMantulProductionRestoreInPlacePlanner() {
   };
   const backup={
     ok:true,evidenceStatus:'BACKUP_CELL_VERIFY_PASS_CURRENT_SOURCE_REVISION_MATCH',
-    sourceId:'SOURCE-1',backupId:'BACKUP-1',sourceRevision:'REV-7',
+    source:{id:'SOURCE-1',revision:'REV-7'},backup:{id:'BACKUP-1',name:'Backup-1'},
     manifestFingerprint:'a'.repeat(64),
     sheets:[
       {name:'P2_OUTLET_FACT',sourceSheetId:11,backupSheetId:21,lastRow:3,
-        dataRows:2,lastColumn:2,headers:['H1','H2']},
+        rows:2,verifiedRows:2,columns:2,lastColumn:2,headers:['H1','H2']},
       {name:'P34_EVENT_FACT',sourceSheetId:12,backupSheetId:22,lastRow:4,
-        dataRows:3,lastColumn:3,headers:['H1','H2','H3']}
+        rows:3,verifiedRows:3,columns:3,lastColumn:3,headers:['H1','H2','H3']}
     ]
   };
   const state={
@@ -236,7 +236,7 @@ function testMantulProductionRestoreInPlacePlanner() {
       beginFailure:false,legacyImportActive:false,generation:'GEN-1'};
     record.status='BACKUP_EVIDENCE_BOUND';
     backup.evidenceStatus='BACKUP_CELL_VERIFY_PASS_CURRENT_SOURCE_REVISION_MATCH';
-    backup.manifestFingerprint='a'.repeat(64);backup.sourceRevision='REV-7';
+    backup.manifestFingerprint='a'.repeat(64);backup.source.revision='REV-7';
   };
   check('VALID_PLAN_IS_READ_ONLY_AND_PRESERVES_IDS',()=>{
     reset();
