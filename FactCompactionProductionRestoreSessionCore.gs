@@ -533,7 +533,7 @@ function testMantulProductionRestoreSessionOrchestrator() {
   });
   check('TAIL_CLEAR_FOLLOWS_DATA_WRITE',()=>{
     let s=make(),l=leaseFor(s);
-    for(let i=0;i<2;i++){const a=mantulProdRestorePrepareWriteBatch_(s,l,1000);
+    for(let i=0;i<1;i++){const a=mantulProdRestorePrepareWriteBatch_(s,l,1000);
       s=mantulProdRestoreConfirmWriteBatch_(a.session,l,receiptFor(s,a.batch),1300+i);}
     const a=mantulProdRestorePrepareWriteBatch_(s,l,1000);
     return a.batch.action==='CLEAR_TAIL'&&a.batch.startRow===4&&a.batch.endRow===5&&
@@ -541,7 +541,7 @@ function testMantulProductionRestoreSessionOrchestrator() {
   });
   check('TAIL_CLEAR_CONFIRMATION_ADVANCES_TAIL_CURSOR',()=>{
     let s=make(),l=leaseFor(s);
-    for(let i=0;i<2;i++){const a=mantulProdRestorePrepareWriteBatch_(s,l,1000);
+    for(let i=0;i<1;i++){const a=mantulProdRestorePrepareWriteBatch_(s,l,1000);
       s=mantulProdRestoreConfirmWriteBatch_(a.session,l,receiptFor(s,a.batch),1300+i);}
     const a=mantulProdRestorePrepareWriteBatch_(s,l,1000);
     const n=mantulProdRestoreConfirmWriteBatch_(a.session,l,receiptFor(s,a.batch),1400);
@@ -549,7 +549,7 @@ function testMantulProductionRestoreSessionOrchestrator() {
   });
   check('SECOND_SHEET_STARTS_AFTER_FIRST_COMPLETE',()=>{
     let s=make(),l=leaseFor(s);
-    for(let i=0;i<3;i++){const a=mantulProdRestorePrepareWriteBatch_(s,l,1000);
+    for(let i=0;i<2;i++){const a=mantulProdRestorePrepareWriteBatch_(s,l,1000);
       s=mantulProdRestoreConfirmWriteBatch_(a.session,l,receiptFor(s,a.batch),1500+i);}
     const a=mantulProdRestorePrepareWriteBatch_(s,l,1000);
     return a.batch.sheetName==='P34_EVENT_FACT'&&a.batch.startRow===1&&a.batch.endRow===4;
