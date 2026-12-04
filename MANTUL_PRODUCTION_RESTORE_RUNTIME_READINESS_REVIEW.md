@@ -29,11 +29,11 @@ Other separately passing fake suites recorded in the handoff include the isolate
 
 ## 3. Static review findings that block a real runtime adapter
 
-### 3.1 Canonical FACT schema is not yet a single trusted binding
+### 3.1 Canonical FACT schema binding — implemented in fake contract; operator retest pending
 
-The verifier session constructor accepts `headers` supplied in its binding and validates only that the array length matches `columns`. It compares backup row 1 to that supplied array, but it does not itself establish that the supplied array is the canonical production schema. A future runtime binding must derive sheet names, exact headers, widths, and allowed sheet IDs from server-side pinned schema/evidence, then cross-check backup manifest and actual backup tabs. It must never accept client-provided schema or trust arbitrary headers copied from the backup.
+This gap was addressed in source commit `4d52ed315b26663915a429b2b486a08a012f086c`: the pure verifier now reads sheet names, exact headers, and widths from the existing server-owned `MANTUL_PROD_RESTORE_SHEETS_` constant via `mantulProdRestoreVerifyCanonicalSchema_()`. Binding and persisted session validation enforce the canonical schema version, exact ordered names, exact headers, exact widths, positive sheet IDs, and per-workbook ID uniqueness. The fake fixture now uses the full canonical widths (P2 16 columns; P34 19 columns), with five new negative assertions. The Apps Script operator retest is pending; target is 31/31.
 
-The test fixtures intentionally use short synthetic headers; those are not production schema definitions.
+This does not complete runtime binding. A future adapter must still prove spreadsheet IDs, actual sheet IDs, backup manifest identity/fingerprint, currentness binding, source revision, and gate generation from server-side evidence. It must not accept client-provided schema or arbitrary headers copied from backup.
 
 ### 3.2 Recovery inspection needs strict persisted-session validation at its boundary
 
@@ -90,3 +90,8 @@ A future runtime implementation must be a separate, explicitly reviewed stage. I
 - No restore, production writer, runtime verifier, recovery endpoint, import, refresh/build, publish, cache mutation, trigger mutation, gate transition, or deployment was performed for this review.
 - `P1_FACT` remains untouched and out of scope.
 - Do not use Manage deployments.
+
+
+## 7. Canonical schema hardening update (4 Dec 2026)
+
+The fake verifier schema-trust gap is now addressed by source commit `4d52ed315b26663915a429b2b486a08a012f086c`. The canonical schema is reused from `MANTUL_PROD_RESTORE_SHEETS_`; no second header definition was introduced. Five assertions were added, bringing the verifier/recovery contract target to 31 tests. Handoff and journal record the change. Source and documentation workflow runs must each be checked for the exact `Push source to Apps Script` step before claiming sync complete. Operator Apps Script retest remains pending. Runtime identity/evidence binding and strict recovery-session validation remain open blockers.
