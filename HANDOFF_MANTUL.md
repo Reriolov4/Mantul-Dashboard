@@ -4491,3 +4491,12 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Semua hasil helper read-only; `gateTransitionAllowed:false`, `productionMutationAllowed:false`, `evidenceUsable:false`. Tidak ada runtime wrapper, spreadsheet, Script Properties, gate, audit ledger, trigger, atau production resource yang diakses.
 - Static review: fungsi tidak memakai Apps Script service secara langsung; semua pembacaan melalui dependency injection. Tetap perlu operator menjalankan fake test dan mengirim log. Belum ada bukti real ScriptLock, Drive modified-time, endpoint, atau full compare terhadap workbook produksi.
 - **Next:** jalankan hanya `testMantulProductionFactCurrentnessVerifier()` (target 7/7). Jika PASS, lakukan static review lanjutan untuk desain runtime sentinel dan strategi durasi. Jangan jalankan inspect/currentness runtime, record creation, gate transition, restore, atau operasi produksi.
+
+
+## 4 Desember 2026 — Investigasi currentness test 6/7 dan koreksi fixture
+
+- Operator menjalankan `testMantulProductionFactCurrentnessVerifier()`: `ok:false`, `tests:7`, satu failure `CELL_MISMATCH_REJECTED`. Semua flag tetap testOnly/read-only; `runtimeIntegrated:false`, `productionResourcesAccessed:false`, gate transition dan production mutation false.
+- Akar masalah berada pada fake fixture: source dan backup sebelumnya membaca array data yang sama. Mutasi yang dimaksudkan untuk mensimulasikan backup cell mismatch justru mengubah data bersama, sehingga kedua sisi tetap identik. Verifier tidak terbukti gagal; assertion mismatch tidak valid.
+- Koreksi memisahkan `sourceRows` dan `backupRows`; kasus mismatch kini mengubah hanya backup row ke-3. Pesan report juga kini membedakan test PASS dan FAIL, tidak lagi selalu menyatakan passed.
+- Source fix commit `3f80565f72e315423c5a69b6b9c8c87fcd1270cc`. Belum ada hasil workflow final pada saat catatan ini dibuat.
+- **Next:** setelah source sync workflow dan langkah `Push source to Apps Script` SUCCESS, operator ulangi hanya `testMantulProductionFactCurrentnessVerifier()`; target 7/7 PASS. Tidak ada runtime verifier atau operasi produksi.
