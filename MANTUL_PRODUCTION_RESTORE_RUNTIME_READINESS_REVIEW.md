@@ -104,3 +104,10 @@ The fake recovery boundary was hardened in commits `afdf615da60221ffeeaebbb479a8
 Five additional assertions were added. An isolated V8 run passed 36/36 with all resource/gate/mutation flags false. This is not an Apps Script operator test. Workflow #1376 / run `47363267920` completed SUCCESS, including the exact `Push source to Apps Script` step. Operator retest of the 36-assertion entrypoint remains pending.
 
 Remaining fake-only work: strengthen persistence/audit lease preservation after ambiguous save/readback/audit outcomes while an active batch is unresolved; prove no release, takeover, or fresh batch; then add cross-layer writer → verifier → recovery coordinator tests. Runtime service adapter remains blocked until those contracts pass and a separate implementation review is completed.
+
+
+## 9. Persistence lease-preservation hardening update (4 Dec 2026)
+
+The weak `NO_AUTOMATIC_LEASE_RELEASE` assertion has been replaced with an in-memory persisted-envelope scenario containing an unresolved active batch and worker lease. Under ambiguous property write-after-apply, the test proves the same batch key and lease token remain persisted, release is blocked, acquisition/takeover is blocked, and prepare replays the existing batch instead of creating a new one. Two additional tests cover ambiguous read-back and ambiguous STARTED audit append with equivalent state-preservation checks. The persistence/audit suite now targets 27 assertions and passed 27/27 in isolated V8. Apps Script operator retest is pending; no real persistence/lock/audit service is exercised.
+
+Source commit: `fc73b86ac525fc3d50dd906a495b3e47a795d178`. Next after operator retests of persistence/audit (27) and verifier/recovery (36): add cross-layer writer → verifier → recovery coordinator fake tests. Runtime adapter remains blocked.
