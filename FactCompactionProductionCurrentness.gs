@@ -557,7 +557,8 @@ function mantulProdInspectCurrentBackupReadinessWithDeps_(deps, backupSpreadshee
        item.verifiedRows!==item.rows||item.columns!==spec.headers.length||
        item.lastColumn!==spec.headers.length||!Number.isSafeInteger(item.lastRow)||
        item.lastRow!==item.rows+1||!Number.isSafeInteger(item.sourceSheetId)||
-       !Number.isSafeInteger(item.backupSheetId)||
+       !Number.isSafeInteger(item.backupSheetId)||item.sourceSheetId<1||
+       item.backupSheetId<1||
        JSON.stringify(item.headers)!==JSON.stringify(spec.headers))
       throw new Error('CURRENTNESS_READ_ONLY_SHEET_METADATA_INVALID:'+name);
     return {
