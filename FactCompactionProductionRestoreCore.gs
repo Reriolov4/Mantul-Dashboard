@@ -22,6 +22,7 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
   const gateStart = deps.readGateSnapshot();
   const gateReady = gate => gate && gate.ok !== false &&
     gate.phase === 'MAINTENANCE_READY' &&
+    typeof gate.generation === 'string' && !!gate.generation.trim() &&
     Number(gate.activeLeases || 0) === 0 &&
     Number(gate.activeSessions || 0) === 0 &&
     gate.beginFailure !== true && gate.legacyImportActive !== true;
@@ -54,6 +55,7 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
   const backup = deps.readBackupEvidence(record.backupId);
   if (!backup || backup.ok !== true ||
       backup.evidenceStatus !== 'BACKUP_CELL_VERIFY_PASS_CURRENT_SOURCE_REVISION_MATCH' ||
+      backup.fingerprintStrength !== 'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED' ||
       !backup.source || backup.source.id !== record.sourceId ||
       !backup.backup || backup.backup.id !== record.backupId ||
       backup.manifestFingerprint !== record.manifestFingerprint ||
@@ -95,7 +97,7 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
         !Number.isSafeInteger(dataRows) || dataRows !== lastRow - 1 ||
         !Number.isSafeInteger(sourceSheetId) || sourceSheetId < 1 ||
         !Number.isSafeInteger(backupSheetId) || backupSheetId < 1 ||
-        Number(source.lastColumn) !== width ||
+        source.kind !== spec.kind || Number(source.lastColumn) !== width ||
         JSON.stringify(source.headers) !== JSON.stringify(spec.headers) ||
         Number(bound.rows) !== dataRows || Number(bound.verifiedRows) !== dataRows ||
         currentnessMatches.length !== 1 ||
@@ -199,12 +201,13 @@ function testMantulProductionRestoreInPlacePlanner() {
   };
   const backup={
     ok:true,evidenceStatus:'BACKUP_CELL_VERIFY_PASS_CURRENT_SOURCE_REVISION_MATCH',
+    fingerprintStrength:'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED',
     source:{id:'SOURCE-1',revision:'REV-7'},backup:{id:'BACKUP-1',name:'Backup-1'},
     manifestFingerprint:'a'.repeat(64),
     sheets:[
-      {name:'P2_OUTLET_FACT',sourceSheetId:11,backupSheetId:21,lastRow:3,
+      {kind:'P2',name:'P2_OUTLET_FACT',sourceSheetId:11,backupSheetId:21,lastRow:3,
         rows:2,verifiedRows:2,columns:2,lastColumn:2,headers:['H1','H2']},
-      {name:'P34_EVENT_FACT',sourceSheetId:12,backupSheetId:22,lastRow:4,
+      {kind:'P34',name:'P34_EVENT_FACT',sourceSheetId:12,backupSheetId:22,lastRow:4,
         rows:3,verifiedRows:3,columns:3,lastColumn:3,headers:['H1','H2','H3']}
     ]
   };
