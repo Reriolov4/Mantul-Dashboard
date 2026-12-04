@@ -2351,3 +2351,22 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Commit `76474d7cb7280ac94179be57951c912c49bfdc4e`; workflow #1280 / run `47298717287` completed SUCCESS, exact step `Push source to Apps Script` SUCCESS.
 - Belum dijalankan di Apps Script runtime oleh assistant. Operator perlu menjalankan sekali dan mengirim log lengkap. Jangan retry jika outcome audit ambigu; verifikasi status/audit terlebih dahulu.
 - Tahap sesudah successful initialize: audited CLOSE, lalu QUIESCE; MAINTENANCE_READY hanya setelah semua leases/import sessions habis. Tetap hentikan import/refresh/build/manual writes. No backup currentness inspection, operation evidence, restore, recovery, or deployment pada langkah ini.
+
+
+## 4 Desember 2026 — Audited CLOSE / QUIESCE editor entrypoints
+
+- Operator menjalankan `runMantulInitializeMaintenanceGate()` pukul 15:39:12 dan melaporkan `ok:true`, action `INITIALIZE`, gate phase `OPEN`, `initialized:true`, actor tersedia, serta `auditOutcomeRecorded:true`. Ini memverifikasi state awal gate dan lifecycle audit initialization; belum menutup admission.
+- Static review branch terbaru mengonfirmasi helper audited mutator sudah tersedia:
+  - `mantulGateCloseAdmission_()` mengikat request ke action tetap CLOSE, menjalankan operator identity/allowlist, menulis AUTHORIZED dan STARTED sebelum transisi, lalu SUCCEEDED/FAILED setelah callback.
+  - `mantulGateQuiesce_()` melakukan lifecycle audit terpisah untuk QUIESCE.
+  - CLOSE berpindah dari OPEN ke CLOSING dan tidak menghapus lease/session. Admission baru ditolak, sedangkan pekerjaan yang sudah admitted dapat drain.
+  - QUIESCE menghitung lease dan import session di bawah ScriptLock. Jika masih ada blocker, phase menjadi/bertahan QUIESCING; MAINTENANCE_READY hanya jika nol active leases dan nol active import sessions.
+- Ditambahkan editor entrypoint:
+  - `runMantulCloseMaintenanceGate()`: hanya audited CLOSE; melaporkan phase, activeLeases, activeImportSessions, audit event, dan instruksi tahap berikutnya.
+  - `runMantulQuiesceMaintenanceGate()`: hanya audited QUIESCE; melaporkan apakah `MAINTENANCE_READY` tercapai. Jika blocker ada, tidak menghapus blocker dan meminta operator menunggu drain lalu menjalankan QUIESCE lagi setelah review.
+- Kedua wrapper tidak menerima actor/action/reason dari client, tidak mengubah spreadsheet, tidak menjalankan import/refresh/build, tidak membuat trigger, tidak menjalankan backup/currentness, restore, atau deployment.
+- Source commit: `c471da9b317bdd475f0d660ac2c2cb8751ae4352`. Workflow source push harus diverifikasi hingga exact step `Push source to Apps Script` SUCCESS sebelum operator menjalankan entrypoint.
+- Operator next action: setelah source sync sukses dan refresh Apps Script editor, jalankan hanya `runMantulCloseMaintenanceGate()`. Kirim log lengkap. Jangan jalankan QUIESCE sebelum CLOSE berhasil diverifikasi.
+- Jika CLOSE menunjukkan active lease/import session, biarkan proses yang sudah admitted selesai melalui jalur normal. Jangan menghapus lease/session, mengubah Script Properties manual, atau memaksa QUIESCE. Sesudah CLOSE terverifikasi, jalankan `runMantulQuiesceMaintenanceGate()`; jika hasilnya QUIESCING dengan blocker, kirim log dan lakukan review sebelum percobaan berikutnya.
+- Tidak ada gate CLOSE/QUIESCE yang dijalankan oleh assistant. Tidak ada production spreadsheet yang diubah. Initialization yang berhasil tetap fase OPEN sampai operator menjalankan CLOSE.
+- Batas: operational audit ledger bersifat `OPERATIONAL_ONLY_NOT_IMMUTABLE`; ActiveUser/EffectiveUser equality + allowlist adalah defense-in-depth, bukan trust boundary terhadap project editor lain. No web-app deployment.
