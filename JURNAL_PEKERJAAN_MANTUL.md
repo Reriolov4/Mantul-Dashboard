@@ -2088,3 +2088,15 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Fake-first tests berikutnya harus meliputi source drift sebelum/selama/setelah compare, gate blocker sebelum commit, persist/read-back failure, archive failure/retry/crash, serta idempotensi event arsip. Fake tests tidak membuktikan real ScriptLock concurrency.
 - Tidak ada runtime reader, production record creation, gate transition, restore/recovery, import, refresh, build, publish, atau deployment yang dijalankan.
 - Next: implementasi pure/dependency-injected full-cell currentness verifier + fake tests saja. Runtime orchestration dan lifecycle terminal/archive/clear tetap ditahan sampai desain serta bukti operasional lengkap.
+
+
+## 4 Desember 2026 — Implementasi pure full-cell currentness verifier
+
+- Source baru `FactCompactionProductionCurrentness.gs` menambahkan dependency-injected `mantulProdCurrentnessCompareWithDeps_()` dan fake-only `testMantulProductionFactCurrentnessVerifier()`.
+- Perbandingan mencakup seluruh baris data dua FACT wajib dalam batch, memeriksa identitas sheet source/backup, dimensi, header, lebar row, dan nilai setiap cell. Sentinel sebelum/sesudah compare harus identik.
+- Batch limit mengembalikan incomplete + cursor diagnostik; tidak ada resumable evidence. Cursor tidak boleh dipakai untuk menyambung pass parsial; ulangi full pass dari awal. Ini menjaga agar tidak ada bukti currentness yang dirakit dari beberapa eksekusi tanpa checkpoint/snapshot consistency design.
+- Test mencakup: full-cell match, cell mismatch, sentinel drift, source sheet ID mismatch, header mismatch, batch limit/incomplete, dan source=backup. Target 7 assertions; belum dijalankan oleh operator.
+- Static review awal: helper tidak memanggil SpreadsheetApp/PropertiesService/LockService/Drive secara langsung; semua akses data diinjeksi. Output selalu read-only dan tidak usable sebagai operation evidence, tidak dapat transisi gate atau mutasi produksi.
+- Batas: belum ada runtime adapter/wrapper, belum mengukur durasi full compare pada workbook nyata, belum membuktikan Drive modified-time sentinel atau real ScriptLock. Full-cell equality hanya berlaku selama invocation; editor manusia/aplikasi eksternal harus dibatasi selama maintenance window untuk mengurangi race setelah sentinel terakhir.
+- Tidak ada spreadsheet, gate, Script Properties, audit ledger, trigger, import, refresh, build, restore, recovery, publish, atau deployment yang dijalankan.
+- Next action operator: jalankan `testMantulProductionFactCurrentnessVerifier()` dan kirim log. Target `ok:true`, `tests:7`, `failures:[]`, `runtimeIntegrated:false`, `productionResourcesAccessed:false`. Jangan jalankan runtime verifier atau operation evidence creation.
