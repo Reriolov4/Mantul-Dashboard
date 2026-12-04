@@ -5217,3 +5217,26 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Gate terakhir tercatat `MAINTENANCE_READY`; live state harus diverifikasi sebelum operasi berikutnya. External/manual write freeze tetap wajib.
 - Tidak ada restore, production writer/verifier/recovery endpoint, import, refresh/build, publish, cache/trigger mutation, gate transition, atau deployment. P1_FACT tidak disentuh.
 - Jangan gunakan Manage deployments.
+
+
+## 4 Desember 2026 — Verifier diikat ke canonical server-owned FACT schema
+
+### Perubahan source
+- Commit source: `4d52ed315b26663915a429b2b486a08a012f086c`.
+- `FactCompactionProductionRestoreIndependentVerifierRecoveryContract.gs` kini mengambil schema melalui `mantulProdRestoreVerifyCanonicalSchema_()`, yang membaca konstanta server-owned `MANTUL_PROD_RESTORE_SHEETS_` di `FactCompactionProductionRestore.gs`.
+- Schema kanonis mengunci urutan P2_OUTLET_FACT dan P34_EVENT_FACT, header lengkap, serta width berdasarkan header. Caller wajib mengirim schema version yang cocok; header/width yang berbeda ditolak walaupun panjang array sama.
+- Session menyimpan `factSchemaVersion`; strict validator memeriksa ulang versi schema, exact headers, width, sheet IDs positif, dan uniqueness ID per workbook.
+- Fake fixtures sekarang menggunakan header/width produksi yang berasal dari konstanta canonical; tidak ada lagi header sintetis yang diperlakukan sebagai skema otoritatif.
+- Ditambahkan lima assertion: schema version caller salah, header palsu dengan width sama, width diperkecil, schema version session ditamper, dan header session berubah.
+
+### Batas dan validasi
+- Perubahan ini masih pure/fake contract; belum ada Apps Script service adapter, persistent verifier, runtime recovery endpoint, atau restore writer.
+- Konstanta canonical hanya mengunci nama/header/width. Binding runtime kelak tetap wajib memverifikasi source/target/backup spreadsheet identity, sheet IDs aktual, manifest fingerprint, currentness binding, source revision, dan gate generation terhadap bukti server-side.
+- Belum ada hasil eksekusi Apps Script untuk versi baru. Setelah workflow source push selesai, jalankan hanya `testMantulProductionRestoreIndependentVerifierRecoveryContract()`; target baru **31 assertions** (26 lama + 5 baru), seluruh safety flags harus tetap false.
+- Jangan jalankan restore, import, refresh/build, publish, cache/trigger mutation, gate transition, atau deployment. P1_FACT tetap di luar scope.
+
+### Next
+1. Verifikasi workflow source push dan exact step `Push source to Apps Script` SUCCESS.
+2. Operator menjalankan test 31 assertions dan mengirim JSON log lengkap.
+3. Tahap fake-only berikutnya: strict recovery inspector validation (forged VERIFIED, incomplete cursor, stale/forged active batch, operation/evidence mismatch), lalu perkuat persistence/audit lease preservation.
+4. Tetap tidak mengimplementasikan runtime adapter sebelum fake contracts dan runtime design review lengkap.
