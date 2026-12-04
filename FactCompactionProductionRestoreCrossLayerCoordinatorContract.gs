@@ -104,12 +104,16 @@ function mantulProdRestoreCrossLayerPersist_(fixture, updatedAt) {
 function mantulProdRestoreCrossLayerAudit_(fixture, phase, batchKey) {
   const f=fixture;
   f.auditSequence++;
-  const eventId='CROSS-LAYER-EVENT-' + String(f.auditSequence).padStart(4,'0');
+  const stableKey=[
+    f.coordinator.operationId,String(phase),String(batchKey || 'NO_BATCH')
+  ].join('|');
+  const eventId='CL-' + String(phase).replace(/[^A-Za-z0-9_-]/g,'_') +
+    '-' + mantulRestoreFakeDigest_(stableKey);
   return f.store.appendAudit({
     eventId:eventId,
     payload:{
       operationId:f.coordinator.operationId,phase:phase,
-      batchKey:batchKey || null,sequence:f.auditSequence
+      batchKey:batchKey || null
     }
   });
 }
@@ -517,6 +521,25 @@ function testMantulProductionRestoreCrossLayerCoordinator() {
     evidence.backupId='WRONG-BACKUP';
     const d=mantulProdRestoreCrossLayerCoordinateRecovery_(f.coordinator,evidence);
     return !d.ok && d.blockers.indexOf('EVIDENCE_BINDING_MISMATCH')>=0;
+  });
+
+  check('AUDIT_EVENT_ID_IS_STABLE_FOR_REPLAY',()=>{
+    const f=mantulProdRestoreCrossLayerBuildFixture_();
+    const first=mantulProdRestoreCrossLayerAudit_(f,'STARTED','BATCH-STABLE-1');
+    f.auditSequence=900;
+    const replay=mantulProdRestoreCrossLayerAudit_(f,'STARTED','BATCH-STABLE-1');
+    return first.ok&&!first.duplicate&&replay.ok&&replay.duplicate&&
+      f.store.state.auditRows.length===1;
+  });
+
+  check('AMBIGUOUS_AUDIT_REPLAY_RECONCILES_WITHOUT_AUTO_CLEAR',()=>{
+    const f=mantulProdRestoreCrossLayerBuildFixture_();
+    const w=mantulProdRestoreCrossLayerRunWriter_(f,{ambiguousStartedAudit:true});
+    const batchKey=f.coordinator.writerSession.activeBatch.batchKey;
+    const replay=mantulProdRestoreCrossLayerAudit_(f,'STARTED',batchKey);
+    return !w.ok&&w.stoppedAt==='STARTED_AUDIT'&&replay.ok&&replay.duplicate&&
+      f.store.state.auditRows.length===1&&f.coordinator.auditAmbiguous===true&&
+      f.rangeIO===0&&f.workerLease.status==='ACTIVE';
   });
 
   check('WRITER_CANNOT_START_VERIFY_WITH_UNRESOLVED_BATCH',()=>{
