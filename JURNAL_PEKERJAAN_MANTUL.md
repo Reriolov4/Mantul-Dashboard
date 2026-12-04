@@ -2833,3 +2833,40 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Diperbaiki pada source commit `bd1c906d277762481abb436766d428bdc2b6a910`: fungsi sekarang mencetak label + JSON report lengkap ke Logger dan tetap me-return object. Assertion dan fake-only semantics tidak berubah.
 - Isolated V8 retest setelah perubahan: 27/27 PASS, failures kosong, tidak ada production resource access/gate transition/production mutation.
 - Menunggu workflow source push SUCCESS. Sesudah sinkron, operator ulangi satu fungsi `testMantulProductionRestorePersistenceAuditContract()` dan kirim JSON log. Prefix log: `MANTUL PRODUCTION RESTORE PERSISTENCE / AUDIT CONTRACT TEST`.
+
+
+## 4 Desember 2026 — Cross-layer writer → verifier → recovery coordinator (fake-only)
+
+### Operator checkpoint sebelum tahap ini
+- Pengguna menjalankan testMantulProductionRestoreIndependentVerifierRecoveryContract() pukul 22:27:51: **36/36 PASS**, failures kosong.
+- Pengguna menjalankan testMantulProductionRestorePersistenceAuditContract() pukul 22:31:57: **27/27 PASS**, failures kosong.
+- Kedua log mengonfirmasi testOnly true, runtimeIntegrated false, seluruh resource/spreadsheet/Script Properties/LockService/audit/gate/mutation flags false.
+- Ini adalah validasi Apps Script atas dua contract suite in-memory; bukan bukti service adapter atau restore produksi.
+
+### Source implementation
+- File baru: FactCompactionProductionRestoreCrossLayerCoordinatorContract.gs.
+- Entrypoint operator: testMantulProductionRestoreCrossLayerCoordinator().
+- Suite menghubungkan pure writer session core, fake persistence envelope/store, deterministic fake audit ledger, independent verifier session/cursor, dan recovery inspector melalui satu coordinator state.
+- Happy path memodelkan write batch P2/P34, persist-active-batch sebelum range I/O, exact fake read-back, tail clear dalam batas schema, konfirmasi cursor writer, pelepasan lease setelah writer complete, lalu independent full-cell verification dari cursor baru.
+- Audit event ID diturunkan secara deterministik dari operation + phase + batch key agar retry setelah ambiguous append memakai ID/payload yang sama. Replay duplicate tidak otomatis menghapus flag ambiguity atau melanjutkan pekerjaan.
+- Negative paths mencakup cell mismatch, incomplete verifier, ambiguous persistence write, ambiguous STARTED audit sebelum I/O, ambiguous terminal audit setelah I/O, ambiguous verifier STARTED/terminal audit, active verifier batch, evidence binding mismatch, serta larangan memulai verifier saat writer batch belum selesai.
+- Recovery coordinator tidak auto-release lease, tidak auto-clear session, tidak membuka gate, dan tidak mengizinkan production mutation.
+- Target suite: **16 assertions**. Belum ada hasil Apps Script operator untuk suite baru.
+
+### Static checks dan source sync
+- Static source review: braces seimbang; entrypoint dan Logger output ada; tidak ada referensi langsung ke SpreadsheetApp, PropertiesService, LockService, DriveApp, atau ScriptApp; tidak ada production spreadsheet IDs.
+- Source commit terakhir: 1c63ac8fc0df78047540b2515770bdb807edb1f2.
+- Workflow #1395 / run 47367716562: exact step Push source to Apps Script completed SUCCESS. Workflow/job masih finalizing pada pemeriksaan terakhir; source push step sudah sukses.
+- Source sync bukan web-app deployment.
+
+### Operator validation berikutnya
+1. Refresh Apps Script Editor agar source terbaru termuat.
+2. Jalankan hanya testMantulProductionRestoreCrossLayerCoordinator().
+3. Kirim log JSON lengkap. Target: ok true, tests 16, failures kosong; semua runtime/resource/spreadsheet/Script Properties/LockService/audit/gate/mutation flags harus false.
+4. Jika ada failure, jangan turunkan assertion atau menjalankan fungsi produksi; telusuri failure satu per satu.
+
+### Batas dan safety
+- Seluruh cross-layer harness memakai in-memory arrays/store/ledger. Ia tidak menguji SpreadsheetApp range semantics, Script Properties, ScriptLock, real audit spreadsheet, quotas/timeouts, concurrency, atau external/manual edit races.
+- Belum ada real runtime writer, persistence adapter, worker lease store, persistent independent verifier, recovery endpoint, atau production restore entrypoint.
+- Tidak ada restore/import/refresh/build/publish/cache/trigger mutation/gate transition/deployment. P1_FACT dan data produksi tidak disentuh.
+- Maintenance Gate tetap terakhir tercatat MAINTENANCE_READY; external/manual write freeze tetap wajib. Jangan gunakan Manage deployments.
