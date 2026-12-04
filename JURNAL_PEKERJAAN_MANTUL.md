@@ -2305,3 +2305,12 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Review batas: Drive modified timestamp dan revision token adalah drift detector best-effort, bukan lock, transaction, atau jaminan mendeteksi setiap direct edit. Gate ScriptLock hanya melindungi Script Properties, bukan spreadsheet/Drive. Fingerprint/checksum bukan signature. Wrapper full compare belum dibuktikan runtime performance atau real service behavior. No production restore writer/readback verifier exists; tidak cukup untuk SNAPSHOT_VERIFIED/RESTORE_START/VERIFY_PASS/RECOVERY_VERIFIED/OPEN.
 
 - Review tambahan: wrapper sekarang menunda `SpreadsheetApp.openById` untuk source/backup sampai gate snapshot awal menyatakan inspection diizinkan. Gate tidak siap/korup berarti fungsi berhenti sebelum membuka spreadsheet. Commit hardening lazy-open: `50c0b5b66eab4498499ca4933d8d17c6bae8f82a`.
+
+
+## 4 Desember 2026 — Perbaikan fake test locator sheet ID
+
+- Operator menjalankan `testMantulProductionBackupCurrentnessReadOnlyAdapter()`: 8 test, 1 gagal yaitu `TAMPERED_MANIFEST_SHEET_LOCATOR_REJECTED`; tujuh lainnya lolos. Report menegaskan `testOnly:true`, `productionResourcesAccessed:false`, `operationEvidenceCreated:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`.
+- Root cause: validator menggunakan `Number.isSafeInteger(sheetId)` tetapi tidak menolak nilai 0. Angka 0 adalah safe integer, padahal sheet ID valid harus positif. Fixture merusak `backupSheetId=0`, namun lolos pemeriksaan tipe/range.
+- Patch `FactCompactionProductionCurrentness.gs`: sekarang `sourceSheetId` dan `backupSheetId` harus safe integer dan `>=1`. Tidak mengubah runtime wrapper, operasi production, gate, atau alur evidence.
+- Commit patch: `5f5b108d31b8dc3dd2ec37340d99e38f4e20fdf5`.
+- Tes ulang yang diminta: `testMantulProductionBackupCurrentnessReadOnlyAdapter()`, target 8/8 PASS. Jangan jalankan wrapper `inspectMantulProductionBackupCurrentnessReadOnly()` sampai fake test lulus dan static review selesai.
