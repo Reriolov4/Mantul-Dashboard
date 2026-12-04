@@ -1,0 +1,139 @@
+# Mantul Production FACT Restore — Design Gate
+
+Status: DESIGN ONLY / NO PRODUCTION WRITER
+
+Last reviewed: 4 December 2026  
+Branch: `perf/page2-single-pass`
+
+## 1. Purpose and hard boundary
+
+This design defines the next safe step after a verified production backup was bound to one maintenance Operation Evidence record. It does not authorize or implement a production restore.
+
+Current operator state:
+- Maintenance Gate remains `MAINTENANCE_READY`.
+- External/manual write freeze must remain active.
+- Operation Evidence status is `BACKUP_EVIDENCE_BOUND`.
+- The binding covered 216,907 P2/P34 rows and wrote only Script Properties plus operational audit rows.
+- No production FACT cell, gate phase, cache, trigger, import, refresh/build, publish, or deployment was changed by the binding.
+
+The Operation Evidence fingerprint is a consistency checksum, not an authenticated signature. The audit ledger is operational evidence, not immutable storage. Drive modified timestamps and source revision sentinels are best-effort drift detectors, not an atomic transaction or lock.
+
+## 2. Existing implementation reviewed
+
+`FactCompactionProductionRestore.gs` currently contains:
+- Read-only production restore preflight.
+- Production-backup-based isolated rehearsal.
+- In-place rehearsal on a separate test workbook.
+- A separate pre-restore snapshot workbook for rehearsal.
+- Resumable 1,000-row writes and full-cell verification in the isolated rehearsal.
+- Snapshot recovery rehearsal.
+
+The in-place rehearsal writer updates existing FACT tabs with `setValues`, preserves target sheet IDs, and does not delete/copy/rename FACT tabs during the restore phase. It is test-only and must not be called against production.
+
+The earlier replacement-copy preflight reported:
+- Existing production workbook grid estimate: 12,668,450 cells.
+- Two copied replacements would add 5,639,634 cells.
+- Projected copied-staging estimate: 18,308,084 cells versus the then-used 10,000,000-cell limit.
+- Therefore, copying replacement tabs into production is rejected. This estimate is not proof that an in-place write is safe; the target row/column allocation must be re-read immediately before any future operation.
+
+## 3. Selected production strategy: in-place value replacement
+
+A future writer may be considered only if all checks pass:
+
+1. Open the pinned production spreadsheet and pinned verified backup from server-side constants. Never accept source, target, backup, sheet names, or evidence objects from a client.
+2. Read and validate the single Operation Evidence record. Require its operation ID, source/target ID, backup ID, source revision, manifest fingerprint, and currentness binding to match the pinned runtime configuration.
+3. Read the backup manifest independently of the current live FACT dimensions. The existing `mantulProdBackupReadVerifiedEvidenceWithDeps_` reader also requires live source dimensions to match the backup, so it cannot be reused after a future compaction/partial restore changes those dimensions. A separate backup-only reader must validate the backup manifest and backup tabs without requiring current source row counts to match.
+4. Recompute the backup manifest consistency fingerprint and compare it with the Operation Evidence record. Validate backup tab IDs, dimensions, exact headers, row counts, and the verified backup phase.
+5. Before entering RESTORING, check the source revision and currentness sentinel against the bound record. This is a pre-operation drift check only. Once writes begin, the source spreadsheet Drive timestamp may legitimately change; do not compare the post-write source sentinel to the original pre-write sentinel.
+6. Validate the existing production FACT tabs still have the exact sheet IDs captured in the backup manifest. If a tab was deleted/recreated, stop; do not silently create a replacement tab.
+7. Require `maxRows >= backup.lastRow` and `maxColumns >= backup.lastColumn` for each existing target tab. Do not insert rows/columns, resize the grid, copy tabs, delete tabs, or create staging tabs in production. If allocated capacity is insufficient, stop and design a separately reviewed replacement/promotion strategy.
+8. Require no unexpected populated columns beyond the schema width. A blank or partially damaged existing FACT tab may be overwritten, including its header row, only if its original sheet ID and allocated grid capacity still match.
+9. Write backup values to the existing FACT tabs in deterministic row batches. Include row 1/header. If target data extends below backup.lastRow, clear only the FACT schema columns in that tail, in bounded deterministic batches. Do not clear unrelated sheets or columns.
+10. Preserve target sheet IDs. No formulas, selectors, caches, or P1_FACT are to be rewritten by the restore writer.
+
+The in-place approach adds zero grid cells and avoids a second copy of the ~5.64M-cell FACT footprint. It does not bypass the requirement to validate existing row/column allocation before writing.
+
+## 4. Durable restore session and timeout semantics
+
+Do not store writer progress in the Operation Evidence record. That record is a single-slot immutable binding and must remain unchanged.
+
+A separate versioned restore-session record should be stored in Script Properties and bound to:
+- Operation ID.
+- Source/target spreadsheet ID.
+- Backup spreadsheet ID.
+- Backup manifest fingerprint.
+- Source revision.
+- Both target sheet IDs and backup sheet IDs.
+- Expected last rows, widths, and headers.
+- Current phase, sheet index, next row, and completed row counts.
+- Created/updated timestamps and the last completed batch receipt.
+
+Use short ScriptLock critical sections only to read/write/confirm session and lease metadata. Never hold the gate lock while reading/writing spreadsheet ranges.
+
+Concurrency design:
+- A dedicated persistent restore-worker lease is acquired/released atomically under the short ScriptLock.
+- Only one restore slice may run at a time.
+- Do not use automatic TTL cleanup. A stale or ambiguous worker lease is a blocker and requires explicit read-only inspection and audited reconciliation.
+- Keep lock ordering one-way: worker admission/session lock first, then brief gate-state read; no code may hold gate lock while waiting for worker lock. Spreadsheet work runs outside both locks.
+- If a process writes a batch but fails before checkpoint persistence, the batch is deterministic and may be replayed only after re-reading the session and confirming the same operation/backup/target binding. Do not blindly restart at row 1 or reset a checkpoint after an ambiguous result.
+- Every slice must be operator-audited, or an equally strict audited lifecycle must cover start, each continuation, and completion. Audit STARTED must precede the corresponding write; terminal audit must report success/failure and whether the operation may already have mutated data.
+
+## 5. Gate lifecycle contract
+
+No gate transition is part of the current planner.
+
+Future sequence, each derived server-side and audited:
+1. `MAINTENANCE_READY` — already reached; retain external write freeze.
+2. Fresh backup-only validation + bound-currentness drift check.
+3. `SNAPSHOT_VERIFIED` — only after the server proves the bound backup/currentness evidence still matches the source at the pre-operation boundary. A client boolean is never accepted.
+4. `RESTORE_START` — only after exact target/backup/operation binding and in-place capacity preflight pass.
+5. `RESTORING` — writer session active, no public reads/writes/import/build admitted.
+6. `VERIFY_START` — only after both FACT write cursors are complete and write receipts are read back.
+7. `VERIFY_PASS` — only after an independent full-cell verifier confirms every cell, header, dimensions, and original sheet IDs against the pinned backup.
+8. `READY_TO_OPEN` — only after the required recovery metadata and audit receipts are verified.
+9. `OPEN` remains a separate explicitly approved audited action.
+
+Any ambiguous write, failed checkpoint confirmation, missing tab, backup drift, dimension mismatch, full-cell mismatch, or audit failure must fail closed and retain the maintenance block. Never auto-open the gate.
+
+## 6. Independent post-write verifier
+
+The verifier must not trust the writer's checkpoint as proof of correctness. It must freshly:
+- Read the pinned Operation Evidence record and restore session.
+- Re-read and validate the backup-only manifest and its fingerprint.
+- Validate source/target/backup IDs and exact original target sheet IDs.
+- Check exact headers and expected dimensions.
+- Compare every cell, including headers, in bounded batches.
+- Maintain its own verification cursor, separate from the writer cursor.
+- Persist each verification checkpoint only after a complete batch comparison.
+- Mark pass only after all rows of both sheets are compared and totals equal the bound backup row totals.
+
+A partial comparison, timeout, or incomplete cursor is not a pass. Any mismatch must stop and preserve the gate block.
+
+## 7. Pure planner introduced
+
+`FactCompactionProductionRestoreCore.gs` currently adds only:
+- `mantulProdRestoreBuildInPlacePlanWithDeps_(deps)`: dependency-injected read-only planner.
+- `testMantulProductionRestoreInPlacePlanner()`: fake-only contract suite.
+
+The planner validates the gate, Operation Evidence, fresh backup-only evidence shape, source revision/sentinel, manifest fingerprint, sheet identities, exact schemas, and existing grid allocation. It returns a plan with zero additional grid cells and no resize/delete/create operations. It does not write any spreadsheet, Script Property, audit row, or gate state.
+
+The runtime adapter, backup-only reader, session store, writer, independent verifier, and audited gate transitions do not exist yet.
+
+## 8. Required validation sequence
+
+1. Confirm source-to-Apps-Script workflow SUCCESS and exact `Push source to Apps Script` step SUCCESS.
+2. Run only `testMantulProductionRestoreInPlacePlanner()`; expected 13/13 PASS.
+3. Review any failures and rerun the fake suite after fixes.
+4. Static review the pure planner and test contract.
+5. Implement a backup-only evidence reader with fake tests.
+6. Implement a pure resumable writer/session orchestrator with deterministic replay and worker lease tests.
+7. Implement an independent pure full-cell verifier with mismatch/incomplete/cursor tests.
+8. Only after all fake layers pass, design the runtime adapter and audited editor entrypoints. Do not run them without a separate explicit operator approval.
+
+## 9. Explicit exclusions
+
+- No production restore, production sheet write, gate transition, or operation-session creation is authorized by this design.
+- No rebuild of the dashboard.
+- No modification to RAW_DATA_SALES, P2_EVENT_INDEX, P1_FACT, Page 1, cache, selector, trigger, or web-app deployment.
+- No deletion/renaming/recreation of production FACT tabs.
+- No auto-retry, TTL lease expiry, auto-cleanup, or automatic gate opening.
