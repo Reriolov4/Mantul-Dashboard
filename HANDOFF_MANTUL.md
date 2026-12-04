@@ -5240,3 +5240,12 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 2. Operator menjalankan test 31 assertions dan mengirim JSON log lengkap.
 3. Tahap fake-only berikutnya: strict recovery inspector validation (forged VERIFIED, incomplete cursor, stale/forged active batch, operation/evidence mismatch), lalu perkuat persistence/audit lease preservation.
 4. Tetap tidak mengimplementasikan runtime adapter sebelum fake contracts dan runtime design review lengkap.
+
+
+### Source/document sync verification — 4 Desember 2026
+- Verifier source commit `4d52ed315b26663915a429b2b486a08a012f086c`: workflow #1368 / run `47362578056` completed SUCCESS; exact step `Push source to Apps Script` SUCCESS.
+- Handoff commit `b78fb66f86889c6e1d0268ae9da136fd7319ab24`: workflow #1369 / run `47362649330` completed SUCCESS; exact source push step SUCCESS.
+- Journal commit `798cb15cac5ca36c1483cc4c0e54624ef6ba3a08`: workflow #1370 / run `47362690486` completed SUCCESS; exact source push step SUCCESS.
+- Runtime design commit `e64078e34025d05704ae71f605297d61f65ea483`: workflow #1371 / run `47362725686` completed SUCCESS; exact source push step SUCCESS.
+- Readiness review commit `27c12dfaefaa1bad4761df4da57e3868d799d631`: workflow #1372 / run `47362764691` completed SUCCESS; exact source push step SUCCESS.
+- All five commits are on `perf/page2-single-pass`; source and docs have been pushed through the Apps Script source workflow. This is not a web-app deployment.
