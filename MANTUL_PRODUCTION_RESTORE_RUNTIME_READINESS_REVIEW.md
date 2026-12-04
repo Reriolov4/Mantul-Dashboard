@@ -95,3 +95,12 @@ A future runtime implementation must be a separate, explicitly reviewed stage. I
 ## 7. Canonical schema hardening update (4 Dec 2026)
 
 The fake verifier schema-trust gap is now addressed by source commit `4d52ed315b26663915a429b2b486a08a012f086c`. The canonical schema is reused from `MANTUL_PROD_RESTORE_SHEETS_`; no second header definition was introduced. Five assertions were added, bringing the verifier/recovery contract target to 31 tests. Handoff and journal record the change. Source and documentation workflow runs must each be checked for the exact `Push source to Apps Script` step before claiming sync complete. Operator Apps Script retest remains pending. Runtime identity/evidence binding and strict recovery-session validation remain open blockers.
+
+
+## 8. Strict recovery validation update (4 Dec 2026)
+
+The fake recovery boundary was hardened in commits `afdf615da60221ffeeaebbb479a8740796f2c43c` and `c867e19cb17752b47c9659a10f4e60c8fd7af131`. The verifier session validator now checks canonical schema, session metadata, phase/status/completion consistency, per-sheet cursor/status, and deterministic active-batch key + operation/session + sheet IDs + range + width + binding fingerprint. The recovery inspector invokes this validator and requires exact operation/source/target/backup/manifest/currentness/source-revision/gate-generation/schema binding. It rejects forged VERIFIED with incomplete cursors, INCOMPLETE sessions, stale/tampered active batches, and operation evidence mismatch.
+
+Five additional assertions were added. An isolated V8 run passed 36/36 with all resource/gate/mutation flags false. This is not an Apps Script operator test. Workflow #1376 / run `47363267920` completed SUCCESS, including the exact `Push source to Apps Script` step. Operator retest of the 36-assertion entrypoint remains pending.
+
+Remaining fake-only work: strengthen persistence/audit lease preservation after ambiguous save/readback/audit outcomes while an active batch is unresolved; prove no release, takeover, or fresh batch; then add cross-layer writer → verifier → recovery coordinator tests. Runtime service adapter remains blocked until those contracts pass and a separate implementation review is completed.
