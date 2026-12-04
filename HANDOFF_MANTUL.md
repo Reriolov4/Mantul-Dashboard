@@ -5376,3 +5376,36 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - \`P1_FACT\` tetap di luar cakupan dan tidak disentuh.
 - Gate terakhir tercatat \`MAINTENANCE_READY\`; status itu hanya menandakan jalur yang berpartisipasi telah quiesced, bukan mencegah edit manual/external. External/manual write freeze tetap wajib.
 - User tetap mengelola deployment sendiri; jangan gunakan Manage deployments.
+
+
+## 5 Desember 2026 — Runtime adapter readiness review selesai (design-only)
+
+### Checkpoint repository
+- Branch: `perf/page2-single-pass`.
+- Head sebelum review: `06408f2075b23b7b5b3f878581a5b7d61768ff2f`.
+- Workflow #1413 / run `47370232963`: SUCCESS; exact step `Push source to Apps Script`: SUCCESS.
+- Contract baseline operator tetap 81/81 PASS (36 verifier/recovery + 27 persistence/audit + 18 cross-layer). Seluruhnya fake/in-memory; bukan runtime integration.
+
+### Hasil review
+- Dokumen kontrak baru: `MANTUL_PRODUCTION_RESTORE_RUNTIME_ADAPTER_CONTRACT.md`.
+- `MaintenanceGateAdapter.gs` sudah memiliki runtime Apps Script untuk gate/admission/lease/import/build/operator/audit. Jangan bangun ulang bagian tersebut.
+- Yang belum ada adalah restore-specific runtime adapter: restore envelope/worker lease persistence, SpreadsheetApp range adapter, restore-idempotent audit reconciliation, persistent independent verifier, recovery endpoint, dan audited restore-phase transitions.
+- Ditemukan risiko lock penting: Gate dan restore akan memakai ScriptLock global yang sama. Jangan nested lock; gate check + restore metadata/lease update harus satu critical section, sedangkan range I/O dilakukan di luar lock.
+- Existing audit writer menahan ScriptLock selama Spreadsheet I/O dan tidak deduplicate event ID. Fake audit contract belum terhubung ke audit writer runtime; perlu desain reconciliation deterministik dan pengukuran contention/timeout.
+- Envelope fake memiliki batas 8.000 karakter; real PropertiesService behavior belum diuji.
+- Batch 1.000 baris adalah ceiling kontrak, bukan ukuran runtime yang terbukti aman. Perlu benchmark 250/500/1.000 baris untuk P2 16 kolom dan P34 19 kolom.
+- Kapasitas in-place production belum dibuktikan oleh review ini. Planner test masih fake; tidak ada metadata production dibaca.
+- Gate core punya restore phases, tetapi belum ada lifecycle runtime restore-specific yang lengkap dan audited.
+
+### Keputusan dan pekerjaan berikutnya
+- Lanjutkan arsitektur yang ada; tidak ada dasar untuk rebuild.
+- Status production restore tetap **NOT READY**.
+- Tahap berikutnya yang dapat diminta persetujuan: **Stage 1 — implementasi isolated runtime adapter untuk Script Properties + ScriptLock**, memakai Apps Script project non-production terpisah.
+- Sebelum implementasi: konfirmasi project Apps Script test terpisah dan putuskan strategi restore audit/shared ScriptLock. Jangan implementasikan runtime adapter sebelum persetujuan eksplisit.
+- Setelah Stage 1, uji real property serialization/size/read-back, revision conflict, ambiguous writes, lock contention, nested lock rejection, dan restart. Lanjut ke audit/range adapter hanya setelah hasil Stage 1 lulus.
+- Tidak ada production spreadsheet, backup, Script Properties, audit ledger, gate, trigger, cache, import, refresh/build, restore, publish, atau deployment yang disentuh. `P1_FACT` tetap di luar scope. Jangan gunakan Manage deployments.
+
+### File dan source
+- Source review: `MaintenanceGateCore.gs`, `MaintenanceGateAdapter.gs`, `FactCompactionProductionRestore.gs`, `FactCompactionProductionRestoreCore.gs`, `FactCompactionProductionRestoreSessionCore.gs`, fake persistence/verifier/coordinator files.
+- Dokumen desain: `MANTUL_PRODUCTION_RESTORE_RUNTIME_ADAPTER_CONTRACT.md`.
+- Handoff dan jurnal diperbarui untuk melanjutkan langsung ke persetujuan Stage 1; jangan mengulang 81 assertions kecuali ada perubahan/regresi yang relevan.
