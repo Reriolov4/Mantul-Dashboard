@@ -4539,3 +4539,12 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Belum ada lifecycle archive/clear. Slot tunggal tetap tidak dapat ditimpa; jangan menghapus record untuk membuka slot.
 - Source commit: `49cae313202528b36589d31eae236462026f39e4`. Belum ada workflow status yang diklaim pada saat catatan ini ditulis.
 - Next: jalankan static review source + test helper, sinkronkan handoff/journal, pastikan workflow source push SUCCESS, lalu minta pengguna menjalankan hanya `testMantulProductionCurrentnessOrchestration()`. Tidak ada runtime currentness reader, operation record creation, gate transition, restore, import, refresh/build, atau publish.
+
+
+## 4 Desember 2026 — Orchestration input contract hardening
+
+- Pengguna menjalankan `testMantulProductionCurrentnessOrchestration()` pukul 14:21:35: `ok:false`, 9 tests, hanya `CLIENT_EVIDENCE_NOT_AN_INPUT` gagal. Flags tetap `runtimeIntegrated:false`, `productionResourcesAccessed:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`.
+- Akar masalah: orchestrator mengubah argumen dengan `String(backupSpreadsheetId || '')`. Objek client berisi `{backupSpreadsheetId, evidence}` menjadi string `[object Object]`, sehingga tidak ditolak di validasi tipe/ID awal. Ia kemudian gagal di pembacaan evidence, tetapi assertion mensyaratkan penolakan langsung sebagai input tidak valid.
+- Perbaikan di `FactCompactionProductionCurrentness.gs`: argumen sekarang wajib primitive string; objek, angka, null, dan tipe lain langsung ditolak dengan `CURRENTNESS_BACKUP_ID_REQUIRED`. String kosong/whitespace juga ditolak. Evidence tetap hanya dibaca ulang oleh dependency server-side.
+- Source commit `a2847ee2f91f2363e049a8ead07b0a8004be402f`; workflow #1228 / run `47288644965` completed SUCCESS, job `push` SUCCESS, step `Push source to Apps Script` SUCCESS.
+- Belum ada hasil retest setelah hardening ini. **Next:** pengguna jalankan ulang hanya `testMantulProductionCurrentnessOrchestration()`, target 9/9 PASS. Belum ada runtime wrapper, operation evidence record produksi, gate transition, restore, atau production mutation.
