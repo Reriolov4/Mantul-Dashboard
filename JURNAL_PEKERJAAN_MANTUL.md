@@ -2100,3 +2100,12 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Batas: belum ada runtime adapter/wrapper, belum mengukur durasi full compare pada workbook nyata, belum membuktikan Drive modified-time sentinel atau real ScriptLock. Full-cell equality hanya berlaku selama invocation; editor manusia/aplikasi eksternal harus dibatasi selama maintenance window untuk mengurangi race setelah sentinel terakhir.
 - Tidak ada spreadsheet, gate, Script Properties, audit ledger, trigger, import, refresh, build, restore, recovery, publish, atau deployment yang dijalankan.
 - Next action operator: jalankan `testMantulProductionFactCurrentnessVerifier()` dan kirim log. Target `ok:true`, `tests:7`, `failures:[]`, `runtimeIntegrated:false`, `productionResourcesAccessed:false`. Jangan jalankan runtime verifier atau operation evidence creation.
+
+
+## 4 Desember 2026 — Currentness verifier test failure dan fixture correction
+
+- Log operator pukul 14:09:45: `ok:false`, `testOnly:true`, `tests:7`, failure hanya `CELL_MISMATCH_REJECTED`; semua flag runtime/production/gate tetap false.
+- Diagnosis source: fake dependency `readRows()` mengembalikan array yang sama untuk role SOURCE dan BACKUP. Saat test mengubah row untuk membuat mismatch, kedua sisi ikut berubah, sehingga compare memang melihat data sama. Test fixture salah, bukan bukti bug pada compare logic.
+- Koreksi source commit `3f80565f72e315423c5a69b6b9c8c87fcd1270cc`: fixture sekarang menyimpan `sourceRows` dan `backupRows` terpisah; mismatch test mengubah hanya `backupRows.P2_OUTLET_FACT[1]`. Pesan report juga kondisional berdasarkan `failures.length` agar tidak menyebut passed ketika test gagal.
+- Tidak ada Apps Script service, spreadsheet, gate, audit ledger, atau production resource yang diakses dalam hasil tes awal. Tidak ada operasi runtime/production atau deployment dilakukan.
+- Next: verifikasi workflow source dan dokumentasi; setelah step `Push source to Apps Script` SUCCESS, operator ulangi hanya `testMantulProductionFactCurrentnessVerifier()` dengan target 7/7 PASS.
