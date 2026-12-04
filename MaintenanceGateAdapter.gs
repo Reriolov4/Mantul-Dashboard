@@ -2902,12 +2902,12 @@ function testMantulMaintenanceOperationEvidenceRecord() {
   });
   check('NON_QUIESCED_GATE_REJECTED',()=>{
     reset('CLOSING');
-    try{mantulGateCreateOperationEvidenceWithDeps_(deps,input());return false;}
+    try{mantulGateCreateOperationEvidenceWithDeps_(deps,input(),currentGeneration());return false;}
     catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_REQUIRES_MAINTENANCE_READY';}
   });
   check('ACTIVE_LEASE_BLOCKER_REJECTED',()=>{
     reset();props.setProperty(MANTUL_GATE_LEASE_PREFIX_+'active','{}');
-    try{mantulGateCreateOperationEvidenceWithDeps_(deps,input());return false;}
+    try{mantulGateCreateOperationEvidenceWithDeps_(deps,input(),currentGeneration());return false;}
     catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_ACTIVITY_BLOCKER';}
   });
   check('CORRUPT_RECORD_READ_FAILS_CLOSED',()=>{
