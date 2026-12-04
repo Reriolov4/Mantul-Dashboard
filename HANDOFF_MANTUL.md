@@ -4926,3 +4926,40 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 2. Setelah source sync terkonfirmasi, refresh Apps Script editor lalu jalankan `testMantulProductionRestoreBackupOnlyEvidenceReader()` (target 13/13) dan `testMantulProductionRestoreInPlacePlanner()` (target 13/13).
 3. Kirim kedua log. Tetap jangan jalankan runtime restore, restore writer, gate transition, import, refresh/build, publish, atau deployment. Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap aktif.
 4. Belum ada runtime restore adapter, writer, independent verifier, session store, worker lease, atau production restore readiness.
+
+
+## 4 Desember 2026 — Fake-first restore session and resumable writer orchestration core
+
+### Operator test confirmation
+- 16:40:44 `testMantulProductionRestoreBackupOnlyEvidenceReader()`: `ok:true`, 13/13, no failures; `runtimeIntegrated:false`, `productionResourcesAccessed:false`, `sourceSpreadsheetAccessed:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`.
+- 16:41:54 `testMantulProductionRestoreInPlacePlanner()`: `ok:true`, 13/13, no failures; `runtimeIntegrated:false`, `productionResourcesAccessed:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`.
+- Both results confirm pure-reader/planner contracts only; they do not authorize production restore.
+
+### New pure core
+- Added `FactCompactionProductionRestoreSessionCore.gs` with `testMantulProductionRestoreSessionOrchestrator()`.
+- Session creation validates the immutable read-only plan, exact P2/P34 sheet set, existing target/backup sheet identities, headers, row counts, grid capacity, manifest fingerprint, currentness binding fingerprint, source revision, and gate generation.
+- Session state is versioned and bound to source/target/backup IDs, operation ID, manifest fingerprint, currentness binding fingerprint, source revision, and gate generation.
+- Worker lease is separate, persistent-by-contract, and has no TTL. Any existing lease blocks a second worker; unresolved batch blocks lease release.
+- Batch preparation is deterministic and bounded to at most 1,000 rows. The session records an active batch before any future runtime writer should touch a spreadsheet. Repeated preparation returns the exact same active batch for ambiguity recovery.
+- Actions are ordered per sheet: write backup values including header, then clear only the obsolete tail within the FACT schema columns, then move to the next FACT sheet. No resize/create/delete/copy operation is represented.
+- Cursor advancement requires a receipt bound to session, operation, source/target/backup, manifest/currentness fingerprints, revision, generation, exact sheet/range/action, and explicit successful read-back. Failure or ambiguous receipt cannot advance the cursor.
+- Active-batch integrity checks reject tampered sheet IDs, ranges, schema width, headers, binding, or batch key. Confirmation time cannot move backwards.
+- Session completion only means all planned write and tail-clear batches have confirmed read-back. It is not independent restore verification, does not authorize gate transitions, and does not set production mutation permission.
+
+### Fake-only scope and explicit exclusions
+- No Apps Script services, spreadsheet access, Script Properties, ScriptLock, audit ledger, runtime adapter, or Maintenance Gate transition exists in this core.
+- No production restore writer, session persistence adapter, worker lease store, independent full-cell verifier, recovery orchestration, or production restore entrypoint has been implemented.
+- No production resource was accessed or mutated while implementing this layer.
+- A future runtime adapter still requires separate design/review: short locked session/lease persistence; write/read-back outside lock; restart/replay handling; independent full-cell verification from a separate cursor; audit lifecycle; and explicit operator-controlled gate transitions.
+
+### Source changes
+- `FactCompactionProductionRestoreSessionCore.gs` added; latest hardening commit `5ca9ace2673a2c1414936b83a6067ea63b9b3b1b`.
+- `FactCompactionProductionRestoreCore.gs` already exposes the required exact headers and per-sheet `additionalGridCells:0` in the planner output; no additional planner edit was needed in this phase.
+- Regression tests include plan marker/flag/identity/row-total/currentness-binding rejection; lease exclusivity/no-TTL; deterministic bounded batches; replay; receipt/read-back/binding checks; active-batch tamper rejection; cursor monotonicity; tail-clear ordering/schema-only width; second-sheet sequencing; completion only after all batches; and no gate/mutation authorization.
+
+### Next operator validation
+1. After workflow source push SUCCESS is confirmed, refresh Apps Script editor.
+2. Run `testMantulProductionRestoreSessionOrchestrator()`; send the full log. The test is fake-only and should report `ok:true` with its complete test count and no failures.
+3. Re-run `testMantulProductionRestoreBackupOnlyEvidenceReader()` and `testMantulProductionRestoreInPlacePlanner()` only if the session test indicates an integration mismatch or source refresh ambiguity; they previously passed 13/13 each.
+4. Do not run production restore, writer, import, refresh/build, publish, cache, trigger, or deployment functions. Do not transition the gate. Gate remains `MAINTENANCE_READY`; external/manual write freeze remains required.
+5. After fake tests pass, review the pure state machine and only then design the isolated fake runtime adapter. Do not proceed directly to production adapter or restore.
