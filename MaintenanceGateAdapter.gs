@@ -2407,12 +2407,16 @@ function mantulGateNormalizeOperationEvidenceInput_(input, expectedSourceId) {
   const backupId=required(x.backupId),fingerprint=required(evidence.manifestFingerprint);
   const revision=required(source.revision);
   const backupName=required(backup.name),verifiedAt=required(evidence.verifiedAt);
-  if(!sourceId||!targetId||!backupId||!revision||!fingerprint||!backupName||!verifiedAt)
+  const currentness=evidence.currentness||{};
+  const bindingFingerprint=required(currentness.bindingFingerprint);
+  if(!sourceId||!targetId||!backupId||!revision||!fingerprint||!backupName||!verifiedAt||
+     !bindingFingerprint)
     throw new Error('MAINTENANCE_OPERATION_EVIDENCE_FIELDS_REQUIRED');
   if(sourceId!==String(expectedSourceId||'')||required(source.id)!==sourceId||
      required(backup.id)!==backupId||backupId===sourceId||targetId!==sourceId)
     throw new Error('MAINTENANCE_OPERATION_EVIDENCE_IDENTITY_MISMATCH');
-  if(!/^[a-f0-9]{64}$/i.test(fingerprint))
+  if(!/^[a-f0-9]{64}$/i.test(fingerprint)||
+     !/^[a-f0-9]{64}$/i.test(bindingFingerprint))
     throw new Error('MAINTENANCE_OPERATION_EVIDENCE_FINGERPRINT_INVALID');
   if(!isFinite(Date.parse(verifiedAt)))
     throw new Error('MAINTENANCE_OPERATION_EVIDENCE_VERIFIED_AT_INVALID');
@@ -2433,11 +2437,36 @@ function mantulGateNormalizeOperationEvidenceInput_(input, expectedSourceId) {
       throw new Error('MAINTENANCE_OPERATION_EVIDENCE_SHEET_INVALID:'+pair[0]);
     return {name:pair[0],kind:pair[1],rows:rows,verifiedRows:verifiedRows};
   });
+  if(currentness.verified!==true||
+     typeof currentness.sentinelStart!=='string'||!currentness.sentinelStart.trim()||
+     currentness.sentinelStart!==currentness.sentinelEnd||
+     !Number.isSafeInteger(currentness.rowsCompared)||
+     currentness.rowsCompared!==sheets.reduce((sum,s)=>sum+s.rows,0)||
+     !Number.isSafeInteger(currentness.batchesCompared)||currentness.batchesCompared<1||
+     !Array.isArray(currentness.sheets)||currentness.sheets.length!==2)
+    throw new Error('MAINTENANCE_OPERATION_EVIDENCE_CURRENTNESS_INVALID');
+  const currentnessSheets=expected.map(pair=>{
+    const matches=currentness.sheets.filter(s=>s&&s.name===pair[0]);
+    const sourceSheet=sheets.find(s=>s.name===pair[0]);
+    if(matches.length!==1||!Number.isSafeInteger(matches[0].rows)||
+       matches[0].rows!==sourceSheet.rows||
+       !Number.isSafeInteger(matches[0].comparedRows)||
+       matches[0].comparedRows!==sourceSheet.rows)
+      throw new Error('MAINTENANCE_OPERATION_EVIDENCE_CURRENTNESS_SHEET_INVALID:'+pair[0]);
+    return {name:pair[0],rows:matches[0].rows,comparedRows:matches[0].comparedRows};
+  });
   return {
     sourceId:sourceId,targetId:targetId,backupId:backupId,
     backupName:backupName,sourceRevision:revision,
     backupVerifiedAt:verifiedAt,
-    manifestFingerprint:fingerprint.toLowerCase(),sheets:sheets
+    manifestFingerprint:fingerprint.toLowerCase(),
+    currentnessBindingFingerprint:bindingFingerprint.toLowerCase(),
+    currentness:{
+      sentinelStart:currentness.sentinelStart,sentinelEnd:currentness.sentinelEnd,
+      rowsCompared:currentness.rowsCompared,batchesCompared:currentness.batchesCompared,
+      sheets:currentnessSheets
+    },
+    sheets:sheets
   };
 }
 
@@ -2447,12 +2476,13 @@ function mantulGateValidateOperationEvidenceRecord_(record, expectedSourceId) {
   const allowed=[
     'version','kind','operationId','status','createdAt','sourceId','targetId',
     'backupId','backupName','sourceRevision','backupVerifiedAt',
-    'manifestFingerprint','fingerprintStrength','sheets'
+    'manifestFingerprint','fingerprintStrength','currentnessBindingFingerprint',
+    'currentness','sheets'
   ];
   const keys=Object.keys(record).sort(),expectedKeys=allowed.slice().sort();
   if(keys.length!==expectedKeys.length||
      keys.some((key,index)=>key!==expectedKeys[index]))fail();
-  if(record.version!==1||record.kind!=='MANTUL_MAINTENANCE_OPERATION_EVIDENCE'||
+  if(record.version!==2||record.kind!=='MANTUL_MAINTENANCE_OPERATION_EVIDENCE'||
      typeof record.operationId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(record.operationId)||
      record.status!=='BACKUP_EVIDENCE_BOUND'||
      !Number.isSafeInteger(record.createdAt)||record.createdAt<=0||
@@ -2465,9 +2495,19 @@ function mantulGateValidateOperationEvidenceRecord_(record, expectedSourceId) {
      !isFinite(Date.parse(record.backupVerifiedAt))||
      typeof record.manifestFingerprint!=='string'||
      !/^[a-f0-9]{64}$/.test(record.manifestFingerprint)||
-     record.fingerprintStrength!=='CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED')fail();
+     record.fingerprintStrength!=='CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED'||
+     typeof record.currentnessBindingFingerprint!=='string'||
+     !/^[a-f0-9]{64}$/.test(record.currentnessBindingFingerprint))fail();
   if(!Array.isArray(record.sheets)||record.sheets.length!==2)fail();
+  const currentness=record.currentness;
+  if(!currentness||Object.keys(currentness).sort().join('|')!=='batchesCompared|rowsCompared|sentinelEnd|sentinelStart|sheets'||
+     typeof currentness.sentinelStart!=='string'||!currentness.sentinelStart.trim()||
+     currentness.sentinelStart!==currentness.sentinelEnd||
+     !Number.isSafeInteger(currentness.rowsCompared)||currentness.rowsCompared<1||
+     !Number.isSafeInteger(currentness.batchesCompared)||currentness.batchesCompared<1||
+     !Array.isArray(currentness.sheets)||currentness.sheets.length!==2)fail();
   const expectedSheets=[['P2_OUTLET_FACT','P2'],['P34_EVENT_FACT','P34']];
+  let expectedComparedRows=0;
   expectedSheets.forEach(pair=>{
     const matches=record.sheets.filter(s=>s&&s.name===pair[0]&&s.kind===pair[1]);
     if(matches.length!==1)fail();
@@ -2475,7 +2515,12 @@ function mantulGateValidateOperationEvidenceRecord_(record, expectedSourceId) {
     if(Object.keys(sheet).sort().join('|')!=='kind|name|rows|verifiedRows'||
        !Number.isSafeInteger(sheet.rows)||sheet.rows<1||
        !Number.isSafeInteger(sheet.verifiedRows)||sheet.verifiedRows!==sheet.rows)fail();
+    expectedComparedRows+=sheet.rows;
+    const compared=currentness.sheets.filter(s=>s&&s.name===pair[0]);
+    if(compared.length!==1||Object.keys(compared[0]).sort().join('|')!=='comparedRows|name|rows'||
+       compared[0].rows!==sheet.rows||compared[0].comparedRows!==sheet.rows)fail();
   });
+  if(currentness.rowsCompared!==expectedComparedRows)fail();
   return true;
 }
 
@@ -2500,7 +2545,7 @@ function mantulGateCreateOperationEvidenceWithDeps_(deps,input) {
     if(!Number.isSafeInteger(createdAt)||createdAt<=0)
       throw new Error('MAINTENANCE_OPERATION_EVIDENCE_TIMESTAMP_INVALID');
     const record={
-      version:1,kind:'MANTUL_MAINTENANCE_OPERATION_EVIDENCE',
+      version:2,kind:'MANTUL_MAINTENANCE_OPERATION_EVIDENCE',
       operationId:operationId,status:'BACKUP_EVIDENCE_BOUND',
       createdAt:createdAt,sourceId:normalized.sourceId,
       targetId:normalized.targetId,backupId:normalized.backupId,
@@ -2508,6 +2553,8 @@ function mantulGateCreateOperationEvidenceWithDeps_(deps,input) {
       backupVerifiedAt:normalized.backupVerifiedAt,
       manifestFingerprint:normalized.manifestFingerprint,
       fingerprintStrength:'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED',
+      currentnessBindingFingerprint:normalized.currentnessBindingFingerprint,
+      currentness:normalized.currentness,
       sheets:normalized.sheets
     };
     mantulGateValidateOperationEvidenceRecord_(record,deps.expectedSourceId);
@@ -2562,6 +2609,11 @@ function testMantulMaintenanceOperationEvidenceRecord() {
       source:{id:'SOURCE-1',revision:'REV-1'},backup:{id:'BACKUP-1',name:'Verified backup'},
       verifiedAt:'2026-12-04T04:00:00.000Z',manifestFingerprint:'a'.repeat(64),
       operationBinding:null,gateTransitionAllowed:false,
+      currentness:{verified:true,bindingFingerprint:'b'.repeat(64),
+        sentinelStart:'REV-1|DRIVE-1',sentinelEnd:'REV-1|DRIVE-1',
+        rowsCompared:7,batchesCompared:3,
+        sheets:[{name:'P2_OUTLET_FACT',rows:3,comparedRows:3},
+          {name:'P34_EVENT_FACT',rows:4,comparedRows:4}]},
       sheets:[{name:'P2_OUTLET_FACT',kind:'P2',rows:3,verifiedRows:3},
         {name:'P34_EVENT_FACT',kind:'P34',rows:4,verifiedRows:4}]};
   }
@@ -2584,6 +2636,8 @@ function testMantulMaintenanceOperationEvidenceRecord() {
     return out.ok&&out.created&&out.record.status==='BACKUP_EVIDENCE_BOUND'&&
       read.exists&&read.record.operationId===out.record.operationId&&
       read.record.manifestFingerprint==='a'.repeat(64)&&
+      read.record.currentnessBindingFingerprint==='b'.repeat(64)&&
+      read.record.currentness.rowsCompared===7&&
       out.gateTransitionAllowed===false&&out.productionMutationAllowed===false;
   });
   check('DUPLICATE_OPERATION_SLOT_REJECTED',()=>{
