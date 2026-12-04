@@ -195,3 +195,12 @@ The verifier binding includes the canonical schema version. Session creation rej
 Persisted session validation repeats the schema-version, exact-header, exact-width, and sheet-ID checks. The fake suite now uses the canonical full-width schemas (P2: 16 columns; P34: 19 columns) and adds five assertions. The Apps Script operator test target is now 31 assertions.
 
 This closes only the pure schema-trust gap. A future runtime binding must still independently prove spreadsheet IDs, actual sheet IDs, backup manifest identity/fingerprint, currentness binding, source revision, and gate generation using server-side evidence. This change does not implement or authorize any runtime writer, verifier, persistence adapter, recovery endpoint, or production restore.
+
+
+## 11. Strict verifier-session and recovery evidence validation (4 Dec 2026)
+
+The pure verifier contract now validates the complete session before recovery inspection. Validation includes canonical schema version and exact headers/width, session metadata and phase/status consistency, cursor and per-sheet status consistency, completion flags, and active-batch integrity (deterministic key, operation/session IDs, backup/target sheet IDs, row range, width, and evidence binding fingerprint).
+
+The recovery inspector now requires exact evidence binding for operation ID, source ID, target ID, backup ID, manifest fingerprint, currentness binding fingerprint, source revision, gate generation, and canonical schema version. A forged VERIFIED status with incomplete cursors, an INCOMPLETE session, corrupt/stale active batch, or mismatched operation evidence is rejected. Five additional fake assertions bring the verifier/recovery suite to 36 tests.
+
+The isolated V8 fake harness passed 36/36. This is not an Apps Script operator run and does not test persistent serialization, actual locks, audit storage, SpreadsheetApp, quotas, concurrent executions, or production state. The source commit was pushed by workflow #1376 / run `47363267920`; the exact `Push source to Apps Script` step completed SUCCESS. Operator Apps Script retest remains required.
