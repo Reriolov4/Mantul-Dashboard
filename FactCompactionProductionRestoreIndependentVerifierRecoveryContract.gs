@@ -267,7 +267,7 @@ function testMantulProductionRestoreIndependentVerifierRecoveryContract() {
     const backup=[],target=[];
     for(let r=0;r<rows;r++){
       const abs=batch.startRow+r;
-      const row=abs<=2?['R'+abs,'V'+abs]:['',''];
+      const row=abs===1?['H1','H2']:(abs<=2?['R'+abs,'V'+abs]:['','']);
       backup.push(row.slice());
       target.push(row.slice());
     }
@@ -298,12 +298,12 @@ function testMantulProductionRestoreIndependentVerifierRecoveryContract() {
   check('BOTH_FACT_SHEETS_REQUIRED_IN_ORDER',()=>{
     const b=binding();b.sheets.reverse();
     try{mantulProdRestoreVerifyCreateSession_(b,1000);return false;}
-    catch(e){return e.message.indexOf('SHEET_BINDING_INVALID_')===0;}
+    catch(e){return e.message.indexOf('MANTUL_PROD_RESTORE_VERIFY_SHEET_BINDING_INVALID_')===0;}
   });
   check('TARGET_MUST_COVER_BACKUP_ROWS',()=>{
     const b=binding();b.sheets[0].targetLastRow=1;
     try{mantulProdRestoreVerifyCreateSession_(b,1000);return false;}
-    catch(e){return e.message.indexOf('SHEET_BINDING_INVALID_')===0;}
+    catch(e){return e.message.indexOf('MANTUL_PROD_RESTORE_VERIFY_SHEET_BINDING_INVALID_')===0;}
   });
   check('DUPLICATE_SHEET_IDS_REJECTED',()=>{
     const b=binding();b.sheets[1].targetSheetId=11;
