@@ -2148,3 +2148,12 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Belum ada lifecycle archive/clear. Slot tunggal tetap tidak dapat ditimpa; jangan menghapus record untuk membuka slot.
 - Source commit: `49cae313202528b36589d31eae236462026f39e4`. Belum ada workflow status yang diklaim pada saat catatan ini ditulis.
 - Next: jalankan static review source + test helper, sinkronkan handoff/journal, pastikan workflow source push SUCCESS, lalu minta pengguna menjalankan hanya `testMantulProductionCurrentnessOrchestration()`. Tidak ada runtime currentness reader, operation record creation, gate transition, restore, import, refresh/build, atau publish.
+
+
+## 4 Desember 2026 — Perbaikan validasi tipe input orchestration
+
+- Hasil test pengguna pukul 14:21:35: `testMantulProductionCurrentnessOrchestration()` gagal 1 dari 9 assertion, yaitu `CLIENT_EVIDENCE_NOT_AN_INPUT`. Seluruh safety flags tetap false; tidak ada production resource yang diakses.
+- Diagnosis: penggunaan `String(backupSpreadsheetId || '')` menerima objek sebagai string `[object Object]`. Karena itu objek yang membawa evidence client tidak langsung ditolak oleh kontrak input.
+- Source diperketat: hanya primitive string backup ID yang diterima. Objek/evidence client, angka, null, dan tipe lain ditolak segera; string kosong/whitespace ditolak.
+- Commit source `a2847ee2f91f2363e049a8ead07b0a8004be402f`; workflow #1228 (run `47288644965`) SUCCESS dan step `Push source to Apps Script` SUCCESS.
+- Status setelah perbaikan: menunggu retest 9 assertion. Tidak ada runtime integration atau operasi produksi.
