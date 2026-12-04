@@ -4428,3 +4428,54 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Source fix commit `b36393324a606489bb13643a898c1ad12fd48b7a`; workflow #1208 SUCCESS dan step `Push source to Apps Script` SUCCESS. Handoff/journal correction commit `97a1bd55901d34dd66b07d6bd6d96f38ca480b96` dan `ebf4bb9a9aa28b2677890d3f240d27f7170e652f` masing-masing mengikuti workflow dokumentasi.
 - Tahap selanjutnya: desain dan review integrasi server-side reader → source-currentness recheck → create record dalam satu alur server-side. Tidak boleh menerima evidence dari client. Sebelum coding runtime, tentukan cara menghindari race source revision antara reader dan record write, serta lifecycle record tunggal (terminal/archive/clear) tanpa auto-clear.
 - Tetap jangan jalankan runtime evidence reader, production record creation, gate initialization/close/quiesce/open, restore/recovery, import, refresh, build, publish, atau deployment. SNAPSHOT/RESTORE/VERIFY/RECOVERY belum boleh diaktifkan.
+
+
+## 4 Desember 2026 — Desain integrasi server-side + lifecycle Operation Evidence Record (review statis)
+
+### Scope dan status
+- Tahap ini adalah desain/review statis saja. Tidak ada perubahan source runtime, Apps Script execution, pembacaan workbook production, pembuatan record production, gate initialization/transisi, restore/recovery, import, refresh, build, publish, atau deployment.
+- Baseline test tetap: `testMantulMaintenanceOperationEvidenceRecord()` 21/21 PASS (fake-only). Hasil tersebut tidak membuktikan runtime integration atau real ScriptLock concurrency.
+
+### Temuan currentness yang mengubah desain
+- `mantulProdBackupRevision_()` menggunakan `getDatabaseRevision_()`.
+- Pada `DataService.gs`, bila Script Property `MANTUL_RAW_REVISION` tersedia, revision berbentuk `controlled:<SALES_LAST_UPDATED>:raw:<MANTUL_RAW_REVISION>`. Jalur ini tidak memasukkan Drive modified time dan tidak membaca isi sel FACT.
+- Akibatnya, perubahan manual langsung pada sheet setelah backup diverifikasi dapat tidak tercermin pada revision token apabila perubahan tersebut tidak memperbarui kedua property tersebut. Evidence reader sekarang hanya membandingkan token revision dan metadata sheet; ia tidak membandingkan ulang semua cell source dengan backup.
+- Verifier backup awal memang membandingkan full cell values secara bertahap, tetapi itu membuktikan kecocokan pada saat verifikasi berlangsung, bukan bahwa source tidak berubah setelahnya.
+- Kesimpulan: revision token saat ini tidak boleh diperlakukan sebagai jaminan currentness/immutability untuk operasi restore. Ini blocker desain yang harus ditutup sebelum runtime record creation.
+
+### Arsitektur integrasi yang direkomendasikan
+1. Runtime entrypoint server-side hanya menerima identifier backup dan konteks operator minimum; jangan pernah menerima `backupEvidence`, fingerprint, source revision, sheet summary, atau status verifikasi dari browser/client.
+2. Server membuka backup dan memanggil verified evidence reader sendiri. Evidence hasil reader diteruskan langsung ke normalizer/create helper dalam satu eksekusi server-side.
+3. Sebelum record commit, lakukan currentness validation yang lebih kuat daripada token saat ini. Pilihan utama: full-cell recompare source FACT terhadap backup dalam batch/chunk, dengan source revision + Drive modified-time sentinel sebelum/sesudah pembandingan. Bila pembandingan belum selesai, ada mismatch, atau sentinel berubah, batalkan dan jangan buat record.
+4. Jangan menahan gate ScriptLock selama pembacaan spreadsheet/full-cell compare. Gate lock hanya untuk pemeriksaan phase/blocker dan commit singkat ke Script Properties.
+5. Setelah full compare selesai, periksa ulang gate phase, semua lease/session/import blocker, dan source sentinel sebelum commit. Tulis record hanya jika tetap `MAINTENANCE_READY` dan slot kosong; lakukan read-back exact match di bawah lock.
+6. Lakukan pemeriksaan sentinel sekali lagi sesudah persist. Jika berubah, record tidak boleh dianggap valid/siap dipakai; tandai sebagai currentness failure melalui prosedur fail-closed yang dirancang khusus, bukan menghapus record secara diam-diam.
+7. Gunakan operationId dan fingerprint untuk mengikat backup, target, source revision/sentinel, hasil full-cell comparison, serta waktu verifikasi. Fingerprint tetap consistency checksum, bukan signature/anti-tamper.
+
+### Batas yang tidak boleh disembunyikan
+- Gate menahan writer Apps Script yang sudah diintegrasikan, tetapi tidak otomatis mengunci editor manusia atau aplikasi eksternal yang dapat mengedit workbook.
+- Bahkan full-cell compare + sentinel sebelum/sesudah memiliki race window setelah pemeriksaan terakhir jika editor eksternal masih dapat menulis. Untuk klaim source stabil selama maintenance, perlu prosedur operasional membatasi/menghentikan akses edit eksternal selama window tersebut, atau sumber harus diperlakukan immutable selama operasi. Jangan mengklaim jaminan mutlak bila kontrol akses eksternal belum diberlakukan.
+- Drive modified time hanya sentinel tambahan, bukan bukti kriptografis. Jika full-cell recompare terlalu mahal untuk satu eksekusi, desain harus memakai verifier resumable dengan checkpoint yang terikat pada operationId dan melarang record creation sampai seluruh compare selesai; tidak boleh mengganti dengan metadata-only shortcut.
+
+### Lifecycle single-slot yang direkomendasikan
+- Status saat ini `BACKUP_EVIDENCE_BOUND` adalah status aktif/non-terminal. Tidak boleh dihapus atau diarsipkan hanya untuk membuka slot bagi operasi baru.
+- Tambahkan lifecycle hanya setelah tahap operasi berikutnya memiliki bukti server-side yang sah. Status terminal harus eksplisit (mis. VERIFIED_COMPLETE atau ABORTED_WITH_EVIDENCE) dan tidak boleh disimpulkan dari ketiadaan lease.
+- Penutupan dilakukan dua fase: (a) di bawah lock, ubah record yang cocok persis (operationId + fingerprint + status) menjadi `ARCHIVE_PENDING`; (b) append event arsip dengan eventId deterministik ke operational audit ledger, lalu read-back verifikasi; (c) di bawah lock, baca ulang dan pastikan record masih identik/ARCHIVE_PENDING, baru kosongkan active slot.
+- Bila append/read-back ledger gagal atau status ambigu, active slot tetap terisi dan operasi baru ditolak. Retry harus idempotent dengan eventId deterministik; jangan membuat arsip duplikat atau menghapus slot sebelum arsip terbukti ada.
+- Operational audit ledger bersifat operational-only, bukan immutable/tamper-proof. Arsip di ledger meningkatkan traceability tetapi tidak mengubah trust level tersebut.
+- Jangan menambah TTL, auto-expiry, auto-clear, overwrite, atau fungsi clear generik. Tidak ada lifecycle clear untuk record BACKUP_EVIDENCE_BOUND.
+
+### Fake-first test plan sebelum runtime wrapper
+- Source berubah setelah evidence reader pertama: full-cell currentness recheck wajib menolak.
+- Source berubah di tengah batch compare: sentinel/revision mismatch wajib menolak dan checkpoint tetap fail-closed.
+- Source berubah setelah compare tetapi sebelum commit: pemeriksaan sentinel final wajib menolak.
+- Gate phase berubah / lease atau session muncul sebelum commit: create ditolak.
+- Client mengirim evidence palsu/field tambahan: runtime contract tidak menerima payload evidence dari client.
+- Persist write/read-back mismatch atau exception: hasil tidak boleh menyatakan record sukses.
+- Archive append gagal, read-back gagal, retry event yang sama, dan crash sebelum/selepas clear: active slot tidak boleh hilang sebelum archive terverifikasi; retry harus idempotent.
+- Uji race nyata ScriptLock/PropertiesService tetap perlu pengujian terpisah; fake tests bukan penggantinya.
+
+### Keputusan tahap berikutnya
+- Jangan membuat runtime wrapper dulu. Langkah coding selanjutnya adalah desain/implementasi dependency-injected full-cell currentness verifier dan fake tests, termasuk sentinel drift serta resumable checkpoint bila perlu.
+- Setelah verifier lulus fake tests dan static review, baru rancang server-side reader-to-record orchestration. Lifecycle archive/clear diimplementasikan terpisah setelah status terminal dan bukti terminal didefinisikan.
+- SNAPSHOT/RESTORE/VERIFY/RECOVERY tetap tidak boleh diintegrasikan sampai production restore writer dan production full-cell readback verifier tersedia.
