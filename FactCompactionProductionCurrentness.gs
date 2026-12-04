@@ -354,19 +354,20 @@ function mantulProdBindCurrentBackupEvidenceWithDeps_(deps, backupSpreadsheetId)
     targetId:String(evidence.source.id),
     backupId:backupId,
     backupEvidence:Object.assign({}, evidence, {
-      manifestFingerprint:boundFingerprint,
       currentness:{
-        verified:true,rowsCompared:comparison.rowsCompared,
+        verified:true,bindingFingerprint:boundFingerprint,
+        rowsCompared:comparison.rowsCompared,
         batchesCompared:comparison.batchesCompared,
         sentinelStart:String(comparison.sentinelStart),
-        sentinelEnd:String(comparison.sentinelEnd)
+        sentinelEnd:String(comparison.sentinelEnd),
+        sheets:comparison.sheets
       }
     })
   };
   const created = deps.createOperationEvidence(recordInput);
   if (!created || created.ok !== true || created.created !== true ||
       !created.record || created.record.backupId !== backupId ||
-      created.record.manifestFingerprint !== boundFingerprint ||
+      created.record.currentnessBindingFingerprint !== boundFingerprint ||
       created.gateTransitionAllowed !== false ||
       created.productionMutationAllowed !== false) {
     throw new Error('CURRENTNESS_OPERATION_EVIDENCE_CREATE_UNCONFIRMED');
