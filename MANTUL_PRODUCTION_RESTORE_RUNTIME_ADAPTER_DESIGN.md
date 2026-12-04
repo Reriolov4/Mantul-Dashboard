@@ -134,3 +134,17 @@ Do not implement or invoke production writer, restore entrypoint, real Propertie
 Do not touch `P1_FACT`, RAW, INDEX, Page 2/3/4 facts, cache, triggers, imports, refresh/build, publish, or deployments. Do not use Manage deployments.
 
 Operational state remains: Maintenance Gate `MAINTENANCE_READY`; external/manual write freeze must remain in place. Production restore is NOT READY.
+
+
+## 6. Test-only persistence/audit contract added (4 Dec 2026)
+
+The first contract layer is now represented by `FactCompactionProductionRestorePersistenceAuditContract.gs`. It is deliberately an in-memory fake and pure contract, not an Apps Script adapter.
+
+- One canonical envelope binds schema version, operation ID, revision, session, worker lease, update timestamp, and injected digest. Maximum serialized envelope size is 8,000 characters.
+- Canonical serialization and revision monotonicity are checked before fake persistence accepts an update.
+- Fake property-store cases include corrupt/unknown schema, operation mismatch, digest tampering, oversized metadata, lock contention, nested lock rejection, write failure before apply, write outcome ambiguous after apply, and read-back ambiguity.
+- Fake audit cases include deterministic event-ID idempotency for identical payloads, rejection of conflicting payloads, ambiguous append reconciliation, and enforcement that audit cannot run while the metadata lock is held.
+- Sequencing assertions require STARTED audit acknowledgement before any modeled range I/O; terminal audit ambiguity remains unresolved. There is no auto-release or gate transition.
+- The injected digest is only a consistency checksum, not authentication.
+
+The operator entrypoint is `testMantulProductionRestorePersistenceAuditContract()` (25 assertions). This test has not yet been run in Apps Script. Passing it will validate only the fake contract, not real PropertiesService/ScriptLock/audit spreadsheet behavior. The next stage remains fake independent verifier/recovery invariants; no production adapter or restore runtime is authorized by this test.
