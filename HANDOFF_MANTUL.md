@@ -4409,3 +4409,12 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Source commit: `5b33c8f55e27b5108da4b86036e7bdb7e5492a5a`.
 - Workflow source `#1205` sedang berjalan saat catatan ini dibuat; status final dan step `Push source to Apps Script` harus diperiksa sebelum menyatakan source sync sukses.
 - Source sync bukan web-app deployment.
+
+
+## 4 Desember 2026 — Koreksi assertion duplicate sheet (fake-only)
+- Pengujian manual pukul 13:42:31 menghasilkan `tests:21`, dengan satu failure `DUPLICATE_SHEET_REJECTED`; seluruh 20 assertion lainnya lolos.
+- Analisis menunjukkan validator sudah menolak input duplikat. Namun, assertion test mengharapkan error untuk sheet P34, sedangkan validator memeriksa P2 lebih dahulu dan secara benar melempar `MAINTENANCE_OPERATION_EVIDENCE_SHEET_INVALID:P2_OUTLET_FACT`. Jadi kegagalan ada pada ekspektasi test, bukan pada lolosnya duplikasi.
+- Assertion diperbaiki agar menerima kode `MAINTENANCE_OPERATION_EVIDENCE_SHEET_INVALID:` untuk kasus duplikat, tanpa mengunci urutan sheet yang diperiksa.
+- Source commit koreksi: `b36393324a606489bb13643a898c1ad12fd48b7a`; workflow #1208, run ID `47283535398`. Step `Push source to Apps Script` telah SUCCESS; workflow sedang menyelesaikan langkah cleanup saat catatan dibuat.
+- Minta operator menjalankan ulang hanya `testMantulMaintenanceOperationEvidenceRecord()`; target 21/21, `failures:[]`, `runtimeIntegrated:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`.
+- Tidak ada runtime production, spreadsheet, gate transition, audit ledger, restore, atau deployment yang dijalankan. Tetap jangan mengaktifkan gate atau membuat operation evidence record production.
