@@ -384,6 +384,288 @@ function mantulProdBindCurrentBackupEvidenceWithDeps_(deps, backupSpreadsheetId)
   };
 }
 
+
+/**
+ * Audited operation-evidence binding lifecycle.
+ * Performs a single-slot preflight before the expensive full compare, then
+ * re-reads the persisted record after the locked creator returns. The only
+ * mutation is the operation record in Script Properties plus operational
+ * audit rows. It never transitions the gate or writes production spreadsheets.
+ */
+function mantulProdRunAuditedOperationEvidenceBindingWithDeps_(deps, backupSpreadsheetId) {
+  if (typeof backupSpreadsheetId !== 'string' || !backupSpreadsheetId.trim())
+    throw new Error('CURRENTNESS_BACKUP_ID_REQUIRED');
+  if (!deps || !deps.operatorDeps || typeof deps.bindOperationEvidence !== 'function' ||
+      typeof deps.readOperationEvidence !== 'function')
+    throw new Error('CURRENTNESS_OPERATION_BINDING_LIFECYCLE_DEPENDENCIES_INVALID');
+
+  const action = 'BIND_BACKUP_EVIDENCE';
+  const request = {
+    action:action,
+    reason:'Bind freshly verified backup and complete currentness comparison to the single maintenance operation evidence record.'
+  };
+  return mantulGateRunAuthorizedMutationWithDeps_(
+    deps.operatorDeps, request, action, () => {
+      const prior = deps.readOperationEvidence();
+      if (!prior || prior.ok !== true)
+        throw new Error('CURRENTNESS_OPERATION_EVIDENCE_PREFLIGHT_FAILED');
+      if (prior.exists === true)
+        throw new Error('MAINTENANCE_OPERATION_EVIDENCE_SLOT_OCCUPIED');
+
+      let bound;
+      try {
+        bound = deps.bindOperationEvidence(backupSpreadsheetId.trim());
+      } catch (err) {
+        // Best-effort ambiguity check. A write/readback failure must not be
+        // blindly retried if the single slot may already have been populated.
+        try {
+          const afterError = deps.readOperationEvidence();
+          if (afterError && afterError.exists === true) {
+            err.operationMayHaveMutated = true;
+            err.operationId = afterError.record && afterError.record.operationId || null;
+          }
+        } catch (readError) {
+          err.operationMayHaveMutated = true;
+          err.operationEvidenceStateUncertain = true;
+        }
+        throw err;
+      }
+      if (!bound || bound.ok !== true || bound.created !== true ||
+          typeof bound.operationId !== 'string' || !bound.operationId)
+        throw new Error('CURRENTNESS_OPERATION_EVIDENCE_BINDING_UNCONFIRMED');
+
+      const confirmed = deps.readOperationEvidence();
+      if (!confirmed || confirmed.ok !== true || confirmed.exists !== true ||
+          !confirmed.record || confirmed.record.operationId !== bound.operationId ||
+          confirmed.record.backupId !== backupSpreadsheetId.trim()) {
+        const error = new Error('CURRENTNESS_OPERATION_EVIDENCE_READBACK_MISMATCH');
+        error.operationMayHaveMutated = true;
+        error.operationId = bound.operationId;
+        throw error;
+      }
+      return {
+        ok:true,created:true,action:action,
+        operationId:bound.operationId,
+        record:confirmed.record,
+        gateTransitionAllowed:false,productionMutationAllowed:false
+      };
+    }
+  );
+}
+
+/**
+ * Runtime dependency composition for the audited editor entrypoint.
+ * Spreadsheet/Drive access remains lazy: the orchestration's first action is
+ * a locked gate snapshot, and the existing-record preflight touches only
+ * Script Properties. All source/backup readers are server-pinned.
+ */
+function mantulProdOperationEvidenceRuntimeDeps_() {
+  const sourceId = MANTUL_PROD_BACKUP_SOURCE_ID_;
+  const backupId = '1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc';
+  let source = null, backup = null;
+  const ensureOpened = () => {
+    if (!source) source = mantulProdBackupSource_();
+    if (!backup) {
+      backup = SpreadsheetApp.openById(backupId);
+      if (backup.getId() !== backupId)
+        throw new Error('CURRENTNESS_BACKUP_IDENTITY_MISMATCH');
+    }
+  };
+  const gateDeps = {
+    props:PropertiesService.getScriptProperties(),
+    lockFactory:() => LockService.getScriptLock()
+  };
+  const evidenceDeps = {
+    sourceId:sourceId,specs:MANTUL_PROD_BACKUP_SPECS_,
+    openBackup:id => {
+      if (id !== backupId) throw new Error('CURRENTNESS_BACKUP_IDENTITY_MISMATCH');
+      ensureOpened();
+      return {id:backup.getId(),name:backup.getName(),spreadsheet:backup};
+    },
+    readManifest:item => mantulProdBackupReadManifest_(item.spreadsheet),
+    getSourceRevision:() => mantulProdBackupRevision_(),
+    readBackupSheetMeta:(item,name) => {
+      const sh=item.spreadsheet.getSheetByName(name);
+      if(!sh)return null;
+      return {sheetId:sh.getSheetId(),lastRow:sh.getLastRow(),lastColumn:sh.getLastColumn(),
+        headers:sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(String)};
+    },
+    readSourceSheetMeta:name => {
+      ensureOpened();
+      const sh=source.getSheetByName(name);
+      if(!sh)return null;
+      return {sheetId:sh.getSheetId(),lastRow:sh.getLastRow(),lastColumn:sh.getLastColumn(),
+        headers:sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(String)};
+    },
+    digest:payload => mantulGateSha256Hex_(payload)
+  };
+  const getDriveStamp = id => String(DriveApp.getFileById(id).getLastUpdated().getTime());
+  const currentnessDeps = {
+    getSentinel:() => [
+      mantulProdBackupRevision_(),getDriveStamp(sourceId),getDriveStamp(backupId)
+    ].join('|'),
+    readSheetMeta:(role,id,name) => {
+      ensureOpened();
+      const ss=role==='SOURCE'?source:backup;
+      const sh=ss.getSheetByName(name);
+      if(!sh)return null;
+      return {sheetId:sh.getSheetId(),lastRow:sh.getLastRow(),
+        lastColumn:sh.getLastColumn(),
+        headers:sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(String)};
+    },
+    readRows:(role,id,name,start,count,width) => {
+      ensureOpened();
+      const ss=role==='SOURCE'?source:backup;
+      const sh=ss.getSheetByName(name);
+      if(!sh)throw new Error('CURRENTNESS_RUNTIME_SHEET_MISSING:'+name);
+      return sh.getRange(start,1,count,width).getValues();
+    }
+  };
+  const gateRuntimeDeps = mantulGateRuntimeDeps_();
+  gateRuntimeDeps.expectedSourceId = sourceId;
+  gateRuntimeDeps.digest = payload => mantulGateSha256Hex_(payload);
+  const orchestration = {
+    expectedSourceId:sourceId,
+    readGateSnapshot:() => mantulGateEvidenceSnapshotWithDeps_(gateDeps),
+    readEvidence:id => {
+      if(id!==backupId)throw new Error('CURRENTNESS_BACKUP_IDENTITY_MISMATCH');
+      ensureOpened();
+      return mantulProdBackupReadVerifiedEvidenceWithDeps_(evidenceDeps,id);
+    },
+    compareCurrentness:req => mantulProdCurrentnessCompareWithDeps_(currentnessDeps,{
+      sourceId:req.sourceId,backupId:req.backupId,
+      specs:MANTUL_PROD_BACKUP_SPECS_,
+      expectedSheets:req.evidence.sheets.map(sheet=>({
+        name:sheet.name,sourceSheetId:sheet.sourceSheetId,
+        backupSheetId:sheet.backupSheetId,lastRow:sheet.lastRow,
+        lastColumn:sheet.lastColumn,dataRows:sheet.rows
+      })),
+      batchRows:MANTUL_PROD_BACKUP_BATCH_ROWS_
+    }),
+    digest:payload => mantulGateSha256Hex_(payload),
+    createOperationEvidence:(input,generation) =>
+      mantulGateCreateOperationEvidenceWithDeps_(gateRuntimeDeps,input,generation)
+  };
+  return {
+    operatorDeps:mantulGateOperatorRuntimeDeps_(),
+    bindOperationEvidence:id => mantulProdBindCurrentBackupEvidenceWithDeps_(orchestration,id),
+    readOperationEvidence:() => mantulGateReadOperationEvidenceWithDeps_(gateRuntimeDeps)
+  };
+}
+
+/**
+ * Explicit editor-only production entrypoint. It is audited as
+ * BIND_BACKUP_EVIDENCE. It creates one Script Properties record and audit rows;
+ * it does not modify FACT sheets, gate phase, imports, caches, triggers or deploy.
+ */
+function runMantulBindProductionBackupEvidence() {
+  const backupId = '1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc';
+  const result = mantulProdRunAuditedOperationEvidenceBindingWithDeps_(
+    mantulProdOperationEvidenceRuntimeDeps_(), backupId);
+  const report = {
+    ok:result.ok===true,
+    action:result.action,
+    auditEventId:result.eventId,
+    actor:result.actor,
+    auditOutcomeRecorded:result.audited===true,
+    operationId:result.result && result.result.operationId || null,
+    backupId:result.result && result.result.record && result.result.record.backupId || backupId,
+    rowsCompared:result.result && result.result.record && result.result.record.currentness &&
+      result.result.record.currentness.rowsCompared || null,
+    gateTransitionAllowed:false,
+    productionMutationAllowed:false,
+    message:'Operation Evidence bound through a fresh server-side full-cell compare. Only Script Properties and operational audit ledger were written; no production spreadsheet or gate transition was performed.'
+  };
+  Logger.log('MANTUL AUDITED OPERATION EVIDENCE BINDING\\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
+/** Fake-only tests for audited operation-evidence binding lifecycle. */
+function testMantulProductionOperationEvidenceBindingLifecycle() {
+  let tests=0,failures=[];
+  const check=(name,fn)=>{
+    tests++;
+    try{if(fn()!==true)failures.push(name);}
+    catch(err){failures.push(name+':'+String(err&&err.message||err));}
+  };
+  function make() {
+    const state={record:null,bindCalls:0,audit:[],auditFailOn:null};
+    const operatorDeps={
+      getActorEmail:()=>'operator@example.com',
+      getAllowedEmails:()=>['operator@example.com'],
+      now:()=>1764800000000,
+      newId:()=> 'AUDIT-EVENT-1',
+      appendAudit:event=>{
+        state.audit.push(event);
+        if(state.auditFailOn===event.event)throw new Error('FAKE_AUDIT_FAILURE');
+        return {ok:true,acknowledged:true};
+      }
+    };
+    return {state:state,deps:{
+      operatorDeps:operatorDeps,
+      bindOperationEvidence:id=>{
+        state.bindCalls++;
+        state.record={operationId:'OP-1',backupId:id,
+          currentness:{rowsCompared:216907}};
+        return {ok:true,created:true,operationId:'OP-1'};
+      },
+      readOperationEvidence:()=>({ok:true,exists:!!state.record,record:state.record})
+    }};
+  }
+  check('AUDITED_BIND_SUCCESS',()=>{
+    const x=make();
+    const out=mantulProdRunAuditedOperationEvidenceBindingWithDeps_(x.deps,'BACKUP-1');
+    return out.ok&&out.action==='BIND_BACKUP_EVIDENCE'&&out.result.operationId==='OP-1'&&
+      x.state.bindCalls===1&&
+      x.state.audit.some(e=>e.event==='OPERATOR_ACTION_STARTED'&&e.outcome==='STARTED')&&
+      x.state.audit.some(e=>e.event==='OPERATOR_ACTION_SUCCEEDED'&&e.outcome==='SUCCEEDED');
+  });
+  check('OCCUPIED_SLOT_STOPS_BEFORE_COMPARE',()=>{
+    const x=make();x.state.record={operationId:'EXISTING',backupId:'BACKUP-1'};
+    try{mantulProdRunAuditedOperationEvidenceBindingWithDeps_(x.deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='MAINTENANCE_OPERATION_EVIDENCE_SLOT_OCCUPIED'&&
+      x.state.bindCalls===0&&x.state.audit.some(v=>v.event==='OPERATOR_ACTION_FAILED');}
+  });
+  check('AUDIT_START_FAILURE_STOPS_BEFORE_COMPARE',()=>{
+    const x=make();x.state.auditFailOn='OPERATOR_ACTION_STARTED';
+    try{mantulProdRunAuditedOperationEvidenceBindingWithDeps_(x.deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='MAINTENANCE_GATE_OPERATOR_START_AUDIT_WRITE_FAILED'&&
+      x.state.bindCalls===0;}
+  });
+  check('BIND_FAILURE_AUDITED',()=>{
+    const x=make();x.deps.bindOperationEvidence=()=>{throw new Error('FAKE_COMPARE_FAILURE');};
+    try{mantulProdRunAuditedOperationEvidenceBindingWithDeps_(x.deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='FAKE_COMPARE_FAILURE'&&
+      x.state.audit.some(v=>v.event==='OPERATOR_ACTION_FAILED'&&v.outcome==='FAILED');}
+  });
+  check('AMBIGUOUS_WRITE_MARKED_DO_NOT_RETRY',()=>{
+    const x=make();x.deps.bindOperationEvidence=()=>{x.state.record={
+      operationId:'OP-PARTIAL',backupId:'BACKUP-1'};throw new Error('FAKE_WRITE_READBACK_FAILURE');};
+    try{mantulProdRunAuditedOperationEvidenceBindingWithDeps_(x.deps,'BACKUP-1');return false;}
+    catch(e){return e.operationMayHaveMutated===true&&e.operationId==='OP-PARTIAL'&&
+      x.state.audit.some(v=>v.event==='OPERATOR_ACTION_FAILED');}
+  });
+  check('AUDIT_TERMINAL_FAILURE_REPORTS_COMPLETED_OPERATION',()=>{
+    const x=make();x.state.auditFailOn='OPERATOR_ACTION_SUCCEEDED';
+    try{mantulProdRunAuditedOperationEvidenceBindingWithDeps_(x.deps,'BACKUP-1');return false;}
+    catch(e){return e.operationCompleted===true&&!!x.state.record&&x.state.bindCalls===1;}
+  });
+  check('INVALID_BACKUP_ID_REJECTED',()=>{
+    const x=make();
+    try{mantulProdRunAuditedOperationEvidenceBindingWithDeps_(x.deps,{});return false;}
+    catch(e){return e.message==='CURRENTNESS_BACKUP_ID_REQUIRED'&&x.state.audit.length===0;}
+  });
+  const report={ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
+    runtimeIntegrated:false,productionResourcesAccessed:false,
+    operationEvidenceCreated:false,gateTransitionAllowed:false,productionMutationAllowed:false,
+    message:failures.length===0
+      ? 'Fake audited operation-evidence binding lifecycle tests passed. No Apps Script service, spreadsheet, gate, audit ledger, or production resource was accessed.'
+      : 'Fake audited operation-evidence binding lifecycle tests found failures. No Apps Script service, spreadsheet, gate, audit ledger, or production resource was accessed.'};
+  Logger.log('MANTUL PRODUCTION OPERATION EVIDENCE BINDING LIFECYCLE TEST\\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
+
 /** Fake-only orchestration tests; all services are injected in-memory fakes. */
 function testMantulProductionCurrentnessOrchestration() {
   let tests=0,failures=[];
