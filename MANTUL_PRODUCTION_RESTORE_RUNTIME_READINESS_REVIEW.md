@@ -1,0 +1,92 @@
+# Mantul Production Restore — Combined Contract Review and Runtime Readiness Gate
+
+Date: 4 December 2026  
+Branch: `perf/page2-single-pass`  
+Status: REVIEW ONLY — REAL RUNTIME ADAPTER NOT IMPLEMENTED
+
+## 1. Operator validation baseline
+
+The operator ran `testMantulProductionRestoreIndependentVerifierRecoveryContract()` at 22:07:41:
+- `ok:true`, 26 assertions, `failures:[]`.
+- `testOnly:true`.
+- `runtimeIntegrated:false`, `productionResourcesAccessed:false`, `spreadsheetAccessed:false`, `scriptPropertiesAccessed:false`, `lockServiceAccessed:false`, `auditLedgerAccessed:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`.
+
+The three named pure/fake contract layers now pass:
+- Restore session / resumable writer orchestration: 38/38.
+- Persistence / audit contract: 25/25.
+- Independent verifier / recovery contract: 26/26.
+- **Subtotal for these three layers: 89/89.**
+
+Other separately passing fake suites recorded in the handoff include the isolated fake runtime adapter (25/25), in-place planner (13/13), and backup-only evidence reader (13/13). Do not collapse these separate suites into a claim of runtime integration. The subtotal 89/89 is not a complete production readiness score.
+
+## 2. What has actually been proven
+
+- Pure state transitions and fake in-memory contracts accept the modeled sequencing, replay, mismatch, incomplete-verification, and fail-closed recovery cases covered by their assertions.
+- The fake writer harness models persist-before-I/O, exact-range read-back, and replay after ambiguous outcomes.
+- The fake persistence/audit contract models envelope serialization, revision/digest consistency, lock ordering, and event reconciliation.
+- The fake verifier models an independent cursor, bounded cell comparison, header/tail checks, and no PASS before both sheets complete.
+- None of these suites executes Apps Script services or accesses production resources.
+
+## 3. Static review findings that block a real runtime adapter
+
+### 3.1 Canonical FACT schema is not yet a single trusted binding
+
+The verifier session constructor accepts `headers` supplied in its binding and validates only that the array length matches `columns`. It compares backup row 1 to that supplied array, but it does not itself establish that the supplied array is the canonical production schema. A future runtime binding must derive sheet names, exact headers, widths, and allowed sheet IDs from server-side pinned schema/evidence, then cross-check backup manifest and actual backup tabs. It must never accept client-provided schema or trust arbitrary headers copied from the backup.
+
+The test fixtures intentionally use short synthetic headers; those are not production schema definitions.
+
+### 3.2 Recovery inspection needs strict persisted-session validation at its boundary
+
+The current pure recovery inspector is intentionally small and receives an already-materialized session plus evidence flags. Before runtime use, the adapter must parse/validate the full versioned verifier envelope, validate every cursor/status/active-batch invariant, and bind operation ID, source/target/backup IDs, manifest/currentness fingerprints, gate generation, and audit state. A shallow presence check must never be treated as proof that a persisted session is valid.
+
+### 3.3 Persistence fake assertions need another quality pass
+
+The current persistence/audit suite passes 25/25, but some safety assertions are weaker than their names imply. In particular, `NO_AUTOMATIC_LEASE_RELEASE` checks a local object and lock depth rather than exercising a state transition after an ambiguous batch. Before runtime work, strengthen the fake contract so unresolved batch + ambiguous persistence/audit demonstrably preserve the exact lease/session envelope and block release/reassignment. Keep the 25 existing assertions and add explicit cases; do not lower assertion standards.
+
+### 3.4 Existing operational audit writer is not yet restore-idempotent
+
+The existing operational audit append/read-back path is not event-ID deduplicating. The fake audit contract proves only the modeled idempotency behavior. A runtime restore-specific audit reconciliation layer must be designed and reviewed independently; do not claim the existing audit writer already satisfies this requirement.
+
+### 3.5 Real service semantics remain untested
+
+Still unproven:
+- Real ScriptLock contention, timeout, and lock release behavior.
+- Script Properties serialization, property size limits, durability, and ambiguous set/read-back outcomes.
+- SpreadsheetApp getValues/setValues/clearContent behavior for large ranges, dates, blanks, and exact dimensions.
+- Flush/read-back semantics and quotas/timeouts for the expected FACT row counts.
+- Concurrent executions, execution termination, trigger overlap, and manual/external edits during I/O.
+- Audit spreadsheet append/read-back ambiguity and duplicate reconciliation.
+- End-to-end resume after an actual Apps Script execution timeout.
+
+## 4. Required next implementation stage — still fake-only
+
+Before any production service adapter, harden the pure/fake contracts in this order:
+
+1. Add a server-owned canonical schema descriptor for P2_OUTLET_FACT and P34_EVENT_FACT, or point all future adapters to one existing authoritative schema source. Include exact headers and widths; do not copy headers from an untrusted backup.
+2. Add verifier constructor tests for wrong headers, wrong widths, wrong schema version, wrong source/target/backup IDs, duplicate IDs, and mismatched manifest/currentness/gate bindings.
+3. Make recovery inspection validate the complete verifier session and its evidence binding; add corrupt session, forged VERIFIED status, incomplete cursor, stale active batch, and operation mismatch tests.
+4. Strengthen persistence/audit lease-preservation tests for ambiguous save, ambiguous read-back, unresolved active batch, STARTED audit uncertainty, and terminal audit uncertainty. Prove no release, takeover, or fresh batch is possible until explicit reconciliation.
+5. Add cross-layer contract tests that feed writer-complete state into independent verification, then mismatch/incomplete/recovery states back into a single operation coordinator. Keep all dependencies in memory.
+6. Review the complete design and update a runtime implementation checklist. Only after the fake gaps close should a separate runtime-adapter implementation proposal be prepared.
+
+## 5. Runtime implementation gates (not yet authorized)
+
+A future runtime implementation must be a separate, explicitly reviewed stage. It must include:
+- One bounded versioned Script Properties envelope for session + lease + active batch + verifier checkpoint, with strict canonical serialization and read-back.
+- Short ScriptLock critical sections only; no nested lock; no lock held during audit or Spreadsheet I/O.
+- Restore-specific idempotent audit reconciliation with deterministic event IDs.
+- Backup-only identity/schema validation against pinned source constants and the bound Operation Evidence.
+- In-place writer with zero grid growth and strict sheet ID/header/dimension checks.
+- Independent persistent full-cell verifier with its own cursor, exact read-back, timeout-safe resumability, and complete tail checking.
+- Manual recovery workflow that preserves blockers; no auto-clear, auto-release, or gate opening.
+- Non-production integration test plan, quotas/size measurement, and operator runbook.
+- Explicit operator approval before any production writer or restore entrypoint is added or invoked.
+
+## 6. Safety status
+
+- Latest documented gate state remains `MAINTENANCE_READY`; verify live state before any future operation.
+- External/manual write freeze remains mandatory; Maintenance Gate does not block direct edits or non-cooperating writers.
+- Operation Evidence and backup fingerprints are consistency evidence, not authenticated signatures.
+- No restore, production writer, runtime verifier, recovery endpoint, import, refresh/build, publish, cache mutation, trigger mutation, gate transition, or deployment was performed for this review.
+- `P1_FACT` remains untouched and out of scope.
+- Do not use Manage deployments.
