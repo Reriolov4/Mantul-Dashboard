@@ -163,3 +163,10 @@ A separate pure contract and in-memory harness was added in `FactCompactionProdu
 - Recovery inspection remains read-only and fail-closed. It blocks on mismatch, unresolved batch, persistence/audit ambiguity, lease, source drift, invalid/unconfirmed backup identity, or a gate phase other than MAINTENANCE_READY. It never clears session/lease or transitions the gate.
 
 The suite `testMantulProductionRestoreIndependentVerifierRecoveryContract()` is a fake-only contract test, not a persistent verifier runtime. It does not exercise SpreadsheetApp, PropertiesService, ScriptLock, audit storage, actual timeouts, or real external-edit races. Its 26 assertions require operator execution after source sync. Do not implement a production verifier or recovery endpoint from this test alone.
+
+
+## 8. Retest failure: verifier fake harness fixture correction (4 Dec 2026)
+
+The operator's 22:01:46 run reported 9/26 failed assertions, with no Apps Script or production resources accessed. Static review isolated two test-harness defects: (1) the matrix fixture populated row 1 with sample data instead of the pinned schema header, causing downstream exact-match, tail, partial/full completion, and recovery assertions to fail at the header check; (2) two negative-binding assertions omitted the common `MANTUL_PROD_RESTORE_VERIFY_` error prefix. The source correction changes only the in-memory fixture and expected error prefix; it does not change verifier/recovery state-machine behavior or integrate any runtime service.
+
+Correction commit: `24987da9fd2b91badad2de8fed2aa38b52dfd93a`. Operator must rerun the same 26-assertion test only after exact source-push step SUCCESS. Passing remains evidence for the fake contract only, not a runtime verifier or restore readiness. Gate remains MAINTENANCE_READY; no production resource or P1_FACT touched.
