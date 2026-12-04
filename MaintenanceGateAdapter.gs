@@ -2977,3 +2977,57 @@ function runMantulInitializeMaintenanceGate() {
   Logger.log('MANTUL MAINTENANCE GATE INITIALIZATION\n' + JSON.stringify(report, null, 2));
   return report;
 }
+
+
+/**
+ * Operator editor entrypoint: close new admission after successful initialization.
+ * Existing admitted leases/import sessions are not deleted; they must drain normally.
+ * This action is separately authorized and audited before/after the gate transition.
+ */
+function runMantulCloseMaintenanceGate() {
+  const result=mantulGateCloseAdmission_({
+    action:'CLOSE',
+    reason:'Close new Mantul Dashboard admission after the operator verified successful maintenance gate initialization.'
+  });
+  const gate=result&&result.result||null;
+  const report={
+    ok:!!(result&&result.ok&&gate&&gate.ok),
+    action:'CLOSE',
+    auditEventId:result&&result.eventId||null,
+    actor:result&&result.actor||null,
+    auditOutcomeRecorded:!!(result&&result.audited),
+    gate:gate,
+    nextStep:gate&&gate.ok
+      ? 'Admission is closed. Review activeLeases and activeImportSessions; then run the separately audited QUIESCE entrypoint. Do not delete blockers.'
+      : 'CLOSE did not complete. Inspect the full audit and gate status before retrying.'
+  };
+  Logger.log('MANTUL MAINTENANCE GATE CLOSE\\n'+JSON.stringify(report,null,2));
+  return report;
+}
+
+/**
+ * Operator editor entrypoint: attempt quiescence after audited CLOSE.
+ * A QUIESCING result with blockers is not maintenance-ready; repeat only after
+ * the already-admitted work has naturally drained and the blockers are reviewed.
+ */
+function runMantulQuiesceMaintenanceGate() {
+  const result=mantulGateQuiesce_({
+    action:'QUIESCE',
+    reason:'Quiesce Mantul Dashboard after admission was closed; retain all active leases and sessions until they drain normally.'
+  });
+  const gate=result&&result.result||null;
+  const report={
+    ok:!!(result&&result.ok&&gate&&gate.ok),
+    action:'QUIESCE',
+    auditEventId:result&&result.eventId||null,
+    actor:result&&result.actor||null,
+    auditOutcomeRecorded:!!(result&&result.audited),
+    gate:gate,
+    maintenanceReady:!!(gate&&gate.ready&&gate.phase==='MAINTENANCE_READY'),
+    nextStep:gate&&gate.ready
+      ? 'Gate reached MAINTENANCE_READY. Only now may the separately approved read-only backup/currentness inspection be considered.'
+      : 'Gate remains QUIESCING or was rejected. Review activeLeases, activeImportSessions, and audit outcome; allow admitted work to drain and do not remove blockers manually.'
+  };
+  Logger.log('MANTUL MAINTENANCE GATE QUIESCE\\n'+JSON.stringify(report,null,2));
+  return report;
+}
