@@ -5287,3 +5287,12 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 1. Verifikasi source workflow #1381 exact push step SUCCESS.
 2. Setelah sinkron, operator jalankan dua test-only functions: `testMantulProductionRestoreIndependentVerifierRecoveryContract()` (36) dan `testMantulProductionRestorePersistenceAuditContract()` (27). Kirim kedua JSON log lengkap.
 3. Jika keduanya PASS di Apps Script, lanjutkan cross-layer writer → verifier → recovery coordinator fake tests. Runtime adapter tetap belum diimplementasikan.
+
+
+## 4 Desember 2026 — Perbaikan log untuk persistence/audit contract test
+
+- Operator melaporkan `testMantulProductionRestorePersistenceAuditContract()` tidak menghasilkan Execution log. Pemeriksaan source menemukan fungsi tersebut hanya `return report` dan tidak memanggil `Logger.log`, berbeda dari verifier/recovery test.
+- Source commit `bd1c906d277762481abb436766d428bdc2b6a910` memperbaiki fungsi agar membangun report, menulis JSON lengkap melalui `Logger.log`, lalu tetap me-return report. Tidak mengubah assertion atau perilaku test.
+- Isolated V8 retest: **27/27 PASS**, failures kosong; seluruh runtime/resource/gate/mutation flags false.
+- Source workflow untuk commit ini harus selesai dengan exact step `Push source to Apps Script` SUCCESS sebelum operator mencoba ulang.
+- Setelah sync, operator cukup menjalankan ulang `testMantulProductionRestorePersistenceAuditContract()` satu kali. Lihat Execution > Logs; diharapkan muncul prefix `MANTUL PRODUCTION RESTORE PERSISTENCE / AUDIT CONTRACT TEST` dan JSON report. Tidak perlu menjalankan fungsi produksi.
