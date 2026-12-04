@@ -148,3 +148,18 @@ The first contract layer is now represented by `FactCompactionProductionRestoreP
 - The injected digest is only a consistency checksum, not authentication.
 
 The operator entrypoint is `testMantulProductionRestorePersistenceAuditContract()` (25 assertions). This test has not yet been run in Apps Script. Passing it will validate only the fake contract, not real PropertiesService/ScriptLock/audit spreadsheet behavior. The next stage remains fake independent verifier/recovery invariants; no production adapter or restore runtime is authorized by this test.
+
+## 7. Independent verifier and recovery fake contract — 4 December 2026
+
+The persistence/audit contract suite was run by the operator at 18:14:01 and passed 25/25 with all runtime/resource/gate/mutation flags false. This validates only in-memory contract behavior.
+
+A separate pure contract and in-memory harness was added in `FactCompactionProductionRestoreIndependentVerifierRecoveryContract.gs`:
+- A distinct verification session and independent row cursor are created from pinned operation/source/target/backup/manifest/currentness/gate bindings.
+- The verifier compares all FACT schema cells from row 1 through each targetLastRow. Rows beyond backupLastRow are expected blank, so stale tail values are detected.
+- Backup row-1 headers must match pinned schema headers; target cells must then match backup values exactly.
+- Cursor advances only after an entire bounded batch compares equal. Active batch replay preserves the same key/range. Batch size is capped at 1,000 rows.
+- Any mismatch moves the verifier to RECOVERY_REQUIRED with a sheet/row/column coordinate. No repair is attempted.
+- Incomplete/timeout state cannot pass. VERIFIED is emitted only after every row in both FACT sheets has been compared.
+- Recovery inspection remains read-only and fail-closed. It blocks on mismatch, unresolved batch, persistence/audit ambiguity, lease, source drift, invalid/unconfirmed backup identity, or a gate phase other than MAINTENANCE_READY. It never clears session/lease or transitions the gate.
+
+The suite `testMantulProductionRestoreIndependentVerifierRecoveryContract()` is a fake-only contract test, not a persistent verifier runtime. It does not exercise SpreadsheetApp, PropertiesService, ScriptLock, audit storage, actual timeouts, or real external-edit races. Its 26 assertions require operator execution after source sync. Do not implement a production verifier or recovery endpoint from this test alone.
