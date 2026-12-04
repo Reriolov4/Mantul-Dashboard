@@ -39,16 +39,28 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
       record.status !== 'BACKUP_EVIDENCE_BOUND' ||
       typeof record.operationId !== 'string' ||
       !/^[A-Za-z0-9_-]{1,128}$/.test(record.operationId) ||
+      !Number.isSafeInteger(record.createdAt) || record.createdAt <= 0 ||
       !record.sourceId || record.targetId !== record.sourceId ||
       !record.backupId || record.backupId === record.sourceId ||
+      typeof record.backupName !== 'string' || !record.backupName.trim() ||
+      typeof record.backupVerifiedAt !== 'string' || !isFinite(Date.parse(record.backupVerifiedAt)) ||
+      record.fingerprintStrength !== 'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED' ||
       !/^[a-f0-9]{64}$/.test(String(record.manifestFingerprint || '')) ||
       !/^[a-f0-9]{64}$/.test(String(record.currentnessBindingFingerprint || '')) ||
       !record.sourceRevision || !Array.isArray(record.sheets) || record.sheets.length !== 2 ||
-      !record.currentness || !Array.isArray(record.currentness.sheets) ||
-      record.currentness.sheets.length !== 2 ||
+      !record.currentness ||
+      Object.keys(record.currentness).sort().join('|') !== 'batchesCompared|rowsCompared|sentinelEnd|sentinelStart|sheets' ||
+      !Number.isSafeInteger(record.currentness.batchesCompared) || record.currentness.batchesCompared < 1 ||
+      !Array.isArray(record.currentness.sheets) || record.currentness.sheets.length !== 2 ||
       record.currentness.sentinelStart !== record.currentness.sentinelEnd ||
       !Number.isSafeInteger(record.currentness.rowsCompared) ||
-      record.currentness.rowsCompared < 1) {
+      record.currentness.rowsCompared < 1 ||
+      !record.sheets.every(s => s && typeof s.name === 'string' &&
+        ['P2','P34'].includes(s.kind) && Number.isSafeInteger(s.rows) && s.rows > 0 &&
+        Number.isSafeInteger(s.verifiedRows) && s.verifiedRows === s.rows) ||
+      !record.currentness.sheets.every(s => s && typeof s.name === 'string' &&
+        Number.isSafeInteger(s.rows) && s.rows > 0 &&
+        Number.isSafeInteger(s.comparedRows) && s.comparedRows === s.rows)) {
     fail('OPERATION_EVIDENCE_INVALID');
   }
 
@@ -198,8 +210,8 @@ function testMantulProductionRestoreInPlacePlanner() {
       sheets:[{name:'P2_OUTLET_FACT',rows:2,comparedRows:2},
         {name:'P34_EVENT_FACT',rows:3,comparedRows:3}]},
     sheets:[
-      {name:'P2_OUTLET_FACT',rows:2,verifiedRows:2},
-      {name:'P34_EVENT_FACT',rows:3,verifiedRows:3}
+      {name:'P2_OUTLET_FACT',kind:'P2',rows:2,verifiedRows:2},
+      {name:'P34_EVENT_FACT',kind:'P34',rows:3,verifiedRows:3}
     ]
   };
   const backup={
