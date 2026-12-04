@@ -2388,3 +2388,195 @@ function testMantulMaintenanceGateOperatorExecutionLifecycle() {
   if(typeof Logger!=='undefined')Logger.log('MANTUL MAINTENANCE GATE OPERATOR EXECUTION LIFECYCLE TEST\\n'+JSON.stringify(report,null,2));
   return report;
 }
+
+
+/**
+ * Single-slot maintenance operation evidence record.
+ * This stage only binds already-verified backup evidence; it does not
+ * transition the gate, start restore, or authorize any production write.
+ */
+const MANTUL_GATE_OPERATION_EVIDENCE_PROPERTY_ = 'MANTUL_MAINTENANCE_OPERATION_EVIDENCE_V1';
+
+function mantulGateNormalizeOperationEvidenceInput_(input, expectedSourceId) {
+  const x=input||{};
+  const evidence=x.backupEvidence||{};
+  const source=evidence.source||{};
+  const backup=evidence.backup||{};
+  const required=(value)=>String(value||'').trim();
+  const sourceId=required(x.sourceId),targetId=required(x.targetId);
+  const backupId=required(x.backupId),fingerprint=required(evidence.manifestFingerprint);
+  const revision=required(source.revision);
+  if(!sourceId||!targetId||!backupId||!revision||!fingerprint)
+    throw new Error('MAINTENANCE_OPERATION_EVIDENCE_FIELDS_REQUIRED');
+  if(sourceId!==String(expectedSourceId||'')||required(source.id)!==sourceId||
+     required(backup.id)!==backupId||backupId===sourceId||targetId!==sourceId)
+    throw new Error('MAINTENANCE_OPERATION_EVIDENCE_IDENTITY_MISMATCH');
+  if(!/^[a-f0-9]{64}$/i.test(fingerprint))
+    throw new Error('MAINTENANCE_OPERATION_EVIDENCE_FINGERPRINT_INVALID');
+  if(evidence.ok!==true||evidence.readOnly!==true||
+     evidence.evidenceStatus!=='BACKUP_CELL_VERIFY_PASS_CURRENT_SOURCE_REVISION_MATCH'||
+     evidence.gateTransitionAllowed!==false||evidence.operationBinding!==null)
+    throw new Error('MAINTENANCE_OPERATION_EVIDENCE_NOT_VERIFIED');
+  if(!Array.isArray(evidence.sheets)||evidence.sheets.length!==2)
+    throw new Error('MAINTENANCE_OPERATION_EVIDENCE_SHEETS_INVALID');
+  const expected=[['P2_OUTLET_FACT','P2'],['P34_EVENT_FACT','P34']];
+  const sheets=expected.map(pair=>{
+    const item=evidence.sheets.find(s=>s&&s.name===pair[0]&&s.kind===pair[1]);
+    if(!item||Number(item.rows)<1||Number(item.verifiedRows)!==Number(item.rows))
+      throw new Error('MAINTENANCE_OPERATION_EVIDENCE_SHEET_INVALID:'+pair[0]);
+    return {name:pair[0],kind:pair[1],rows:Number(item.rows),verifiedRows:Number(item.verifiedRows)};
+  });
+  return {
+    sourceId:sourceId,targetId:targetId,backupId:backupId,
+    backupName:required(backup.name),sourceRevision:revision,
+    backupVerifiedAt:required(evidence.verifiedAt),
+    manifestFingerprint:fingerprint.toLowerCase(),sheets:sheets
+  };
+}
+
+function mantulGateCreateOperationEvidenceWithDeps_(deps,input) {
+  const normalized=mantulGateNormalizeOperationEvidenceInput_(input,deps.expectedSourceId);
+  return mantulGateWithLock_(deps,()=>{
+    const gate=mantulGateReadState_(deps.props);
+    if(gate.phase!=='MAINTENANCE_READY')
+      throw new Error('MAINTENANCE_OPERATION_EVIDENCE_REQUIRES_MAINTENANCE_READY');
+    if(mantulGateLeaseKeys_(deps.props).length||
+       mantulGateSessionKeys_(deps.props).length||
+       !!deps.props.getProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_)||
+       !!deps.props.getProperty(mantulGateLegacyImportTokenKey_('FULL'))||
+       !!deps.props.getProperty(mantulGateLegacyImportTokenKey_('MONTHLY')))
+      throw new Error('MAINTENANCE_OPERATION_EVIDENCE_ACTIVITY_BLOCKER');
+    if(deps.props.getProperty(MANTUL_GATE_OPERATION_EVIDENCE_PROPERTY_)!==null)
+      throw new Error('MAINTENANCE_OPERATION_EVIDENCE_SLOT_OCCUPIED');
+    const operationId=String(deps.newId()||'').trim();
+    if(!operationId)throw new Error('MAINTENANCE_OPERATION_EVIDENCE_ID_UNAVAILABLE');
+    const record={
+      version:1,kind:'MANTUL_MAINTENANCE_OPERATION_EVIDENCE',
+      operationId:operationId,status:'BACKUP_EVIDENCE_BOUND',
+      createdAt:Number(deps.now()),sourceId:normalized.sourceId,
+      targetId:normalized.targetId,backupId:normalized.backupId,
+      backupName:normalized.backupName,sourceRevision:normalized.sourceRevision,
+      backupVerifiedAt:normalized.backupVerifiedAt,
+      manifestFingerprint:normalized.manifestFingerprint,
+      fingerprintStrength:'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED',
+      sheets:normalized.sheets
+    };
+    const serialized=JSON.stringify(record);
+    deps.props.setProperty(MANTUL_GATE_OPERATION_EVIDENCE_PROPERTY_,serialized);
+    if(deps.props.getProperty(MANTUL_GATE_OPERATION_EVIDENCE_PROPERTY_)!==serialized)
+      throw new Error('MAINTENANCE_OPERATION_EVIDENCE_WRITE_UNCONFIRMED');
+    return {ok:true,created:true,readOnly:false,record:JSON.parse(serialized),
+      gateTransitionAllowed:false,productionMutationAllowed:false};
+  });
+}
+
+function mantulGateReadOperationEvidenceWithDeps_(deps) {
+  return mantulGateWithLock_(deps,()=>{
+    const raw=deps.props.getProperty(MANTUL_GATE_OPERATION_EVIDENCE_PROPERTY_);
+    if(raw===null)return {ok:true,exists:false,readOnly:true,record:null};
+    let record;
+    try{record=JSON.parse(raw);}catch(err){throw new Error('MAINTENANCE_OPERATION_EVIDENCE_CORRUPT');}
+    if(!record||record.version!==1||
+       record.kind!=='MANTUL_MAINTENANCE_OPERATION_EVIDENCE'||
+       !record.operationId||record.status!=='BACKUP_EVIDENCE_BOUND'||
+       !/^[a-f0-9]{64}$/i.test(String(record.manifestFingerprint||''))||
+       !record.sourceId||record.targetId!==record.sourceId||
+       !record.backupId||record.backupId===record.sourceId)
+      throw new Error('MAINTENANCE_OPERATION_EVIDENCE_INVALID');
+    return {ok:true,exists:true,readOnly:true,record:JSON.parse(JSON.stringify(record)),
+      gateTransitionAllowed:false,productionMutationAllowed:false};
+  });
+}
+
+/** Fake-only tests for the single-slot operation evidence record. */
+function testMantulMaintenanceOperationEvidenceRecord() {
+  const data={};let tests=0,sequence=0,failures=[];
+  const props={
+    getProperty:key=>Object.prototype.hasOwnProperty.call(data,key)?data[key]:null,
+    setProperty:(key,value)=>{data[key]=String(value);return props;},
+    deleteProperty:key=>{delete data[key];return props;},
+    getProperties:()=>Object.assign({},data)
+  };
+  const lock={waitLock:()=>true,releaseLock:()=>true};
+  const deps={props:props,lockFactory:()=>lock,expectedSourceId:'SOURCE-1',
+    newId:()=> 'operation-'+(++sequence),now:()=>1764800000000+sequence};
+  const check=(name,fn)=>{
+    tests++;try{if(fn()!==true)failures.push(name);}
+    catch(err){failures.push(name+':'+String(err&&err.message||err));}
+  };
+  function reset(phase) {
+    Object.keys(data).forEach(k=>delete data[k]);
+    mantulGateInitializeWithDeps_({
+      props:props,lockFactory:()=>lock,now:deps.now,newId:deps.newId
+    },'INITIALIZE_MANTUL_MAINTENANCE_GATE');
+    const state=mantulGateReadState_(props);
+    state.phase=phase||'MAINTENANCE_READY';
+    mantulGateWithLock_({lockFactory:()=>lock},()=>mantulGateWriteState_(props,state));
+  }
+  function evidence() {
+    return {ok:true,readOnly:true,evidenceStatus:'BACKUP_CELL_VERIFY_PASS_CURRENT_SOURCE_REVISION_MATCH',
+      source:{id:'SOURCE-1',revision:'REV-1'},backup:{id:'BACKUP-1',name:'Verified backup'},
+      verifiedAt:'2026-12-04T04:00:00.000Z',manifestFingerprint:'a'.repeat(64),
+      operationBinding:null,gateTransitionAllowed:false,
+      sheets:[{name:'P2_OUTLET_FACT',kind:'P2',rows:3,verifiedRows:3},
+        {name:'P34_EVENT_FACT',kind:'P34',rows:4,verifiedRows:4}]};
+  }
+  function input(){return {sourceId:'SOURCE-1',targetId:'SOURCE-1',backupId:'BACKUP-1',backupEvidence:evidence()};}
+  reset();
+  check('VALID_EVIDENCE_BINDS_SINGLE_OPERATION',()=>{
+    const out=mantulGateCreateOperationEvidenceWithDeps_(deps,input());
+    const read=mantulGateReadOperationEvidenceWithDeps_(deps);
+    return out.ok&&out.created&&out.record.status==='BACKUP_EVIDENCE_BOUND'&&
+      read.exists&&read.record.operationId===out.record.operationId&&
+      read.record.manifestFingerprint==='a'.repeat(64)&&
+      out.gateTransitionAllowed===false&&out.productionMutationAllowed===false;
+  });
+  check('DUPLICATE_OPERATION_SLOT_REJECTED',()=>{
+    try{mantulGateCreateOperationEvidenceWithDeps_(deps,input());return false;}
+    catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_SLOT_OCCUPIED';}
+  });
+  check('WRONG_SOURCE_OR_TARGET_REJECTED',()=>{
+    const x=input();x.targetId='OTHER';
+    try{mantulGateNormalizeOperationEvidenceInput_(x,'SOURCE-1');return false;}
+    catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_IDENTITY_MISMATCH';}
+  });
+  check('WRONG_BACKUP_ID_REJECTED',()=>{
+    const x=input();x.backupId='OTHER';
+    try{mantulGateNormalizeOperationEvidenceInput_(x,'SOURCE-1');return false;}
+    catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_IDENTITY_MISMATCH';}
+  });
+  check('INVALID_FINGERPRINT_REJECTED',()=>{
+    const x=input();x.backupEvidence.manifestFingerprint='not-a-sha';
+    try{mantulGateNormalizeOperationEvidenceInput_(x,'SOURCE-1');return false;}
+    catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_FINGERPRINT_INVALID';}
+  });
+  check('UNVERIFIED_EVIDENCE_REJECTED',()=>{
+    const x=input();x.backupEvidence.gateTransitionAllowed=true;
+    try{mantulGateNormalizeOperationEvidenceInput_(x,'SOURCE-1');return false;}
+    catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_NOT_VERIFIED';}
+  });
+  check('NON_QUIESCED_GATE_REJECTED',()=>{
+    reset('CLOSING');
+    try{mantulGateCreateOperationEvidenceWithDeps_(deps,input());return false;}
+    catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_REQUIRES_MAINTENANCE_READY';}
+  });
+  check('ACTIVE_LEASE_BLOCKER_REJECTED',()=>{
+    reset();props.setProperty(MANTUL_GATE_LEASE_PREFIX_+'active','{}');
+    try{mantulGateCreateOperationEvidenceWithDeps_(deps,input());return false;}
+    catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_ACTIVITY_BLOCKER';}
+  });
+  check('CORRUPT_RECORD_READ_FAILS_CLOSED',()=>{
+    reset();props.setProperty(MANTUL_GATE_OPERATION_EVIDENCE_PROPERTY_,'{bad');
+    try{mantulGateReadOperationEvidenceWithDeps_(deps);return false;}
+    catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_CORRUPT';}
+  });
+  check('MISSING_RECORD_IS_READ_ONLY_EMPTY',()=>{
+    reset();const out=mantulGateReadOperationEvidenceWithDeps_(deps);
+    return out.ok&&out.exists===false&&out.readOnly===true;
+  });
+  const report={ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
+    runtimeIntegrated:false,gateTransitionAllowed:false,productionMutationAllowed:false,
+    message:'Fake operation evidence record tests passed. No Apps Script service, spreadsheet, gate transition, audit ledger, or production resource was accessed.'};
+  if(typeof Logger!=='undefined')Logger.log('MANTUL MAINTENANCE OPERATION EVIDENCE RECORD TEST\\n'+JSON.stringify(report,null,2));
+  return report;
+}
