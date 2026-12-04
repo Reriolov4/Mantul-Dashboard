@@ -181,6 +181,10 @@ function mantulProdRestoreCrossLayerEvidence_(fixture) {
 function mantulProdRestoreCrossLayerCoordinateRecovery_(coordinator, evidence) {
   const c=coordinator||{}, blockers=[];
   if(!c.writerSession || c.writerSession.phase!=='COMPLETE') blockers.push('WRITER_NOT_COMPLETE');
+  if(c.writerSession) {
+    try { mantulProdRestoreValidateSession_(c.writerSession); }
+    catch(err) { blockers.push('WRITER_SESSION_INVALID'); }
+  }
   if(c.writerSession && c.writerSession.activeBatch!==null) blockers.push('WRITER_BATCH_UNRESOLVED');
   if(c.writerSession && c.operationId!==c.writerSession.operationId) {
     blockers.push('WRITER_OPERATION_BINDING_MISMATCH');
@@ -541,6 +545,16 @@ function testMantulProductionRestoreCrossLayerCoordinator() {
     evidence.backupId='WRONG-BACKUP';
     const d=mantulProdRestoreCrossLayerCoordinateRecovery_(f.coordinator,evidence);
     return !d.ok && d.blockers.indexOf('EVIDENCE_BINDING_MISMATCH')>=0;
+  });
+
+  check('FORGED_WRITER_COMPLETE_WITH_INCOMPLETE_CURSOR_BLOCKS_READY',()=>{
+    const f=mantulProdRestoreCrossLayerBuildFixture_();
+    if(!mantulProdRestoreCrossLayerRunWriter_(f).ok ||
+       !mantulProdRestoreCrossLayerRunVerifier_(f).ok) return false;
+    f.coordinator.writerSession.sheets[0].writeNextRow=1;
+    f.coordinator.writerSession.sheets[0].rowsWritten=0;
+    const d=readyDecision(f);
+    return !d.ok && d.blockers.indexOf('WRITER_SESSION_INVALID')>=0;
   });
 
   check('WRITER_VERIFIER_SHEET_BINDING_MISMATCH_BLOCKS_READY',()=>{
