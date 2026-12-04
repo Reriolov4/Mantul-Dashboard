@@ -2066,3 +2066,12 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Assertion disesuaikan untuk menerima prefix error sheet-invalid, tanpa bergantung pada urutan validasi. Source commit `b36393324a606489bb13643a898c1ad12fd48b7a`; workflow #1208 / run ID `47283535398`, step `Push source to Apps Script` SUCCESS.
 - Tindakan berikutnya: operator mengulang hanya `testMantulMaintenanceOperationEvidenceRecord()`; target 21/21 dan seluruh flag tetap fake-only/false untuk runtime integration, gate transition, dan production mutation.
 - Tidak ada operasi production, gate transition, spreadsheet, audit ledger, restore, atau deployment yang dijalankan.
+
+
+## 4 Desember 2026 — Operation Evidence Record fake test final PASS
+- Log operator pukul **13:46:55**: `ok:true`, `testOnly:true`, `tests:21`, `failures:[]`, `runtimeIntegrated:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`.
+- Semua 21 fake assertions lulus setelah assertion duplikasi diperbaiki. Tidak ada Apps Script service, spreadsheet, gate transition, audit ledger, atau production resource yang diakses.
+- Ini hanya kelulusan fake/dependency-injected tests; bukan bukti integrasi runtime, concurrency ScriptLock nyata, fingerprint terautentikasi, atau kesiapan production.
+- Source fix `b36393324a606489bb13643a898c1ad12fd48b7a`; workflow #1208 dan step push source SUCCESS. Dokumentasi hasil tes ditambahkan pada commit handoff `1debc8184dae85dca4748f93c30c5673a0cf2fe4` dan commit jurnal ini.
+- Arah berikutnya: desain integrasi server-side backup evidence reader → recheck source revision/currentness → record creation secara terikat dan atomik sejauh yang dimungkinkan. Evidence tidak boleh berasal dari client. Rancang juga lifecycle record single-slot secara eksplisit sebelum implementasi.
+- Tidak ada runtime/production action atau deployment yang dijalankan.
