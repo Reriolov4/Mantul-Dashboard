@@ -111,3 +111,8 @@ Remaining fake-only work: strengthen persistence/audit lease preservation after 
 The weak `NO_AUTOMATIC_LEASE_RELEASE` assertion has been replaced with an in-memory persisted-envelope scenario containing an unresolved active batch and worker lease. Under ambiguous property write-after-apply, the test proves the same batch key and lease token remain persisted, release is blocked, acquisition/takeover is blocked, and prepare replays the existing batch instead of creating a new one. Two additional tests cover ambiguous read-back and ambiguous STARTED audit append with equivalent state-preservation checks. The persistence/audit suite now targets 27 assertions and passed 27/27 in isolated V8. Apps Script operator retest is pending; no real persistence/lock/audit service is exercised.
 
 Source commit: `fc73b86ac525fc3d50dd906a495b3e47a795d178`. Next after operator retests of persistence/audit (27) and verifier/recovery (36): add cross-layer writer → verifier → recovery coordinator fake tests. Runtime adapter remains blocked.
+
+
+## 10. Missing operator log resolved in source (4 Dec 2026)
+
+The persistence/audit test had no explicit `Logger.log` call; it only returned its report. This explains the user's missing Execution log and is not evidence of a test failure. Commit `bd1c906d277762481abb436766d428bdc2b6a910` now emits a labeled JSON report and preserves the return value. Isolated V8 fake test remains 27/27 PASS. Workflow #1386 / run `47365373059` and exact `Push source to Apps Script` step are SUCCESS. Operator retest after source sync is pending; do not interpret the earlier blank log as a PASS.
