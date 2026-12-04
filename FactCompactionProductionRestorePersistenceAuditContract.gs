@@ -372,9 +372,15 @@ function testMantulProductionRestorePersistenceAuditContract() {
     return s.state.raw===null&&s.state.auditRows.length===0&&
       x.envelope.schemaVersion===1&&x.envelope.kind===MANTUL_RESTORE_PERSISTENCE_KIND_V1_;
   });
-  return {ok:failures.length===0,testOnly:true,tests,failures,
+  const report={ok:failures.length===0,testOnly:true,tests,failures,
     runtimeIntegrated:false,productionResourcesAccessed:false,spreadsheetAccessed:false,
     scriptPropertiesAccessed:false,lockServiceAccessed:false,auditLedgerAccessed:false,
     gateTransitionAllowed:false,productionMutationAllowed:false,
-    message:'Isolated persistence/audit contract tests passed using in-memory fakes only; no Apps Script service or production resource was accessed.'};
+    message:failures.length===0
+      ? 'Persistence/audit contract tests passed using in-memory fakes only; no Apps Script service or production resource was accessed.'
+      : 'Persistence/audit contract tests failed using in-memory fakes only; no Apps Script service or production resource was accessed.'};
+  if(typeof Logger!=='undefined')Logger.log(
+    'MANTUL PRODUCTION RESTORE PERSISTENCE / AUDIT CONTRACT TEST\\n'+
+    JSON.stringify(report,null,2));
+  return report;
 }
