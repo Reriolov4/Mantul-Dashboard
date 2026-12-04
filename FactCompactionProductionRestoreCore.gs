@@ -219,7 +219,7 @@ function testMantulProductionRestoreInPlacePlanner() {
     ]
   };
   const backup={
-    ok:true,evidenceStatus:'BACKUP_CELL_VERIFY_PASS_CURRENT_SOURCE_REVISION_MATCH',
+    ok:true,evidenceStatus:'BACKUP_CELL_VERIFY_PASS_BACKUP_ONLY',
     fingerprintStrength:'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED',
     source:{id:'SOURCE-1',revision:'REV-7'},backup:{id:'BACKUP-1',name:'Backup-1'},
     manifestFingerprint:'a'.repeat(64),
@@ -258,7 +258,7 @@ function testMantulProductionRestoreInPlacePlanner() {
     state.gate={ok:true,phase:'MAINTENANCE_READY',activeLeases:0,activeSessions:0,
       beginFailure:false,legacyImportActive:false,generation:'GEN-1'};
     record.status='BACKUP_EVIDENCE_BOUND';
-    backup.evidenceStatus='BACKUP_CELL_VERIFY_PASS_CURRENT_SOURCE_REVISION_MATCH';
+    backup.evidenceStatus='BACKUP_CELL_VERIFY_PASS_BACKUP_ONLY';
     backup.manifestFingerprint='a'.repeat(64);backup.source.revision='REV-7';
     record.currentness.sentinelStart='REV-7|SRC-1|BAK-1';
     record.currentness.sentinelEnd='REV-7|SRC-1|BAK-1';
