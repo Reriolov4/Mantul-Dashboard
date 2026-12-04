@@ -2058,3 +2058,11 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Source commit: `5b33c8f55e27b5108da4b86036e7bdb7e5492a5a`.
 - Workflow source `#1205` sedang berjalan saat catatan ini dibuat; status final dan step `Push source to Apps Script` harus diperiksa sebelum menyatakan source sync sukses.
 - Source sync bukan web-app deployment.
+
+
+## 4 Desember 2026 — Koreksi assertion duplicate sheet (fake-only)
+- Hasil tes pukul 13:42:31: 20/21 assertion PASS; hanya `DUPLICATE_SHEET_REJECTED` gagal.
+- Investigasi kode menunjukkan validator memang menolak duplikasi. Kasus mengganti sheet kedua menjadi P2 menghasilkan error P2 lebih dahulu karena validator memeriksa P2 lebih dahulu; assertion lama keliru mengharapkan error P34. Ini false negative pada test assertion, bukan bug validasi.
+- Assertion disesuaikan untuk menerima prefix error sheet-invalid, tanpa bergantung pada urutan validasi. Source commit `b36393324a606489bb13643a898c1ad12fd48b7a`; workflow #1208 / run ID `47283535398`, step `Push source to Apps Script` SUCCESS.
+- Tindakan berikutnya: operator mengulang hanya `testMantulMaintenanceOperationEvidenceRecord()`; target 21/21 dan seluruh flag tetap fake-only/false untuk runtime integration, gate transition, dan production mutation.
+- Tidak ada operasi production, gate transition, spreadsheet, audit ledger, restore, atau deployment yang dijalankan.
