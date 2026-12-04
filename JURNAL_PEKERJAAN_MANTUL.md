@@ -2681,3 +2681,17 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Belum ada runtime adapter/production writer/verifier/recovery entrypoint/restore entrypoint. Tidak ada service, spreadsheet, gate, audit ledger, trigger, cache, import, refresh/build, publish, deployment, RAW/INDEX/FACT atau P1_FACT yang disentuh.
 - Next: buat test-only persistence/audit contract core dan fake harness untuk serialization, digest, size, ambiguous persistence, lock ordering/contention, audit dedupe, independent verifier, dan recovery fail-closed. Jangan implementasikan service adapter sebelum suite lulus dan desain direview.
 - Maintenance Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap berlaku.
+
+
+## 4 Desember 2026 — Implementasi kontrak persistence/audit restore (fake-only)
+
+- Setelah review desain runtime adapter, ditambahkan `FactCompactionProductionRestorePersistenceAuditContract.gs` sebagai lapisan kontrak test-only.
+- Envelope metadata tunggal memuat schema version, operation ID, revision, session, worker lease, updatedAt, dan digest injected; serialisasi canonical dan ukuran maksimum 8.000 karakter.
+- Fake store memodelkan critical section lock, read/write/read-back, revision monotonic, lock contention, nested-lock rejection, save failure sebelum apply, ambiguous save setelah apply, dan ambiguous read-back.
+- Fake audit ledger memodelkan deterministic event ID, duplicate same-payload idempotency, conflicting-payload rejection, ambiguous append reconciliation, dan lock ordering (audit tidak boleh nested di metadata lock).
+- Sequencing tests memastikan STARTED audit yang belum terkonfirmasi mencegah range I/O dan terminal audit ambigu tidak dianggap selesai. Tidak ada auto-release/gate transition.
+- Entrypoint: `testMantulProductionRestorePersistenceAuditContract()`; 25 assertions ditulis untuk dijalankan operator setelah source push.
+- Digest hanya checksum consistency injected; bukan authenticated signature. Seluruh persistence/audit dependencies masih in-memory; tidak ada Apps Script services, production resources, atau mutation.
+- Source commit: `c4559037e9addad0c25bc8c5e4e2658f6b504c9e`. Workflow source push harus diverifikasi sampai exact step `Push source to Apps Script` SUCCESS sebelum operator test.
+- Next: jalankan suite 25 assertions; bila lulus, lanjutkan desain fake verifier/recovery invariants. Belum boleh implementasi real runtime adapter, writer, verifier runtime, atau restore entrypoint.
+- Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap berlaku. P1_FACT tidak disentuh.
