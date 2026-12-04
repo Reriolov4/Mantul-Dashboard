@@ -2660,3 +2660,24 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Koreksi ini hanya pada fake test harness. Tidak ada Apps Script service, spreadsheet, Script Properties, LockService, audit ledger, gate, atau resource produksi yang diakses.
 - Belum ada hasil retest setelah koreksi. Source push harus terverifikasi SUCCESS pada step `Push source to Apps Script`; berikutnya pengguna menjalankan hanya `testMantulProductionRestoreFakeRuntimeAdapter()`, target 25/25 PASS.
 - Status dan batas keselamatan tidak berubah: gate `MAINTENANCE_READY`, external/manual write freeze tetap berlaku; tidak ada restore/import/refresh/build/publish/cache/trigger/gate transition/deployment.
+
+
+## 4 Desember 2026 — Fake restore runtime adapter 25/25 PASS; desain runtime adapter
+
+- 17:53:12 pengguna menjalankan `testMantulProductionRestoreFakeRuntimeAdapter()`: `ok:true`, 25/25, `failures:[]`. Semua flags runtime/resource/lock/audit/gate/mutation false.
+- Ini membuktikan fake in-memory orchestration tests saja; bukan real Apps Script adapter, concurrency, PropertiesService, SpreadsheetApp, audit, atau production readiness.
+- Workflow correction:
+  - Source commit `bc3f4d1397634becf66b2e34c5ffe2d44fd206c6`, run #1339 / `47318934716`: SUCCESS; `Push source to Apps Script` SUCCESS.
+  - Handoff commit `ee213a87267f713e8936697ce04ac37c5898e9dd`, run #1340 / `47318979432`: SUCCESS; push step SUCCESS.
+  - Journal commit `e44357ef7f3808f0ac29953c618d74cfe4b0ed40`, run #1341 / `47318993550`: SUCCESS; push step SUCCESS.
+- Review statis menghasilkan `MANTUL_PRODUCTION_RESTORE_RUNTIME_ADAPTER_DESIGN.md`.
+- Temuan/keputusan:
+  - Session + lease harus satu versioned Script Properties envelope; short locked read/modify/write/read-back; ukur/batasi ukuran metadata.
+  - Jangan nested ScriptLock: audit writer juga memakai ScriptLock. Lepas metadata lock sebelum audit, sheet I/O, flush, atau verification.
+  - Active batch dipersist sebelum I/O; setelah exact read-back, recheck revision, batch key, lease, operation binding, dan cursor sebelum commit.
+  - No TTL/no automatic release. Ambiguous property/audit/I/O outcomes mempertahankan blocker dan memerlukan reconciliation.
+  - Existing operational audit append belum menyediakan idempotent event-ID reconciliation untuk append/read-back ambiguity; restore audit harus menanganinya.
+  - Batch read-back bukan full restore proof; perlu independent full-cell verifier dengan cursor terpisah dan resumable.
+- Belum ada runtime adapter/production writer/verifier/recovery entrypoint/restore entrypoint. Tidak ada service, spreadsheet, gate, audit ledger, trigger, cache, import, refresh/build, publish, deployment, RAW/INDEX/FACT atau P1_FACT yang disentuh.
+- Next: buat test-only persistence/audit contract core dan fake harness untuk serialization, digest, size, ambiguous persistence, lock ordering/contention, audit dedupe, independent verifier, dan recovery fail-closed. Jangan implementasikan service adapter sebelum suite lulus dan desain direview.
+- Maintenance Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap berlaku.
