@@ -224,3 +224,223 @@ function testMantulProductionFactCurrentnessVerifier() {
   Logger.log('MANTUL PRODUCTION FACT CURRENTNESS VERIFIER TEST\n'+JSON.stringify(report,null,2));
   return report;
 }
+
+
+/**
+ * SERVER-SIDE ORCHESTRATION CONTRACT (dependency-injected; no runtime wrapper).
+ *
+ * Public input is deliberately only backupSpreadsheetId. Evidence is read
+ * afresh by the server-side dependency, then currentness is compared, then
+ * the gate is checked again immediately before the injected record creator.
+ * The real record creator MUST recheck phase/blockers under its own ScriptLock.
+ */
+function mantulProdBindCurrentBackupEvidenceWithDeps_(deps, backupSpreadsheetId) {
+  const backupId = String(backupSpreadsheetId || '').trim();
+  if (!backupId) throw new Error('CURRENTNESS_BACKUP_ID_REQUIRED');
+  if (!deps || typeof deps.readEvidence !== 'function' ||
+      typeof deps.compareCurrentness !== 'function' ||
+      typeof deps.readGateSnapshot !== 'function' ||
+      typeof deps.createOperationEvidence !== 'function' ||
+      typeof deps.digest !== 'function') {
+    throw new Error('CURRENTNESS_ORCHESTRATION_DEPENDENCIES_INVALID');
+  }
+
+  function assertGateReady(snapshot, stage) {
+    if (!snapshot || snapshot.phase !== 'MAINTENANCE_READY' ||
+        Number(snapshot.activeLeases) !== 0 ||
+        Number(snapshot.activeSessions) !== 0 ||
+        snapshot.beginFailure === true ||
+        snapshot.legacyImportActive === true) {
+      throw new Error('CURRENTNESS_GATE_BLOCKED_' + stage);
+    }
+  }
+
+  // Never accept a caller-supplied evidence object: the only caller input is ID.
+  const initialGate = deps.readGateSnapshot();
+  assertGateReady(initialGate, 'BEFORE_COMPARE');
+
+  const evidence = deps.readEvidence(backupId);
+  if (!evidence || evidence.ok !== true || evidence.readOnly !== true ||
+      evidence.operationBinding !== null ||
+      evidence.gateTransitionAllowed !== false ||
+      String(evidence.backup && evidence.backup.id || '') !== backupId ||
+      !evidence.source || !evidence.source.id ||
+      !evidence.manifestFingerprint ||
+      evidence.fingerprintStrength !== 'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED') {
+    throw new Error('CURRENTNESS_BACKUP_EVIDENCE_INVALID');
+  }
+
+  const comparison = deps.compareCurrentness({
+    sourceId:String(evidence.source.id),backupId:backupId,evidence:evidence
+  });
+  if (!comparison || comparison.ok !== true || comparison.complete !== true ||
+      comparison.readOnly !== true || comparison.evidenceUsable !== false ||
+      comparison.gateTransitionAllowed !== false ||
+      comparison.productionMutationAllowed !== false ||
+      String(comparison.sourceId || '') !== String(evidence.source.id) ||
+      String(comparison.backupId || '') !== backupId ||
+      !comparison.sentinelStart ||
+      comparison.sentinelStart !== comparison.sentinelEnd ||
+      !Number.isSafeInteger(Number(comparison.rowsCompared)) ||
+      Number(comparison.rowsCompared) < 1) {
+    throw new Error('CURRENTNESS_FULL_COMPARE_NOT_COMPLETE');
+  }
+
+  // The existing adapter create helper takes its own short lock and rechecks
+  // MAINTENANCE_READY + zero blockers. This second snapshot is an early
+  // rejection only; it does not replace that atomic check.
+  const finalGate = deps.readGateSnapshot();
+  assertGateReady(finalGate, 'BEFORE_RECORD');
+  if (String(finalGate.generation || '') !== String(initialGate.generation || '')) {
+    throw new Error('CURRENTNESS_GATE_CHANGED_DURING_COMPARE');
+  }
+
+  const boundPayload = JSON.stringify({
+    kind:'MANTUL_OPERATION_EVIDENCE_CURRENTNESS_BINDING_V1',
+    sourceId:String(evidence.source.id),backupId:backupId,
+    backupManifestFingerprint:String(evidence.manifestFingerprint),
+    sentinelStart:String(comparison.sentinelStart),
+    sentinelEnd:String(comparison.sentinelEnd),
+    rowsCompared:Number(comparison.rowsCompared),
+    batchesCompared:Number(comparison.batchesCompared),
+    sheets:comparison.sheets
+  });
+  const boundFingerprint = String(deps.digest(boundPayload) || '');
+  if (!/^[a-f0-9]{64}$/i.test(boundFingerprint)) {
+    throw new Error('CURRENTNESS_BOUND_FINGERPRINT_INVALID');
+  }
+
+  // Build adapter input from server-read evidence only. The callback must be
+  // the existing locked mantulGateCreateOperationEvidenceWithDeps_ wrapper.
+  const recordInput = {
+    sourceId:String(evidence.source.id),
+    targetId:String(evidence.source.id),
+    backupId:backupId,
+    backupEvidence:Object.assign({}, evidence, {
+      manifestFingerprint:boundFingerprint,
+      currentness:{
+        verified:true,rowsCompared:Number(comparison.rowsCompared),
+        batchesCompared:Number(comparison.batchesCompared),
+        sentinelStart:String(comparison.sentinelStart),
+        sentinelEnd:String(comparison.sentinelEnd)
+      }
+    })
+  };
+  const created = deps.createOperationEvidence(recordInput);
+  if (!created || created.ok !== true || created.created !== true ||
+      !created.record || created.record.backupId !== backupId ||
+      created.record.manifestFingerprint !== boundFingerprint ||
+      created.gateTransitionAllowed !== false ||
+      created.productionMutationAllowed !== false) {
+    throw new Error('CURRENTNESS_OPERATION_EVIDENCE_CREATE_UNCONFIRMED');
+  }
+  return {
+    ok:true,created:true,readOnly:false,
+    operationId:created.record.operationId,
+    sourceId:String(evidence.source.id),backupId:backupId,
+    rowsCompared:Number(comparison.rowsCompared),
+    gateTransitionAllowed:false,productionMutationAllowed:false,
+    message:'Fresh server-read backup evidence was full-cell compared and bound to one operation record. No gate transition or production mutation occurred.'
+  };
+}
+
+/** Fake-only orchestration tests; all services are injected in-memory fakes. */
+function testMantulProductionCurrentnessOrchestration() {
+  let tests=0,failures=[];
+  function check(name,fn) {
+    tests++;
+    try {if(fn()!==true)failures.push(name);}
+    catch(err){failures.push(name+':'+String(err&&err.message||err));}
+  }
+  function make() {
+    const state={gate:{phase:'MAINTENANCE_READY',activeLeases:0,activeSessions:0,
+      beginFailure:false,legacyImportActive:false,generation:'G1'},
+      evidenceReads:0,compareCalls:0,createCalls:0,lastInput:null};
+    const evidence={
+      ok:true,readOnly:true,operationBinding:null,
+      evidenceStatus:'BACKUP_CELL_VERIFY_PASS_CURRENT_SOURCE_REVISION_MATCH',
+      fingerprintStrength:'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED',
+      manifestFingerprint:'a'.repeat(64),source:{id:'SOURCE-1',revision:'REV-1'},
+      backup:{id:'BACKUP-1',name:'Verified backup'},gateTransitionAllowed:false
+    };
+    const comparison={ok:true,complete:true,readOnly:true,evidenceUsable:false,
+      gateTransitionAllowed:false,productionMutationAllowed:false,
+      sourceId:'SOURCE-1',backupId:'BACKUP-1',
+      sentinelStart:'REV-1|DRIVE-1',sentinelEnd:'REV-1|DRIVE-1',
+      rowsCompared:7,batchesCompared:3,
+      sheets:[{name:'P2_OUTLET_FACT',rows:3},{name:'P34_EVENT_FACT',rows:4}]};
+    const deps={
+      readGateSnapshot:()=>Object.assign({},state.gate),
+      readEvidence:id=>{state.evidenceReads++;return id==='BACKUP-1'?evidence:null;},
+      compareCurrentness:req=>{state.compareCalls++;return comparison;},
+      digest:()=> 'b'.repeat(64),
+      createOperationEvidence:input=>{
+        state.createCalls++;state.lastInput=input;
+        return {ok:true,created:true,record:{operationId:'OP-1',
+          backupId:input.backupId,manifestFingerprint:input.backupEvidence.manifestFingerprint},
+          gateTransitionAllowed:false,productionMutationAllowed:false};
+      }
+    };
+    return {state:state,deps:deps,evidence:evidence,comparison:comparison};
+  }
+
+  check('SERVER_READ_COMPARE_AND_BIND_SUCCESS',()=>{
+    const x=make(),out=mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,'BACKUP-1');
+    return out.ok&&out.created&&out.operationId==='OP-1'&&
+      x.state.evidenceReads===1&&x.state.compareCalls===1&&x.state.createCalls===1&&
+      x.state.lastInput.sourceId==='SOURCE-1'&&
+      x.state.lastInput.backupEvidence.currentness.verified===true&&
+      out.gateTransitionAllowed===false&&out.productionMutationAllowed===false;
+  });
+  check('MISSING_BACKUP_ID_REJECTED',()=>{
+    const x=make();try{mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,'');return false;}
+    catch(e){return e.message==='CURRENTNESS_BACKUP_ID_REQUIRED';}
+  });
+  check('GATE_BLOCKED_BEFORE_COMPARE',()=>{
+    const x=make();x.state.gate.activeLeases=1;
+    try{mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='CURRENTNESS_GATE_BLOCKED_BEFORE_COMPARE'&&x.state.compareCalls===0;}
+  });
+  check('CLIENT_EVIDENCE_NOT_AN_INPUT',()=>{
+    const x=make();
+    try{mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,{backupSpreadsheetId:'BACKUP-1',evidence:x.evidence});return false;}
+    catch(e){return e.message==='CURRENTNESS_BACKUP_ID_REQUIRED'&&x.state.evidenceReads===0;}
+  });
+  check('INCOMPLETE_COMPARE_REJECTED',()=>{
+    const x=make();x.comparison.complete=false;
+    try{mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='CURRENTNESS_FULL_COMPARE_NOT_COMPLETE'&&x.state.createCalls===0;}
+  });
+  check('SENTINEL_DRIFT_REJECTED',()=>{
+    const x=make();x.comparison.sentinelEnd='REV-2';
+    try{mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='CURRENTNESS_FULL_COMPARE_NOT_COMPLETE'&&x.state.createCalls===0;}
+  });
+  check('GATE_BLOCKED_AFTER_COMPARE',()=>{
+    const x=make();let reads=0;
+    x.deps.readGateSnapshot=()=>{reads++;const g=Object.assign({},x.state.gate);
+      if(reads===2)g.activeSessions=1;return g;};
+    try{mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='CURRENTNESS_GATE_BLOCKED_BEFORE_RECORD'&&x.state.createCalls===0;}
+  });
+  check('GATE_GENERATION_DRIFT_REJECTED',()=>{
+    const x=make();let reads=0;
+    x.deps.readGateSnapshot=()=>{reads++;const g=Object.assign({},x.state.gate);
+      if(reads===2)g.generation='G2';return g;};
+    try{mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='CURRENTNESS_GATE_CHANGED_DURING_COMPARE'&&x.state.createCalls===0;}
+  });
+  check('RECORD_WRITE_UNCONFIRMED_REJECTED',()=>{
+    const x=make();x.deps.createOperationEvidence=()=>({ok:false,created:false});
+    try{mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='CURRENTNESS_OPERATION_EVIDENCE_CREATE_UNCONFIRMED';}
+  });
+  const report={ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
+    runtimeIntegrated:false,productionResourcesAccessed:false,
+    gateTransitionAllowed:false,productionMutationAllowed:false,
+    message:failures.length===0
+      ? 'Fake server-side currentness orchestration tests passed. No Apps Script service, spreadsheet, gate, audit ledger, or production resource was accessed.'
+      : 'Fake server-side currentness orchestration tests found failures. No Apps Script service, spreadsheet, gate, audit ledger, or production resource was accessed.'};
+  Logger.log('MANTUL PRODUCTION CURRENTNESS ORCHESTRATION TEST\\n'+JSON.stringify(report,null,2));
+  return report;
+}
