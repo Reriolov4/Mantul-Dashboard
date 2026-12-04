@@ -5333,3 +5333,10 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Belum ada real runtime writer, persistence adapter, worker lease store, persistent independent verifier, recovery endpoint, atau production restore entrypoint.
 - Tidak ada restore/import/refresh/build/publish/cache/trigger mutation/gate transition/deployment. P1_FACT dan data produksi tidak disentuh.
 - Maintenance Gate tetap terakhir tercatat MAINTENANCE_READY; external/manual write freeze tetap wajib. Jangan gunakan Manage deployments.
+
+
+### Correction — cross-layer binding hardening (4 Des 2026)
+- Coordinator ditambah pemeriksaan konsistensi writer ↔ verifier untuk operation/source/target/backup/manifest/currentness/sourceRevision/gateGeneration dan pemetaan tiap sheet (IDs, row counts, width, exact headers).
+- Sesi verifier yang secara internal valid tetapi sheet binding-nya tidak sama dengan writer kini ditolak oleh coordinator sebelum status evidence-ready.
+- Ditambahkan assertion WRITER_VERIFIER_SHEET_BINDING_MISMATCH_BLOCKS_READY. Target suite terbaru menjadi **17 assertions**.
+- Source commit terbaru: 8f244a851ba33472af9f012d3e92eaa2b0f0e6ae. Workflow #1400 / run 47368019383 sedang berjalan; tunggu exact step Push source to Apps Script SUCCESS sebelum operator test.
