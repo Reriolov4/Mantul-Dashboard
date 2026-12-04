@@ -5249,3 +5249,25 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Runtime design commit `e64078e34025d05704ae71f605297d61f65ea483`: workflow #1371 / run `47362725686` completed SUCCESS; exact source push step SUCCESS.
 - Readiness review commit `27c12dfaefaa1bad4761df4da57e3868d799d631`: workflow #1372 / run `47362764691` completed SUCCESS; exact source push step SUCCESS.
 - All five commits are on `perf/page2-single-pass`; source and docs have been pushed through the Apps Script source workflow. This is not a web-app deployment.
+
+
+## 4 Desember 2026 — Strict recovery inspector fake hardening
+
+### Perubahan source
+- Source commits: `afdf615da60221ffeeaebbb479a8740796f2c43c` (strict recovery boundary) dan `c867e19cb17752b47c9659a10f4e60c8fd7af131` (koreksi expected cell count setelah fixture beralih ke schema full-width).
+- `mantulProdRestoreVerifyValidateSession_()` kini memeriksa metadata session, phase/status consistency, completion consistency, canonical schema, cursor/status tiap sheet, dan active batch secara ketat: exact batch key, operation/session binding, sheet IDs, row range, width, serta binding fingerprint.
+- `mantulProdRestoreRecoveryInspect_()` kini memanggil strict session validator dan menolak session corrupt, status VERIFIED palsu, sesi yang belum complete, active batch unresolved, atau evidence yang tidak cocok dengan operation/source/target/backup/manifest/currentness/sourceRevision/gateGeneration/schema version.
+- Lima assertion baru menguji forged VERIFIED + cursor incomplete, INCOMPLETE tidak bisa disetujui, stale active batch key, active batch sheet-ID tampering, dan operation evidence mismatch.
+- Test lokal isolated V8 pada source yang diambil dari branch: **36/36 PASS**, seluruh runtime/resource/gate/mutation flags false. Ini validasi fake harness saja, bukan pengganti operator Apps Script retest.
+- Source workflow #1376 / run `47363267920` completed SUCCESS; exact step `Push source to Apps Script` SUCCESS.
+
+### Batas dan tindakan operator
+- Target test Apps Script terbaru sekarang **36 assertions** pada `testMantulProductionRestoreIndependentVerifierRecoveryContract()`. Operator harus refresh Apps Script Editor lalu jalankan hanya fungsi ini dan kirim JSON log lengkap.
+- Jika Apps Script hasilnya berbeda dari isolated V8, investigasi mismatch; jangan menurunkan assertion atau menganggap PASS.
+- Tidak ada runtime adapter, persistent verifier, recovery endpoint, writer, atau restore entrypoint. Tidak ada production resource, gate, data, cache, trigger, import, refresh/build, publish, atau deployment yang diakses/dijalankan. P1_FACT tidak disentuh.
+
+### Next
+1. Tunggu/cek source and docs workflow satu per satu; exact push step wajib SUCCESS.
+2. Retest operator 36/36.
+3. Berikutnya perkuat persistence/audit lease preservation pada ambiguous outcomes dan unresolved batch, lalu buat cross-layer writer → verifier → recovery coordinator fake tests.
+4. Setelah semua fake contracts pass, lakukan review runtime checklist terpisah. Jangan mulai real service adapter tanpa review/otorisasi eksplisit.
