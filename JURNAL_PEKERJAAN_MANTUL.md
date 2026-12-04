@@ -2815,3 +2815,13 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Target Apps Script test kini 36 assertions; operator harus refresh editor dan menjalankan hanya `testMantulProductionRestoreIndependentVerifierRecoveryContract()`. Belum ada hasil operator untuk versi 36 assertions.
 - Tidak ada real runtime service, spreadsheet, properties, ScriptLock, audit ledger, gate, production data, cache, trigger, refresh/build, import, restore, publish, atau deployment yang diakses. P1_FACT tidak disentuh.
 - Next: strengthen persistence/audit lease preservation after ambiguous outcomes + unresolved active batch, then add cross-layer writer → verifier → recovery coordinator fake tests. Runtime adapter tetap ditahan sampai contract hardening dan review terpisah lengkap.
+
+
+## 4 Desember 2026 — Persistence/audit unresolved batch dan lease preservation
+
+- Static review readiness menemukan assertion `NO_AUTOMATIC_LEASE_RELEASE` sebelumnya terlalu lemah. Assertion tersebut kini memakai persisted envelope yang memuat active batch dan worker lease.
+- Simulasi ambiguous property write setelah apply memastikan revision tersimpan tetap membawa batch key + lease token yang sama; release ditolak karena unresolved batch, acquisition/takeover ditolak karena lease aktif, dan prepare hanya replay batch existing (tidak menerbitkan fresh batch key).
+- Dua assertion tambahan menguji ambiguous property read-back dan ambiguous STARTED audit append. Keduanya memastikan session/lease tetap dipertahankan dan release/takeover diblokir; audit ambiguity tidak memodifikasi envelope dan replay tetap pada batch yang sama.
+- Source commit `fc73b86ac525fc3d50dd906a495b3e47a795d178`. Isolated V8 fake suite 27/27 PASS; seluruh resource/gate/mutation flags false. Ini bukan pengujian Apps Script service.
+- Operator retest setelah source workflow SUCCESS: `testMantulProductionRestorePersistenceAuditContract()` target 27 assertions; verifier/recovery contract target 36 assertions. Jangan menjalankan fungsi produksi.
+- Next setelah dua retest Apps Script lulus: cross-layer fake coordinator yang menghubungkan writer completion → independent verifier → recovery inspector, termasuk mismatch/incomplete/ambiguous branches. Real runtime adapter tetap ditahan.
