@@ -165,14 +165,14 @@ function testMantulProductionRestoreBackupOnlyEvidenceReader() {
         P2_OUTLET_FACT:{sheetId:21,lastRow:4,lastColumn:2,headers:['YEAR','VAL']},
         P34_EVENT_FACT:{sheetId:22,lastRow:5,lastColumn:3,headers:['YEAR','VAL','CARTON']}
       },
-      digestCalls:0,sourceMetaReads:0,sourceRevisionReads:0
+      digestCalls:0,sourceMetaReads:0,sourceRevisionReads:0,digestFn:null
     },overrides||{});
     return {state:state,deps:{
       sourceId:'SOURCE-1',specs:specs,
       openBackup:id=>({id:state.backupId,name:state.backupName}),
       readManifest:()=>state.manifest,
       readBackupSheetMeta:(b,n)=>state.backupMeta[n]||null,
-      digest:p=>{state.digestCalls++;return 'a'.repeat(64);}
+      digest:p=>{state.digestCalls++;return state.digestFn?state.digestFn(p):'a'.repeat(64);}
     }};
   }
   let tests=0,failures=[];
@@ -194,7 +194,11 @@ function testMantulProductionRestoreBackupOnlyEvidenceReader() {
   });
   rejects('EMPTY_ID_REJECTED',()=>{},'ID_REQUIRED');
   rejects('WRONG_BACKUP_ID_REJECTED',s=>{s.backupId='OTHER';},'IDENTITY_MISMATCH');
-  rejects('SOURCE_AS_BACKUP_REJECTED',s=>{},'IDENTITY_MISMATCH');
+  check('SOURCE_AS_BACKUP_REJECTED',()=>{
+    const x=make();
+    try{mantulProdRestoreReadBackupOnlyEvidenceWithDeps_(x.deps,'SOURCE-1');return false;}
+    catch(e){return e.message==='MANTUL_RESTORE_BACKUP_ONLY_IDENTITY_MISMATCH';}
+  });
   rejects('NON_PASS_PHASE_REJECTED',s=>{s.manifest.phase='VERIFYING_CELLS';},'NOT_CELL_VERIFIED');
   rejects('MANIFEST_SOURCE_REVISION_MISMATCH_REJECTED',s=>{s.manifest.sourceRevisionAfterCopy='REV-8';},'MANIFEST_SOURCE_REVISION_INVALID');
   rejects('INCOMPLETE_CHECKPOINT_REJECTED',s=>{s.manifest.verifySheetIndex=1;},'CHECKPOINT_INCOMPLETE');
@@ -203,7 +207,7 @@ function testMantulProductionRestoreBackupOnlyEvidenceReader() {
   rejects('MISSING_BACKUP_TAB_REJECTED',s=>{delete s.backupMeta.P34_EVENT_FACT;},'BACKUP_SHEET_MISMATCH_P34_EVENT_FACT');
   rejects('BACKUP_SHEET_ID_DRIFT_REJECTED',s=>{s.backupMeta.P2_OUTLET_FACT.sheetId=999;},'BACKUP_SHEET_MISMATCH_P2_OUTLET_FACT');
   rejects('HEADER_DRIFT_REJECTED',s=>{s.backupMeta.P2_OUTLET_FACT.headers=['YEAR','WRONG'];},'BACKUP_SHEET_MISMATCH_P2_OUTLET_FACT');
-  rejects('INVALID_DIGEST_REJECTED',s=>{},'FINGERPRINT_UNAVAILABLE');
+  rejects('INVALID_DIGEST_REJECTED',s=>{s.digestFn=()=> 'not-a-digest';},'FINGERPRINT_UNAVAILABLE');
 
   const report={ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
     runtimeIntegrated:false,productionResourcesAccessed:false,
