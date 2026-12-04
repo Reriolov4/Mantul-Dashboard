@@ -34,6 +34,7 @@ function mantulProdRestoreValidatePlanForSession_(plan) {
       !String(plan.backupId || '').trim() || plan.backupId === plan.sourceId ||
       !/^[a-f0-9]{64}$/.test(String(plan.manifestFingerprint || '')) ||
       !String(plan.sourceRevision || '').trim() ||
+      !/^[a-f0-9]{64}$/.test(String(plan.currentnessBindingFingerprint || '')) ||
       !String(plan.gateGeneration || '').trim() ||
       !Array.isArray(plan.sheets) || plan.sheets.length !== 2) {
     mantulProdRestoreSessionFail_('PLAN_INVALID');
@@ -97,6 +98,7 @@ function mantulProdRestoreCreateWriteSession_(plan, sessionId, createdAt) {
     sessionId:id,status:'READY',phase:'READY_TO_WRITE',
     operationId:plan.operationId,sourceId:plan.sourceId,targetId:plan.targetId,
     backupId:plan.backupId,manifestFingerprint:plan.manifestFingerprint,
+    currentnessBindingFingerprint:plan.currentnessBindingFingerprint,
     sourceRevision:plan.sourceRevision,gateGeneration:plan.gateGeneration,
     createdAt:at,updatedAt:at,
     sheets:sheets,activeBatch:null,lastBatchReceipt:null,
@@ -113,6 +115,7 @@ function mantulProdRestoreValidateSession_(session) {
       !String(session.backupId || '').trim() || session.backupId === session.sourceId ||
       !/^[a-f0-9]{64}$/.test(String(session.manifestFingerprint || '')) ||
       !String(session.sourceRevision || '').trim() ||
+      !/^[a-f0-9]{64}$/.test(String(session.currentnessBindingFingerprint || '')) ||
       !String(session.gateGeneration || '').trim() ||
       !['READY_TO_WRITE','WRITING','COMPLETE'].includes(session.phase) ||
       session.status !== (session.phase === 'COMPLETE' ? 'COMPLETE' : 'ACTIVE') ||
@@ -244,7 +247,7 @@ function mantulProdRestorePrepareWriteBatch_(session, lease, maxRows) {
   selected.manifestFingerprint=next.manifestFingerprint;
   selected.bindingFingerprint=[
     next.operationId,next.targetId,next.backupId,next.manifestFingerprint,
-    next.sourceRevision,next.gateGeneration
+    next.currentnessBindingFingerprint,next.sourceRevision,next.gateGeneration
   ].join('|');
   selected.preparedAt=Number(next.updatedAt)||Number(next.createdAt);
   next.phase='WRITING';next.status='ACTIVE';
@@ -264,7 +267,7 @@ function mantulProdRestoreConfirmWriteBatch_(session, lease, receipt, confirmedA
   const r=receipt||{};
   const expectedBinding=[
     session.operationId,session.targetId,session.backupId,session.manifestFingerprint,
-    session.sourceRevision,session.gateGeneration
+    session.currentnessBindingFingerprint,session.sourceRevision,session.gateGeneration
   ].join('|');
   if (r.writeConfirmed!==true || r.readbackVerified!==true ||
       r.batchKey!==b.batchKey || r.operationId!==session.operationId ||
@@ -321,7 +324,8 @@ function testMantulProductionRestoreSessionOrchestrator() {
   const plan={
     ok:true,readOnly:true,planOnly:true,productionMutationAllowed:false,gateTransitionAllowed:false,
     operationId:'OP-SESSION-1',sourceId:'SOURCE-1',targetId:'SOURCE-1',backupId:'BACKUP-1',
-    manifestFingerprint:'a'.repeat(64),sourceRevision:'REV-7',gateGeneration:'GEN-1',
+    manifestFingerprint:'a'.repeat(64),currentnessBindingFingerprint:'b'.repeat(64),
+    sourceRevision:'REV-7',gateGeneration:'GEN-1',
     totalDataRows:5,
     sheets:[
       {name:'P2_OUTLET_FACT',kind:'P2',targetSheetId:11,backupSheetId:21,lastRow:3,
@@ -338,7 +342,7 @@ function testMantulProductionRestoreSessionOrchestrator() {
     writeConfirmed:true,readbackVerified:true,batchKey:b.batchKey,
     operationId:s.operationId,sessionId:s.sessionId,
     bindingFingerprint:[s.operationId,s.targetId,s.backupId,s.manifestFingerprint,
-      s.sourceRevision,s.gateGeneration].join('|'),
+      s.currentnessBindingFingerprint,s.sourceRevision,s.gateGeneration].join('|'),
     action:b.action,sheetName:b.sheetName,sheetId:b.sheetId,
     startRow:b.startRow,endRow:b.endRow,columns:b.columns
   });
