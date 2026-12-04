@@ -458,7 +458,7 @@ function testMantulProductionRestoreIndependentVerifierRecoveryContract() {
   check('EXACT_MATCH_ADVANCES_INDEPENDENT_CURSOR',()=>{
     const p=mantulProdRestoreVerifyPrepareBatch_(make(),2),m=matrices(p.batch,false);
     const c=mantulProdRestoreVerifyCompareBatch_(p.session,p.batch,m.backup,m.target,2000);
-    return c.ok&&c.session.sheets[0].nextRow===3&&c.session.totalCellsCompared===4;
+    return c.ok&&c.session.sheets[0].nextRow===3&&c.session.totalCellsCompared===2*canonical.sheets[0].columns;
   });
   check('CELL_MISMATCH_FAILS_CLOSED_WITH_COORDINATE',()=>{
     const p=mantulProdRestoreVerifyPrepareBatch_(make(),2),m=matrices(p.batch,true);
