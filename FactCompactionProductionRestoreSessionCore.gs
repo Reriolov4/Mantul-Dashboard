@@ -395,6 +395,11 @@ function testMantulProductionRestoreSessionOrchestrator() {
     try{mantulProdRestoreCreateWriteSession_(p,'SESSION-1',1000);return false;}
     catch(e){return e.message==='MANTUL_PROD_RESTORE_SESSION_PLAN_SHEET_INVALID_P2_OUTLET_FACT';}
   });
+  check('PLAN_CURRENTNESS_BINDING_REQUIRED',()=>{
+    const p=mantulProdRestoreClone_(plan);delete p.currentnessBindingFingerprint;
+    try{mantulProdRestoreCreateWriteSession_(p,'SESSION-1',1000);return false;}
+    catch(e){return e.message==='MANTUL_PROD_RESTORE_SESSION_PLAN_INVALID';}
+  });
   check('PLAN_ROW_TOTAL_MISMATCH_REJECTED',()=>{
     const p=mantulProdRestoreClone_(plan);p.totalDataRows=99;
     try{mantulProdRestoreCreateWriteSession_(p,'SESSION-1',1000);return false;}
@@ -446,6 +451,18 @@ function testMantulProductionRestoreSessionOrchestrator() {
     try{mantulProdRestorePrepareWriteBatch_(s,l,2);return false;}
     catch(e){return e.message==='MANTUL_PROD_RESTORE_SESSION_WORKER_LEASE_INVALID';}
   });
+  check('ACTIVE_BATCH_TARGET_ID_TAMPER_REJECTED',()=>{
+    const s=make(),l=leaseFor(s),a=mantulProdRestorePrepareWriteBatch_(s,l,2);
+    a.session.activeBatch.sheetId=999;
+    try{mantulProdRestoreValidateSession_(a.session);return false;}
+    catch(e){return e.message==='MANTUL_PROD_RESTORE_SESSION_ACTIVE_BATCH_INVALID';}
+  });
+  check('ACTIVE_BATCH_RANGE_TAMPER_REJECTED',()=>{
+    const s=make(),l=leaseFor(s),a=mantulProdRestorePrepareWriteBatch_(s,l,2);
+    a.session.activeBatch.startRow=2;
+    try{mantulProdRestoreValidateSession_(a.session);return false;}
+    catch(e){return e.message==='MANTUL_PROD_RESTORE_SESSION_ACTIVE_BATCH_INVALID';}
+  });
   check('RECEIPT_WITHOUT_READBACK_REJECTED',()=>{
     const s=make(),l=leaseFor(s),a=mantulProdRestorePrepareWriteBatch_(s,l,2);
     const r=receiptFor(s,a.batch);r.readbackVerified=false;
@@ -480,6 +497,11 @@ function testMantulProductionRestoreSessionOrchestrator() {
     const s=make(),l=leaseFor(s),a=mantulProdRestorePrepareWriteBatch_(s,l,2);
     try{mantulProdRestoreReleaseWorkerLease_(a.session,l);return false;}
     catch(e){return e.message==='MANTUL_PROD_RESTORE_SESSION_UNRESOLVED_BATCH_BLOCKS_RELEASE';}
+  });
+  check('CONFIRM_TIME_CANNOT_MOVE_BACKWARDS',()=>{
+    const s=make(),l=leaseFor(s),a=mantulProdRestorePrepareWriteBatch_(s,l,2);
+    try{mantulProdRestoreConfirmWriteBatch_(a.session,l,receiptFor(s,a.batch),999);return false;}
+    catch(e){return e.message==='MANTUL_PROD_RESTORE_SESSION_CONFIRM_TIME_INVALID';}
   });
   check('LEASE_RELEASE_ALLOWED_AFTER_CONFIRMED_BATCH',()=>{
     const s=make(),l=leaseFor(s),a=mantulProdRestorePrepareWriteBatch_(s,l,2);
