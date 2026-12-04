@@ -2695,3 +2695,18 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Source commit: `c4559037e9addad0c25bc8c5e4e2658f6b504c9e`. Workflow source push harus diverifikasi sampai exact step `Push source to Apps Script` SUCCESS sebelum operator test.
 - Next: jalankan suite 25 assertions; bila lulus, lanjutkan desain fake verifier/recovery invariants. Belum boleh implementasi real runtime adapter, writer, verifier runtime, atau restore entrypoint.
 - Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap berlaku. P1_FACT tidak disentuh.
+
+
+## 4 Desember 2026 — Logging wrapper untuk hasil test persistence/audit
+
+- Pengguna mengirim screenshot halaman Executions. Fungsi `testMantulProductionRestorePersistenceAuditContract` tercatat Selesai, tetapi panel Log cloud kosong pada dua eksekusi.
+- Diagnosis: entrypoint test mengembalikan object dengan `return`, tetapi tidak memanggil `Logger.log`; Apps Script tidak otomatis menampilkan nilai return sebagai log. Karena itu status Selesai bukan bukti bahwa 25 assertions lulus.
+- Ditambahkan `FactCompactionProductionRestorePersistenceAuditContractLog.gs`:
+  - entrypoint `logMantulProductionRestorePersistenceAuditContract()`;
+  - memanggil test suite yang sama;
+  - mencetak JSON hasil lengkap dengan `Logger.log`;
+  - tidak mengubah suite, tidak menyentuh Apps Script service atau resource produksi.
+- Commit wrapper: `41abe55b5b9443113185eec3b2052d45ea411734`.
+- Status validasi saat jurnal ini ditulis: **pending workflow source push dan runtime log**. Belum boleh dicatat sebagai 25/25 PASS.
+- Langkah berikut: verifikasi workflow sampai exact step `Push source to Apps Script` SUCCESS; setelah itu pengguna refresh editor dan menjalankan hanya `logMantulProductionRestorePersistenceAuditContract()`. Kirim JSON log lengkap untuk review.
+- Safety: gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap berlaku; tidak ada restore/import/refresh/build/publish/cache/trigger/gate transition/deployment; P1_FACT tidak disentuh.
