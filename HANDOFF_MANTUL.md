@@ -4479,3 +4479,15 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Jangan membuat runtime wrapper dulu. Langkah coding selanjutnya adalah desain/implementasi dependency-injected full-cell currentness verifier dan fake tests, termasuk sentinel drift serta resumable checkpoint bila perlu.
 - Setelah verifier lulus fake tests dan static review, baru rancang server-side reader-to-record orchestration. Lifecycle archive/clear diimplementasikan terpisah setelah status terminal dan bukti terminal didefinisikan.
 - SNAPSHOT/RESTORE/VERIFY/RECOVERY tetap tidak boleh diintegrasikan sampai production restore writer dan production full-cell readback verifier tersedia.
+
+
+## 4 Desember 2026 — Full-cell currentness verifier (fake-only; runtime belum terintegrasi)
+
+- File baru `FactCompactionProductionCurrentness.gs` menambahkan `mantulProdCurrentnessCompareWithDeps_(deps, request)`, pure/dependency-injected verifier untuk membandingkan semua cell P2_OUTLET_FACT dan P34_EVENT_FACT source vs backup per batch.
+- Verifier memvalidasi tepat dua sheet wajib, sheet ID source/backup, dimensi, header, jumlah row/column, lebar setiap row, dan kesamaan row via JSON comparison. Mismatch langsung fail-closed.
+- Sentinel dibaca sebelum dan sesudah full pass. Runtime wrapper belum dibuat; sentinel runtime kelak wajib menggabungkan source revision dan Drive modified-time. Sentinel hanya drift detector, bukan lock/cryptographic proof.
+- Batas batch menghasilkan `complete:false`, `evidenceUsable:false`, dan cursor diagnostik. Cursor **tidak boleh** dipakai untuk melanjutkan compare parsial menjadi evidence; pass berikutnya harus mulai ulang dari row 2. Ini sengaja menghindari klaim currentness lintas eksekusi tanpa checkpoint dan freeze yang dirancang.
+- Fake test `testMantulProductionFactCurrentnessVerifier()` mencakup full match, cell mismatch, sentinel drift saat pembacaan, source sheet ID mismatch, header mismatch, batch limit/incomplete, dan source=backup rejection. Target 7 assertions.
+- Semua hasil helper read-only; `gateTransitionAllowed:false`, `productionMutationAllowed:false`, `evidenceUsable:false`. Tidak ada runtime wrapper, spreadsheet, Script Properties, gate, audit ledger, trigger, atau production resource yang diakses.
+- Static review: fungsi tidak memakai Apps Script service secara langsung; semua pembacaan melalui dependency injection. Tetap perlu operator menjalankan fake test dan mengirim log. Belum ada bukti real ScriptLock, Drive modified-time, endpoint, atau full compare terhadap workbook produksi.
+- **Next:** jalankan hanya `testMantulProductionFactCurrentnessVerifier()` (target 7/7). Jika PASS, lakukan static review lanjutan untuk desain runtime sentinel dan strategi durasi. Jangan jalankan inspect/currentness runtime, record creation, gate transition, restore, atau operasi produksi.
