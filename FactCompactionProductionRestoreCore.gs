@@ -89,7 +89,7 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
     const currentnessMatches = record.currentness.sheets.filter(s => s && s.name === name);
     const width = spec.headers.length;
     const lastRow = Number(source.lastRow);
-    const dataRows = Number(source.dataRows);
+    const dataRows = Number(source.rows);
     const sourceSheetId = Number(source.sourceSheetId);
     const backupSheetId = Number(source.backupSheetId);
     if (!Number.isSafeInteger(width) || width < 1 ||
@@ -188,12 +188,15 @@ function testMantulProductionRestoreInPlacePlanner() {
   ];
   const record={
     version:2,kind:'MANTUL_MAINTENANCE_OPERATION_EVIDENCE',
-    operationId:'OP-RESTORE-1',status:'BACKUP_EVIDENCE_BOUND',
-    sourceId:'SOURCE-1',targetId:'SOURCE-1',backupId:'BACKUP-1',
-    sourceRevision:'REV-7',manifestFingerprint:'a'.repeat(64),
+    operationId:'OP-RESTORE-1',status:'BACKUP_EVIDENCE_BOUND',createdAt:1796374027324,
+    sourceId:'SOURCE-1',targetId:'SOURCE-1',backupId:'BACKUP-1',backupName:'Backup-1',
+    sourceRevision:'REV-7',backupVerifiedAt:'2026-12-02T01:09:00.000Z',
+    manifestFingerprint:'a'.repeat(64),fingerprintStrength:'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED',
     currentnessBindingFingerprint:'b'.repeat(64),
     currentness:{sentinelStart:'REV-7|SRC-1|BAK-1',sentinelEnd:'REV-7|SRC-1|BAK-1',
-      rowsCompared:5},
+      rowsCompared:5,batchesCompared:2,
+      sheets:[{name:'P2_OUTLET_FACT',rows:2,comparedRows:2},
+        {name:'P34_EVENT_FACT',rows:3,comparedRows:3}]},
     sheets:[
       {name:'P2_OUTLET_FACT',rows:2,verifiedRows:2},
       {name:'P34_EVENT_FACT',rows:3,verifiedRows:3}
@@ -240,6 +243,8 @@ function testMantulProductionRestoreInPlacePlanner() {
     record.status='BACKUP_EVIDENCE_BOUND';
     backup.evidenceStatus='BACKUP_CELL_VERIFY_PASS_CURRENT_SOURCE_REVISION_MATCH';
     backup.manifestFingerprint='a'.repeat(64);backup.source.revision='REV-7';
+    record.currentness.sentinelStart='REV-7|SRC-1|BAK-1';
+    record.currentness.sentinelEnd='REV-7|SRC-1|BAK-1';
   };
   check('VALID_PLAN_IS_READ_ONLY_AND_PRESERVES_IDS',()=>{
     reset();
