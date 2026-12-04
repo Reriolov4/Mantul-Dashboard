@@ -70,7 +70,7 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
 
   const backup = deps.readBackupEvidence(record.backupId);
   if (!backup || backup.ok !== true ||
-      backup.evidenceStatus !== 'BACKUP_CELL_VERIFY_PASS_CURRENT_SOURCE_REVISION_MATCH' ||
+      backup.evidenceStatus !== 'BACKUP_CELL_VERIFY_PASS_BACKUP_ONLY' ||
       backup.fingerprintStrength !== 'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED' ||
       !backup.source || backup.source.id !== record.sourceId ||
       !backup.backup || backup.backup.id !== record.backupId ||
