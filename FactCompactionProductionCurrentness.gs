@@ -253,7 +253,9 @@ function mantulProdBindCurrentBackupEvidenceWithDeps_(deps, backupSpreadsheetId)
         Number(snapshot.activeLeases) !== 0 ||
         Number(snapshot.activeSessions) !== 0 ||
         snapshot.beginFailure === true ||
-        snapshot.legacyImportActive === true) {
+        snapshot.legacyImportActive === true ||
+        typeof snapshot.generation !== 'string' ||
+        !snapshot.generation.trim()) {
       throw new Error('CURRENTNESS_GATE_BLOCKED_' + stage);
     }
   }
@@ -269,9 +271,26 @@ function mantulProdBindCurrentBackupEvidenceWithDeps_(deps, backupSpreadsheetId)
       String(evidence.backup && evidence.backup.id || '') !== backupId ||
       !evidence.source || !evidence.source.id ||
       !evidence.manifestFingerprint ||
-      evidence.fingerprintStrength !== 'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED') {
+      evidence.fingerprintStrength !== 'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED' ||
+      !Array.isArray(evidence.sheets) || evidence.sheets.length !== 2) {
     throw new Error('CURRENTNESS_BACKUP_EVIDENCE_INVALID');
   }
+  const requiredSheets = [
+    {name:'P2_OUTLET_FACT',kind:'P2'},
+    {name:'P34_EVENT_FACT',kind:'P34'}
+  ];
+  const evidenceSheetRows = requiredSheets.map(required => {
+    const matches = evidence.sheets.filter(sheet =>
+      sheet && sheet.name === required.name && sheet.kind === required.kind);
+    if (matches.length !== 1 ||
+        !Number.isSafeInteger(matches[0].rows) || matches[0].rows < 1 ||
+        !Number.isSafeInteger(matches[0].verifiedRows) ||
+        matches[0].verifiedRows !== matches[0].rows) {
+      throw new Error('CURRENTNESS_BACKUP_EVIDENCE_SHEETS_INVALID');
+    }
+    return {name:required.name,rows:matches[0].rows};
+  });
+  const expectedTotalRows = evidenceSheetRows.reduce((sum, sheet) => sum + sheet.rows, 0);
 
   const comparison = deps.compareCurrentness({
     sourceId:String(evidence.source.id),backupId:backupId,evidence:evidence
@@ -282,12 +301,27 @@ function mantulProdBindCurrentBackupEvidenceWithDeps_(deps, backupSpreadsheetId)
       comparison.productionMutationAllowed !== false ||
       String(comparison.sourceId || '') !== String(evidence.source.id) ||
       String(comparison.backupId || '') !== backupId ||
-      !comparison.sentinelStart ||
+      typeof comparison.sentinelStart !== 'string' ||
+      !comparison.sentinelStart.trim() ||
       comparison.sentinelStart !== comparison.sentinelEnd ||
-      !Number.isSafeInteger(Number(comparison.rowsCompared)) ||
-      Number(comparison.rowsCompared) < 1) {
+      !Number.isSafeInteger(comparison.rowsCompared) ||
+      comparison.rowsCompared !== expectedTotalRows ||
+      !Number.isSafeInteger(comparison.batchesCompared) ||
+      comparison.batchesCompared < 1 ||
+      !Array.isArray(comparison.sheets) || comparison.sheets.length !== 2) {
     throw new Error('CURRENTNESS_FULL_COMPARE_NOT_COMPLETE');
   }
+  requiredSheets.forEach(required => {
+    const expected = evidenceSheetRows.find(sheet => sheet.name === required.name);
+    const matches = comparison.sheets.filter(sheet => sheet && sheet.name === required.name);
+    if (matches.length !== 1 ||
+        !Number.isSafeInteger(matches[0].rows) ||
+        matches[0].rows !== expected.rows ||
+        !Number.isSafeInteger(matches[0].comparedRows) ||
+        matches[0].comparedRows !== expected.rows) {
+      throw new Error('CURRENTNESS_FULL_COMPARE_SHEET_SUMMARY_INVALID');
+    }
+  });
 
   // The existing adapter create helper takes its own short lock and rechecks
   // MAINTENANCE_READY + zero blockers. This second snapshot is an early
@@ -304,8 +338,8 @@ function mantulProdBindCurrentBackupEvidenceWithDeps_(deps, backupSpreadsheetId)
     backupManifestFingerprint:String(evidence.manifestFingerprint),
     sentinelStart:String(comparison.sentinelStart),
     sentinelEnd:String(comparison.sentinelEnd),
-    rowsCompared:Number(comparison.rowsCompared),
-    batchesCompared:Number(comparison.batchesCompared),
+    rowsCompared:comparison.rowsCompared,
+    batchesCompared:comparison.batchesCompared,
     sheets:comparison.sheets
   });
   const boundFingerprint = String(deps.digest(boundPayload) || '');
@@ -322,8 +356,8 @@ function mantulProdBindCurrentBackupEvidenceWithDeps_(deps, backupSpreadsheetId)
     backupEvidence:Object.assign({}, evidence, {
       manifestFingerprint:boundFingerprint,
       currentness:{
-        verified:true,rowsCompared:Number(comparison.rowsCompared),
-        batchesCompared:Number(comparison.batchesCompared),
+        verified:true,rowsCompared:comparison.rowsCompared,
+        batchesCompared:comparison.batchesCompared,
         sentinelStart:String(comparison.sentinelStart),
         sentinelEnd:String(comparison.sentinelEnd)
       }
@@ -341,7 +375,7 @@ function mantulProdBindCurrentBackupEvidenceWithDeps_(deps, backupSpreadsheetId)
     ok:true,created:true,readOnly:false,
     operationId:created.record.operationId,
     sourceId:String(evidence.source.id),backupId:backupId,
-    rowsCompared:Number(comparison.rowsCompared),
+    rowsCompared:comparison.rowsCompared,
     gateTransitionAllowed:false,productionMutationAllowed:false,
     message:'Fresh server-read backup evidence was full-cell compared and bound to one operation record. No gate transition or production mutation occurred.'
   };
