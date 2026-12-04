@@ -1,0 +1,136 @@
+# Mantul Production Restore — Apps Script Runtime Adapter Design Review
+
+Status: DESIGN ONLY — NOT IMPLEMENTED
+Date: 4 December 2026
+Branch: `perf/page2-single-pass`
+
+## 1. Validation baseline
+
+The operator ran `testMantulProductionRestoreFakeRuntimeAdapter()` at 17:53:12:
+- `ok:true`, 25 assertions, `failures:[]`.
+- `runtimeIntegrated:false`, `productionResourcesAccessed:false`, `spreadsheetAccessed:false`, `scriptPropertiesAccessed:false`, `lockServiceAccessed:false`, `auditLedgerAccessed:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`.
+
+This proves only the in-memory orchestration harness. It does not prove real ScriptLock contention, PropertiesService durability/limits, SpreadsheetApp range behavior, audit delivery, quotas, or production readiness.
+
+Source workflow checks:
+- Run #1339 / `47318934716`, commit `bc3f4d1397634becf66b2e34c5ffe2d44fd206c6`: SUCCESS; `Push source to Apps Script`: SUCCESS.
+- Run #1340 / `47318979432`, commit `ee213a87267f713e8936697ce04ac37c5898e9dd`: SUCCESS; `Push source to Apps Script`: SUCCESS.
+- Run #1341 / `47318993550`, commit `e44357ef7f3808f0ac29953c618d74cfe4b0ed40`: SUCCESS; `Push source to Apps Script`: SUCCESS.
+
+## 2. Existing contracts reviewed
+
+- `FactCompactionProductionRestoreSessionCore.gs` owns pure session validation, lease rules, deterministic batch preparation, receipt validation, cursor advancement, and completion.
+- `FactCompactionProductionRestoreFakeRuntimeAdapter.gs` models a two-phase batch: persist active batch under metadata lock; perform backup/target I/O outside lock; exact read-back; reacquire metadata lock and confirm only if active batch and lease still match.
+- `FactCompactionProductionBackupOnlyReader.gs` validates backup evidence independently from the current live source.
+- `FactCompactionProductionRestoreCore.gs` produces a read-only in-place plan preserving existing FACT sheet IDs and requiring zero grid growth.
+- `MaintenanceGateAdapter.gs` already has audited operator lifecycle and a ScriptLock-protected operational audit ledger. The ledger explicitly is operational, not immutable/tamper-proof.
+
+## 3. Critical implementation decisions
+
+### 3.1 Persistent state envelope
+
+Use one versioned Script Properties key for the restore worker's complete mutable metadata envelope, rather than separate session and lease keys. Proposed shape:
+
+```json
+{
+  "schemaVersion": 1,
+  "operationId": "...",
+  "revision": 17,
+  "session": { "...": "pure restore session record" },
+  "lease": { "...": "worker lease record" },
+  "updatedAt": 0,
+  "stateDigest": "..."
+}
+```
+
+Rationale:
+- A single envelope avoids split-brain states such as a new session with an old lease or vice versa.
+- `revision` provides optimistic identity for the read/modify/write cycle and stale-worker detection.
+- Digest is a corruption/consistency check only; it is not authentication.
+- Never store source/backup FACT cell matrices or row payloads in Script Properties. Store only bounded metadata and active batch descriptors.
+
+Required adapter behavior:
+1. Acquire ScriptLock with a bounded wait; fail closed if unavailable.
+2. Read and strictly parse the envelope; reject missing, corrupt, wrong-version, wrong-operation, or invalid-digest state.
+3. Apply one pure transition to a cloned envelope.
+4. Increment revision and serialize deterministically.
+5. Check serialized byte/character size against a conservative configured ceiling below the documented per-property limit. Do not assume the quota; verify the current Apps Script Properties limits before implementation and test realistic worst-case session size.
+6. Write the single property, read it back, and compare the exact serialized value (or canonical digest plus exact schema). Do not continue to range I/O unless persistence is acknowledged.
+7. Release ScriptLock in `finally`.
+
+A failed set/read-back is an ambiguous persistence result. The caller must stop before spreadsheet I/O, retain the operation as unresolved, and use a read-only recovery inspection to determine whether the intended revision was persisted. Never blindly retry a different transition.
+
+### 3.2 Lock scope and ordering
+
+- ScriptLock protects only short read/validate/modify/write/read-back operations on the single metadata envelope.
+- Never hold ScriptLock while reading backup ranges, reading/writing/clearing target ranges, flushing SpreadsheetApp, waiting on a user, or doing full-cell verification.
+- The existing operational audit writer also obtains ScriptLock. Therefore **never call the audit writer while holding the restore metadata ScriptLock**; nested acquisition can deadlock or time out.
+- Use a strict sequence: metadata critical section -> release lock -> audit append/acknowledgement -> spreadsheet I/O -> read-back -> metadata critical section. Where an audit event is required before I/O, failure to acknowledge it prevents I/O.
+- All competing restore workers must use the same ScriptLock + envelope. The lock only coordinates cooperating executions in the same Apps Script project; it cannot stop manual spreadsheet edits or code paths that bypass the adapter.
+
+### 3.3 Lease lifecycle
+
+- Lease has an unpredictable token, worker ID, operation/session ID, acquisition timestamp, and envelope revision; no TTL/automatic expiry.
+- Acquisition is an atomic check-and-set inside the metadata lock. Any existing lease blocks a second worker.
+- Every commit rechecks exact lease token, worker ID, session ID, operation ID, active batch key, and expected revision/cursor.
+- Release is allowed only when no active batch is unresolved and the lease identity matches exactly.
+- A stale or ambiguous lease is a manual recovery blocker. No auto-expiry, auto-release, or silent takeover.
+- A worker that loses its lease during I/O must not confirm the batch. Its range I/O may already have happened; the next admitted worker must replay the same active batch by inspecting the exact target range.
+
+### 3.4 Batch and spreadsheet I/O
+
+For each batch:
+1. Under metadata lock, validate session + lease, derive deterministic batch, persist `activeBatch` and new revision.
+2. Release lock. Read the exact backup range (WRITE_VALUES only), read exact target range, and compare.
+3. If target already equals expected values, skip duplicate write; otherwise write the exact range. For CLEAR_TAIL, clear only the planned schema columns and rows.
+4. Read the same target range back and require exact matrix equality (including dimensions and blank-cell representation).
+5. If read-back differs or throws, do not advance cursor; leave active batch persisted.
+6. Reacquire metadata lock. Re-read envelope and verify revision lineage, active batch key, lease identity, operation binding, and expected cursor. Confirm through the pure core and persist/read-back the next envelope.
+7. If confirmation persistence is ambiguous, stop. On resume, inspect persisted state and target; do not invent a new batch key.
+
+External/manual write freeze remains essential: ScriptLock does not lock Google Sheets against human edits or other scripts that do not honor this protocol. Source/backup revision sentinels are not an atomic transaction.
+
+### 3.5 Audit lifecycle and ambiguous delivery
+
+Existing operator lifecycle semantics are strong in one respect: AUTHORIZED and STARTED must be acknowledged before the operation callback runs; failure to record STARTED prevents callback execution; terminal audit failure is surfaced as an uncertain operation result. However, the existing operational audit append routine appends at the next row and read-backs that row; it does not perform event-ID deduplication/reconciliation if a write succeeds but the response/read-back fails.
+
+Required restore-specific audit behavior before runtime implementation:
+- Operator-level restore start must use the existing audited operator authorization lifecycle. Do not create a public RPC or client-supplied authorization boolean.
+- Every restore operation/batch event needs a deterministic unique event identity, e.g. operation ID + batch key + event phase.
+- Audit append must be idempotent or reconcilable: under the audit ledger lock, search/reconcile an existing event ID before appending; exact duplicate payload is acknowledged, conflicting duplicate payload is a hard failure. If append outcome is ambiguous, inspect by event ID before retrying.
+- Never claim an event is recorded merely because `appendRow`/setValues returned. Require flush + exact read-back.
+- If required PREPARED/STARTED audit cannot be acknowledged, do not start spreadsheet I/O. If terminal audit cannot be acknowledged after I/O, preserve the active batch/session and mark the operation outcome uncertain; resume by reconciliation, not by starting a new batch.
+- The audit ledger is operational evidence only, not tamper-proof or authenticated. Continue to label it accordingly.
+
+### 3.6 Independent verification and recovery
+
+- Batch read-back is not the final restore verification.
+- After all writes and schema-width tail clears complete, run a separate full-cell verifier from row 1 using an independent cursor and compare every cell against the pinned backup. Do not reuse write receipts as proof.
+- Verification cursor/results must be persistent, bounded, resumable, and independently auditable. A timeout or incomplete compare is not PASS.
+- A mismatch, corrupt envelope, stale lease, audit ambiguity, source/backup identity mismatch, or external drift moves the operation to a manual recovery-required condition. Preserve blockers and evidence.
+- No worker may transition Maintenance Gate or open it. Gate transitions remain separate, explicitly audited operator actions after all evidence is reviewed.
+- Existing backup fingerprint is a consistency checksum, not an authenticated signature. Preserve that limitation in all operator reports.
+
+## 4. Required fake-only tests before any real runtime adapter
+
+Add a separate fake persistence/audit adapter suite before implementing Apps Script services:
+1. Single-envelope round-trip, canonical serialization, revision increment, and digest verification.
+2. Corrupt JSON, unknown schema version, oversized payload, wrong operation ID, and digest mismatch all fail closed.
+3. Save succeeds but read-back fails; save fails before write; save succeeds but reports error — all stop before range I/O and require state inspection.
+4. Two competing workers: one lease wins, second is rejected; lock timeout/release failure is surfaced; no TTL.
+5. Stale revision, stale active batch, changed lease, and duplicate confirmation are rejected.
+6. Audit append duplicate event ID with same payload is idempotently acknowledged; same ID with different payload is rejected; ambiguous append is reconciled without duplicate row.
+7. Audit STARTED failure prevents any range I/O; terminal audit failure leaves state recoverable and outcome uncertain.
+8. Lock ordering tests prove audit is never invoked while metadata lock is held and spreadsheet I/O is never invoked while metadata lock is held.
+9. Full verifier tests: exact match, mismatch, blank cells, partial batches, cursor replay, timeout/incomplete state, and no PASS until every cell is compared.
+10. Recovery tests: corrupted/ambiguous state never auto-clears lease/session and never opens gate.
+
+These tests remain fake-only. They still cannot prove actual Apps Script concurrency or service semantics.
+
+## 5. Explicit non-goals and stop conditions
+
+Do not implement or invoke production writer, restore entrypoint, real PropertiesService/LockService adapter, full-cell verifier runtime, or gate transitions as part of this design review. Those require a separate implementation review and explicit operator approval.
+
+Do not touch `P1_FACT`, RAW, INDEX, Page 2/3/4 facts, cache, triggers, imports, refresh/build, publish, or deployments. Do not use Manage deployments.
+
+Operational state remains: Maintenance Gate `MAINTENANCE_READY`; external/manual write freeze must remain in place. Production restore is NOT READY.
