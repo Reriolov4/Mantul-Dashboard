@@ -5068,3 +5068,35 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 2. Jalankan hanya `testMantulProductionRestoreFakeRuntimeAdapter()`; target `ok:true`, `tests:25`, `failures:[]`, dan seluruh safety flags tetap false.
 3. Jika gagal, kirim full log. Jangan menjalankan restore, import, refresh/build, publish, cache, trigger, gate transition, atau Manage deployments.
 4. Jika 25/25 lulus, lanjutkan review desain persistence/locking/audit lifecycle dan recovery semantics secara terpisah. Fake pass tetap bukan bukti real ScriptLock concurrency atau production readiness.
+
+
+## 4 Desember 2026 — Fake runtime adapter 25/25 PASS dan desain adapter Apps Script
+
+### Operator validation
+- Pengguna menjalankan `testMantulProductionRestoreFakeRuntimeAdapter()` pukul 17:53:12.
+- Hasil: `ok:true`, `tests:25`, `failures:[]`.
+- Seluruh flag tetap false: runtime integration, production/spreadsheet/ScriptProperties/LockService/audit access, gate transition, dan production mutation.
+- Ini hanya membuktikan fake in-memory orchestration harness. Bukan bukti real ScriptLock concurrency, PropertiesService semantics, SpreadsheetApp range behavior, audit delivery, atau production readiness.
+
+### Workflow correction terdahulu terverifikasi
+- Source fix commit `bc3f4d1397634becf66b2e34c5ffe2d44fd206c6`: run #1339 / `47318934716` SUCCESS; exact `Push source to Apps Script` step SUCCESS.
+- Handoff commit `ee213a87267f713e8936697ce04ac37c5898e9dd`: run #1340 / `47318979432` SUCCESS; exact push step SUCCESS.
+- Journal commit `e44357ef7f3808f0ac29953c618d74cfe4b0ed40`: run #1341 / `47318993550` SUCCESS; exact push step SUCCESS.
+
+### Desain runtime adapter
+- Dokumen baru: `MANTUL_PRODUCTION_RESTORE_RUNTIME_ADAPTER_DESIGN.md`.
+- Review mencakup existing fake adapter/core, backup-only reader, in-place planner, serta operator audit lifecycle/operational audit append.
+- Keputusan desain utama:
+  1. Persist session + worker lease sebagai satu versioned Script Properties envelope, di bawah satu short ScriptLock critical section; ukuran payload harus dibatasi dan diuji sebelum implementasi.
+  2. Jangan nested lock. Audit writer juga memakai ScriptLock; metadata lock harus dilepas sebelum audit, spreadsheet I/O, flush, atau verifier.
+  3. Persist active batch sebelum range I/O; read-back exact; recheck revision, batch key, lease identity, and cursor sebelum commit.
+  4. No TTL/no auto-release. Ambiguous persistence/audit/write keeps blocker and requires read-only reconciliation.
+  5. Existing audit append belum idempotently reconcile event ID if write/readback outcome is ambiguous. Restore-specific audit must deduplicate/reconcile deterministic event IDs and reject conflicting payload.
+  6. Batch read-back bukan final proof. Full-cell verifier harus terpisah, independent cursor, resumable, dan fail-closed.
+- Dokumen merinci fake-only tests yang wajib lulus sebelum real runtime adapter.
+- Desain ini bukan implementasi. Tidak ada Apps Script runtime adapter, verifier runtime, recovery entrypoint, production writer, atau restore entrypoint yang ditambahkan.
+
+### Next
+1. Implementasikan test-only persistence/audit contract core + fake harness, tanpa Apps Script services. Prioritas: envelope serialization/revision/digest/size, ambiguous property write/read-back, lock contention/order, audit idempotency/ambiguous append, and verifier/recovery invariants.
+2. Jalankan seluruh test-only suites. Jangan implementasikan service adapter sungguhan sampai hasil fake suite dan desain ditinjau.
+3. Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap berlaku. Tidak ada restore/import/refresh/build/publish/cache/trigger/gate transition/deployment. P1_FACT tidak disentuh.
