@@ -2230,3 +2230,15 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Operation Evidence Record masih single-slot tanpa lifecycle/archive/clear. Jangan tambah TTL atau auto-clear; lifecycle archive harus dirancang terpisah dan fail-closed sebelum record bisa dibersihkan.
 - Belum ada production restore writer/readback verifier, jadi bukti backup/currentness ini **belum** cukup untuk SNAPSHOT_VERIFIED, RESTORE_START, VERIFY_PASS, RECOVERY_VERIFIED, atau OPEN.
 - Larangan tetap: jangan jalankan runtime reader/binding/create, gate transition, restore/recovery, import, refresh/build, publish, atau deployment tanpa izin eksplisit.
+
+## 4 Desember 2026 — Atomic evidence gate snapshot adapter (fake-first)
+
+- Setelah dua suite evidence/currentness lulus 38/38, ditambahkan `mantulGateEvidenceSnapshotWithDeps_(deps)` di `MaintenanceGateAdapter.gs`.
+- Helper mengambil satu snapshot di bawah ScriptLock yang sama: phase, jumlah active leases, jumlah session, legacy FULL/MONTHLY token, begin-failure blocker, dan generation kanonis dari version/phase/transitionCount/lastAction.
+- Lease/session JSON divalidasi; record corrupt menyebabkan fail-closed. Helper mengembalikan `readOnly:true`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`.
+- Ditambahkan `testMantulGateEvidenceSnapshotAdapter()` dengan target 8 assertion fake-only: no blockers, lease count, session count, legacy token, begin-failure, corrupt lease, corrupt session, generation change.
+- Source commits: `5cfe2bf8b766c57cf02a573bc97ba63eb7134719` dan logger guard `589008a5b43d96356dd240d51cafe916b0beb8e2`. Workflow runs `47292111158` dan `47292161276` keduanya completed SUCCESS; langkah `Push source to Apps Script` SUCCESS.
+- **Operator test belum dijalankan.** Jalankan hanya `testMantulGateEvidenceSnapshotAdapter()` target 8/8. Tidak perlu mengulang dua suite 26/26 dan 12/12 yang sudah PASS.
+- Helper masih dependency-injected; tidak ada runtime wrapper atau pemanggilan `mantulGateRuntimeDeps_()`. Tidak ada Script Properties/ScriptLock/Spreadsheet service yang disentuh oleh test selain fake properties/lock.
+- Generation adalah consistency token non-cryptographic, bukan bukti autentikasi. Snapshot atomic hanya untuk Script Properties yang dibaca di bawah ScriptLock; tidak membuktikan keadaan spreadsheet atau Drive atomik.
+- Setelah snapshot test lulus, tahap desain berikutnya adalah adapter runtime read-only untuk backup evidence + full-cell compare, tetap tanpa endpoint/client exposure. Record creator harus memakai adapter ScriptLock yang sama dan mengulang blocker check secara atomik.
