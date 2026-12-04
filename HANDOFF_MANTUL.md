@@ -4548,3 +4548,13 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Perbaikan di `FactCompactionProductionCurrentness.gs`: argumen sekarang wajib primitive string; objek, angka, null, dan tipe lain langsung ditolak dengan `CURRENTNESS_BACKUP_ID_REQUIRED`. String kosong/whitespace juga ditolak. Evidence tetap hanya dibaca ulang oleh dependency server-side.
 - Source commit `a2847ee2f91f2363e049a8ead07b0a8004be402f`; workflow #1228 / run `47288644965` completed SUCCESS, job `push` SUCCESS, step `Push source to Apps Script` SUCCESS.
 - Belum ada hasil retest setelah hardening ini. **Next:** pengguna jalankan ulang hanya `testMantulProductionCurrentnessOrchestration()`, target 9/9 PASS. Belum ada runtime wrapper, operation evidence record produksi, gate transition, restore, atau production mutation.
+
+
+## 4 Desember 2026 — Fake currentness orchestration lulus 9/9
+
+- Pengguna menjalankan `testMantulProductionCurrentnessOrchestration()` pukul 14:24:33: `ok:true`, `tests:9`, `failures:[]`.
+- Safety flags: `runtimeIntegrated:false`, `productionResourcesAccessed:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`. Pesan test memastikan tidak ada Apps Script service, spreadsheet, gate, audit ledger, atau resource produksi yang diakses.
+- Hasil ini mengonfirmasi fake-first orchestration menguji server-side evidence read, full-cell compare, gate/blocker checks sebelum dan sesudah compare, client evidence ditolak sebagai input, sentinel/generation drift ditolak, dan create-record yang tidak terkonfirmasi ditolak.
+- Source input-hardening commit `a2847ee2f91f2363e049a8ead07b0a8004be402f`; workflow #1228 / run `47288644965` SUCCESS, termasuk step `Push source to Apps Script` SUCCESS. Handoff input-hardening commit `0639553c1dd9de03c49e55a981aa73c743d56d38`; journal commit `c52ece111f87ec65ae129c3970fae61b7f6f27ee`.
+- **Next:** static review end-to-end atas kontrak output reader, full-cell comparator, orchestrator, dan adapter record creator; khususnya kesesuaian field evidence/sheet summary, atomic lock recheck, failure semantics, dan race boundaries. Setelah review baru rencanakan runtime adapter dengan fake tests tambahan. Belum ada runtime wrapper, operation evidence record produksi, gate transition, restore writer/verifier, atau mutasi produksi.
+- Jangan jalankan fungsi runtime evidence binding atau reader produksi sebelum review dan otorisasi eksplisit. Tidak ada deployment web app.
