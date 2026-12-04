@@ -158,6 +158,33 @@ function mantulRestoreFakeRequireError_(fn, expected) {
   try{fn();return false;}catch(e){return e.message==='MANTUL_RESTORE_CONTRACT_'+expected;}
 }
 
+/** Fake-only admission decisions for an unresolved persisted restore batch. */
+function mantulRestoreFakeWorkerDecision_(envelope, action, proposedBatchKey) {
+  if (!envelope || !envelope.session || !envelope.workerLease) {
+    mantulRestoreContractFail_('WORKER_STATE_INVALID');
+  }
+  const active=envelope.session.activeBatch;
+  if (action==='RELEASE' && active!==null) {
+    mantulRestoreContractFail_('UNRESOLVED_BATCH_BLOCKS_RELEASE');
+  }
+  if (action==='ACQUIRE' && envelope.workerLease.status==='ACTIVE') {
+    mantulRestoreContractFail_('WORKER_LEASE_ALREADY_ACTIVE');
+  }
+  if (action==='PREPARE' && active!==null) {
+    return {ok:true,replay:true,batchKey:active.batchKey,
+      proposedBatchKey:proposedBatchKey||null};
+  }
+  return {ok:true,replay:false,batchKey:proposedBatchKey||null};
+}
+
+function mantulRestoreFakeUnresolvedFixture_() {
+  const session={operationId:'OP-CONTRACT-1',phase:'WRITING',
+    activeBatch:{batchKey:'BATCH-UNRESOLVED-1',action:'WRITE_VALUES',
+      sheetName:'P2_OUTLET_FACT',startRow:2,endRow:10}};
+  const workerLease={status:'ACTIVE',workerId:'WORKER-1',token:'LEASE-1'};
+  return {session:session,workerLease:workerLease};
+}
+
 function testMantulProductionRestorePersistenceAuditContract() {
   const failures=[];let tests=0;
   const check=(name,fn)=>{tests++;try{if(fn()!==true)failures.push(name);}catch(e){failures.push(name+':'+e.message);}};
@@ -279,9 +306,67 @@ function testMantulProductionRestorePersistenceAuditContract() {
     return failed&&s.state.auditRows.length===1;
   });
   check('NO_AUTOMATIC_LEASE_RELEASE',()=>{
-    const s=mantulRestoreFakeStore_();const lease={status:'ACTIVE',token:'T1'};
-    return lease.status==='ACTIVE'&&s.state.lockDepth===0;
+    const store=mantulRestoreFakeStore_(),fixture=mantulRestoreFakeUnresolvedFixture_();
+    const initial=mantulRestoreBuildEnvelope_({operationId:'OP-CONTRACT-1',revision:1,
+      session:fixture.session,workerLease:fixture.workerLease,updatedAt:100},digest);
+    store.saveVerified(initial.serialized,'OP-CONTRACT-1');
+    const current=mantulRestoreParseEnvelope_(store.state.raw,'OP-CONTRACT-1',digest);
+    const next=mantulRestoreNextEnvelope_(current,{operationId:current.operationId,
+      expectedRevision:1,session:fixture.session,workerLease:fixture.workerLease,updatedAt:101},digest);
+    store.state.failAfterWrite=true;
+    const ambiguous=mantulRestoreFakeRequireError_(
+      ()=>store.saveVerified(next.serialized,'OP-CONTRACT-1'),'PROPERTY_WRITE_OUTCOME_AMBIGUOUS');
+    const persisted=mantulRestoreParseEnvelope_(store.state.raw,'OP-CONTRACT-1',digest);
+    const releaseBlocked=mantulRestoreFakeRequireError_(
+      ()=>mantulRestoreFakeWorkerDecision_(persisted,'RELEASE'),'UNRESOLVED_BATCH_BLOCKS_RELEASE');
+    const takeoverBlocked=mantulRestoreFakeRequireError_(
+      ()=>mantulRestoreFakeWorkerDecision_(persisted,'ACQUIRE'),'WORKER_LEASE_ALREADY_ACTIVE');
+    const replay=mantulRestoreFakeWorkerDecision_(persisted,'PREPARE','BATCH-FRESH');
+    return ambiguous&&persisted.revision===2&&
+      persisted.session.activeBatch.batchKey==='BATCH-UNRESOLVED-1'&&
+      persisted.workerLease.token==='LEASE-1'&&releaseBlocked&&takeoverBlocked&&
+      replay.replay&&replay.batchKey==='BATCH-UNRESOLVED-1';
   });
+  check('AMBIGUOUS_PROPERTY_READBACK_PRESERVES_LEASE_AND_BATCH',()=>{
+    const store=mantulRestoreFakeStore_(),fixture=mantulRestoreFakeUnresolvedFixture_();
+    const initial=mantulRestoreBuildEnvelope_({operationId:'OP-CONTRACT-1',revision:1,
+      session:fixture.session,workerLease:fixture.workerLease,updatedAt:100},digest);
+    store.saveVerified(initial.serialized,'OP-CONTRACT-1');
+    const current=mantulRestoreParseEnvelope_(store.state.raw,'OP-CONTRACT-1',digest);
+    const next=mantulRestoreNextEnvelope_(current,{operationId:current.operationId,
+      expectedRevision:1,session:fixture.session,workerLease:fixture.workerLease,updatedAt:101},digest);
+    store.state.failReadback=true;
+    const ambiguous=mantulRestoreFakeRequireError_(
+      ()=>store.saveVerified(next.serialized,'OP-CONTRACT-1'),'PROPERTY_READBACK_AMBIGUOUS');
+    const persisted=mantulRestoreParseEnvelope_(store.state.raw,'OP-CONTRACT-1',digest);
+    const releaseBlocked=mantulRestoreFakeRequireError_(
+      ()=>mantulRestoreFakeWorkerDecision_(persisted,'RELEASE'),'UNRESOLVED_BATCH_BLOCKS_RELEASE');
+    const takeoverBlocked=mantulRestoreFakeRequireError_(
+      ()=>mantulRestoreFakeWorkerDecision_(persisted,'ACQUIRE'),'WORKER_LEASE_ALREADY_ACTIVE');
+    return ambiguous&&persisted.session.activeBatch.batchKey==='BATCH-UNRESOLVED-1'&&
+      persisted.workerLease.token==='LEASE-1'&&releaseBlocked&&takeoverBlocked;
+  });
+  check('AMBIGUOUS_AUDIT_PRESERVES_UNRESOLVED_WORKER_STATE',()=>{
+    const store=mantulRestoreFakeStore_(),fixture=mantulRestoreFakeUnresolvedFixture_();
+    const initial=mantulRestoreBuildEnvelope_({operationId:'OP-CONTRACT-1',revision:1,
+      session:fixture.session,workerLease:fixture.workerLease,updatedAt:100},digest);
+    store.saveVerified(initial.serialized,'OP-CONTRACT-1');
+    store.state.failAuditAfterAppend=true;
+    const ambiguous=mantulRestoreFakeRequireError_(()=>store.appendAudit({
+      eventId:'EVENT-0008',payload:{operationId:'OP-CONTRACT-1',phase:'STARTED',
+        batchKey:'BATCH-UNRESOLVED-1'}}),'AUDIT_APPEND_OUTCOME_AMBIGUOUS');
+    const persisted=mantulRestoreParseEnvelope_(store.state.raw,'OP-CONTRACT-1',digest);
+    const releaseBlocked=mantulRestoreFakeRequireError_(
+      ()=>mantulRestoreFakeWorkerDecision_(persisted,'RELEASE'),'UNRESOLVED_BATCH_BLOCKS_RELEASE');
+    const takeoverBlocked=mantulRestoreFakeRequireError_(
+      ()=>mantulRestoreFakeWorkerDecision_(persisted,'ACQUIRE'),'WORKER_LEASE_ALREADY_ACTIVE');
+    const replay=mantulRestoreFakeWorkerDecision_(persisted,'PREPARE','BATCH-FRESH');
+    return ambiguous&&store.state.auditRows.length===1&&persisted.revision===1&&
+      persisted.session.activeBatch.batchKey==='BATCH-UNRESOLVED-1'&&
+      persisted.workerLease.token==='LEASE-1'&&releaseBlocked&&takeoverBlocked&&
+      replay.replay&&replay.batchKey==='BATCH-UNRESOLVED-1';
+  });
+
   check('NO_GATE_TRANSITION_OR_PRODUCTION_MUTATION',()=>{
     const s=mantulRestoreFakeStore_(),x=make();
     return s.state.raw===null&&s.state.auditRows.length===0&&
