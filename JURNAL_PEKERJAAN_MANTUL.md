@@ -2750,3 +2750,32 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Jika masih gagal, jangan mengubah target assertion atau menganggap hasil PASS; telusuri setiap failure dari log baru.
 - Kontrak tetap fake-only. Belum ada independent verifier runtime, persistent cursor, recovery endpoint, production writer, atau restore entrypoint.
 - Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap wajib. Tidak ada restore/import/refresh/build/publish/cache/trigger/gate transition/deployment. P1_FACT dan data produksi tidak disentuh.
+
+
+## 4 Desember 2026 — Independent verifier/recovery fake contract PASS 26/26; combined readiness review
+
+### Operator result
+- Pengguna menjalankan `testMantulProductionRestoreIndependentVerifierRecoveryContract()` pukul 22:07:41: `ok:true`, `tests:26`, `failures:[]`.
+- Safety flags: `testOnly:true`; `runtimeIntegrated:false`; seluruh production resource/spreadsheet/Script Properties/LockService/audit/gate/mutation flags false.
+- Tiga pure/fake contract layer yang menjadi rangkaian utama sekarang: session/writer orchestration 38/38 + persistence/audit 25/25 + independent verifier/recovery 26/26 = **89/89 assertions**. Koreksi: jangan menyebut subtotal ini 69/69. Isolated fake runtime adapter 25/25, in-place planner 13/13, dan backup-only reader 13/13 adalah suite terpisah; seluruhnya tetap fake-only.
+
+### Combined static review
+- Ditambahkan `MANTUL_PRODUCTION_RESTORE_RUNTIME_READINESS_REVIEW.md` untuk mencatat batas bukti dan blocker sebelum runtime adapter.
+- Temuan penting: verifier menerima headers dari binding dan hanya memeriksa panjang array; runtime binding kelak wajib mengambil schema/header/width dari konstanta server-side otoritatif dan cross-check manifest + tab backup. Jangan mempercayai schema dari client atau semata-mata dari backup.
+- Recovery inspector saat ini adalah pure helper dengan input session/evidence yang diasumsikan sudah dimaterialisasi; runtime boundary wajib melakukan strict validation seluruh envelope/session/cursor/active-batch dan mengikat operation/source/target/backup/manifest/currentness/gate evidence sebelum memanggil inspector.
+- Sebagian assertion persistence suite perlu diperkuat; khususnya `NO_AUTOMATIC_LEASE_RELEASE` saat ini belum mensimulasikan release setelah unresolved batch + ambiguity. Perlu tambahan test state-preservation sebelum runtime.
+- Existing operational audit writer belum memiliki event-ID idempotent reconciliation; fake audit behavior tidak membuktikan implementasi audit runtime.
+- Real ScriptLock, PropertiesService, SpreadsheetApp, quota/timeout, concurrent execution, audit append ambiguity, dan external edit races tetap belum diuji.
+
+### Next implementation — fake-only hardening
+1. Tetapkan satu canonical server-owned FACT schema descriptor untuk P2/P34.
+2. Tambah verifier binding tests untuk header/width/schema/IDs/fingerprint/generation mismatch.
+3. Strict-validate recovery session dan tambah corrupt/forged VERIFIED/incomplete cursor/stale batch/operation mismatch tests.
+4. Perkuat persistence/audit lease preservation pada ambiguous outcomes dan unresolved batch; tidak boleh release/takeover/fresh batch.
+5. Tambah cross-layer writer -> verifier -> recovery coordinator fake tests.
+6. Setelah semua lulus, review runtime checklist secara terpisah. Belum membuat atau menjalankan real service adapter.
+
+### Safety
+- Gate terakhir tercatat `MAINTENANCE_READY`; live state harus diverifikasi sebelum operasi berikutnya. External/manual write freeze tetap wajib.
+- Tidak ada restore, production writer/verifier/recovery endpoint, import, refresh/build, publish, cache/trigger mutation, gate transition, atau deployment. P1_FACT tidak disentuh.
+- Jangan gunakan Manage deployments.
