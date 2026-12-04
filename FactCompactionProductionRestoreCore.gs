@@ -11,6 +11,7 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
   const fail = code => { throw new Error('MANTUL_PROD_RESTORE_PLAN_' + code); };
   if (!deps || typeof deps.readGateSnapshot !== 'function' ||
       typeof deps.readOperationEvidence !== 'function' ||
+      typeof deps.validateOperationEvidence !== 'function' ||
       typeof deps.readBackupEvidence !== 'function' ||
       typeof deps.readSourceRevision !== 'function' ||
       typeof deps.getSentinel !== 'function' ||
@@ -34,6 +35,9 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
     fail('OPERATION_EVIDENCE_MISSING');
   }
   const record = evidenceResult.record;
+  if (deps.validateOperationEvidence(record) !== true) {
+    fail('OPERATION_EVIDENCE_BINDING_INVALID');
+  }
   if (record.version !== 2 ||
       record.kind !== 'MANTUL_MAINTENANCE_OPERATION_EVIDENCE' ||
       record.status !== 'BACKUP_EVIDENCE_BOUND' ||
@@ -236,6 +240,7 @@ function testMantulProductionRestoreInPlacePlanner() {
     specs:specs,
     readGateSnapshot:()=>{state.gateReads++;return Object.assign({},state.gate);},
     readOperationEvidence:()=>{state.evidenceReads++;return {ok:true,exists:true,record:record};},
+    validateOperationEvidence:r=>r===record&&r.currentnessBindingFingerprint==='b'.repeat(64),
     readBackupEvidence:id=>{state.backupReads++;return id==='BACKUP-1'?backup:null;},
     readSourceRevision:()=>{state.revisionReads++;return 'REV-7';},
     getSentinel:()=>{state.sentinelReads++;return 'REV-7|SRC-1|BAK-1';},
