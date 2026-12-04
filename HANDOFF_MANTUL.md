@@ -5126,3 +5126,14 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 3. Jalankan hanya `testMantulProductionRestorePersistenceAuditContract()`; target `ok:true`, `tests:25`, `failures:[]`, seluruh runtime/resource/gate/mutation flags false.
 4. Kirim full log. Jika lulus, lakukan review static test contract dan baru rancang fake independent verifier/recovery invariants.
 5. Jangan jalankan production restore/writer/verifier, import, refresh/build, publish, cache, trigger, gate transition, atau Manage deployments. Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap wajib.
+
+
+## 4 Desember 2026 — Logging wrapper persistence/audit contract
+
+- Screenshot Apps Script Executions menunjukkan `testMantulProductionRestorePersistenceAuditContract` berstatus Selesai tetapi panel Log cloud menyatakan tidak ada log. Ini konsisten dengan entrypoint yang hanya mengembalikan object melalui `return`; Apps Script tidak otomatis mencetak nilai return ke execution log.
+- Ditambahkan file test-only `FactCompactionProductionRestorePersistenceAuditContractLog.gs` dengan entrypoint `logMantulProductionRestorePersistenceAuditContract()`. Wrapper memanggil suite yang sama, menulis hasil lengkap memakai `Logger.log(JSON.stringify(result, null, 2))`, lalu mengembalikan result.
+- Wrapper tidak mengubah test assertions dan tidak mengakses SpreadsheetApp, PropertiesService, LockService, Drive, audit ledger, gate, atau data produksi. Ia hanya menambahkan output log untuk hasil suite in-memory.
+- Commit wrapper: `41abe55b5b9443113185eec3b2052d45ea411734`. Workflow source push harus diverifikasi sampai exact step `Push source to Apps Script` SUCCESS sebelum operator menjalankan wrapper.
+- Status test suite tetap **BELUM TERVERIFIKASI**. Dua eksekusi yang terlihat di screenshot hanya menunjukkan status Selesai; tidak ada hasil assertion yang bisa dibaca.
+- Next: setelah source push terkonfirmasi, refresh Apps Script Editor dan jalankan hanya `logMantulProductionRestorePersistenceAuditContract()`. Kirim log JSON lengkap. Target `ok:true`, `tests:25`, `failures:[]`, dan semua flag runtime/resource/gate/mutation false.
+- Jika suite lulus, lanjutkan review dan desain fake independent verifier/recovery invariants. Jangan implementasikan real service adapter/restore writer atau menjalankan operasi produksi. Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap wajib; P1_FACT tidak disentuh.
