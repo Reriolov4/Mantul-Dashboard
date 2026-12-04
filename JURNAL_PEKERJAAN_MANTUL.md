@@ -1971,3 +1971,37 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Runtime `inspectMantulProductionFactBackupEvidence()` belum dijalankan. Jangan menjalankannya otomatis; perlu review statis lanjutan dan otorisasi terpisah karena ia membaca metadata workbook source dan backup production.
 - Gate initialization/transitions, production restore/recovery, import, refresh, build, publish, dan deployment tetap tidak dilakukan.
 - Langkah desain berikutnya: operation evidence record yang mengikat operation ID + source/backup/target identity + manifest fingerprint, fail-closed dan atomik dengan lock singkat. Belum menghubungkan record ke SNAPSHOT/RESTORE/VERIFY/RECOVERY sampai writer serta readback verifier production tersedia.
+
+
+## 4 Desember 2026 — Maintenance Operation Evidence Record (fake-first; runtime pending)
+
+### Tujuan dan kontrak
+- Setelah testMantulProductionFactBackupEvidenceReader() lulus 9/9, ditambahkan fondasi record operasi maintenance yang mengikat satu backup evidence ke satu identitas operasi.
+- Record memakai satu slot aktif di Script Properties (MANTUL_MAINTENANCE_OPERATION_EVIDENCE_V1); slot yang sudah terisi tidak dapat ditimpa oleh operasi baru. Tidak ada auto-expiry atau auto-clear.
+- Record memuat operationId, sourceId, targetId, backupId, backupName, sourceRevision, backupVerifiedAt, manifestFingerprint, ringkasan sheet P2/P34, waktu pembuatan, dan status awal BACKUP_EVIDENCE_BOUND.
+- Validasi menuntut source sesuai ID production yang dipin, target sama dengan source (in-place target), backup berbeda dari source, evidence berstatus BACKUP_CELL_VERIFY_PASS_CURRENT_SOURCE_REVISION_MATCH, operationBinding:null, gateTransitionAllowed:false, serta fingerprint SHA-256 berbentuk 64 karakter hex.
+- Pembuatan record hanya diizinkan saat gate MAINTENANCE_READY, tanpa active lease/session, tanpa legacy import token, dan tanpa begin-failure diagnostic. Pemeriksaan dan write/read-back record berlangsung di bawah gate ScriptLock singkat.
+- Read helper bersifat read-only dan fail-closed terhadap JSON corrupt atau bentuk record yang tidak valid.
+- Record bukan audit ledger, bukan tanda tangan digital, dan bukan anti-tamper guarantee. Checksum tetap consistency checksum; pihak yang memiliki hak edit Script Properties dapat mengubahnya. Slot tunggal dipilih untuk mencegah bukti lintas operasi, bukan sebagai histori audit.
+
+### Implementasi source
+- Commit e3ccc9ed29d498608e128ff15cfd935eff813d00 menambahkan di MaintenanceGateAdapter.gs:
+  - mantulGateNormalizeOperationEvidenceInput_(): validasi identitas source/target/backup, fingerprint, evidence status, dan P2/P34 verified rows.
+  - mantulGateCreateOperationEvidenceWithDeps_(): create-only single slot, gate quiescence checks, lock singkat, dan write/read-back confirmation.
+  - mantulGateReadOperationEvidenceWithDeps_(): pembacaan read-only fail-closed.
+  - testMantulMaintenanceOperationEvidenceRecord(): 10 fake assertions.
+- Belum ada runtime wrapper, menu, endpoint, audit lifecycle integration, gate transition integration, atau consumer RESTORE/VERIFY/RECOVERY. Belum ada record production yang dibuat.
+- Helper create menerima hasil evidence sebagai input dependency boundary. Sebelum runtime integration, caller wajib memperoleh evidence dari server-side reader dalam alur yang sama; jangan menerima payload evidence dari browser/client.
+- BACKUP_EVIDENCE_BOUND hanya menyatakan identitas bukti backup terikat ke record operasi. Ini bukan persetujuan SNAPSHOT_VERIFIED dan bukan izin restore.
+
+### Validasi berikutnya
+1. Jalankan hanya testMantulMaintenanceOperationEvidenceRecord(), target 10/10, fake-only.
+2. Jika lulus, lakukan static review atas record contract, lock ordering, validation completeness, dan source sync workflow.
+3. Jangan jalankan runtime evidence reader inspectMantulProductionFactBackupEvidence() atau wrapper record runtime (belum tersedia).
+4. Jangan menjalankan gate initialization/transitions, CLOSE/QUIESCE/OPEN, restore/recovery, import, refresh, build, publish, atau deployment.
+5. SNAPSHOT/RESTORE/VERIFY/RECOVERY belum boleh diintegrasikan: production restore writer dan production full-cell readback verifier masih belum tersedia. Rehearsal testOnly bukan pengganti.
+
+### Batas
+- Fake tests tidak membuktikan real Apps Script ScriptLock concurrency, PropertiesService runtime, endpoint integration, atau ketahanan terhadap editor/admin yang memodifikasi property.
+- Tidak ada spreadsheet, Script Properties production, audit ledger, cache, trigger, gate state production, atau data production yang diakses/diubah dalam implementasi ini.
+- Source commit tercatat; status workflow sinkronisasi Apps Script masih harus diverifikasi secara terpisah. Source sync bukan web-app deployment.
