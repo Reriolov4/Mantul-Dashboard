@@ -195,7 +195,7 @@ function testMantulProductionRestoreBackupOnlyEvidenceReader() {
   rejects('EMPTY_ID_REJECTED',()=>{},'ID_REQUIRED');
   rejects('WRONG_BACKUP_ID_REJECTED',s=>{s.backupId='OTHER';},'IDENTITY_MISMATCH');
   check('SOURCE_AS_BACKUP_REJECTED',()=>{
-    const x=make();
+    const x=make({backupId:'SOURCE-1'});
     try{mantulProdRestoreReadBackupOnlyEvidenceWithDeps_(x.deps,'SOURCE-1');return false;}
     catch(e){return e.message==='MANTUL_RESTORE_BACKUP_ONLY_IDENTITY_MISMATCH';}
   });
