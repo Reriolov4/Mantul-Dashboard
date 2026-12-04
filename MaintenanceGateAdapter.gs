@@ -588,6 +588,23 @@ function mantulGateCompleteBuildSession_(checkpointExists){return mantulGateComp
  * The generation is derived under the same ScriptLock as phase/blocker counts.
  * This is a consistency token, not a cryptographic authenticator.
  */
+function mantulGateEvidenceGenerationFromState_(state) {
+  const transitionCount=Number(state&&state.transitionCount);
+  const lastAction=String(state&&state.lastAction||'').trim();
+  if(!state||!Number.isSafeInteger(transitionCount)||transitionCount<0||!lastAction||
+     !state.version||!state.phase)
+    throw new Error('MAINTENANCE_GATE_STATE_INVALID');
+  return JSON.stringify({
+    version:state.version,phase:state.phase,
+    transitionCount:transitionCount,lastAction:lastAction
+  });
+}
+
+/**
+ * Atomic read-only snapshot for server-side evidence binding.
+ * The generation is derived under the same ScriptLock as phase/blocker counts.
+ * This is a consistency token, not a cryptographic authenticator.
+ */
 function mantulGateEvidenceSnapshotWithDeps_(deps) {
   return mantulGateWithLock_(deps,()=>{
     const state=mantulGateReadState_(deps.props);
@@ -610,10 +627,7 @@ function mantulGateEvidenceSnapshotWithDeps_(deps) {
          typeof item.status!=='string'||!item.status.trim())
         throw new Error('MAINTENANCE_GATE_SESSION_CORRUPT');
     });
-    const transitionCount=Number(state.transitionCount);
-    const lastAction=String(state.lastAction||'').trim();
-    if(!Number.isSafeInteger(transitionCount)||transitionCount<0||!lastAction)
-      throw new Error('MAINTENANCE_GATE_STATE_INVALID');
+    const generation=mantulGateEvidenceGenerationFromState_(state);
     const legacyImportActive=!!(
       deps.props.getProperty(mantulGateLegacyImportTokenKey_('FULL'))||
       deps.props.getProperty(mantulGateLegacyImportTokenKey_('MONTHLY'))
@@ -622,10 +636,7 @@ function mantulGateEvidenceSnapshotWithDeps_(deps) {
     return {
       phase:state.phase,activeLeases:leaseKeys.length,activeSessions:sessionKeys.length,
       beginFailure:beginFailure,legacyImportActive:legacyImportActive,
-      generation:JSON.stringify({
-        version:state.version,phase:state.phase,
-        transitionCount:transitionCount,lastAction:lastAction
-      }),
+      generation:generation,
       readOnly:true,gateTransitionAllowed:false,productionMutationAllowed:false
     };
   });
@@ -2681,10 +2692,15 @@ function mantulGateValidateOperationEvidenceRecord_(record, expectedSourceId, di
   return true;
 }
 
-function mantulGateCreateOperationEvidenceWithDeps_(deps,input) {
+function mantulGateCreateOperationEvidenceWithDeps_(deps,input,expectedGeneration) {
   const normalized=mantulGateNormalizeOperationEvidenceInput_(input,deps.expectedSourceId);
+  if(typeof expectedGeneration!=='string'||!expectedGeneration.trim())
+    throw new Error('MAINTENANCE_OPERATION_EVIDENCE_GENERATION_REQUIRED');
   return mantulGateWithLock_(deps,()=>{
     const gate=mantulGateReadState_(deps.props);
+    const lockedGeneration=mantulGateEvidenceGenerationFromState_(gate);
+    if(lockedGeneration!==expectedGeneration)
+      throw new Error('MAINTENANCE_OPERATION_EVIDENCE_GATE_GENERATION_CHANGED');
     if(gate.phase!=='MAINTENANCE_READY')
       throw new Error('MAINTENANCE_OPERATION_EVIDENCE_REQUIRES_MAINTENANCE_READY');
     if(mantulGateLeaseKeys_(deps.props).length||
@@ -2783,9 +2799,12 @@ function testMantulMaintenanceOperationEvidenceRecord() {
         {name:'P34_EVENT_FACT',kind:'P34',rows:4,verifiedRows:4}]};
   }
   function input(){return {sourceId:'SOURCE-1',targetId:'SOURCE-1',backupId:'BACKUP-1',backupEvidence:evidence()};}
+  function currentGeneration(){
+    return mantulGateEvidenceGenerationFromState_(mantulGateReadState_(props));
+  }
   function createValidRecord(){
     reset();
-    return mantulGateCreateOperationEvidenceWithDeps_(deps,input()).record;
+    return mantulGateCreateOperationEvidenceWithDeps_(deps,input(),currentGeneration()).record;
   }
   function tamperRecord(mutator){
     const record=createValidRecord();
@@ -2795,8 +2814,30 @@ function testMantulMaintenanceOperationEvidenceRecord() {
     catch(err){return String(err.message)==='MAINTENANCE_OPERATION_EVIDENCE_INVALID';}
   }
   reset();
+  check('EXPECTED_GATE_GENERATION_REQUIRED',()=>{
+    reset();
+    try{mantulGateCreateOperationEvidenceWithDeps_(deps,input());return false;}
+    catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_GENERATION_REQUIRED';}
+  });
+  check('EXPECTED_GATE_GENERATION_MATCHES',()=>{
+    reset();
+    const expected=currentGeneration();
+    const out=mantulGateCreateOperationEvidenceWithDeps_(deps,input(),expected);
+    return out.ok&&out.created===true;
+  });
+  check('GATE_GENERATION_DRIFT_REJECTED_EVEN_AFTER_PHASE_RETURN',()=>{
+    reset();
+    const expected=currentGeneration();
+    const state=mantulGateReadState_(props);
+    state.transitionCount=Number(state.transitionCount)+2;
+    state.lastAction='CLOSE_OPEN_CYCLE';
+    state.phase='MAINTENANCE_READY';
+    mantulGateWithLock_({lockFactory:()=>lock},()=>mantulGateWriteState_(props,state));
+    try{mantulGateCreateOperationEvidenceWithDeps_(deps,input(),expected);return false;}
+    catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_GATE_GENERATION_CHANGED';}
+  });
   check('VALID_EVIDENCE_BINDS_SINGLE_OPERATION',()=>{
-    const out=mantulGateCreateOperationEvidenceWithDeps_(deps,input());
+    const out=mantulGateCreateOperationEvidenceWithDeps_(deps,input(),currentGeneration());
     const read=mantulGateReadOperationEvidenceWithDeps_(deps);
     return out.ok&&out.created&&out.record.status==='BACKUP_EVIDENCE_BOUND'&&
       read.exists&&read.record.operationId===out.record.operationId&&
@@ -2806,7 +2847,7 @@ function testMantulMaintenanceOperationEvidenceRecord() {
       out.gateTransitionAllowed===false&&out.productionMutationAllowed===false;
   });
   check('DUPLICATE_OPERATION_SLOT_REJECTED',()=>{
-    try{mantulGateCreateOperationEvidenceWithDeps_(deps,input());return false;}
+    try{mantulGateCreateOperationEvidenceWithDeps_(deps,input(),currentGeneration());return false;}
     catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_SLOT_OCCUPIED';}
   });
   check('WRONG_SOURCE_OR_TARGET_REJECTED',()=>{
