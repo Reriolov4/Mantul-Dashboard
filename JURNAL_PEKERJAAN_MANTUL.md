@@ -2434,3 +2434,35 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Runtime binding akan menulis satu Operation Evidence Record di Script Properties dan lifecycle audit rows. Tidak mengubah FACT cells/sheets dan tidak mentransisikan gate. Karena ini mutasi persistent state + audit, jalankan hanya sebagai tindakan operator yang disengaja; setelah start/timeout/hasil ambigu jangan retry sebelum memeriksa record dan audit ledger.
 - Jika berhasil, verifikasi output: action `BIND_BACKUP_EVIDENCE`, `auditOutcomeRecorded:true`, operationId terisi, backup ID yang dipin, rowsCompared 216.907, gate tetap `MAINTENANCE_READY`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`. Lakukan readback audit/record bila output tidak tegas.
 - Batasan belum berubah: audit ledger bukan immutable, fingerprint bukan authenticated, sentinels bukan atomic snapshot. Production restore writer dan full-cell post-restore verifier belum tersedia. Belum ada restore, gate transition, import, refresh/build, publish, atau deployment.
+
+
+## 4 Desember 2026 — Operation Evidence binding runtime PASS; in-place restore planner (fake-first)
+
+### Runtime result from operator
+- Operator menjalankan `runMantulBindProductionBackupEvidence()` pukul 16:08:43.
+- Hasil: `ok:true`, action `BIND_BACKUP_EVIDENCE`, audit event `68db94b7-b4c3-4c0b-bbf9-7ed539092e67`, actor tersedia, `auditOutcomeRecorded:true`.
+- Operation ID: `dac8c2f5-724a-45b4-8334-543a54f84a52`; backup ID sesuai backup produksi yang dipin; `rowsCompared:216907`.
+- `gateTransitionAllowed:false` dan `productionMutationAllowed:false`. Pesan runtime mengonfirmasi hanya Script Properties dan operational audit ledger yang ditulis. Tidak ada production spreadsheet atau gate transition.
+- Status tetap `MAINTENANCE_READY`; external/manual write freeze tetap wajib. Binding bukan restore readiness dan bukan izin membuka gate.
+
+### Static review dan keputusan strategi restore
+- Meninjau `FactCompactionProductionRestore.gs`, terutama `inspectMantulProductionRestoreReadiness()`, rehearsal replacement-copy, dan in-place rehearsal writer/verifier.
+- Replacement-copy preflight sebelumnya menghitung 12,668,450 current grid cells + 5,639,634 copied replacement cells = 18,308,084 proyeksi terhadap batas 10,000,000 yang dipakai preflight. Menambah dua tab FACT sementara di production ditolak.
+- In-place rehearsal yang sudah ada menulis backup values ke tab target yang sama dengan `setValues` per batch, mempertahankan sheetId, dan tidak menghapus/membuat tab selama fase restore. Namun seluruh fungsi tersebut tetap test-only; tidak boleh diarahkan ke production.
+- Keputusan desain: calon production writer harus in-place, tidak menyalin/menghapus/membuat tab atau menambah grid. Harus memverifikasi sheetId asli, `maxRows`/`maxColumns` cukup untuk backup, menulis header + data ke tab yang sama, membersihkan hanya tail dalam kolom FACT bila lebih panjang, dan menolak bila kapasitas/identitas tidak cocok.
+- Checkpoint restore harus menjadi record terpisah dari single-slot Operation Evidence. Gunakan worker lease persisten fail-closed tanpa TTL auto-clear, lock kritis singkat, replay batch deterministik hanya setelah binding/checkpoint dibaca ulang, dan audit per start/continuation/completion.
+- Full-cell verifier harus independen dari writer cursor, membandingkan seluruh cell/header/dimensi dan sheetId. Timeout/incomplete bukan PASS. Gate tidak boleh dibuka otomatis.
+- Nuansa penting: existing `mantulProdBackupReadVerifiedEvidenceWithDeps_` juga mensyaratkan dimensi live source sama dengan manifest. Reader itu tidak cocok dipakai setelah live FACT berubah; production path memerlukan backup-only reader yang memvalidasi manifest + tab backup tanpa mengharuskan dimensi source saat ini tetap sama.
+
+### Artefak source dan desain
+- Dokumen desain baru: `PRODUCTION_RESTORE_DESIGN.md` — strategy, backup-only reader requirement, in-place capacity guards, session/lease/checkpoint, gate lifecycle, verifier, test sequence, dan exclusions.
+- Source baru: `FactCompactionProductionRestoreCore.gs` berisi pure dependency-injected `mantulProdRestoreBuildInPlacePlanWithDeps_(deps)` dan fake-only `testMantulProductionRestoreInPlacePlanner()`.
+- Planner hanya menghasilkan rencana read-only. Ia memeriksa gate `MAINTENANCE_READY`/zero blockers/generation, Operation Evidence, backup manifest fingerprint/status, source revision + bound sentinel, sheet identities/schema/row counts, serta grid allocation. Rencana menyatakan zero additional grid cells, no resize, no sheet create/delete, dan kedua safety flags false.
+- Belum ada backup-only runtime reader, restore session store, worker lease, production writer, independent production verifier, runtime entrypoint, atau gate transition. Planner bukan otorisasi restore.
+- Source commit terakhir planner: `3610cddac73c2feec09fffaf67e4cc81e71aee46`; workflow #1301 / run `47305345754` masih berjalan saat handoff ini ditulis. Jangan jalankan test sampai workflow selesai SUCCESS dan exact step `Push source to Apps Script` SUCCESS.
+- Design doc commit `ee578ac843c364212ffe898bb9bdf73e05639d69`; workflow #1300 / run `47305245072` completed SUCCESS, exact step `Push source to Apps Script` SUCCESS. Ini source sync, bukan web-app deployment.
+
+### Next operator validation
+- Setelah workflow #1301 sukses dan Apps Script editor di-refresh, jalankan hanya `testMantulProductionRestoreInPlacePlanner()`; target 13/13 PASS, seluruhnya fake-only.
+- Kirim log lengkap. Jangan jalankan fungsi restore/preflight production, gate transition, restore writer, import, refresh/build, publish, deployment, atau perubahan manual apa pun pada source/backup/FACT.
+- Jika test gagal, perbaiki planner/test saja dan ulangi fake test. Setelah planner lulus, tahap berikutnya adalah implementasi backup-only reader (fake-first), bukan writer runtime.
