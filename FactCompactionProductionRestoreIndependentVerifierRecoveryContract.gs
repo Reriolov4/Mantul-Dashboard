@@ -149,12 +149,36 @@ function mantulProdRestoreVerifyValidateSession_(s) {
   if (s.activeBatch) {
     const a=s.activeBatch;
     const sheet=s.sheets.filter(x=>x.name===a.sheetName)[0];
-    if (!sheet || a.startRow!==sheet.nextRow || a.endRow<a.startRow ||
+    const expectedKey=sheet
+      ? [s.verifySessionId,s.operationId,sheet.name,a.startRow,a.endRow].join('|') : '';
+    if (!sheet || !Number.isSafeInteger(a.startRow) || !Number.isSafeInteger(a.endRow) ||
+        a.startRow!==sheet.nextRow || a.endRow<a.startRow ||
         a.endRow>sheet.targetLastRow || a.columns!==sheet.columns ||
+        a.backupSheetId!==sheet.backupSheetId || a.targetSheetId!==sheet.targetSheetId ||
         a.operationId!==s.operationId || a.verifySessionId!==s.verifySessionId ||
+        a.batchKey!==expectedKey ||
         a.bindingFingerprint!==mantulProdRestoreVerifyBinding_(s)) {
       mantulProdRestoreVerifyFail_('ACTIVE_BATCH_INVALID');
     }
+  }
+  if (!Number.isSafeInteger(s.createdAt) || s.createdAt<=0 ||
+      !Number.isSafeInteger(s.updatedAt) || s.updatedAt<s.createdAt ||
+      !Number.isSafeInteger(s.totalCellsCompared) || s.totalCellsCompared<0) {
+    mantulProdRestoreVerifyFail_('SESSION_METADATA_INVALID');
+  }
+  if (s.phase==='VERIFIED') {
+    if (s.status!=='VERIFIED' || s.activeBatch!==null || s.mismatch!==null) {
+      mantulProdRestoreVerifyFail_('COMPLETION_STATE_INVALID');
+    }
+  } else if (s.phase==='RECOVERY_REQUIRED') {
+    if (s.status!=='RECOVERY_REQUIRED') mantulProdRestoreVerifyFail_('RECOVERY_STATE_INVALID');
+  } else if (s.phase==='VERIFYING') {
+    if ((s.status!=='ACTIVE' && s.status!=='INCOMPLETE') ||
+        s.complete===true || s.verificationPassed===true || s.mismatch!==null) {
+      mantulProdRestoreVerifyFail_('SESSION_PROGRESS_STATE_INVALID');
+    }
+  } else {
+    mantulProdRestoreVerifyFail_('SESSION_PHASE_INVALID');
   }
   return true;
 }
@@ -265,18 +289,32 @@ function mantulProdRestoreRecoveryInspect_(session, evidence) {
   const s=session||{};
   const e=evidence||{};
   const blockers=[];
-  if (!s || !s.operationId || !s.verifySessionId) blockers.push('VERIFY_SESSION_MISSING_OR_CORRUPT');
-  if (s.phase==='RECOVERY_REQUIRED') blockers.push('CELL_MISMATCH');
-  if (s.activeBatch) blockers.push('UNRESOLVED_ACTIVE_BATCH');
+  let sessionValid=true;
+  try { mantulProdRestoreVerifyValidateSession_(s); }
+  catch (err) { sessionValid=false; }
+  if (!sessionValid) blockers.push('VERIFY_SESSION_INVALID');
+  if (sessionValid && s.phase==='RECOVERY_REQUIRED') blockers.push('CELL_MISMATCH');
+  if (sessionValid && s.activeBatch) blockers.push('UNRESOLVED_ACTIVE_BATCH');
+  if (sessionValid && (s.phase!=='VERIFIED' || s.status!=='VERIFIED' ||
+      s.complete!==true || s.verificationPassed!==true)) blockers.push('VERIFY_NOT_COMPLETE');
+  const evidenceMatches=sessionValid &&
+    e.operationId===s.operationId && e.sourceId===s.sourceId &&
+    e.targetId===s.targetId && e.backupId===s.backupId &&
+    e.manifestFingerprint===s.manifestFingerprint &&
+    e.currentnessBindingFingerprint===s.currentnessBindingFingerprint &&
+    e.sourceRevision===s.sourceRevision && e.gateGeneration===s.gateGeneration &&
+    e.schemaVersion===s.factSchemaVersion;
+  if (!evidenceMatches) blockers.push('EVIDENCE_BINDING_MISMATCH');
   if (e.persistenceAmbiguous===true) blockers.push('PERSISTENCE_OUTCOME_AMBIGUOUS');
   if (e.auditAmbiguous===true) blockers.push('AUDIT_OUTCOME_AMBIGUOUS');
   if (e.leasePresent===true) blockers.push('WORKER_LEASE_PRESENT');
   if (e.sourceDrift===true) blockers.push('SOURCE_DRIFT');
   if (e.backupIdentityValid!==true) blockers.push('BACKUP_IDENTITY_NOT_CONFIRMED');
   if (e.gatePhase!=='MAINTENANCE_READY') blockers.push('GATE_NOT_MAINTENANCE_READY');
+  const ok=blockers.length===0;
   return {
-    ok:blockers.length===0 && s.phase==='VERIFIED' && s.verificationPassed===true,
-    status:blockers.length===0 && s.phase==='VERIFIED'?'EVIDENCE_READY_FOR_OPERATOR_REVIEW':'RECOVERY_REQUIRED',
+    ok:ok,
+    status:ok?'EVIDENCE_READY_FOR_OPERATOR_REVIEW':'RECOVERY_REQUIRED',
     blockers:blockers,
     autoClearLease:false,autoClearSession:false,gateTransitionAllowed:false,
     productionMutationAllowed:false
@@ -327,6 +365,13 @@ function testMantulProductionRestoreIndependentVerifierRecoveryContract() {
     }
     return s;
   };
+  const evidenceFor=(s,overrides)=>Object.assign({
+    operationId:s.operationId,sourceId:s.sourceId,targetId:s.targetId,backupId:s.backupId,
+    manifestFingerprint:s.manifestFingerprint,
+    currentnessBindingFingerprint:s.currentnessBindingFingerprint,
+    sourceRevision:s.sourceRevision,gateGeneration:s.gateGeneration,
+    schemaVersion:s.factSchemaVersion,backupIdentityValid:true,gatePhase:'MAINTENANCE_READY'
+  },overrides||{});
 
   check('INDEPENDENT_SESSION_CREATED_WITH_SEPARATE_CURSOR',()=>{
     const s=make();
@@ -470,27 +515,56 @@ function testMantulProductionRestoreIndependentVerifierRecoveryContract() {
   });
   check('RECOVERY_INSPECTION_BLOCKS_AMBIGUOUS_PERSISTENCE',()=>{
     const s=runAll(make());
-    const r=mantulProdRestoreRecoveryInspect_(s,{backupIdentityValid:true,gatePhase:'MAINTENANCE_READY',persistenceAmbiguous:true});
+    const r=mantulProdRestoreRecoveryInspect_(s,evidenceFor(s,{persistenceAmbiguous:true}));
     return !r.ok&&r.blockers.indexOf('PERSISTENCE_OUTCOME_AMBIGUOUS')>=0;
   });
   check('RECOVERY_INSPECTION_BLOCKS_AUDIT_AND_LEASE',()=>{
     const s=runAll(make());
-    const r=mantulProdRestoreRecoveryInspect_(s,{backupIdentityValid:true,gatePhase:'MAINTENANCE_READY',auditAmbiguous:true,leasePresent:true});
+    const r=mantulProdRestoreRecoveryInspect_(s,evidenceFor(s,{auditAmbiguous:true,leasePresent:true}));
     return !r.ok&&r.blockers.indexOf('AUDIT_OUTCOME_AMBIGUOUS')>=0&&
       r.blockers.indexOf('WORKER_LEASE_PRESENT')>=0;
   });
   check('RECOVERY_INSPECTION_REQUIRES_BACKUP_AND_GATE',()=>{
     const s=runAll(make());
-    const r=mantulProdRestoreRecoveryInspect_(s,{backupIdentityValid:false,gatePhase:'OPEN'});
+    const r=mantulProdRestoreRecoveryInspect_(s,evidenceFor(s,{backupIdentityValid:false,gatePhase:'OPEN'}));
     return !r.ok&&r.blockers.indexOf('BACKUP_IDENTITY_NOT_CONFIRMED')>=0&&
       r.blockers.indexOf('GATE_NOT_MAINTENANCE_READY')>=0;
   });
   check('RECOVERY_NEVER_AUTO_CLEARS_OR_OPENS_GATE',()=>{
     const s=runAll(make());
-    const r=mantulProdRestoreRecoveryInspect_(s,{backupIdentityValid:true,gatePhase:'MAINTENANCE_READY'});
+    const r=mantulProdRestoreRecoveryInspect_(s,evidenceFor(s));
     return r.ok&&r.autoClearLease===false&&r.autoClearSession===false&&
       r.gateTransitionAllowed===false&&r.productionMutationAllowed===false;
   });
+  check('FORGED_VERIFIED_WITH_INCOMPLETE_CURSORS_REJECTED',()=>{
+    const s=make();s.phase='VERIFIED';s.status='VERIFIED';
+    s.complete=true;s.verificationPassed=true;
+    const r=mantulProdRestoreRecoveryInspect_(s,evidenceFor(s));
+    return !r.ok&&r.blockers.indexOf('VERIFY_SESSION_INVALID')>=0;
+  });
+  check('INCOMPLETE_VERIFY_SESSION_CANNOT_BE_RECOVERY_APPROVED',()=>{
+    const s=mantulProdRestoreVerifyMarkIncomplete_(make(),'TIMEOUT');
+    const r=mantulProdRestoreRecoveryInspect_(s,evidenceFor(s));
+    return !r.ok&&r.blockers.indexOf('VERIFY_NOT_COMPLETE')>=0;
+  });
+  check('STALE_ACTIVE_BATCH_KEY_REJECTED',()=>{
+    const p=mantulProdRestoreVerifyPrepareBatch_(make(),1);
+    p.session.activeBatch.batchKey='STALE';
+    const r=mantulProdRestoreRecoveryInspect_(p.session,evidenceFor(p.session));
+    return !r.ok&&r.blockers.indexOf('VERIFY_SESSION_INVALID')>=0;
+  });
+  check('ACTIVE_BATCH_RANGE_AND_SHEET_BINDING_TAMPER_REJECTED',()=>{
+    const p=mantulProdRestoreVerifyPrepareBatch_(make(),1);
+    p.session.activeBatch.targetSheetId=999;
+    const r=mantulProdRestoreRecoveryInspect_(p.session,evidenceFor(p.session));
+    return !r.ok&&r.blockers.indexOf('VERIFY_SESSION_INVALID')>=0;
+  });
+  check('RECOVERY_REJECTS_OPERATION_EVIDENCE_MISMATCH',()=>{
+    const s=runAll(make());
+    const r=mantulProdRestoreRecoveryInspect_(s,evidenceFor(s,{operationId:'OTHER-OP'}));
+    return !r.ok&&r.blockers.indexOf('EVIDENCE_BINDING_MISMATCH')>=0;
+  });
+
 
   const report={ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
     runtimeIntegrated:false,productionResourcesAccessed:false,spreadsheetAccessed:false,
