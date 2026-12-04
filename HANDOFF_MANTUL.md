@@ -4723,3 +4723,15 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Full compare membaca dua FACT pada batch 1000 rows dan belum punya checkpoint/continuation; potensi timeout tetap ada. Bila wrapper gagal/timeout, tidak ada hasil parsial yang boleh dipakai sebagai bukti lengkap; ulangi hanya setelah gate dan write freeze diperiksa ulang.
 - **Jangan jalankan wrapper runtime secara otomatis.** `inspectMantulProductionBackupCurrentnessReadOnly(backupSpreadsheetId)` akan membuka spreadsheet produksi + backup dan membaca seluruh sel P2/P34 serta metadata Drive. Minta izin eksplisit operator sebelum menjalankannya.
 - Tahap berikutnya: bila operator menyetujui production read-only inspection, verifikasi dulu gate benar-benar `MAINTENANCE_READY`, nol lease/session/import blocker, dan maintenance write freeze aktif; kemudian jalankan hanya wrapper diagnostic tersebut. Hasilnya tetap tidak boleh dipakai untuk transisi gate/restore karena belum ada production restore writer dan full readback verifier.
+
+
+## 4 Desember 2026 — Operator entrypoint untuk backup currentness inspection
+
+- Menambahkan fungsi editor `runMantulProductionBackupCurrentnessInspection()` pada `FactCompactionProductionCurrentness.gs`. Fungsi ini memanggil `inspectMantulProductionBackupCurrentnessReadOnly()` memakai backup ID yang dipin di server-side source, sehingga operator tidak perlu copy-paste ID atau menambahkan wrapper manual.
+- Fungsi hanya menjalankan diagnostic read-only: membaca evidence backup dan membandingkan seluruh cell P2/P34. Tidak membuat Operation Evidence, tidak menulis audit ledger, tidak mengubah maintenance gate, tidak menjalankan restore/recovery, import, refresh/build, publish, atau deployment.
+- Source commit: `69546d0516400c6fd712b70a705c53cd8852af19`.
+- Workflow source-to-Apps-Script #1277 / run `47297826093` completed SUCCESS; job `push` SUCCESS dan step `Push source to Apps Script` SUCCESS.
+- Fake test read-only adapter terakhir tetap 8/8 PASS dari operator pada 15:18:56. Penambahan wrapper tidak mengubah comparator, evidence reader, atau fake test.
+- Operator cukup memilih `runMantulProductionBackupCurrentnessInspection` pada dropdown Apps Script dan menjalankan sekali. Sebelum eksekusi, hentikan sementara import, refresh/build, dan manual write selama seluruh pemeriksaan. Jangan mengubah gate secara manual. Jika gate menolak atau pemeriksaan timeout/gagal, kirim log lengkap dan jangan pakai hasil parsial sebagai bukti.
+- Hasil yang sukses hanya membuktikan kesamaan pada invocation tersebut; sentinel revision/Drive adalah drift detector best-effort, bukan atomic lock/signature. `evidenceUsable:false`, `operationEvidenceCreated:false`, `gateTransitionAllowed:false`, dan `productionMutationAllowed:false` tetap wajib.
+- Production restore writer dan readback verifier belum tersedia. Tidak ada dasar untuk SNAPSHOT_VERIFIED/RESTORE_START/VERIFY_PASS/RECOVERY_VERIFIED/OPEN. Tidak ada web-app deployment.
