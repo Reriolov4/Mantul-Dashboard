@@ -196,8 +196,6 @@ function testMantulProductionFactCurrentnessVerifier() {
     return out.ok===false&&out.complete===false&&out.evidenceUsable===false&&
       out.gateTransitionAllowed===false&&out.nextCursor.row===3;
   });
-  rejects('INVALID_SOURCE_BACKUP_PAIR_REJECTED',x=>{},
-    'CURRENTNESS_REQUEST_INVALID');
   // Exercise invalid pair separately because rejects() uses the standard pair.
   check('SAME_SOURCE_AND_BACKUP_REJECTED',()=>{
     const x=make();
