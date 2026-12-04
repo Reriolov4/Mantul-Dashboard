@@ -4383,3 +4383,29 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Fake-test 10/10 menutup validasi awal, tetapi belum cukup untuk runtime integration. Tahap berikutnya adalah hardening schema/read validation dan menambah fake tests untuk field hilang, sheet duplikat/invalid, malformed rows, dan record tampering; baru setelah itu desain runtime reader-to-record flow.
 - Jangan menjalankan `inspectMantulProductionFactBackupEvidence()`, membuat record production, atau menjalankan INITIALIZE/CLOSE/QUIESCE/OPEN, restore/recovery, import, refresh, build, publish, maupun deployment.
 - SNAPSHOT/RESTORE/VERIFY/RECOVERY tetap belum boleh diintegrasikan: production in-place restore writer dan production full-cell readback verifier belum tersedia. Rehearsal `testOnly` bukan pengganti.
+
+
+## 4 Desember 2026 — Operation Evidence Record hardening (fake-first)
+
+### Perubahan source
+- Commit `5b33c8f55e27b5108da4b86036e7bdb7e5492a5a` memperketat kontrak evidence record di `MaintenanceGateAdapter.gs`.
+- Normalizer sekarang mewajibkan backup name dan verified timestamp, memvalidasi timestamp, menolak row count pecahan/tidak positif, memastikan dua sheet yang diharapkan masing-masing muncul tepat satu kali, dan memastikan `verifiedRows === rows`.
+- Validator baru `mantulGateValidateOperationEvidenceRecord_()` memeriksa exact schema (unknown/missing fields ditolak), version/kind/status, operation ID, createdAt, pinned source ID, in-place target, backup berbeda, backupName, sourceRevision, verifiedAt, fingerprint strength, fingerprint format, serta exact P2/P34 sheet structure dan integer row counts.
+- Create path menjalankan validator sebelum persist dan tetap write/read-back di bawah gate lock. Read path kini memakai validator yang sama dengan pinned `deps.expectedSourceId`; malformed atau tampered record ditolak fail-closed.
+- Checksum masih `CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED`; ini bukan signature, anti-tamper guarantee, atau bukti immutable.
+
+### Fake test tambahan
+- `testMantulMaintenanceOperationEvidenceRecord()` diperluas dari 10 menjadi **21 assertions**.
+- Tambahan meliputi backupName/verifiedAt kosong, verifiedAt malformed, duplicate sheet, fractional row count, incomplete verified rows, tampered sheet rows, wrong pinned source, invalid createdAt, unknown record field, dan missing source revision.
+- Target pengujian manual berikutnya: **21/21 PASS**, tetap fake-only. Tidak ada Apps Script services, spreadsheet, gate state production, audit ledger, atau production resource yang diakses.
+
+### Batas integrasi
+- Belum ada runtime wrapper, menu, endpoint, reader-to-record production flow, lifecycle terminal/archive/clear, atau consumer gate transition.
+- Jangan menjalankan runtime reader, membuat operation evidence record production, atau menjalankan INITIALIZE/CLOSE/QUIESCE/OPEN, restore/recovery, import, refresh, build, publish, atau deployment.
+- Runtime design berikutnya tetap harus memperoleh evidence langsung dari server-side reader (bukan client payload), memverifikasi source revision/currentness dengan tepat, dan mengikat record ke operasi yang sama. Slot tunggal tidak boleh dihapus otomatis.
+- SNAPSHOT/RESTORE/VERIFY/RECOVERY tetap belum boleh diintegrasikan: production in-place restore writer dan production full-cell readback verifier belum tersedia.
+
+### Sinkronisasi
+- Source commit: `5b33c8f55e27b5108da4b86036e7bdb7e5492a5a`.
+- Workflow source `#1205` sedang berjalan saat catatan ini dibuat; status final dan step `Push source to Apps Script` harus diperiksa sebelum menyatakan source sync sukses.
+- Source sync bukan web-app deployment.
