@@ -2825,3 +2825,11 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Source commit `fc73b86ac525fc3d50dd906a495b3e47a795d178`. Isolated V8 fake suite 27/27 PASS; seluruh resource/gate/mutation flags false. Ini bukan pengujian Apps Script service.
 - Operator retest setelah source workflow SUCCESS: `testMantulProductionRestorePersistenceAuditContract()` target 27 assertions; verifier/recovery contract target 36 assertions. Jangan menjalankan fungsi produksi.
 - Next setelah dua retest Apps Script lulus: cross-layer fake coordinator yang menghubungkan writer completion → independent verifier → recovery inspector, termasuk mismatch/incomplete/ambiguous branches. Real runtime adapter tetap ditahan.
+
+
+## 4 Desember 2026 — Missing execution log pada persistence/audit test
+
+- Operator menyampaikan test kedua tidak menghasilkan log. Source inspection mengonfirmasi `testMantulProductionRestorePersistenceAuditContract()` sebelumnya hanya me-return object report, tanpa `Logger.log`; sehingga hasilnya tidak terlihat di Execution log seperti test verifier.
+- Diperbaiki pada source commit `bd1c906d277762481abb436766d428bdc2b6a910`: fungsi sekarang mencetak label + JSON report lengkap ke Logger dan tetap me-return object. Assertion dan fake-only semantics tidak berubah.
+- Isolated V8 retest setelah perubahan: 27/27 PASS, failures kosong, tidak ada production resource access/gate transition/production mutation.
+- Menunggu workflow source push SUCCESS. Sesudah sinkron, operator ulangi satu fungsi `testMantulProductionRestorePersistenceAuditContract()` dan kirim JSON log. Prefix log: `MANTUL PRODUCTION RESTORE PERSISTENCE / AUDIT CONTRACT TEST`.
