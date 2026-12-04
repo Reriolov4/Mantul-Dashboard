@@ -192,7 +192,12 @@ function testMantulProductionRestoreBackupOnlyEvidenceReader() {
       x.state.digestCalls===1&&x.state.sourceMetaReads===0&&x.state.sourceRevisionReads===0&&
       out.gateTransitionAllowed===false&&out.productionMutationAllowed===false;
   });
-  rejects('EMPTY_ID_REJECTED',()=>{},'ID_REQUIRED');
+  check('EMPTY_ID_REJECTED',()=>{
+    const x=make();
+    try{mantulProdRestoreReadBackupOnlyEvidenceWithDeps_(x.deps,'  ');return false;}
+    catch(e){return e.message==='MANTUL_RESTORE_BACKUP_ONLY_ID_REQUIRED'&&
+      x.state.digestCalls===0;}
+  });
   rejects('WRONG_BACKUP_ID_REJECTED',s=>{s.backupId='OTHER';},'IDENTITY_MISMATCH');
   check('SOURCE_AS_BACKUP_REJECTED',()=>{
     const x=make({backupId:'SOURCE-1'});
@@ -202,7 +207,7 @@ function testMantulProductionRestoreBackupOnlyEvidenceReader() {
   rejects('NON_PASS_PHASE_REJECTED',s=>{s.manifest.phase='VERIFYING_CELLS';},'NOT_CELL_VERIFIED');
   rejects('MANIFEST_SOURCE_REVISION_MISMATCH_REJECTED',s=>{s.manifest.sourceRevisionAfterCopy='REV-8';},'MANIFEST_SOURCE_REVISION_INVALID');
   rejects('INCOMPLETE_CHECKPOINT_REJECTED',s=>{s.manifest.verifySheetIndex=1;},'CHECKPOINT_INCOMPLETE');
-  rejects('DUPLICATE_SHEET_REJECTED',s=>{s.manifest.sheets[1].name='P2_OUTLET_FACT';},'SHEET_SET_INVALID_P34_EVENT_FACT');
+  rejects('DUPLICATE_SHEET_REJECTED',s=>{s.manifest.sheets[1].name='P2_OUTLET_FACT';},'SHEET_SET_INVALID_P2_OUTLET_FACT');
   rejects('UNVERIFIED_ROWS_REJECTED',s=>{s.manifest.sheets[0].verifiedRows=2;},'MANIFEST_SHEET_INVALID_P2_OUTLET_FACT');
   rejects('MISSING_BACKUP_TAB_REJECTED',s=>{delete s.backupMeta.P34_EVENT_FACT;},'BACKUP_SHEET_MISMATCH_P34_EVENT_FACT');
   rejects('BACKUP_SHEET_ID_DRIFT_REJECTED',s=>{s.backupMeta.P2_OUTLET_FACT.sheetId=999;},'BACKUP_SHEET_MISMATCH_P2_OUTLET_FACT');
