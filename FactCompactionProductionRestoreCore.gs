@@ -42,7 +42,9 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
       !record.backupId || record.backupId === record.sourceId ||
       !/^[a-f0-9]{64}$/.test(String(record.manifestFingerprint || '')) ||
       !/^[a-f0-9]{64}$/.test(String(record.currentnessBindingFingerprint || '')) ||
-      !record.sourceRevision || !record.currentness ||
+      !record.sourceRevision || !Array.isArray(record.sheets) || record.sheets.length !== 2 ||
+      !record.currentness || !Array.isArray(record.currentness.sheets) ||
+      record.currentness.sheets.length !== 2 ||
       record.currentness.sentinelStart !== record.currentness.sentinelEnd ||
       !Number.isSafeInteger(record.currentness.rowsCompared) ||
       record.currentness.rowsCompared < 1) {
@@ -82,6 +84,7 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
     const spec = specMatches[0];
     const source = backupMatches[0];
     const bound = recordMatches[0];
+    const currentnessMatches = record.currentness.sheets.filter(s => s && s.name === name);
     const width = spec.headers.length;
     const lastRow = Number(source.lastRow);
     const dataRows = Number(source.dataRows);
@@ -94,7 +97,10 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
         !Number.isSafeInteger(backupSheetId) || backupSheetId < 1 ||
         Number(source.lastColumn) !== width ||
         JSON.stringify(source.headers) !== JSON.stringify(spec.headers) ||
-        Number(bound.rows) !== dataRows || Number(bound.verifiedRows) !== dataRows) {
+        Number(bound.rows) !== dataRows || Number(bound.verifiedRows) !== dataRows ||
+        currentnessMatches.length !== 1 ||
+        Number(currentnessMatches[0].rows) !== dataRows ||
+        Number(currentnessMatches[0].comparedRows) !== dataRows) {
       fail('BACKUP_SHEET_METADATA_INVALID_' + name);
     }
 
@@ -105,6 +111,7 @@ function mantulProdRestoreBuildInPlacePlanWithDeps_(deps) {
         !Number.isSafeInteger(Number(target.lastRow)) || Number(target.lastRow) < 1 ||
         !Number.isSafeInteger(Number(target.maxRows)) ||
         !Number.isSafeInteger(Number(target.maxColumns)) ||
+        Number(target.lastRow) > Number(target.maxRows) ||
         Number(target.maxRows) < lastRow ||
         Number(target.maxColumns) < width) {
       fail('IN_PLACE_TARGET_INCOMPATIBLE_' + name);
@@ -218,9 +225,10 @@ function testMantulProductionRestoreInPlacePlanner() {
       state.targetReads.push(name);
       return name==='P2_OUTLET_FACT'
         ? {sheetId:11,lastRow:3,lastColumn:2,maxRows:100,maxColumns:2,headers:['H1','H2']}
-        : {sheetId:12,lastRow:2,lastColumn:3,maxRows:100,maxColumns:3,headers:['H1','H2','H3']};
+        : {sheetId:12,lastRow:6,lastColumn:3,maxRows:100,maxColumns:3,headers:['H1','H2','H3']};
     }
   };
+  const originalTargetReader=deps.readTargetSheetMeta;
   const reset=()=>{
     state.gateReads=0;state.evidenceReads=0;state.backupReads=0;
     state.revisionReads=0;state.sentinelReads=0;state.targetReads=[];state.mutations=0;
@@ -285,9 +293,7 @@ function testMantulProductionRestoreInPlacePlanner() {
       headers:name==='P2_OUTLET_FACT'?['H1','H2']:['H1','H2','H3']});
     try { mantulProdRestoreBuildInPlacePlanWithDeps_(deps); return false; }
     catch(e) { return e.message==='MANTUL_PROD_RESTORE_PLAN_IN_PLACE_TARGET_INCOMPATIBLE_P2_OUTLET_FACT'; }
-    finally { deps.readTargetSheetMeta=name=>name==='P2_OUTLET_FACT'
-      ? {sheetId:11,lastRow:3,lastColumn:2,maxRows:100,maxColumns:2,headers:['H1','H2']}
-      : {sheetId:12,lastRow:2,lastColumn:3,maxRows:100,maxColumns:3,headers:['H1','H2','H3']}; }
+    finally { deps.readTargetSheetMeta=originalTargetReader; }
   });
   check('INSUFFICIENT_ROW_GRID_BLOCKS_WITHOUT_RESIZE',()=>{
     reset();deps.readTargetSheetMeta=name=>({sheetId:name==='P2_OUTLET_FACT'?11:12,
@@ -296,6 +302,21 @@ function testMantulProductionRestoreInPlacePlanner() {
     try { mantulProdRestoreBuildInPlacePlanWithDeps_(deps); return false; }
     catch(e) { return e.message==='MANTUL_PROD_RESTORE_PLAN_IN_PLACE_TARGET_INCOMPATIBLE_P2_OUTLET_FACT'; }
     finally { deps.readTargetSheetMeta=originalTargetReader; }
+  });
+  check('INSUFFICIENT_COLUMN_GRID_BLOCKS_WITHOUT_RESIZE',()=>{
+    reset();deps.readTargetSheetMeta=name=>({sheetId:name==='P2_OUTLET_FACT'?11:12,
+      lastRow:3,lastColumn:name==='P2_OUTLET_FACT'?2:3,maxRows:100,maxColumns:2,
+      headers:name==='P2_OUTLET_FACT'?['H1','H2']:['H1','H2','H3']});
+    try { mantulProdRestoreBuildInPlacePlanWithDeps_(deps); return false; }
+    catch(e) { return e.message==='MANTUL_PROD_RESTORE_PLAN_IN_PLACE_TARGET_INCOMPATIBLE_P34_EVENT_FACT'; }
+    finally { deps.readTargetSheetMeta=originalTargetReader; }
+  });
+  check('GATE_GENERATION_DRIFT_BLOCKS_PLAN',()=>{
+    reset();let reads=0;deps.readGateSnapshot=()=>{reads++;const g=Object.assign({},state.gate);
+      if(reads===2)g.generation='GEN-2';return g;};
+    try { mantulProdRestoreBuildInPlacePlanWithDeps_(deps); return false; }
+    catch(e) { return e.message==='MANTUL_PROD_RESTORE_PLAN_GATE_CHANGED_DURING_PLAN'; }
+    finally { deps.readGateSnapshot=()=>{state.gateReads++;return Object.assign({},state.gate);}; }
   });
   const report={
     ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
