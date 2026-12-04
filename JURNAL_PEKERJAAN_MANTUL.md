@@ -2568,3 +2568,13 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 3. Re-run `testMantulProductionRestoreBackupOnlyEvidenceReader()` and `testMantulProductionRestoreInPlacePlanner()` only if the session test indicates an integration mismatch or source refresh ambiguity; they previously passed 13/13 each.
 4. Do not run production restore, writer, import, refresh/build, publish, cache, trigger, or deployment functions. Do not transition the gate. Gate remains `MAINTENANCE_READY`; external/manual write freeze remains required.
 5. After fake tests pass, review the pure state machine and only then design the isolated fake runtime adapter. Do not proceed directly to production adapter or restore.
+
+
+### Additional hardening before operator test — 4 Dec 2026
+- Session test suite now contains 38 fake-only assertions.
+- Session validation accepts the explicit initial `READY_TO_WRITE/READY` state (not incorrectly only ACTIVE), then enforces ACTIVE while writing and COMPLETE only when every write and schema-tail clear cursor is complete.
+- Batch key now binds session ID, operation ID, target/backup IDs, manifest fingerprint, currentness binding fingerprint, source revision, gate generation, sheet, action, and exact range.
+- Persisted active batch is revalidated against the canonical sheet record, cursor, sheet IDs, backup sheet ID, width, headers, max batch size, prepared time, and recomputed batch key. Tampered sheet IDs/ranges fail closed.
+- Session cursor totals, tail-clear counts, target/backup sheet-ID uniqueness, phase/cursor consistency, and monotonic confirmation timestamps are checked.
+- Latest core hardening commit: `7c6de2b59514739d19b529d13a950314c51dd4a4` (workflow verification pending at time of this documentation update).
+- Operator test command remains `testMantulProductionRestoreSessionOrchestrator()`; expected report: 38 tests, no failures, and all runtime/resource/mutation flags false.
