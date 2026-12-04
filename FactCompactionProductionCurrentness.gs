@@ -366,7 +366,7 @@ function mantulProdBindCurrentBackupEvidenceWithDeps_(deps, backupSpreadsheetId)
       }
     })
   };
-  const created = deps.createOperationEvidence(recordInput);
+  const created = deps.createOperationEvidence(recordInput,initialGate.generation);
   if (!created || created.ok !== true || created.created !== true ||
       !created.record || created.record.backupId !== backupId ||
       created.record.currentnessBindingFingerprint !== boundFingerprint ||
@@ -417,8 +417,8 @@ function testMantulProductionCurrentnessOrchestration() {
       readEvidence:id=>{state.evidenceReads++;return id==='BACKUP-1'?evidence:null;},
       compareCurrentness:req=>{state.compareCalls++;return comparison;},
       digest:()=> 'b'.repeat(64),
-      createOperationEvidence:input=>{
-        state.createCalls++;state.lastInput=input;
+      createOperationEvidence:(input,expectedGeneration)=>{
+        state.createCalls++;state.lastInput=input;state.expectedGeneration=expectedGeneration;
         return {ok:true,created:true,record:{operationId:'OP-1',
           backupId:input.backupId,
           manifestFingerprint:input.backupEvidence.manifestFingerprint,
@@ -437,6 +437,7 @@ function testMantulProductionCurrentnessOrchestration() {
       x.state.lastInput.backupEvidence.currentness.verified===true&&
       x.state.lastInput.backupEvidence.manifestFingerprint==='a'.repeat(64)&&
       x.state.lastInput.backupEvidence.currentness.bindingFingerprint==='b'.repeat(64)&&
+      x.state.expectedGeneration==='G1'&&
       out.gateTransitionAllowed===false&&out.productionMutationAllowed===false;
   });
   check('MISSING_BACKUP_ID_REJECTED',()=>{
