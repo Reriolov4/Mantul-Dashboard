@@ -32,6 +32,15 @@ function mantulProdCurrentnessCompareWithDeps_(deps, request) {
     throw new Error('CURRENTNESS_REQUEST_INVALID');
   }
 
+  const requiredNames = ['P2_OUTLET_FACT','P34_EVENT_FACT'];
+  const requestedNames = specs.map(item => item && String(item.name || ''));
+  const expectedNames = expectedSheets.map(item => item && String(item.name || ''));
+  if (requiredNames.some(name => requestedNames.filter(x => x === name).length !== 1) ||
+      requiredNames.some(name => expectedNames.filter(x => x === name).length !== 1) ||
+      requestedNames.length !== 2 || expectedNames.length !== 2) {
+    throw new Error('CURRENTNESS_SHEET_SET_INVALID');
+  }
+
   const sentinelStart = String(deps.getSentinel() || '');
   if (!sentinelStart) throw new Error('CURRENTNESS_SENTINEL_UNAVAILABLE');
   let batches = 0;
