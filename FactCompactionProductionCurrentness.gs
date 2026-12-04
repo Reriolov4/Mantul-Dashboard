@@ -398,14 +398,17 @@ function testMantulProductionCurrentnessOrchestration() {
       evidenceStatus:'BACKUP_CELL_VERIFY_PASS_CURRENT_SOURCE_REVISION_MATCH',
       fingerprintStrength:'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED',
       manifestFingerprint:'a'.repeat(64),source:{id:'SOURCE-1',revision:'REV-1'},
-      backup:{id:'BACKUP-1',name:'Verified backup'},gateTransitionAllowed:false
+      backup:{id:'BACKUP-1',name:'Verified backup'},gateTransitionAllowed:false,
+      sheets:[{name:'P2_OUTLET_FACT',kind:'P2',rows:3,verifiedRows:3},
+        {name:'P34_EVENT_FACT',kind:'P34',rows:4,verifiedRows:4}]
     };
     const comparison={ok:true,complete:true,readOnly:true,evidenceUsable:false,
       gateTransitionAllowed:false,productionMutationAllowed:false,
       sourceId:'SOURCE-1',backupId:'BACKUP-1',
       sentinelStart:'REV-1|DRIVE-1',sentinelEnd:'REV-1|DRIVE-1',
       rowsCompared:7,batchesCompared:3,
-      sheets:[{name:'P2_OUTLET_FACT',rows:3},{name:'P34_EVENT_FACT',rows:4}]};
+      sheets:[{name:'P2_OUTLET_FACT',rows:3,comparedRows:3},
+        {name:'P34_EVENT_FACT',rows:4,comparedRows:4}]};
     const deps={
       readGateSnapshot:()=>Object.assign({},state.gate),
       readEvidence:id=>{state.evidenceReads++;return id==='BACKUP-1'?evidence:null;},
@@ -433,6 +436,11 @@ function testMantulProductionCurrentnessOrchestration() {
     const x=make();try{mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,'');return false;}
     catch(e){return e.message==='CURRENTNESS_BACKUP_ID_REQUIRED';}
   });
+  check('MISSING_GATE_GENERATION_REJECTED',()=>{
+    const x=make();delete x.state.gate.generation;
+    try{mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='CURRENTNESS_GATE_BLOCKED_BEFORE_COMPARE'&&x.state.compareCalls===0;}
+  });
   check('GATE_BLOCKED_BEFORE_COMPARE',()=>{
     const x=make();x.state.gate.activeLeases=1;
     try{mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,'BACKUP-1');return false;}
@@ -450,6 +458,16 @@ function testMantulProductionCurrentnessOrchestration() {
   });
   check('SENTINEL_DRIFT_REJECTED',()=>{
     const x=make();x.comparison.sentinelEnd='REV-2';
+    try{mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='CURRENTNESS_FULL_COMPARE_NOT_COMPLETE'&&x.state.createCalls===0;}
+  });
+  check('INCOMPLETE_SHEET_SUMMARY_REJECTED',()=>{
+    const x=make();x.comparison.sheets[1].comparedRows=3;
+    try{mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,'BACKUP-1');return false;}
+    catch(e){return e.message==='CURRENTNESS_FULL_COMPARE_SHEET_SUMMARY_INVALID'&&x.state.createCalls===0;}
+  });
+  check('INVALID_BATCH_COUNT_REJECTED',()=>{
+    const x=make();x.comparison.batchesCompared=0;
     try{mantulProdBindCurrentBackupEvidenceWithDeps_(x.deps,'BACKUP-1');return false;}
     catch(e){return e.message==='CURRENTNESS_FULL_COMPARE_NOT_COMPLETE'&&x.state.createCalls===0;}
   });
