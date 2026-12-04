@@ -5348,3 +5348,31 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Assertion baru: FORGED_WRITER_COMPLETE_WITH_INCOMPLETE_CURSOR_BLOCKS_READY. Target test terbaru menjadi **18 assertions**.
 - Source commit: a4f5b7663b533b80b76e45186353b4f74f6cc6ca. Workflow #1405 / run 47368254030: exact step Push source to Apps Script completed SUCCESS.
 - Source push berhasil; workflow masih menyelesaikan post-job step saat diperiksa. Ini source sync, bukan web-app deployment.
+
+
+## 4 Desember 2026 — Operator PASS cross-layer coordinator: 81/81 contract assertions
+
+### Hasil operator Apps Script
+- 22:27:51 — \`testMantulProductionRestoreIndependentVerifierRecoveryContract()\`: **36/36 PASS**, failures kosong.
+- 22:31:57 — \`testMantulProductionRestorePersistenceAuditContract()\`: **27/27 PASS**, failures kosong.
+- 22:54:34 — \`testMantulProductionRestoreCrossLayerCoordinator()\`: **18/18 PASS**, failures kosong.
+- Semua tiga report menyatakan \`testOnly:true\`, \`runtimeIntegrated:false\`; seluruh flag productionResourcesAccessed, spreadsheetAccessed, scriptPropertiesAccessed, lockServiceAccessed, auditLedgerAccessed, gateTransitionAllowed, dan productionMutationAllowed bernilai false.
+- Total terverifikasi oleh operator: **81 assertion PASS** lintas tiga fake/in-memory contract suites.
+
+### Interpretasi
+- Ini membuktikan bahwa pure/fake contract layers konsisten saat dijalankan di Apps Script V8: verifier/recovery, persistence/audit, dan alur writer → verifier → recovery coordinator.
+- Ini **bukan** integrasi runtime. Tidak ada bukti real PropertiesService serialization/atomicity, LockService concurrency, SpreadsheetApp range semantics, audit spreadsheet behavior, Apps Script quotas/timeouts, process restart, atau external/manual edit races.
+- Status restore produksi tetap **NOT READY**. Tidak boleh menjalankan restore, mengubah gate phase, atau menganggap snapshot/backup siap dipulihkan hanya dari hasil 81/81 ini.
+
+### Next milestone — runtime adapter readiness review (design-only)
+- Lakukan review lintas source dan desain sebelum membuat adapter layanan Apps Script.
+- Pecah adapter menjadi persistence/session store, lock/lease boundary, backup/target range I/O, audit lifecycle, independent verifier runtime, recovery/restart coordinator, serta operator entrypoints.
+- Setiap operasi harus memiliki urutan persist-before-I/O, read-back, deterministic idempotency/reconciliation, ambiguity fail-closed, dan tidak ada automatic lease/session cleanup atau automatic gate open.
+- Review harus menghasilkan daftar blocker, kontrak interface, state transitions yang diizinkan, failure matrix, dan urutan implementasi/test. Belum boleh mengakses resource produksi atau membuat production restore entrypoint.
+- Persetujuan eksplisit terpisah diperlukan sebelum implementasi runtime adapter yang memakai Apps Script services. Production restore tetap memerlukan review, dry-run/test environment, dan operator approval tersendiri.
+
+### Safety
+- Tidak ada production spreadsheet, backup, maintenance gate, Script Properties, audit ledger, trigger, cache, import, refresh/build, restore, publish, atau deployment yang diakses/diubah pada checkpoint ini.
+- \`P1_FACT\` tetap di luar cakupan dan tidak disentuh.
+- Gate terakhir tercatat \`MAINTENANCE_READY\`; status itu hanya menandakan jalur yang berpartisipasi telah quiesced, bukan mencegah edit manual/external. External/manual write freeze tetap wajib.
+- User tetap mengelola deployment sendiri; jangan gunakan Manage deployments.
