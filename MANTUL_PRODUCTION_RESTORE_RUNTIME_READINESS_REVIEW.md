@@ -160,3 +160,11 @@ The persistence/audit test had no explicit `Logger.log` call; it only returned i
 - Sesi verifier yang secara internal valid tetapi sheet binding-nya tidak sama dengan writer kini ditolak oleh coordinator sebelum status evidence-ready.
 - Ditambahkan assertion WRITER_VERIFIER_SHEET_BINDING_MISMATCH_BLOCKS_READY. Target suite terbaru menjadi **17 assertions**.
 - Source commit terbaru: 8f244a851ba33472af9f012d3e92eaa2b0f0e6ae. Workflow #1400 / run 47368019383 sedang berjalan; tunggu exact step Push source to Apps Script SUCCESS sebelum operator test.
+
+
+### Correction — strict writer-session validation (4 Des 2026)
+- Recovery coordinator kini menjalankan mantulProdRestoreValidateSession_() terhadap writer session sebelum menerima status writer COMPLETE.
+- Sesi writer palsu yang mengklaim COMPLETE tetapi cursor belum menyelesaikan seluruh write/tail-clear ditolak sebagai WRITER_SESSION_INVALID.
+- Assertion baru: FORGED_WRITER_COMPLETE_WITH_INCOMPLETE_CURSOR_BLOCKS_READY. Target test terbaru menjadi **18 assertions**.
+- Source commit: a4f5b7663b533b80b76e45186353b4f74f6cc6ca. Workflow #1405 / run 47368254030: exact step Push source to Apps Script completed SUCCESS.
+- Source push berhasil; workflow masih menyelesaikan post-job step saat diperiksa. Ini source sync, bukan web-app deployment.
