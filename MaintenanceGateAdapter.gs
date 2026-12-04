@@ -2601,7 +2601,7 @@ function mantulGateReadOperationEvidenceWithDeps_(deps) {
     if(raw===null)return {ok:true,exists:false,readOnly:true,record:null};
     let record;
     try{record=JSON.parse(raw);}catch(err){throw new Error('MAINTENANCE_OPERATION_EVIDENCE_CORRUPT');}
-    mantulGateValidateOperationEvidenceRecord_(record,deps.expectedSourceId);
+    mantulGateValidateOperationEvidenceRecord_(record,deps.expectedSourceId,deps.digest);
     return {ok:true,exists:true,readOnly:true,record:JSON.parse(JSON.stringify(record)),
       gateTransitionAllowed:false,productionMutationAllowed:false};
   });
