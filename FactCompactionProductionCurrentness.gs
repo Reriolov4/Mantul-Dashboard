@@ -332,16 +332,18 @@ function mantulProdBindCurrentBackupEvidenceWithDeps_(deps, backupSpreadsheetId)
     throw new Error('CURRENTNESS_GATE_CHANGED_DURING_COMPARE');
   }
 
-  const boundPayload = JSON.stringify({
-    kind:'MANTUL_OPERATION_EVIDENCE_CURRENTNESS_BINDING_V1',
-    sourceId:String(evidence.source.id),backupId:backupId,
-    backupManifestFingerprint:String(evidence.manifestFingerprint),
+  const bindingCurrentness={
     sentinelStart:String(comparison.sentinelStart),
     sentinelEnd:String(comparison.sentinelEnd),
     rowsCompared:comparison.rowsCompared,
     batchesCompared:comparison.batchesCompared,
-    sheets:comparison.sheets
-  });
+    sheets:comparison.sheets.map(s=>({
+      name:String(s.name),rows:s.rows,comparedRows:s.comparedRows
+    }))
+  };
+  const boundPayload=mantulGateOperationEvidenceBindingPayload_(
+    String(evidence.source.id),backupId,String(evidence.manifestFingerprint),bindingCurrentness
+  );
   const boundFingerprint = String(deps.digest(boundPayload) || '');
   if (!/^[a-f0-9]{64}$/i.test(boundFingerprint)) {
     throw new Error('CURRENTNESS_BOUND_FINGERPRINT_INVALID');
