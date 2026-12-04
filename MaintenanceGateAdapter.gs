@@ -2718,6 +2718,28 @@ function testMantulMaintenanceOperationEvidenceRecord() {
   check('INVALID_CREATED_AT_REJECTED',()=>tamperRecord(r=>{r.createdAt='yesterday';}));
   check('UNKNOWN_RECORD_FIELD_REJECTED',()=>tamperRecord(r=>{r.unexpected='extra';}));
   check('MISSING_BACKUP_REVISION_REJECTED',()=>tamperRecord(r=>{r.sourceRevision=' ';}));
+  check('MANIFEST_AND_CURRENTNESS_FINGERPRINTS_STAY_DISTINCT',()=>{
+    const r=createValidRecord();
+    return r.version===2&&r.manifestFingerprint==='a'.repeat(64)&&
+      r.currentnessBindingFingerprint==='b'.repeat(64)&&
+      r.currentness.rowsCompared===7&&r.currentness.sheets.length===2;
+  });
+  check('MISSING_CURRENTNESS_REJECTED',()=>{
+    const x=input();delete x.backupEvidence.currentness;
+    try{mantulGateNormalizeOperationEvidenceInput_(x,'SOURCE-1');return false;}
+    catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_FIELDS_REQUIRED';}
+  });
+  check('TAMPERED_CURRENTNESS_FINGERPRINT_REJECTED',()=>tamperRecord(r=>{
+    r.currentnessBindingFingerprint='c'.repeat(64);
+  }));
+  check('TAMPERED_CURRENTNESS_ROW_SUMMARY_REJECTED',()=>tamperRecord(r=>{
+    r.currentness.sheets[0].comparedRows=2;
+  }));
+  check('CURRENTNESS_SENTINEL_DRIFT_REJECTED',()=>{
+    const x=input();x.backupEvidence.currentness.sentinelEnd='REV-2';
+    try{mantulGateNormalizeOperationEvidenceInput_(x,'SOURCE-1');return false;}
+    catch(e){return String(e.message)==='MAINTENANCE_OPERATION_EVIDENCE_CURRENTNESS_INVALID';}
+  });
   const report={ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
     runtimeIntegrated:false,gateTransitionAllowed:false,productionMutationAllowed:false,
     message:'Fake operation evidence hardening tests passed. No Apps Script service, spreadsheet, gate transition, audit ledger, or production resource was accessed.'};
