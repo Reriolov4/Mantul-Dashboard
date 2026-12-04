@@ -2341,3 +2341,13 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Tidak ada perubahan pada logic comparator/evidence reader, dan tidak ada produksi yang dibaca/dimutasi oleh assistant. Wrapper belum dijalankan di Apps Script runtime.
 - Instruksi operator: pilih `runMantulProductionBackupCurrentnessInspection` di dropdown, klik Jalankan, lalu kirim log lengkap. Pastikan operational write freeze (tidak ada import, refresh/build, atau manual write) selama full P2/P34 compare. Jangan memaksa gate jika diblokir.
 - Output diagnostic tidak membuat Operation Evidence dan tidak mengizinkan transisi gate/restore. Sentinel revision/Drive tetap best-effort; timeout atau hasil incomplete harus dianggap tidak valid.
+
+
+## 4 Desember 2026 — Audited initialization entrypoint
+
+- Runtime inspection sebelumnya gagal tertahan di gate-first snapshot: `MAINTENANCE_GATE_NOT_INITIALIZED`. Tidak ada spreadsheet source/backup yang dibuka oleh wrapper karena gate admission check terjadi lebih dahulu.
+- Menambahkan `runMantulInitializeMaintenanceGate()` sebagai editor entrypoint. Hanya memanggil audited initializer dengan action INITIALIZE, reason fixed, confirmation fixed; identity/allowlist dan audit ledger tetap wajib. Tidak sekaligus CLOSE/QUIESCE agar setiap tahap dapat diverifikasi terpisah.
+- Initializer hanya akan membuat state OPEN dan menolak partial/existing state atau residual leases/sessions/legacy tokens/begin failure. Fungsi ini mengubah Script Properties + operational audit ledger, bukan spreadsheet produksi.
+- Commit `76474d7cb7280ac94179be57951c912c49bfdc4e`; workflow #1280 / run `47298717287` completed SUCCESS, exact step `Push source to Apps Script` SUCCESS.
+- Belum dijalankan di Apps Script runtime oleh assistant. Operator perlu menjalankan sekali dan mengirim log lengkap. Jangan retry jika outcome audit ambigu; verifikasi status/audit terlebih dahulu.
+- Tahap sesudah successful initialize: audited CLOSE, lalu QUIESCE; MAINTENANCE_READY hanya setelah semua leases/import sessions habis. Tetap hentikan import/refresh/build/manual writes. No backup currentness inspection, operation evidence, restore, recovery, or deployment pada langkah ini.
