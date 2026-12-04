@@ -370,9 +370,14 @@ function mantulProdBackupReadVerifiedEvidenceWithDeps_(deps, backupSpreadsheetId
     source:{id:String(deps.sourceId),revision:revisionBefore},
     backup:{id:backupId,name:String(backup.name)},
     verifiedAt:String(manifest.verifiedAt),
+    // Include manifest-pinned identities and dimensions for a later
+    // full-cell comparison. These fields are diagnostic inputs, not client
+    // authority; the runtime wrapper obtains them from this fresh read.
     sheets:fingerprintSheets.map(item => ({
       name:item.name,kind:item.kind,rows:item.dataRows,
-      verifiedRows:item.verifiedRows,columns:item.lastColumn
+      verifiedRows:item.verifiedRows,columns:item.lastColumn,
+      sourceSheetId:item.sourceSheetId,backupSheetId:item.backupSheetId,
+      lastRow:item.lastRow,lastColumn:item.lastColumn,headers:item.headers.slice()
     })),
     manifestFingerprint:fingerprint,
     fingerprintStrength:'CONSISTENCY_CHECKSUM_NOT_AUTHENTICATED',
