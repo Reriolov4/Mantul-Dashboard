@@ -4500,3 +4500,20 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Koreksi memisahkan `sourceRows` dan `backupRows`; kasus mismatch kini mengubah hanya backup row ke-3. Pesan report juga kini membedakan test PASS dan FAIL, tidak lagi selalu menyatakan passed.
 - Source fix commit `3f80565f72e315423c5a69b6b9c8c87fcd1270cc`. Belum ada hasil workflow final pada saat catatan ini dibuat.
 - **Next:** setelah source sync workflow dan langkah `Push source to Apps Script` SUCCESS, operator ulangi hanya `testMantulProductionFactCurrentnessVerifier()`; target 7/7 PASS. Tidak ada runtime verifier atau operasi produksi.
+
+
+## 4 Desember 2026 — Full-cell currentness verifier fake tests PASS
+
+- Pengguna menjalankan `testMantulProductionFactCurrentnessVerifier()` pukul 14:12:18.
+- Hasil: `ok:true`, `testOnly:true`, `tests:7`, `failures:[]`.
+- Flags: `runtimeIntegrated:false`, `productionResourcesAccessed:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`.
+- Test fixture SOURCE dan BACKUP telah dipisahkan menjadi array independen. Mutasi mismatch hanya diterapkan pada BACKUP sehingga assertion `CELL_MISMATCH_REJECTED` benar-benar menguji perbandingan dua sisi yang berbeda.
+- Static review terhadap `FactCompactionProductionCurrentness.gs`:
+  - Pure dependency-injected helper; belum ada runtime wrapper atau akses Apps Script.
+  - Memastikan pasangan source/backup berbeda, tepat dua FACT yang diwajibkan, identitas sheet, dimensi, header, panjang range, lebar row, dan kesamaan setiap row melalui pembacaan batch.
+  - Sentinel dibaca sebelum dan sesudah seluruh perbandingan. Perubahan sentinel menyebabkan penolakan.
+  - Batas batch menghasilkan `complete:false`, `evidenceUsable:false`; cursor hanya diagnostik dan tidak boleh dipakai melanjutkan pass parsial. Perbandingan baru harus dimulai dari awal.
+  - Keterbatasan yang disengaja: sentinel bukan lock, bukan snapshot transaksional, dan bukan bukti kriptografis. Perubahan eksternal yang tidak tercermin pada sentinel atau perubahan setelah pemeriksaan akhir tetap merupakan race. Full-cell equality hanya membuktikan kesamaan pada interval pemeriksaan; maintenance window tetap memerlukan write freeze operasional.
+- Tidak ada runtime reader, spreadsheet, Script Properties, audit ledger, gate, cache, trigger, import, refresh/build, restore, atau publish yang dijalankan/dimodifikasi.
+- Source commit perbaikan fixture: `3f80565`; handoff `bb8d24f`; journal `02d9777`. Test pass ini adalah validasi fake-only atas source yang telah disinkronkan, bukan deployment web app.
+- Next: desain dan implementasikan runtime currentness orchestration yang menerima hanya backup ID (bukan evidence dari client), membaca ulang source/backup dan manifest di server, menjalankan full-cell compare dengan batas waktu yang eksplisit, memeriksa gate/blocker sebelum dan sesudah pembacaan, serta mengikat hasil fresh compare ke record secara atomik dalam critical section singkat. Jika full compare tidak selesai dalam satu invocation, jangan membuat evidence; desain resumable harus membuktikan satu snapshot yang konsisten atau tetap menolak evidence. Tetap tidak menjalankan runtime wrapper atau menyentuh produksi tanpa otorisasi eksplisit.
