@@ -326,10 +326,26 @@ function mantulProdRestoreCrossLayerRunVerifier_(fixture, options) {
     f.coordinator.phase=result.ok?'VERIFYING':'RECOVERY_REQUIRED';
     mantulProdRestoreCrossLayerPersist_(f,now++);
     if(!result.ok) {
-      mantulProdRestoreCrossLayerAudit_(f,'VERIFY_MISMATCH',prepared.batch.batchKey);
+      try {
+        mantulProdRestoreCrossLayerAudit_(f,'VERIFY_MISMATCH',prepared.batch.batchKey);
+      } catch(e) {
+        f.coordinator.auditAmbiguous=true;
+        mantulProdRestoreCrossLayerPersist_(f,now++);
+        return {ok:false,stoppedAt:'MISMATCH_AUDIT',error:String(e.message||e),
+          mismatch:result.mismatch};
+      }
       return {ok:false,stoppedAt:'VERIFY_MISMATCH',mismatch:result.mismatch};
     }
-    mantulProdRestoreCrossLayerAudit_(f,'VERIFY_SUCCEEDED',prepared.batch.batchKey);
+    if(opts.ambiguousVerifierTerminalAudit && processed===0) {
+      f.store.state.failAuditAfterAppend=true;
+    }
+    try {
+      mantulProdRestoreCrossLayerAudit_(f,'VERIFY_SUCCEEDED',prepared.batch.batchKey);
+    } catch(e) {
+      f.coordinator.auditAmbiguous=true;
+      mantulProdRestoreCrossLayerPersist_(f,now++);
+      return {ok:false,stoppedAt:'VERIFY_TERMINAL_AUDIT',error:String(e.message||e)};
+    }
     processed++;
     if(opts.stopAfterOneVerifyBatch && processed===1) {
       f.coordinator.verifierSession=mantulProdRestoreVerifyMarkIncomplete_(
@@ -465,6 +481,19 @@ function testMantulProductionRestoreCrossLayerCoordinator() {
       f.store.state.raw,f.coordinator.operationId,mantulRestoreFakeDigest_);
     return !v.ok && v.stoppedAt==='VERIFY_STARTED_AUDIT' &&
       f.rangeIO===before && persisted.session.verifierSession.activeBatch!==null &&
+      d.ok===false && d.blockers.indexOf('AUDIT_OUTCOME_AMBIGUOUS')>=0;
+  });
+
+  check('AMBIGUOUS_VERIFIER_TERMINAL_AUDIT_BLOCKS_READY',()=>{
+    const f=mantulProdRestoreCrossLayerBuildFixture_();
+    if(!mantulProdRestoreCrossLayerRunWriter_(f).ok) return false;
+    const v=mantulProdRestoreCrossLayerRunVerifier_(f,{ambiguousVerifierTerminalAudit:true});
+    const d=readyDecision(f);
+    const persisted=mantulRestoreParseEnvelope_(
+      f.store.state.raw,f.coordinator.operationId,mantulRestoreFakeDigest_);
+    return !v.ok && v.stoppedAt==='VERIFY_TERMINAL_AUDIT' &&
+      persisted.session.verifierSession.sheets[0].nextRow===3 &&
+      persisted.session.auditAmbiguous===true &&
       d.ok===false && d.blockers.indexOf('AUDIT_OUTCOME_AMBIGUOUS')>=0;
   });
 
