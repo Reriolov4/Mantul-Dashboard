@@ -2331,3 +2331,13 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Wrapper runtime belum dijalankan. Eksekusinya akan membaca spreadsheet produksi + backup dan seluruh sel P2/P34. Tidak boleh dijalankan tanpa persetujuan eksplisit dan maintenance write freeze. Bila timeout/gagal, jangan gunakan hasil parsial sebagai bukti.
 - Tidak ada Operation Evidence baru, gate transition, restore/recovery, import, refresh/build, publish, atau deployment pada tahap ini.
 - Next gate: tunggu persetujuan eksplisit operator untuk satu kali diagnostic read-only runtime inspection; sebelum itu pastikan gate MAINTENANCE_READY, zero blockers, dan write freeze aktif. Hasil diagnostic tidak mengizinkan SNAPSHOT_VERIFIED atau restore; production restore writer/readback verifier belum tersedia.
+
+
+## 4 Desember 2026 — Wrapper siap dijalankan operator
+
+- Source: `FactCompactionProductionCurrentness.gs` menambahkan editor entrypoint `runMantulProductionBackupCurrentnessInspection()`.
+- Wrapper memanggil fungsi read-only existing dengan backup ID yang dipin di source. Operator tidak perlu menempel ID atau menulis kode sendiri.
+- Commit source `69546d0516400c6fd712b70a705c53cd8852af19`; workflow #1277 / run `47297826093` SUCCESS. Job `push` dan step `Push source to Apps Script` terkonfirmasi SUCCESS.
+- Tidak ada perubahan pada logic comparator/evidence reader, dan tidak ada produksi yang dibaca/dimutasi oleh assistant. Wrapper belum dijalankan di Apps Script runtime.
+- Instruksi operator: pilih `runMantulProductionBackupCurrentnessInspection` di dropdown, klik Jalankan, lalu kirim log lengkap. Pastikan operational write freeze (tidak ada import, refresh/build, atau manual write) selama full P2/P34 compare. Jangan memaksa gate jika diblokir.
+- Output diagnostic tidak membuat Operation Evidence dan tidak mengizinkan transisi gate/restore. Sentinel revision/Drive tetap best-effort; timeout atau hasil incomplete harus dianggap tidak valid.
