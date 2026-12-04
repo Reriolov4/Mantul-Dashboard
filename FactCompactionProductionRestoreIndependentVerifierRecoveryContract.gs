@@ -31,33 +31,62 @@ function mantulProdRestoreVerifyCellEqual_(a, b) {
   return typeof x === typeof y && x === y;
 }
 
+/**
+ * Canonical schema is sourced from the existing server-owned restore schema
+ * constant. It is never accepted from a caller, backup manifest, or client.
+ */
+function mantulProdRestoreVerifyCanonicalSchema_() {
+  const source = typeof MANTUL_PROD_RESTORE_SHEETS_ !== 'undefined'
+    ? MANTUL_PROD_RESTORE_SHEETS_ : null;
+  const names = ['P2_OUTLET_FACT','P34_EVENT_FACT'];
+  const kinds = ['P2','P34'];
+  if (!Array.isArray(source) || source.length !== 2) {
+    mantulProdRestoreVerifyFail_('CANONICAL_SCHEMA_UNAVAILABLE');
+  }
+  const sheets = names.map((name,i) => {
+    const matches = source.filter(x => x && x.name === name && x.kind === kinds[i]);
+    if (matches.length !== 1 || !Array.isArray(matches[0].headers) ||
+        !matches[0].headers.length ||
+        matches[0].headers.some(h => typeof h !== 'string' || !h.trim())) {
+      mantulProdRestoreVerifyFail_('CANONICAL_SCHEMA_INVALID_' + name);
+    }
+    return {kind:kinds[i],name:name,headers:matches[0].headers.slice(),
+      columns:matches[0].headers.length};
+  });
+  return {version:1,sheets:sheets};
+}
+
 function mantulProdRestoreVerifyCreateSession_(binding, now) {
   const b = binding || {};
   const at = Number(now);
-  if (!b.operationId || !b.targetId || !b.backupId ||
-      b.targetId !== b.sourceId || !b.manifestFingerprint ||
-      !b.currentnessBindingFingerprint || !b.sourceRevision ||
-      !b.gateGeneration || !Number.isSafeInteger(at) || at <= 0 ||
-      !Array.isArray(b.sheets) || b.sheets.length !== 2) {
+  const schema = mantulProdRestoreVerifyCanonicalSchema_();
+  if (b.schemaVersion !== schema.version ||
+      !b.operationId || !b.sourceId || !b.targetId || !b.backupId ||
+      b.targetId !== b.sourceId || b.backupId === b.sourceId ||
+      !b.manifestFingerprint || !b.currentnessBindingFingerprint ||
+      !b.sourceRevision || !b.gateGeneration ||
+      !Number.isSafeInteger(at) || at <= 0 ||
+      !Array.isArray(b.sheets) || b.sheets.length !== schema.sheets.length) {
     mantulProdRestoreVerifyFail_('BINDING_INVALID');
   }
-  const names = ['P2_OUTLET_FACT','P34_EVENT_FACT'];
   const seen = {};
   const sheets = b.sheets.map((s, i) => {
-    if (!s || s.name !== names[i] || seen[s.name] ||
+    const canonical = schema.sheets[i];
+    if (!s || s.name !== canonical.name || seen[s.name] ||
         !Number.isSafeInteger(s.backupLastRow) || s.backupLastRow < 1 ||
         !Number.isSafeInteger(s.targetLastRow) || s.targetLastRow < s.backupLastRow ||
-        !Number.isSafeInteger(s.columns) || s.columns < 1 ||
+        s.columns !== canonical.columns ||
         !Number.isSafeInteger(s.backupSheetId) || s.backupSheetId <= 0 ||
         !Number.isSafeInteger(s.targetSheetId) || s.targetSheetId <= 0 ||
-        !Array.isArray(s.headers) || s.headers.length !== s.columns) {
-      mantulProdRestoreVerifyFail_('SHEET_BINDING_INVALID_' + names[i]);
+        !Array.isArray(s.headers) ||
+        JSON.stringify(s.headers) !== JSON.stringify(canonical.headers)) {
+      mantulProdRestoreVerifyFail_('SHEET_BINDING_INVALID_' + canonical.name);
     }
     seen[s.name] = true;
     return {
       name:s.name, backupSheetId:s.backupSheetId, targetSheetId:s.targetSheetId,
       backupLastRow:s.backupLastRow, targetLastRow:s.targetLastRow,
-      columns:s.columns, headers:s.headers.slice(), nextRow:1,
+      columns:canonical.columns, headers:canonical.headers.slice(), nextRow:1,
       rowsCompared:0, status:'PENDING'
     };
   });
@@ -66,7 +95,7 @@ function mantulProdRestoreVerifyCreateSession_(binding, now) {
     mantulProdRestoreVerifyFail_('SHEET_ID_DUPLICATE');
   }
   return {
-    schemaVersion:1, kind:'INDEPENDENT_FULL_CELL_VERIFY',
+    schemaVersion:1, factSchemaVersion:schema.version, kind:'INDEPENDENT_FULL_CELL_VERIFY',
     verifySessionId:'VERIFY-' + b.operationId,
     operationId:b.operationId, sourceId:b.sourceId, targetId:b.targetId,
     backupId:b.backupId, manifestFingerprint:b.manifestFingerprint,
@@ -80,7 +109,8 @@ function mantulProdRestoreVerifyCreateSession_(binding, now) {
 }
 
 function mantulProdRestoreVerifyValidateSession_(s) {
-  if (!s || s.schemaVersion !== 1 ||
+  const canonical = mantulProdRestoreVerifyCanonicalSchema_();
+  if (!s || s.schemaVersion !== 1 || s.factSchemaVersion !== canonical.version ||
       s.kind !== 'INDEPENDENT_FULL_CELL_VERIFY' ||
       !s.verifySessionId || !s.operationId || !s.sourceId ||
       s.targetId !== s.sourceId || !s.backupId ||
@@ -90,19 +120,25 @@ function mantulProdRestoreVerifyValidateSession_(s) {
       s.gateTransitionAllowed !== false || s.productionMutationAllowed !== false) {
     mantulProdRestoreVerifyFail_('SESSION_INVALID');
   }
-  const names=['P2_OUTLET_FACT','P34_EVENT_FACT'];
   s.sheets.forEach((x,i)=>{
-    if (x.name!==names[i] || !Number.isSafeInteger(x.backupLastRow) ||
+    const spec=canonical.sheets[i];
+    if (x.name!==spec.name || !Number.isSafeInteger(x.backupLastRow) ||
         !Number.isSafeInteger(x.targetLastRow) || x.targetLastRow<x.backupLastRow ||
-        !Number.isSafeInteger(x.columns) || x.columns<1 ||
-        !Number.isSafeInteger(x.nextRow) || x.nextRow<1 ||
+        x.columns!==spec.columns || !Number.isSafeInteger(x.backupSheetId) ||
+        x.backupSheetId<=0 || !Number.isSafeInteger(x.targetSheetId) ||
+        x.targetSheetId<=0 || !Number.isSafeInteger(x.nextRow) || x.nextRow<1 ||
         x.nextRow>x.targetLastRow+1 || x.rowsCompared!==x.nextRow-1 ||
-        !Array.isArray(x.headers) || x.headers.length!==x.columns) {
-      mantulProdRestoreVerifyFail_('SHEET_STATE_INVALID_' + names[i]);
+        !Array.isArray(x.headers) ||
+        JSON.stringify(x.headers)!==JSON.stringify(spec.headers)) {
+      mantulProdRestoreVerifyFail_('SHEET_STATE_INVALID_' + spec.name);
     }
     const expectedStatus=x.nextRow===x.targetLastRow+1?'COMPLETE':'PENDING';
     if (x.status!==expectedStatus) mantulProdRestoreVerifyFail_('SHEET_STATUS_INVALID');
   });
+  if (s.sheets[0].targetSheetId===s.sheets[1].targetSheetId ||
+      s.sheets[0].backupSheetId===s.sheets[1].backupSheetId) {
+    mantulProdRestoreVerifyFail_('SHEET_ID_DUPLICATE');
+  }
   const all=s.sheets.every(x=>x.nextRow===x.targetLastRow+1);
   if ((s.phase==='VERIFIED') !== (all && s.complete===true && s.verificationPassed===true)) {
     mantulProdRestoreVerifyFail_('COMPLETION_STATE_INVALID');
@@ -252,22 +288,29 @@ function testMantulProductionRestoreIndependentVerifierRecoveryContract() {
   let tests=0,failures=[];
   const check=(name,fn)=>{tests++;try{if(fn()!==true)failures.push(name);}
     catch(e){failures.push(name+':'+String(e&&e.message||e));}};
+  const canonical=mantulProdRestoreVerifyCanonicalSchema_();
   const binding=()=>({
+    schemaVersion:canonical.version,
     operationId:'OP-VERIFY-1',sourceId:'SOURCE-1',targetId:'SOURCE-1',backupId:'BACKUP-1',
     manifestFingerprint:'a'.repeat(64),currentnessBindingFingerprint:'b'.repeat(64),
     sourceRevision:'REV-9',gateGeneration:'GEN-2',
-    sheets:[
-      {name:'P2_OUTLET_FACT',backupSheetId:21,targetSheetId:11,backupLastRow:2,targetLastRow:3,columns:2,headers:['H1','H2']},
-      {name:'P34_EVENT_FACT',backupSheetId:22,targetSheetId:12,backupLastRow:2,targetLastRow:2,columns:2,headers:['H1','H2']}
-    ]
+    sheets:canonical.sheets.map((spec,i)=>({
+      name:spec.name,backupSheetId:21+i,targetSheetId:11+i,
+      backupLastRow:2,targetLastRow:i===0?3:2,
+      columns:spec.columns,headers:spec.headers.slice()
+    }))
   });
   const make=()=>mantulProdRestoreVerifyCreateSession_(binding(),1000);
   const matrices=(batch,changed)=>{
     const rows=batch.endRow-batch.startRow+1;
     const backup=[],target=[];
+    const spec=canonical.sheets.find(x=>x.name===batch.sheetName);
     for(let r=0;r<rows;r++){
       const abs=batch.startRow+r;
-      const row=abs===1?['H1','H2']:(abs<=2?['R'+abs,'V'+abs]:['','']);
+      let row;
+      if(abs===1) row=spec.headers.slice();
+      else if(abs<=2) row=spec.headers.map((h,i)=>i===0?'R'+abs:'V'+(abs+i));
+      else row=spec.headers.map(()=> '');
       backup.push(row.slice());
       target.push(row.slice());
     }
@@ -287,7 +330,7 @@ function testMantulProductionRestoreIndependentVerifierRecoveryContract() {
 
   check('INDEPENDENT_SESSION_CREATED_WITH_SEPARATE_CURSOR',()=>{
     const s=make();
-    return s.kind==='INDEPENDENT_FULL_CELL_VERIFY'&&s.verifySessionId!==s.operationId&&
+    return s.kind==='INDEPENDENT_FULL_CELL_VERIFY'&&s.factSchemaVersion===canonical.version&&s.verifySessionId!==s.operationId&&
       s.sheets.every(x=>x.nextRow===1&&x.rowsCompared===0)&&s.activeBatch===null;
   });
   check('BINDING_MUST_PIN_SOURCE_TARGET_BACKUP',()=>{
@@ -309,6 +352,32 @@ function testMantulProductionRestoreIndependentVerifierRecoveryContract() {
     const b=binding();b.sheets[1].targetSheetId=11;
     try{mantulProdRestoreVerifyCreateSession_(b,1000);return false;}
     catch(e){return e.message==='MANTUL_PROD_RESTORE_VERIFY_SHEET_ID_DUPLICATE';}
+  });
+  check('CALLER_SCHEMA_VERSION_MUST_MATCH_SERVER_SCHEMA',()=>{
+    const b=binding();b.schemaVersion=99;
+    try{mantulProdRestoreVerifyCreateSession_(b,1000);return false;}
+    catch(e){return e.message==='MANTUL_PROD_RESTORE_VERIFY_BINDING_INVALID';}
+  });
+  check('CALLER_CANNOT_SUBSTITUTE_HEADERS_WITH_SAME_WIDTH',()=>{
+    const b=binding();b.sheets[0].headers=b.sheets[0].headers.slice();
+    b.sheets[0].headers[0]='FORGED_HEADER';
+    try{mantulProdRestoreVerifyCreateSession_(b,1000);return false;}
+    catch(e){return e.message==='MANTUL_PROD_RESTORE_VERIFY_SHEET_BINDING_INVALID_P2_OUTLET_FACT';}
+  });
+  check('CALLER_CANNOT_SHRINK_SCHEMA_WIDTH',()=>{
+    const b=binding();b.sheets[0].columns--;
+    try{mantulProdRestoreVerifyCreateSession_(b,1000);return false;}
+    catch(e){return e.message==='MANTUL_PROD_RESTORE_VERIFY_SHEET_BINDING_INVALID_P2_OUTLET_FACT';}
+  });
+  check('SCHEMA_VERSION_TAMPERED_SESSION_REJECTED',()=>{
+    const s=make();s.factSchemaVersion=99;
+    try{mantulProdRestoreVerifyValidateSession_(s);return false;}
+    catch(e){return e.message==='MANTUL_PROD_RESTORE_VERIFY_SESSION_INVALID';}
+  });
+  check('SESSION_HEADERS_MUST_REMAIN_CANONICAL',()=>{
+    const s=make();s.sheets[1].headers[0]='FORGED';
+    try{mantulProdRestoreVerifyValidateSession_(s);return false;}
+    catch(e){return e.message==='MANTUL_PROD_RESTORE_VERIFY_SHEET_STATE_INVALID_P34_EVENT_FACT';}
   });
   check('BATCH_SIZE_BOUNDED_TO_1000',()=>{
     const s=make();
