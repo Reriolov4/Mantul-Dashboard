@@ -2913,3 +2913,41 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - \`P1_FACT\` tetap di luar cakupan dan tidak disentuh.
 - Gate terakhir tercatat \`MAINTENANCE_READY\`; status itu hanya menandakan jalur yang berpartisipasi telah quiesced, bukan mencegah edit manual/external. External/manual write freeze tetap wajib.
 - User tetap mengelola deployment sendiri; jangan gunakan Manage deployments.
+
+
+## 5 Desember 2026 — Combined source review: runtime adapter readiness (design-only)
+
+### Repository/workflow
+- Branch `perf/page2-single-pass`; checkpoint sebelum review `06408f2075b23b7b5b3f878581a5b7d61768ff2f`.
+- Workflow #1413 / run `47370232963` selesai SUCCESS, termasuk exact step `Push source to Apps Script`.
+- Operator baseline tetap 81/81 fake/in-memory contract assertions PASS. Tidak ada runtime integration yang dibuktikan.
+
+### Aktivitas
+- Membaca ulang handoff, jurnal, restore design, runtime readiness review, serta source Gate dan restore yang relevan.
+- Meninjau `MaintenanceGateCore.gs`, `MaintenanceGateAdapter.gs`, `FactCompactionProductionRestore.gs`, planner, session core, fake runtime, persistence/audit contract, independent verifier/recovery contract, dan cross-layer coordinator.
+- Membuat `MANTUL_PRODUCTION_RESTORE_RUNTIME_ADAPTER_CONTRACT.md` sebagai kontrak desain implementasi runtime adapter.
+
+### Temuan teknis
+1. Maintenance Gate adapter bukan komponen kosong: ia sudah memiliki runtime Script Properties/ScriptLock, gate leases/sessions, operator authorization, dan operational audit. Komponen ini harus dipakai/dikomposisikan, bukan dibangun ulang.
+2. Restore-specific runtime adapter belum ada: belum ada persistent restore envelope/worker lease, real SpreadsheetApp range writer, persistent verifier, restore-specific audit reconciliation, recovery endpoint, atau audited restore gate-transition adapter.
+3. Gate dan restore menggunakan ScriptLock global yang sama. Nested lock acquisition dilarang. Satu metadata critical section harus membaca gate/blocker + memeriksa revision + memperbarui restore lease/envelope; spreadsheet I/O selalu di luar lock.
+4. Gate state dan restore envelope adalah dua property records terpisah, bukan atomic transaction. Perlu intent → transition → read-back → envelope confirmation dan read-only reconciliation untuk interruption.
+5. Existing operational audit writer menahan ScriptLock saat membuka/menulis/membaca audit spreadsheet, serta tidak deduplicate event ID. Restore perlu deterministic event ID + exact payload reconciliation; lock contention dan timeout wajib diuji.
+6. Fake persistence envelope cap 8.000 karakter belum dibuktikan terhadap service nyata. Real serialization, property size, durability, read-back, and concurrency tests masih kosong.
+7. Batch max 1.000 rows belum terukur aman di runtime (16k cells P2 / 19k cells P34 per batch). Perlu benchmark 250/500/1.000 rows.
+8. Planner capacity checks masih dependency-injected/fake; review ini tidak membaca production metadata. In-place capacity tetap unproven.
+9. Gate core mendefinisikan restore phases, tetapi adapter belum menyediakan lifecycle restore-specific yang lengkap dan audited.
+10. Backup/currentness fingerprints bukan authenticated signatures; source revision/Drive timestamps bukan atomic snapshot. External/manual write freeze tetap wajib.
+
+### Keputusan
+- Arsitektur saat ini dilanjutkan; tidak ada justifikasi untuk rebuild.
+- Restore tetap NOT READY.
+- Review desain selesai; tidak ada kode runtime atau service operation dibuat/dijalankan.
+- Langkah berikutnya adalah meminta persetujuan khusus Stage 1: isolated Script Properties + ScriptLock runtime adapter di Apps Script project non-production terpisah.
+- Stage 1 harus menguji serialization/size/read-back, revision conflicts, ambiguous property writes, lock contention, nested lock rejection, dan restart. Jangan lanjut ke audit/range adapter sebelum lulus.
+- Perlu konfirmasi project Apps Script non-production dan keputusan strategi audit/shared ScriptLock sebelum coding.
+
+### Safety
+- Tidak ada spreadsheet, Script Properties, audit ledger, gate, trigger, cache, import, refresh/build, restore, publish, atau deployment production diakses/diubah.
+- `P1_FACT` tidak disentuh.
+- User tetap mengelola deployment sendiri; jangan gunakan Manage deployments.
