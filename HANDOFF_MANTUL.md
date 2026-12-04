@@ -4610,3 +4610,15 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - **Belum ada hasil tes pasca-patch.** Operator harus menjalankan ulang hanya dua fake suites setelah source push ini: `testMantulMaintenanceOperationEvidenceRecord()` target 26/26 dan `testMantulProductionCurrentnessOrchestration()` target 12/12.
 - Batas keselamatan: tidak ada runtime wrapper/integrasi baru, pembacaan spreadsheet, perubahan gate, audit ledger, restore, import, refresh/build, publish, atau deployment. `mantulGateSha256Hex_()` adalah helper SHA-256 untuk integrasi runtime berikutnya; jalur fake test menginjeksi digest deterministik.
 - Fingerprint adalah checksum konsistensi, bukan signature/authentication. Recompute mendeteksi perubahan payload yang tidak diikuti perhitungan ulang fingerprint; tidak membuktikan autentisitas terhadap pihak yang dapat mengubah keduanya.
+
+## 4 Desember 2026 — Fake evidence/currentness hardening PASS 38/38
+
+- Operator menjalankan ulang dua suite setelah patch fingerprint recompute:
+  - 14:44:56 `testMantulMaintenanceOperationEvidenceRecord()`: `ok:true`, `tests:26`, `failures:[]`.
+  - 14:45:22 `testMantulProductionCurrentnessOrchestration()`: `ok:true`, `tests:12`, `failures:[]`.
+- Total 38/38 assertion PASS. Kedua suite menyatakan `runtimeIntegrated:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`; orchestration juga `productionResourcesAccessed:false`. Tidak ada Apps Script service, spreadsheet, gate, audit ledger, atau resource produksi yang diakses.
+- Hasil ini mengonfirmasi kontrak dependency-injected/fake saja. **Belum membuktikan runtime adapter, ScriptLock concurrency nyata, spreadsheet readback, atau operasi produksi.**
+- Tahap selanjutnya sebelum integrasi runtime: desain dan review kontrak dependency adapter terpercaya. Wajib ada pembacaan gate snapshot atomik/terkunci untuk generation, server-side reader backup evidence, full-cell currentness comparator dengan batas race yang didokumentasikan, dan record creator yang melakukan recheck MAINTENANCE_READY + blocker di dalam ScriptLock. Tidak boleh ada client-supplied evidence/generation.
+- Operation Evidence Record masih single-slot tanpa lifecycle/archive/clear. Jangan tambah TTL atau auto-clear; lifecycle archive harus dirancang terpisah dan fail-closed sebelum record bisa dibersihkan.
+- Belum ada production restore writer/readback verifier, jadi bukti backup/currentness ini **belum** cukup untuk SNAPSHOT_VERIFIED, RESTORE_START, VERIFY_PASS, RECOVERY_VERIFIED, atau OPEN.
+- Larangan tetap: jangan jalankan runtime reader/binding/create, gate transition, restore/recovery, import, refresh/build, publish, atau deployment tanpa izin eksplisit.
