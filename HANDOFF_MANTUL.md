@@ -4311,3 +4311,14 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Jangan menjalankan runtime `inspectMantulProductionFactBackupEvidence()` dulu sebelum fake test lulus dan review lanjutan selesai; terutama jangan menjalankan gate mutator.
 - Setelah fake test lulus, tahap berikutnya adalah desain record operasi yang mengikat satu maintenance operation ID dengan fingerprint evidence, source/backup ID, dan target identity. Record harus fail-closed, ditulis atomik di bawah lock singkat, dan tetap memisahkan audit ledger dari state gate.
 - SNAPSHOT/RESTORE/VERIFY/RECOVERY production transitions belum diintegrasikan. Tidak ada production restore writer/readback verifier yang sah. Tidak ada gate initialization/transisi, backup creation/verification, restore, recovery, import, refresh, build, publish, atau deployment yang dijalankan oleh perubahan ini.
+
+## 4 Desember 2026 — Verified backup evidence reader fake tests PASS
+
+- Pengguna menjalankan `testMantulProductionFactBackupEvidenceReader()` pada 4 Desember 2026 pukul 12.05.41.
+- Hasil: `ok:true`, `testOnly:true`, `tests:9`, `failures:[]`, `runtimeIntegrated:false`.
+- Pesan test menegaskan tidak ada spreadsheet, gate state, Script Properties, audit ledger, atau production resource yang diakses.
+- Dengan demikian seluruh **9/9 fake assertions PASS**; tahap validasi dependency-injected reader selesai.
+- Hasil ini tidak membuktikan runtime read terhadap backup sungguhan, real ScriptLock concurrency, endpoint integration, atau ketahanan anti-tamper. Fingerprint tetap consistency checksum, bukan authenticated signature.
+- Runtime `inspectMantulProductionFactBackupEvidence()` belum dijalankan. Jangan menjalankannya otomatis; perlu review statis lanjutan dan otorisasi terpisah karena ia membaca metadata workbook source dan backup production.
+- Gate initialization/transitions, production restore/recovery, import, refresh, build, publish, dan deployment tetap tidak dilakukan.
+- Langkah desain berikutnya: operation evidence record yang mengikat operation ID + source/backup/target identity + manifest fingerprint, fail-closed dan atomik dengan lock singkat. Belum menghubungkan record ke SNAPSHOT/RESTORE/VERIFY/RECOVERY sampai writer serta readback verifier production tersedia.
