@@ -708,7 +708,7 @@ function testMantulGateEvidenceSnapshotAdapter() {
     message:failures.length===0
       ? 'Fake evidence gate snapshot adapter tests passed. No Apps Script service, spreadsheet, gate, audit ledger, or production resource was accessed.'
       : 'Fake evidence gate snapshot adapter tests found failures. No Apps Script service, spreadsheet, gate, audit ledger, or production resource was accessed.'};
-  Logger.log('MANTUL EVIDENCE GATE SNAPSHOT ADAPTER TEST\\n'+JSON.stringify(report,null,2));
+  if(typeof Logger!=='undefined') Logger.log('MANTUL EVIDENCE GATE SNAPSHOT ADAPTER TEST\\n'+JSON.stringify(report,null,2));
   return report;
 }
 
