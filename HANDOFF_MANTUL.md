@@ -5042,3 +5042,29 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 ### Source and documentation safety
 - No production spreadsheet, FACT data, P1_FACT, Script Properties, ScriptLock, audit ledger, trigger, cache, gate state, import, refresh/build, publish, or deployment was accessed or changed.
 - No Manage deployments action was performed.
+
+
+## 4 Desember 2026 — Koreksi dua assertion fake restore runtime adapter
+
+### Hasil runtime dari pengguna
+- Pengguna menjalankan `testMantulProductionRestoreFakeRuntimeAdapter()` pukul 17:44:29.
+- Hasil: `ok:false`, 25 assertions, dua failure:
+  - `LEASE_ACQUISITION_USES_METADATA_LOCK:MANTUL_PROD_RESTORE_SESSION_WORKER_LEASE_ALREADY_ACTIVE`
+  - `RELEASE_BLOCKED_WHILE_BATCH_UNRESOLVED`
+- Semua safety flags tetap false: `runtimeIntegrated`, production/spreadsheet/ScriptProperties/LockService/audit access, gate transition, dan production mutation tidak dilakukan. Tidak ada resource produksi yang disentuh.
+
+### Root cause dan koreksi
+1. `LEASE_ACQUISITION_USES_METADATA_LOCK`: helper fixture `make()` memang membuat session sekaligus lease aktif untuk mayoritas tes worker. Test acquisition memakai fixture yang sama tanpa mengosongkan lease, sehingga core benar menolak lease kedua. Koreksi: test mengosongkan lease terlebih dahulu, lalu memverifikasi lease baru tersimpan di dalam metadata lock dan lock berakhir dengan depth nol.
+2. `RELEASE_BLOCKED_WHILE_BATCH_UNRESOLVED`: test sebelumnya memanggil `run(d)`, yang menyelesaikan batch dan menghapus `activeBatch`, kemudian justru mengharapkan release ditolak. Koreksi: test sekarang mempersiapkan dan menyimpan active batch di dalam metadata lock tanpa melakukan range I/O atau konfirmasi, lalu memastikan release ditolak dan lease tetap tersimpan.
+
+### Source correction
+- Commit `bc3f4d1397634becf66b2e34c5ffe2d44fd206c6` memperbaiki dua setup test tersebut pada `FactCompactionProductionRestoreFakeRuntimeAdapter.gs`.
+- Ini koreksi harness/test, bukan perubahan production adapter. Belum ada runtime Apps Script adapter, restore entrypoint, independent verifier, recovery orchestration, atau izin mutasi produksi.
+- Source push workflow perlu diperiksa sampai step `Push source to Apps Script` SUCCESS sebelum pengguna retest.
+- Gate tetap `MAINTENANCE_READY`; external/manual write freeze tetap berlaku.
+
+### Validasi berikutnya
+1. Setelah source push terverifikasi SUCCESS, refresh Apps Script Editor.
+2. Jalankan hanya `testMantulProductionRestoreFakeRuntimeAdapter()`; target `ok:true`, `tests:25`, `failures:[]`, dan seluruh safety flags tetap false.
+3. Jika gagal, kirim full log. Jangan menjalankan restore, import, refresh/build, publish, cache, trigger, gate transition, atau Manage deployments.
+4. Jika 25/25 lulus, lanjutkan review desain persistence/locking/audit lifecycle dan recovery semantics secara terpisah. Fake pass tetap bukan bukti real ScriptLock concurrency atau production readiness.
