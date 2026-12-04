@@ -211,3 +211,8 @@ The isolated V8 fake harness passed 36/36. This is not an Apps Script operator r
 The fake persistence/audit suite now exercises a persisted envelope containing an active worker lease and unresolved active batch. The strengthened `NO_AUTOMATIC_LEASE_RELEASE` case injects a property write that applies but returns an ambiguous outcome; it then proves the exact batch key and lease token remain persisted, release is blocked, takeover/acquisition is blocked, and prepare returns the same replay batch rather than a fresh batch. Two additional cases cover ambiguous property read-back and ambiguous STARTED audit append with the same fail-closed preservation requirements.
 
 The persistence/audit fake suite target is now 27 assertions and passed 27/27 in an isolated V8 harness. This still does not test real PropertiesService, ScriptLock, audit spreadsheet append/read-back, or Apps Script execution interruption. Operator Apps Script retest is required after workflow #1381's exact source-push step succeeds.
+
+
+## 13. Test execution log output (4 Dec 2026)
+
+The persistence/audit contract entrypoint previously returned its report but did not call `Logger.log`, so the Apps Script editor's Execution log could appear empty when run directly. Source commit `bd1c906d277762481abb436766d428bdc2b6a910` adds an explicit labeled JSON log while preserving the return value and all 27 assertions. Isolated V8 retest passed 27/27. Workflow #1386 / run `47365373059` completed SUCCESS with the exact `Push source to Apps Script` step SUCCESS. Operator must rerun only `testMantulProductionRestorePersistenceAuditContract()` after source sync and confirm the labeled report in Execution > Logs.
