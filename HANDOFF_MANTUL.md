@@ -4356,3 +4356,30 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Fake tests tidak membuktikan real Apps Script ScriptLock concurrency, PropertiesService runtime, endpoint integration, atau ketahanan terhadap editor/admin yang memodifikasi property.
 - Tidak ada spreadsheet, Script Properties production, audit ledger, cache, trigger, gate state production, atau data production yang diakses/diubah dalam implementasi ini.
 - Source commit tercatat; status workflow sinkronisasi Apps Script masih harus diverifikasi secara terpisah. Source sync bukan web-app deployment.
+
+
+## 4 Desember 2026 — Operation Evidence Record fake-test PASS (10/10) + static review
+
+### Hasil pengujian pengguna
+- Pengguna menjalankan `testMantulMaintenanceOperationEvidenceRecord()` pada 4 Desember 2026 pukul 12.31.32.
+- Hasil: `ok:true`, `testOnly:true`, `tests:10`, `failures:[]`, `runtimeIntegrated:false`, `gateTransitionAllowed:false`, `productionMutationAllowed:false`.
+- Pesan test menegaskan tidak ada Apps Script service, spreadsheet, gate transition, audit ledger, atau production resource yang diakses.
+- Dengan demikian **10/10 fake assertions PASS**. Hasil ini tidak membuktikan real ScriptLock concurrency, PropertiesService runtime, endpoint integration, atau anti-tamper.
+
+### Verifikasi source dan workflow
+- Source commit `e3ccc9ed29d498608e128ff15cfd935eff813d00` tetap menjadi implementasi yang diuji.
+- Handoff commit `de245fa17ad3a297828f13bee26255b36be2aa32`: workflow `47273917659` completed SUCCESS; job `push` SUCCESS; step `Push source to Apps Script` SUCCESS.
+- Journal commit `e4f327b35c2af91ce1ae2fefd503fdfb45d39e09`: workflow `47273927391` completed SUCCESS; job `push` SUCCESS; step `Push source to Apps Script` SUCCESS.
+- Workflow tersebut menyinkronkan source ke Apps Script, bukan web-app deployment.
+
+### Static review — temuan untuk hardening sebelum runtime
+- Create helper melakukan validasi evidence sebelum lock, lalu di bawah lock mensyaratkan phase `MAINTENANCE_READY`, tidak ada lease/session/begin-failure/legacy import token, slot kosong, dan write/read-back property yang identik. Tidak ditemukan pemanggilan runtime atau transisi gate pada fake test.
+- Normalizer memeriksa pinned source ID, target in-place, backup berbeda dari source, backup ID, status evidence, fingerprint 64-hex, serta dua sheet P2/P34 dan verifiedRows lengkap.
+- Batas yang masih perlu ditutup sebelum runtime wrapper dibuat: read helper saat ini hanya memvalidasi sebagian schema record (belum memvalidasi seluruh field dan struktur sheets secara mendalam); normalizer belum mewajibkan `backupVerifiedAt` dan `backupName` non-empty; validasi fingerprint hanya format, bukan autentikasi; dan evidence object tidak boleh berasal dari client.
+- Runtime create wrapper nantinya harus memanggil server-side verified evidence reader dalam request server yang sama, tidak menerima evidence dari browser/client, dan mengikat source revision serta identitas backup/target secara konsisten. Karena source revision bisa berubah setelah pembacaan, alur final juga harus memastikan bukti masih current tepat sebelum record dikomit; gate quiescence bukan bukti anti-tamper atau pencegah external editor.
+- Slot tunggal belum memiliki lifecycle terminal/archive/clear. Jangan menambahkan clear otomatis atau expiry; desain penyelesaian/retensi record perlu diputuskan sebelum operasi kedua dapat dilakukan.
+
+### Keputusan dan batas operasional
+- Fake-test 10/10 menutup validasi awal, tetapi belum cukup untuk runtime integration. Tahap berikutnya adalah hardening schema/read validation dan menambah fake tests untuk field hilang, sheet duplikat/invalid, malformed rows, dan record tampering; baru setelah itu desain runtime reader-to-record flow.
+- Jangan menjalankan `inspectMantulProductionFactBackupEvidence()`, membuat record production, atau menjalankan INITIALIZE/CLOSE/QUIESCE/OPEN, restore/recovery, import, refresh, build, publish, maupun deployment.
+- SNAPSHOT/RESTORE/VERIFY/RECOVERY tetap belum boleh diintegrasikan: production in-place restore writer dan production full-cell readback verifier belum tersedia. Rehearsal `testOnly` bukan pengganti.
