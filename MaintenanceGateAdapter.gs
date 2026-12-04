@@ -2470,7 +2470,29 @@ function mantulGateNormalizeOperationEvidenceInput_(input, expectedSourceId) {
   };
 }
 
-function mantulGateValidateOperationEvidenceRecord_(record, expectedSourceId) {
+function mantulGateOperationEvidenceBindingPayload_(sourceId,backupId,manifestFingerprint,currentness) {
+  const sheets=(currentness&&Array.isArray(currentness.sheets)?currentness.sheets:[]).map(s=>({
+    name:String(s.name||''),rows:s.rows,comparedRows:s.comparedRows
+  }));
+  return JSON.stringify({
+    kind:'MANTUL_OPERATION_EVIDENCE_CURRENTNESS_BINDING_V1',
+    sourceId:String(sourceId||''),backupId:String(backupId||''),
+    backupManifestFingerprint:String(manifestFingerprint||''),
+    sentinelStart:String(currentness&&currentness.sentinelStart||''),
+    sentinelEnd:String(currentness&&currentness.sentinelEnd||''),
+    rowsCompared:currentness&&currentness.rowsCompared,
+    batchesCompared:currentness&&currentness.batchesCompared,
+    sheets:sheets
+  });
+}
+
+function mantulGateSha256Hex_(payload) {
+  return Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,String(payload),Utilities.Charset.UTF_8
+  ).map(byte=>('0'+((byte+256)%256).toString(16)).slice(-2)).join('');
+}
+
+function mantulGateValidateOperationEvidenceRecord_(record, expectedSourceId, digest) {
   const fail=()=>{throw new Error('MAINTENANCE_OPERATION_EVIDENCE_INVALID');};
   if(!record||typeof record!=='object'||Array.isArray(record))fail();
   const allowed=[
@@ -2520,7 +2542,13 @@ function mantulGateValidateOperationEvidenceRecord_(record, expectedSourceId) {
     if(compared.length!==1||Object.keys(compared[0]).sort().join('|')!=='comparedRows|name|rows'||
        compared[0].rows!==sheet.rows||compared[0].comparedRows!==sheet.rows)fail();
   });
-  if(currentness.rowsCompared!==expectedComparedRows)fail();
+  if(currentness.rowsCompared!==expectedComparedRows||typeof digest!=='function')fail();
+  const bindingPayload=mantulGateOperationEvidenceBindingPayload_(
+    record.sourceId,record.backupId,record.manifestFingerprint,currentness
+  );
+  const recomputed=String(digest(bindingPayload)||'').toLowerCase();
+  if(!/^[a-f0-9]{64}$/.test(recomputed)||
+     recomputed!==record.currentnessBindingFingerprint)fail();
   return true;
 }
 
@@ -2557,7 +2585,7 @@ function mantulGateCreateOperationEvidenceWithDeps_(deps,input) {
       currentness:normalized.currentness,
       sheets:normalized.sheets
     };
-    mantulGateValidateOperationEvidenceRecord_(record,deps.expectedSourceId);
+    mantulGateValidateOperationEvidenceRecord_(record,deps.expectedSourceId,deps.digest);
     const serialized=JSON.stringify(record);
     deps.props.setProperty(MANTUL_GATE_OPERATION_EVIDENCE_PROPERTY_,serialized);
     if(deps.props.getProperty(MANTUL_GATE_OPERATION_EVIDENCE_PROPERTY_)!==serialized)
@@ -2589,7 +2617,13 @@ function testMantulMaintenanceOperationEvidenceRecord() {
     getProperties:()=>Object.assign({},data)
   };
   const lock={waitLock:()=>true,releaseLock:()=>true};
-  const deps={props:props,lockFactory:()=>lock,expectedSourceId:'SOURCE-1',
+  function fakeDigest(payload){
+    let h=2166136261;
+    const s=String(payload);
+    for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619)>>>0;
+    return ('00000000'+h.toString(16)).slice(-8).repeat(8);
+  }
+  const deps={props:props,lockFactory:()=>lock,expectedSourceId:'SOURCE-1',digest:fakeDigest,
     newId:()=> 'operation-'+(++sequence),now:()=>1764800000000+sequence};
   const check=(name,fn)=>{
     tests++;try{if(fn()!==true)failures.push(name);}
