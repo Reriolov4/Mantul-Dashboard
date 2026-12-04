@@ -2481,3 +2481,31 @@ Tidak ada gate transition, production initialization, restore, recovery, spreads
 - Added a required `validateOperationEvidence(record)` dependency to the pure planner. The future runtime adapter must wire this to the existing strict server-side Operation Evidence validator with digest recomputation; a structurally plausible record alone is insufficient.
 - No production adapter or writer was added. This is still a pure planner and fake-only test suite. The test must be rerun by operator only after the latest source sync workflow succeeds.
 - Next: wait for source push success, then rerun only `testMantulProductionRestoreInPlacePlanner()`. Do not start any production restore, preflight mutation, gate transition, or import/refresh/build operation.
+
+
+## 4 Desember 2026 — In-place planner 13/13 PASS; backup-only reader implemented (fake-first)
+
+### Operator validation
+- Operator menjalankan `testMantulProductionRestoreInPlacePlanner()` pukul 16:26:19.
+- Hasil `ok:true`, 13/13 PASS, `failures:[]`.
+- Test menegaskan `runtimeIntegrated:false`, `productionResourcesAccessed:false`, `gateTransitionAllowed:false`, dan `productionMutationAllowed:false`.
+- Tidak ada Apps Script service, spreadsheet, gate, audit ledger, atau production resource yang diakses.
+- Ini memvalidasi pure planner pada kontrak fake. Belum membuktikan runtime adapter atau kesiapan restore.
+
+### Implementasi tahap berikut: backup-only evidence reader
+- Ditambahkan file `FactCompactionProductionBackupOnlyReader.gs`.
+- Fungsi pure DI: `mantulProdRestoreReadBackupOnlyEvidenceWithDeps_(deps, backupSpreadsheetId)`.
+- Reader memvalidasi pinned source/backup identity, manifest version/kind/phase, backup ID/name, source revision before/after di manifest, verification checkpoint, exact dua sheet FACT, kind, row/column counts, verifiedRows, headers, backup sheet IDs/dimensions/headers, dan fingerprint.
+- Secara sengaja reader **tidak membaca spreadsheet source**, tidak membandingkan dimensi live source, dan tidak menyatakan current source revision masih sama. Itu diperlukan karena in-place restore dapat mengubah dimensi live FACT; backup yang valid harus tetap dapat dibaca secara independen dari kondisi live.
+- Evidence status khusus: `BACKUP_CELL_VERIFY_PASS_BACKUP_ONLY`. Fingerprint tetap consistency checksum non-authenticated.
+- Planner diperbarui untuk menerima status backup-only, lalu tetap melakukan pemeriksaan source revision dan bound sentinel secara terpisah sebelum menyusun plan. Jadi backup-only reader tidak menggantikan currentness drift check planner.
+- Reader mengembalikan `currentSourceRevisionChecked:false`, `sourceDimensionsChecked:false`, `gateTransitionAllowed:false`, dan `productionMutationAllowed:false`.
+- Fake-only suite baru: `testMantulProductionRestoreBackupOnlyEvidenceReader()`, target 13 tests. Belum dijalankan operator.
+- Tidak ada runtime adapter, Apps Script service wiring, Script Properties, audit, gate transition, writer, atau production spreadsheet access yang ditambahkan.
+
+### Next operator validation
+Setelah workflow source push untuk commit terbaru selesai SUCCESS dan exact step `Push source to Apps Script` SUCCESS, refresh Apps Script editor dan jalankan dua fake-only tests:
+1. `testMantulProductionRestoreBackupOnlyEvidenceReader()` — target 13/13 PASS.
+2. `testMantulProductionRestoreInPlacePlanner()` — target 13/13 PASS terhadap status evidence backup-only terbaru.
+
+Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhadap production, restore writer, gate transition, import, refresh/build, publish, deployment, atau perubahan manual pada source/backup/FACT. Gate tetap `MAINTENANCE_READY` dan external/manual write freeze tetap aktif.
