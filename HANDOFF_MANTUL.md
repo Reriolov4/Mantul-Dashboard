@@ -5801,3 +5801,39 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Runtime source now emits granular timing for precheck getLastRow, EVENT_ID read, matching-row read, setValues, flush, and direct-row readback. Benchmark harness aggregates these fields in future approved benchmark runs.
 - Fake contract suite now has 24 assertions. Operator next action: run only `testMantulRestoreAuditCandidateAContractsStage4()` and send the complete log. This test is fake-only; it does not access real SpreadsheetApp, LockService, Script Properties, or any sink. Do not run append or benchmark functions.
 - Stage 4 benchmark sink `1ywlljeW8knLnAK0bd-SAJZ0WZjDdBDufun6VeMKyB2k` remains immutable evidence with 20 synthetic rows. No new sink is authorized or created. Production restore remains NOT READY.
+
+
+## HANDOFF — 5 Desember 2026 — Candidate A2 offline design
+
+### Project continuity and branch scope
+- Ini tetap satu rangkaian project Mantul Dashboard; bukan rebuild dan bukan project baru.
+- Dashboard utama tetap di `perf/page2-single-pass`. Restore engineering tetap di `restore-runtime-stage1-isolated`; jangan mencampur atau memindahkan perubahan antar-branch tanpa alasan dan review.
+- User manually deploys; assistant tidak menjalankan Manage deployments.
+
+### Current restore checkpoint
+- Stage 3 performance: FAIL / STOP.
+- Stage 4 Candidate A fake contracts: PASS 24/24.
+- Stage 4 Candidate A real performance: FAIL / STOP at L0. 20/20 appends ACKNOWLEDGED; lock-hold p95 1,476 ms (threshold <= 1,000 ms), max 1,631 ms (threshold <= 2,000 ms).
+- Candidate A sink `1ywlljeW8knLnAK0bd-SAJZ0WZjDdBDufun6VeMKyB2k`: immutable evidence, 20 synthetic rows. Do not clear, append, reuse, or rerun.
+- Stage 2 sink `1XJCOcDlpaQIYP8OWldGhRK86wR3PqZ6w09Lm_bD82Mw`, Stage 3 sink `1DWTnK9_PI5DRewWdYOHNJpLEGDAsrW61yq1O7FubH5w`, and old test workbook `1gMcbmBN69U7LgDugOU5h8qNtYC1t6gmk54YV3rrAA` are not to be reused.
+- Production restore remains **NOT READY**. No production, backup, Gate, FACT, restore-writer, trigger, deployment, or production mutation is authorized.
+
+### Candidate A2 decision
+- Candidate A2 is DESIGN / OFFLINE REVIEW ONLY; no runtime source has been implemented.
+- Do not move exact direct-row readback outside ScriptLock. A second cooperating writer could acquire the lock after flush and precheck before the first transaction completes readback; without proven visibility guarantees this can create a duplicate window.
+- Preserve one lock across authoritative EVENT_ID precheck -> seven-column append -> flush -> exact direct-row readback. ACK requires exact seven-field match. Ambiguity after append returns OUTCOME_UNKNOWN; never blind retry.
+- Candidate A L0 component instrumentation exists, but granular runtime values have not yet been collected. Existing p95 metrics are independently calculated; do not subtract percentiles to infer component costs.
+- Sharding is only a candidate if measurements show precheck dominates at larger ledgers; it cannot explain or solve an L0 write-path failure by itself. Alternative write primitive/request shape may be studied only while preserving lock and acknowledgement invariants. No cache/Script Properties authoritative index.
+
+### Next actions
+1. Continue offline source audit of instrumentation boundaries and lock timing.
+2. Define a raw per-trial component report so each append's getLastRow, EVENT_ID read, matching-row read, setValues, flush, and direct-readback durations can be compared on the same trial.
+3. Do not create a new sink or run a new real Spreadsheet benchmark yet. A fresh disposable sink and performance-only runtime experiment require separate explicit approval.
+4. Before implementation, publish protocol/race analysis and fake contract plan. No semantic/race tests after a performance failure.
+5. Keep all existing benchmark sinks immutable and keep production restore NOT READY.
+
+### Safety
+- No rebuild of Mantul.
+- No production integration, Gate integration, audit migration, FACT access, backup access, trigger, deployment, or mutation.
+- ScriptLock guarantees only serialization among cooperating executions in the same Apps Script project; never claim global exactly-once.
+- Read latest handoff, journal, design, and source on this branch before continuing in a new session.
