@@ -1,0 +1,40 @@
+name: Mantul Restore Stage 1 — Isolated Apps Script Test Push
+
+on:
+  push:
+    branches:
+      - restore-runtime-stage1-isolated
+
+permissions:
+  contents: read
+
+jobs:
+  push-test-project:
+    if: github.ref == 'refs/heads/restore-runtime-stage1-isolated'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout isolated source
+        uses: actions/checkout@v4
+        with:
+          ref: restore-runtime-stage1-isolated
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install clasp
+        run: npm install --global @google/clasp
+
+      - name: Configure isolated test credentials and target
+        env:
+          CLASP_TEST_CREDENTIALS: ${{ secrets.CLASP_TEST_CREDENTIALS }}
+        run: |
+          test -n "$CLASP_TEST_CREDENTIALS" || (echo "Missing repository secret: CLASP_TEST_CREDENTIALS" && exit 1)
+          mkdir -p "$HOME"
+          printf '%s' "$CLASP_TEST_CREDENTIALS" > "$HOME/.clasprc.json"
+          printf '{"scriptId":"1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC","rootDir":"."}\n' > .clasp.json
+          node -e "const c=require('./.clasp.json'); if(c.scriptId!=='1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC') process.exit(1)"
+
+      - name: Push source to isolated test Apps Script project
+        run: clasp push --force
