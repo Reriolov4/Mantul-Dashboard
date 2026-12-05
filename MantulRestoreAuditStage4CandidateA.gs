@@ -122,7 +122,7 @@ function mantulAuditRT4AppendWithDeps_(deps,event,options) {
       setValuesMs:setValuesMs,flushMs:flushMs,directReadbackMs:directReadbackMs,
       appendAttempted:true,spreadsheetIo:true};
   } catch(err) {
-    writeVerifyMs=writeVerifyMs||0;
+    writeVerifyMs=setValuesMs+flushMs+directReadbackMs;
     return {status:attempted?'OUTCOME_UNKNOWN':'RECONCILIATION_UNAVAILABLE',acknowledged:false,
       error:String(err&&err.message||err),row:appendRow,lockWaitMs:acquired-started,
       lockHoldMs:Date.now()-acquired,lookupMs:lookupMs,writeVerifyMs:writeVerifyMs,
