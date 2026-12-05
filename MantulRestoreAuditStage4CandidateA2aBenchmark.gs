@@ -337,6 +337,12 @@ function mantulAuditRT4A2aBMProbeOverlapValid_(sample) {
   const expectedMinimum=Math.max(1,1000-age-100);
   return minWait===expectedMinimum && wait>=minWait;
 }
+
+function mantulAuditRT4A2aBMHolderFresh_(holderStartedAtMs,nowMs) {
+  return typeof holderStartedAtMs==='number' && Number.isFinite(holderStartedAtMs) &&
+    typeof nowMs==='number' && Number.isFinite(nowMs) &&
+    holderStartedAtMs>0 && nowMs>=holderStartedAtMs && nowMs-holderStartedAtMs<=800;
+}
 function mantulAuditRT4A2aBMUtf8Bytes_(value) {
   const s=String(value);let bytes=0;
   for (let i=0;i<s.length;i++) {
@@ -638,7 +644,7 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
   if (!attempt.ok) return {ok:false,testOnly:true,status:attempt.status,spreadsheetIo:false,appendAttempted:false};
   const holder=props.getProperty(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_)||'';
   const startedAt=Number(holder.indexOf('ACTIVE:')===0?holder.slice(7):0);
-  if (!startedAt || Date.now()-probeStartedAtMsAt>2000) {
+  if (!mantulAuditRT4A2aBMHolderFresh_(startedAt,Date.now())) {
     const abandoned={index:index,lockWaitMs:0,timeout:false,overlapped:false,
       lockReleaseSucceeded:null,lockReleaseError:'PROBE_NOT_OVERLAPPED_WITH_HOLDER'};
     mantulAuditRT4A2aBMCompleteProbeAttempt_(props,attempt,abandoned);
@@ -875,6 +881,10 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
     holderStartedAtMs:1000,probeStartedAtMs:2200,holderAgeMs:1200,minimumExpectedWaitMs:1,lockWaitMs:10}));
   check('insufficient_wait_for_remaining_holder_lock_is_rejected',!mantulAuditRT4A2aBMProbeOverlapValid_({
     holderStartedAtMs:1000,probeStartedAtMs:1500,holderAgeMs:500,minimumExpectedWaitMs:400,lockWaitMs:20}));
+  check('fresh_holder_marker_is_accepted',mantulAuditRT4A2aBMHolderFresh_(1000,1500));
+  check('stale_holder_marker_is_rejected',!mantulAuditRT4A2aBMHolderFresh_(1000,1801));
+  check('future_or_invalid_holder_timestamp_is_rejected',
+    !mantulAuditRT4A2aBMHolderFresh_(2000,1000)&&!mantulAuditRT4A2aBMHolderFresh_(0,1000));
   const orphanProps=fakeProps({[MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:'{broken'});
   check('corrupt_probe_attempt_marker_fails_audit',mantulAuditRT4A2aBMAuditProbeAttempts_(orphanProps,1).ok===false);
   const counterProps=fakeProps({
