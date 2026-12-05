@@ -230,3 +230,24 @@ No step may be moved outside this lock merely to improve the benchmark. No blind
 
 ### Current disposition
 Candidate A remains **PERFORMANCE FAIL / STOP**. Candidate A2 is **DESIGN / OFFLINE REVIEW ONLY**. Production restore remains **NOT READY**. No source runtime, sink, Script Property, lock, spreadsheet, trigger, or deployment was changed by this design update.
+
+
+### 10.1 Static audit of timing/reporting implementation — 5 December 2026
+
+Review of the current Candidate A and benchmark source identified two reporting limitations:
+
+1. **Raw per-trial component timings are discarded.** The benchmark collects each append result in outcomes, then emits independent percentile summaries for getLastRow, ID read, matching-row read, setValues, flush, and direct readback. The final report does not retain the per-trial timing tuples. Therefore, it is not possible to correlate component durations within the same append or calculate paired per-trial totals from the final JSON.
+2. **Reported lockHoldMs stops before releaseLock().** Candidate A calculates Date.now() - acquired while constructing each return object; JavaScript then executes finally { lock.releaseLock(); }. The metric therefore excludes the release call itself. The current threshold metric is a useful approximation of the protected body duration, but must not be labelled as full acquire-to-release hold duration.
+
+Additional timer boundary notes:
+- getLastRow, EVENT_ID range read, matching-row range read, setValues, flush, and direct-row readback are individually timed around their respective calls.
+- writeVerifyMs starts before setValues and ends after direct readback, so it is a combined write/flush/readback duration, not an independent service metric.
+- lookupMs wraps the complete precheck helper and overlaps the individual precheck component metrics; do not sum lookupMs with its subcomponents.
+- Percentiles are computed independently from each component's sample array. Never subtract one component p95 from another component p95.
+
+### 10.2 Required reporting corrections for a future approved experiment
+- Retain a compact raw per-trial record for each append: trial index, status, lock wait, protected-body duration, measured release duration if available, getLastRow, ID read, matching-row read, setValues, flush, direct readback, and wrapper wall time.
+- Keep raw sample values in the final evidence output or a deterministic chunked export; do not retain only percentile summaries. Include explicit units (milliseconds) and timer boundary definitions.
+- Measure lock acquisition-to-release as two distinct values where practical: protected-body duration and release call duration. If a single total is published, calculate it only after release returns, using a timestamp captured immediately before tryLock and immediately after releaseLock. Ensure every return path is structured so the measured total is finalized after release.
+- Keep combined writeVerifyMs and lookupMs labelled as inclusive aggregates; do not add them to their component timings.
+- The failed Candidate A sink remains immutable. These reporting corrections must not be tested by rerunning or appending to that sink. A future real measurement requires a newly approved disposable sink and a separately reviewed harness revision.
