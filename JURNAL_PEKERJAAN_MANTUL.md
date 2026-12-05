@@ -3228,3 +3228,14 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Root cause ditemukan melalui static source review: empty ledger membuat `mantulAuditRT4Find_()` return lebih awal (lastRow < 2), sehingga scan count 0 memang benar. Test lama salah mengharapkan satu scan pada empty ledger.
 - Koreksi source commit `1f3a12402870b8a43d23d9e7df0663597c791cb9`: test kini memeriksa empty ledger tidak melakukan scan yang tidak perlu dan menambahkan non-empty ledger dengan event ID berbeda untuk membuktikan tepat satu authoritative precheck scan (dan kemudian append) dilakukan.
 - Belum ada test ulang dan workflow source sync commit koreksi perlu diverifikasi. Tidak ada sink baru, real spreadsheet write, atau runtime benchmark. Jangan menjalankan runtime append function. Stage 3 tetap FAIL/STOP; production restore tetap NOT READY.
+
+
+## 5 Desember 2026 — Stage 4 Candidate A fake contract suite PASS
+
+- Setelah memperbaiki assertion empty-ledger yang keliru, operator menjalankan `testMantulRestoreAuditCandidateAContractsStage4()` kembali.
+- Hasil log: `ok:true`, `testOnly:true`, `phase:CANDIDATE_A_FAKE_CONTRACTS`, `tests:21`, `failures:[]`.
+- Safety flags: `realSpreadsheetAccess:false`, `realLockAccess:false`, `scriptPropertiesAccess:false`, `sinkCreated:false`, `productionAccess:false`, `backupAccess:false`, `gateAccess:false`, `factAccess:false`, `restoreWriterAccess:false`, `triggerAccess:false`, `deployment:false`, `productionMutation:false`, `exactlyOnceClaimed:false`.
+- Koreksi source commit `1f3a12402870b8a43d23d9e7df0663597c791cb9` telah dipush ke project isolated; workflow `47496305528` SUCCESS termasuk push step.
+- Makna: kontrak fake dependency Candidate A lulus; tidak membuktikan Apps Script ScriptLock concurrency atau Spreadsheet latency nyata. Stage 3 performance gate tetap FAIL/STOP dan production restore tetap NOT READY.
+- Langkah berikut memerlukan approval eksplisit: membuat disposable sink Stage 4 yang baru (tidak menggunakan ulang sink Stage 2/3), lalu menjalankan benchmark real Spreadsheet dengan threshold pra-tetap lock hold p95 <= 1.000 ms dan max <= 2.000 ms. Jika threshold gagal, STOP. Tidak ada runtime append sampai sink baru disiapkan dan dikonfigurasi dengan izin.
+- Tidak ada production, backup, Gate, FACT, restore writer, trigger, deployment, atau production mutation.
