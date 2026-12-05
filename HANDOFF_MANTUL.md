@@ -5732,3 +5732,12 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Journal commit `d5db48a90c247ecd1b6931c2b61f282daf250e5a`: workflow `47496002163` SUCCESS; push step SUCCESS.
 - All four runs are source synchronization into the pinned isolated Apps Script project only. No deployment occurred.
 - Candidate A fake contract suite has **not** been executed yet. Next operator action: run `testMantulRestoreAuditCandidateAContractsStage4()` in the isolated Apps Script editor and return the complete log. Do not run `appendMantulRestoreAuditCandidateAStage4()`; no Stage 4 sink is configured.
+
+
+## 5 Desember 2026 — Koreksi fake contract Stage 4 Candidate A
+
+- Operator menjalankan `testMantulRestoreAuditCandidateAContractsStage4()`: 19 checks, 1 failure (`one_precheck_scan_only`). Semua safety flags tetap false; tidak ada real SpreadsheetApp/ScriptLock/Script Properties, sink, production, backup, Gate, FACT, restore writer, trigger, deployment, atau mutation.
+- Static review menemukan assertion test keliru: ledger kosong membuat `mantulAuditRT4Find_()` return lebih awal tanpa `getRange()`; jumlah scan yang benar pada append pertama adalah 0, bukan 1. Ini bukan scan kedua atau pelanggaran Candidate A.
+- Source diperbaiki pada commit `1f3a12402870b8a43d23d9e7df0663597c791cb9`: assertion empty-ledger diubah menjadi zero unnecessary scan; ditambahkan skenario ledger non-empty tanpa matching ID untuk membuktikan tepat satu precheck scan sebelum append.
+- Belum ada runtime test setelah koreksi. Next operator action: pastikan workflow source sync commit koreksi selesai SUCCESS, lalu jalankan kembali hanya `testMantulRestoreAuditCandidateAContractsStage4()` di isolated project dan kirim log lengkap.
+- Jangan jalankan append runtime Candidate A; Stage 4 sink belum dibuat/dikonfigurasi. Stage 3 tetap FAIL/STOP; production restore tetap NOT READY.
