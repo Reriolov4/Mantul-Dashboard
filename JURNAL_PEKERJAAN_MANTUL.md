@@ -3454,3 +3454,12 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Patch test-only commit `08e0f693913a9c2985d4340324a165167dee0d54`; tunggu workflow push source terbaru SUCCESS, lalu operator ulangi hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` untuk mengonfirmasi 24/24 revisi.
 - Tidak ada sink dibuat, property diset, Advanced Sheets service diaktifkan, runtime append/benchmark/probe dijalankan, atau akses production/backup/Gate/FACT/restore writer/trigger/deployment.
 - Runtime approval tetap terpisah dan belum diminta/diberikan. Production restore NOT READY.
+
+
+### A2a benchmark fake contracts — retest final 16:34:39, 5 Desember 2026
+- Operator mengulang `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` setelah patch test-only commit `08e0f693913a9c2985d4340324a165167dee0d54` tersinkron ke isolated Apps Script project.
+- Hasil: `ok:true`, `testOnly:true`, `tests:24`, `failures:[]`, phase `CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS`.
+- Semua safety flags tetap false: no Sheets API/Spreadsheet/Lock/Script Properties access, no sink creation, no production/backup/Stage2/Stage3/Candidate A/A2a sink access, no Gate/FACT/restore writer/trigger/deployment/production mutation, no exactly-once claim.
+- Ini menutup fake contract gate untuk A2a benchmark harness. Ini bukan bukti runtime atau performa. Tidak ada sink bootstrap, Advanced Sheets enablement, append, benchmark ledger, atau short-lock probe yang dijalankan.
+- Next decision is a separate, explicit runtime-test authorization discussion. Before approval, explain exact scope, disposable sink creation, Script Properties, Advanced Sheets service enablement, measured append to synthetic-only sink, possible partial/ambiguous outcomes and no rerun policy. Keep production/backup/Gate/FACT/restore writer/trigger/deployment out of scope.
+- Candidate A and Stage3 remain PERFORMANCE FAIL/STOP; production restore remains NOT READY.
