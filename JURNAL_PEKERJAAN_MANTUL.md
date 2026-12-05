@@ -3463,3 +3463,37 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Ini menutup fake contract gate untuk A2a benchmark harness. Ini bukan bukti runtime atau performa. Tidak ada sink bootstrap, Advanced Sheets enablement, append, benchmark ledger, atau short-lock probe yang dijalankan.
 - Next decision is a separate, explicit runtime-test authorization discussion. Before approval, explain exact scope, disposable sink creation, Script Properties, Advanced Sheets service enablement, measured append to synthetic-only sink, possible partial/ambiguous outcomes and no rerun policy. Keep production/backup/Gate/FACT/restore writer/trigger/deployment out of scope.
 - Candidate A and Stage3 remain PERFORMANCE FAIL/STOP; production restore remains NOT READY.
+
+
+## 5 Desember 2026 — Hardening atomic claim Candidate A2a benchmark harness (source-only)
+
+### Latar belakang
+- Checkpoint awal: Candidate A2a benchmark fake contracts PASS 24/24 pada 16:34:39; belum ada sink A2a, Script Property, Advanced Sheets enablement, runtime append, benchmark, atau short-lock probe.
+- Static review mengidentifikasi race pada bootstrap check-then-set, runner RUNNING check-then-set, ketiadaan prasyarat bootstrap READY, pelepasan lock yang dapat terlewati oleh kegagalan penulisan marker DONE, dan probe sample array yang dapat kehilangan update bersamaan.
+
+### Implementasi
+- Commit `55aa07641a4f59bd7e3d9bd7577f31a231646618`: menambah 9 fake assertions untuk lock helper dan atomic-claim semantics.
+- Commit `8412eac225322473aa8e542de6ad4e3cfbe63cbb`: menambah `mantulAuditRT4A2aBMWithLock_`, atomic bootstrap claim, atomic runner claim, bootstrap READY guard, state transition critical section, probe prepare/sample/summary serialization, serta nested try/finally pada holder cleanup.
+- Commit `223efe21dc16553030f4f43dbc019ee728f38532`: probe kini menangani kegagalan `releaseLock()` secara eksplisit, menyimpan error pada sampel, dan memasukkan release failure sebagai kondisi fail-stop dalam summary.
+- Lock ordering: setiap critical section claim/state/evidence bersifat singkat dan dilepas sebelum sink creation, spreadsheet seeding, atau pemanggilan A2a append wrapper. A2a append tetap mengelola ScriptLock-nya sendiri; tidak ada nested lock.
+- Sample probe diukur lebih dahulu, lalu dicatat melalui read-modify-write di bawah ScriptLock terpisah. Ini mencegah lost update tanpa memasukkan waktu pencatatan ke metrik lock-wait yang diukur.
+- Jika bootstrap terputus setelah marker CREATING, marker tetap menjadi blocker. Tidak ada auto-clear/retry/pembuatan sink kedua.
+
+### Validasi dan batas
+- Fake suite benchmark bertambah dari 24 menjadi **33 assertion**. Hasil 33/33 belum tersedia; menunggu workflow source sync lalu operator menjalankan suite fake-only.
+- Fake claim tests hanya memeriksa kontrak dengan fake lock/property secara sequential; bukan real ScriptLock concurrency test.
+- Workflow source terbaru untuk commit `223efe21dc16553030f4f43dbc019ee728f38532`: run `47526768005`, status **in progress** saat catatan disusun; job `push-test-project` sedang menjalankan step push ke isolated Apps Script project. Jangan menyatakan source sync selesai sebelum run dan step push SUCCESS.
+- Tidak ada Apps Script entrypoint yang dieksekusi assistant; tidak ada sink/property/service/benchmark/probe/runtime operation. Tidak ada production/backup/Gate/FACT/restore writer/trigger/deployment access atau mutasi.
+
+### Status
+- Stage 3: PERFORMANCE FAIL / STOP.
+- Candidate A: PERFORMANCE FAIL / STOP.
+- Candidate A2a core fake contracts: hasil sebelumnya PASS 56/56.
+- Candidate A2a benchmark harness: hasil sebelumnya PASS 24/24; revisi suite 33 assertion menunggu retest operator.
+- Candidate A2a real API/runtime/performance: NOT TESTED.
+- Production restore: NOT READY.
+
+### Next
+1. Verifikasi workflow `47526768005` beserta isolated Apps Script push step SUCCESS.
+2. Operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`; target `ok:true`, `tests:33`, `failures:[]`, seluruh safety flags false.
+3. Jangan menjalankan bootstrap sink, append wrapper, benchmark, short-lock prepare/holder/probe/summary, mengaktifkan Advanced Sheets Service, atau menyentuh production/backup/Gate/FACT/restore writer/trigger/deployment. Runtime performance experiment memerlukan approval eksplisit terpisah.
