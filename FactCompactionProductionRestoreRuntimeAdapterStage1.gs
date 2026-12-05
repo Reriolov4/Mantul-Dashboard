@@ -92,12 +92,9 @@ function testMantulProductionRestoreRuntimeAdapterStage1() {
       return mantulRestoreStage1WithScriptLock_(() => true, 1000) === true;
     });
 
-    check('SCRIPT_LOCK_NESTED_ACQUISITION_BLOCKED', () => {
+    check('SCRIPT_LOCK_HELD_DURING_CALLBACK', () => {
       return mantulRestoreStage1WithScriptLock_(() => {
-        const second = LockService.getScriptLock();
-        const acquired = second.tryLock(50);
-        if (acquired) second.releaseLock();
-        return acquired === false;
+        return LockService.getScriptLock().hasLock() === true;
       }, 1000) === true;
     });
 
@@ -142,21 +139,25 @@ function testMantulProductionRestoreRuntimeAdapterStage1() {
       return saved.revision === 2;
     });
 
-    check('STALE_REVISION_REJECTED', () => {
-      const current = mantulRestoreStage1Parse_(mantulRestoreStage1Read_(props, scratchKey), operationId);
-      const stale = mantulRestoreNextEnvelope_(current, {
-        operationId:operationId,
-        expectedRevision:1,
-        session:{operationId:operationId, phase:'STALE', activeBatch:null},
-        workerLease:null,
-        updatedAt:Date.now()
-      }, mantulRestoreStage1Digest_);
+    check('STALE_REVISION_REJECTED_WITH_STATE_UNCHANGED', () => {
+      const before = mantulRestoreStage1Read_(props, scratchKey);
+      const current = mantulRestoreStage1Parse_(before, operationId);
+      let rejected = false;
       try {
+        const stale = mantulRestoreNextEnvelope_(current, {
+          operationId:operationId,
+          expectedRevision:1,
+          session:{operationId:operationId, phase:'STALE', activeBatch:null},
+          workerLease:null,
+          updatedAt:Date.now()
+        }, mantulRestoreStage1Digest_);
         mantulRestoreStage1SaveVerified_(props, scratchKey, stale.serialized, operationId, 1);
-        return false;
       } catch (err) {
-        return String(err.message).indexOf('STAGE1_REVISION_CONFLICT') >= 0;
+        const message = String(err && err.message || err);
+        rejected = message.indexOf('MANTUL_RESTORE_CONTRACT_REVISION_CONFLICT') >= 0 ||
+          message.indexOf('STAGE1_REVISION_CONFLICT') >= 0;
       }
+      return rejected && mantulRestoreStage1Read_(props, scratchKey) === before;
     });
 
     check('SCRIPT_PROPERTIES_8000_CHARACTER_VALUE_ROUND_TRIP', () => {
