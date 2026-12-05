@@ -363,3 +363,31 @@ Candidate A remains PERFORMANCE FAIL / STOP. Candidate A2a is IMPLEMENTED / FAKE
 - Source commit d5c65cdcde777636bb4b006b5e76f894d4765993 initially failed isolated push due an escaped-newline formatting defect in inserted fake test lines. The defect was corrected in commit 51286360d534d031fb30ad0566d4e90239ea321e; workflow #125 / run 47501482274 completed SUCCESS and pushed the corrected source.
 - The prior 52/52 operator run validates the preceding source revision only. Re-run only testMantulRestoreAuditCandidateA2aContractsStage4() against the corrected source; expected count is 56 assertions, failures must be empty, and all safety flags must remain false.
 - Do not run the runtime append wrapper, create/configure a sink, enable Advanced Sheets service, or start a benchmark. A2a runtime experiment still requires separate explicit approval.
+
+
+## 10.8 Candidate A2a benchmark harness review — 5 Desember 2026
+
+### Current operator result
+- Candidate A2a corrected source was retested at 16:01:28: fake contracts PASS 56/56, failures empty. All safety flags false. This validates only fake dependency contracts and the lock timing instrumentation.
+
+### Existing benchmark is not reusable
+- Repository file MantulRestoreAuditStage4CandidateABenchmark.gs is explicitly Candidate A-only: it reads Candidate A Script Properties, calls appendMantulRestoreAuditCandidateAStage4(), and uses Candidate A sink naming/guard. It must not be run for A2a.
+- It also retains aggregate percentile summaries but discards the per-trial raw timing tuples. This prevents same-trial correlation and makes forensic review weaker.
+- Do not rename or repoint the Candidate A benchmark to the A2a sink. A dedicated A2a harness is required.
+
+### Required A2a harness contract before any runtime approval
+1. Pin the same isolated Apps Script project ID and use only MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_SINK_ID. Denylist production, backup, old test, Stage 2, Stage 3, and Candidate A sinks. No auto-fallback to any other property or ID.
+2. One-time bootstrap must create exactly one new synthetic spreadsheet with one AUDIT_EVENTS tab and exact seven headers in A:G. It must verify getLastRow()===1 and no values/formulas outside A:G in the initial workbook. No existing sink may be opened, cleared, or reused.
+3. Seed only contiguous A:G synthetic rows, using valid canonical seven-field event rows and monotonically increasing ledger sizes 0, 100, 500, 1000, 5000. Confirm SpreadsheetApp lastRow and expected A:G logical table boundary before every baseline. No side-column data, gaps, filters, or external writers.
+4. Invoke only appendMantulRestoreAuditCandidateA2aStage4(event). Require status ACKNOWLEDGED, appendAttempted=true, apiResponseVerified=true, and lockReleaseSucceeded=true for every trial. Any other outcome, exception, row-count mismatch, or release failure stops immediately; never retry an event after a dispatch attempt.
+5. Use 20 measured trials per baseline. Keep the predeclared lock gates unchanged: full acquire-to-release lockHoldMs p95 <= 1000 ms and max <= 2000 ms. Stop on first failed baseline; do not continue to larger baselines.
+6. Preserve every raw per-trial tuple, not just percentile summaries: baseline, trial index, status, lockWaitMs, protectedBodyMs, lockReleaseMs, lockHoldMs, lookupMs, rowsScanned, wrapper wall time, row, updatedRange, tableRange, apiResponseVerified, lockReleaseSucceeded. Store raw records in a deterministic bounded/chunked evidence format so Script Properties quota/size is not exceeded. Never store event payloads or personal data.
+7. Calculate nearest-rank p50/p95/max from those same raw samples and include explicit units/boundaries. For each trial, protectedBodyMs = lookupMs + remaining protected API/validation path within Date.now() resolution; do not subtract independently calculated percentiles. Keep lockHoldMs as the gate metric and include release duration separately.
+8. Short-lock contention probes remain a separate performance-only phase after all ledger baselines pass: 20 overlapping probes, p95 wait <= 500 ms, zero timeouts. No semantic/race/fault-injection tests are included in this approval gate.
+9. Mark the sink immutable after any runtime attempt, including ambiguous outcomes or a failed threshold. No rerun, clear, reseed, or reuse.
+
+### Current disposition and next step
+- A2a fake contracts PASS 56/56. Runtime A2a benchmark harness does not yet exist.
+- Candidate A benchmark is not suitable and must not be invoked.
+- Next offline task: implement and fake-test a dedicated A2a benchmark harness with raw per-trial evidence and strict stop semantics; review it statically and sync it to the isolated project. This source-only preparation does not create a sink, set Script Properties, enable Advanced Sheets, or call the real append wrapper.
+- After that review, request separate explicit approval for exactly one new disposable sink, A2a property configuration, Advanced Sheets enablement in the isolated project only, and the predeclared performance-only benchmark. No semantic/race tests or production actions.
