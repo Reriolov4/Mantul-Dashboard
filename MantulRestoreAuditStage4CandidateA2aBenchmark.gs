@@ -671,7 +671,7 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
     lockReleaseSucceeded:probeLockReleaseSucceeded,lockReleaseError:probeLockReleaseError};
   const saved=mantulAuditRT4A2aBMCompleteProbeAttempt_(props,attempt,sample);
   if (probeFailure || !overlapValid) mantulAuditRT4A2aBMSetState_(props,'PROBE_FAIL_STOPPED');
-  const result={ok:!probeFailure,testOnly:true,
+  const result={ok:!probeFailure && overlapValid,testOnly:true,
     status:!overlapValid?'PROBE_OVERLAP_NOT_CONFIRMED':(timeout?'LOCK_TIMEOUT':(probeLockReleaseSucceeded===false?'LOCK_RELEASE_FAILURE':'LOCK_ACQUIRED')),
     sample:sample,samplesCollected:saved.samples,spreadsheetIo:false,appendAttempted:false};
   Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK PROBE: '+JSON.stringify(result));
