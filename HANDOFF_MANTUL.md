@@ -5982,3 +5982,27 @@ That approval would not include semantic/race tests, reuse or modification of an
 - Candidate A remains PERFORMANCE FAIL / STOP.
 - Candidate A2a: previous revision fake contracts PASS 52/52; latest release-inclusive timing revision awaits operator fake-contract retest.
 - No A2a runtime append/performance test; no new sink/property/service; production restore NOT READY.
+
+
+## HANDOFF — 5 Desember 2026, 16:01 — A2a 56/56 and benchmark harness review
+
+### Latest fake-contract run
+- 16:01:28: testMantulRestoreAuditCandidateA2aContractsStage4() returned ok:true, testOnly:true, tests:56, failures:[]; all safety flags false.
+- This validates fake dependencies and corrected release-inclusive timing only. It is not a real Sheets API/runtime/performance test.
+
+### Benchmark harness finding
+- MantulRestoreAuditStage4CandidateABenchmark.gs is Candidate A-specific. It uses Candidate A Script Properties, Candidate A sink name, and appendMantulRestoreAuditCandidateAStage4(). Do not run or repoint it for A2a.
+- Existing benchmark report discards raw per-trial tuples. A dedicated Candidate A2a benchmark harness must be created and fake-tested before runtime approval.
+
+### Required next offline work
+- Implement a dedicated A2a harness pinned to isolated project and A2a sink property only; one-time creation of a fresh single-tab A:G-only sink; synthetic canonical seed rows; 20 trials at ledger sizes 0/100/500/1000/5000; stop on first anomaly; full lockHold p95 <=1000ms and max <=2000ms; preserve raw per-trial evidence; nearest-rank percentile summaries.
+- Every trial must require ACKNOWLEDGED, appendAttempted=true, apiResponseVerified=true, lockReleaseSucceeded=true. Never retry after dispatch or ambiguous outcome.
+- After all ledger sizes pass, optional/approved performance-only short-lock probes: 20 overlapping probes, p95 <=500ms, zero timeouts. No semantic/race/fault-injection tests in this gate.
+- Any runtime attempt makes the new sink immutable; no rerun, clear, reseed, or reuse.
+
+### Current status / boundaries
+- A2a fake contracts PASS 56/56.
+- Dedicated A2a benchmark harness NOT YET IMPLEMENTED.
+- Candidate A benchmark is not reusable; do not run it.
+- No A2a sink, property, Advanced Sheets service enablement, runtime append, benchmark, or production access has occurred.
+- Next task is source-only implementation and fake testing of the dedicated A2a benchmark harness. This is not authorization for runtime actions.
