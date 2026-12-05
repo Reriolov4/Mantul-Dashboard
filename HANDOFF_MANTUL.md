@@ -1,3 +1,11 @@
+## 5 Desember 2026 — Koreksi dua assertion bootstrap Candidate A2a
+
+- Retest pengguna: 53 assertions, 2 failures; semua safety flags false dan fake-only.
+- `orphan_bootstrap_token_mismatch_is_rejected`: kandidat yang diberikan tetap ada tetapi namanya mengandung token lama. Klasifikasi yang benar adalah `CANDIDATE_SHAPE_INVALID_MANUAL_REVIEW`, bukan `NO_CANDIDATE_FOUND_MANUAL_REVIEW`. Test expectation dikoreksi; classifier tetap fail-closed dan tidak melakukan pinning.
+- `bootstrap_claim_persists_unique_attempt_token_before_creating`: assertion sebelumnya dievaluasi setelah test sengaja mengubah bootstrap state menjadi `READY`, sehingga bukan lagi memeriksa state saat claim dibuat. Assertion dipindah tepat setelah bootstrap claim pertama dan kini memeriksa hasil claim sukses, token tersimpan sama dengan token hasil, serta state masih `CREATING`.
+- Jumlah assertion tetap 53. Perubahan hanya pada fake test source; tidak mengubah runtime integration atau akses layanan.
+- Menunggu push workflow SUCCESS dan retest pengguna atas satu fungsi fake-only. Jangan jalankan bootstrap/benchmark/probe runtime atau mengaktifkan Advanced Sheets.
+
 ## 5 Desember 2026 — Koreksi fake Properties contract Candidate A2a
 
 - Error runtime dari pengguna: `TypeError: props.getProperties is not a function` pada `mantulAuditRT4A2aBMPropertyBudget_`, dipanggil dari fake contract suite.
