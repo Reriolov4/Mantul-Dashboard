@@ -5475,3 +5475,12 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 ### Safety
 - Tidak ada production spreadsheet, backup, Script Properties, audit ledger, Maintenance Gate, trigger, cache, import, refresh/build, restore, publish, atau deployment yang diakses/diubah selama Stage 1.
 - Jangan menjalankan restore/gate functions. User tetap mengelola deployment sendiri; jangan gunakan Manage deployments.
+
+
+## 5 Desember 2026 — Stage 2 Restore Audit Reconciliation design drafted
+- Added `MANTUL_RESTORE_AUDIT_RECONCILIATION_STAGE2_DESIGN.md` on isolated branch. Design-only; no runtime implementation or spreadsheet operations.
+- Source review of `MaintenanceGateAdapter.gs`: operational audit sink validates seven-column schema, holds shared ScriptLock while opening/writing/reading Spreadsheet, appends at lastRow+1, flushes and reads back that row, but does not deduplicate EVENT_ID before append. Ambiguous append/flush outcome can produce duplicate if caller blindly retries.
+- Stage 2 design specifies deterministic event identity, canonical payload + SHA-256 digest, precheck by eventId, append-once, read-by-eventId reconciliation, explicit ambiguous/duplicate/mismatch/lock/read failures, and fail-closed progression. Digest alone is not exact payload proof.
+- Important constraint: releasing ScriptLock during Spreadsheet I/O avoids global lock contention but does not itself enforce unique eventId under concurrent writers. Sink-level uniqueness/serialization capability must be proven or exactly-once must not be claimed; fail-closed reconciliation required.
+- Minimum 20-case pure/fake contract matrix documented. Runtime audit adapter is NOT approved by this design; requires dedicated non-production audit test spreadsheet and separate explicit user approval.
+- Next work: review the design contract for gaps and decide test sink/schema/concurrency strategy. Do not touch production audit ledger, Maintenance Gate, restore writer, FACT sheets, or deployment.
