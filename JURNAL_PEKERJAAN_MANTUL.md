@@ -3314,3 +3314,14 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Tidak ada source runtime yang diubah, tidak ada benchmark/sink yang dijalankan atau disentuh. Sink Candidate A tetap immutable.
 - Koreksi wajib untuk harness eksperimen baru: pertahankan raw per-trial timings, definisikan timer boundaries dan unit, pisahkan protected-body dan release duration, hitung total setelah release, serta beri label jelas pada metrik agregat inklusif.
 - Tidak ada otorisasi membuat sink baru. Candidate A2 tetap DESIGN / OFFLINE REVIEW ONLY; production restore NOT READY.
+
+
+## 5 Desember 2026 — Candidate A2a write-path hypothesis
+
+- Setelah audit timer, ditemukan opsi desain baru untuk mengurangi round trip tanpa melepas ScriptLock: Google Sheets API `spreadsheets.values.append` dengan `includeValuesInResponse=true` melalui Apps Script Advanced Sheets Service.
+- Dokumentasi API menyatakan respons append dapat menyertakan nilai sel yang ditambahkan pada `updates.updatedData`; Advanced Sheets Service menyediakan akses API tersebut tetapi harus diaktifkan pada project. Referensi resmi: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/append dan https://developers.google.com/apps-script/advanced/sheets.
+- Hipotesis: mengganti setValues + SpreadsheetApp.flush + direct getValues dengan satu append request yang mengembalikan nilai hasil tulis. Precheck EVENT_ID dan append/response validation tetap dalam satu project ScriptLock.
+- Prototipe wajib memeriksa table detection dan metadata tableRange/updatedRange, satu row ditambahkan, tujuh nilai dikembalikan, serta exact match ke canonical envelope. Gunakan RAW input dan UNFORMATTED_VALUE response; validasi tipe epoch secara eksplisit.
+- Error/timeout setelah request dikirim bersifat ambiguous: OUTCOME_UNKNOWN, tanpa blind retry. Respons tidak lengkap/mismatch juga tidak boleh ACK. Tidak ada pemindahan readback/acknowledgement ke luar lock.
+- Advanced Sheets Service belum diaktifkan dan source runtime tidak diubah. Ini hanya hipotesis offline yang perlu static review + fake contracts. Implementasi, sink baru, dan runtime performance experiment membutuhkan approval terpisah.
+- Semua sink lama tetap immutable. Production restore NOT READY.
