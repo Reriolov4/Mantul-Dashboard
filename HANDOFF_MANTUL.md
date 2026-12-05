@@ -6425,3 +6425,61 @@ The fake-contract gate is closed. Next is a separate design/safety review of the
 - Dikoreksi menjadi `ok: !probeFailure && overlapValid`, sehingga overlap yang tidak terkonfirmasi juga mengembalikan `ok:false`.
 - Latest source commit sekarang `61448c0a2298815594e16f72334dde9afcd5115f`, blob `7dc031b0c414018256179fa280fbf02483f8f3de`. Karena ada patch koreksi setelah source commit sebelumnya, tunggu workflow commit terbaru SUCCESS sebelum operator retest.
 - Target fake suite tetap 72 assertions; source harus diuji ulang dari commit terbaru. Tidak ada runtime execution.
+
+
+## HANDOFF TERBARU — 5 Desember 2026, setelah checkpoint 72/72 — Candidate A2a source-only hardening
+
+### Tujuan besar proyek
+Kita sedang membangun jalur **backup, rollback, dan restore Mantul Dashboard yang dapat diaudit dan fail-closed**, bukan sekadar membuat fungsi restore yang bisa menyalin sheet. Sasaran akhirnya adalah memulihkan FACT produksi secara terkendali, mempertahankan identitas sheet yang diwajibkan, mencegah operasi bersamaan yang berbahaya, menyimpan bukti sebelum/sesudah I/O, mendeteksi hasil ambigu, dan hanya mengizinkan langkah berikutnya jika semua verifikasi independen lulus. Tidak boleh mengklaim exactly-once secara global.
+
+### Arsitektur dan pekerjaan yang sudah dibangun
+1. **Maintenance Gate** — maintenance mode, lease/import/build sessions, audit, serta gating endpoint dashboard/import/refresh/build tertentu. Scope read-quiescence untuk doGet/Page1 dan external edits masih perlu keputusan; external spreadsheet edits dapat melewati Gate dan membutuhkan freeze operasional.
+2. **Backup dan operation evidence** — source/backup binding, manifest/fingerprint/revision/currentness/Gate state. Fingerprint adalah checksum konsistensi, bukan autentikasi.
+3. **Restore planner/session** — target in-place restore untuk `P2_OUTLET_FACT` dan `P34_EVENT_FACT`, mempertahankan sheet IDs dan menghindari tab/grid baru. `RAW_DATA_SALES`, `P2_EVENT_INDEX`, dan `P1_FACT` dikecualikan.
+4. **Persistence/audit/recovery** — deterministic batch IDs, persist-before-I/O, readback, independent verifier, recovery coordinator, fail-closed saat ambigu. Tidak ada auto lease cleanup/expiry atau auto membuka Gate.
+5. **Runtime adapter stages** — Stage1 real Script Properties/ScriptLock smoke terbatas; Stage2 audit append/reconciliation dan same-project concurrency pernah lulus semantic cases tetapi lock hold O(N) terlalu lama; Stage3 performa FAIL/STOP; Candidate A performa FAIL/STOP.
+6. **Candidate A2a** — kandidat append audit memakai Advanced Sheets `Sheets.Spreadsheets.Values.append()` dengan `includeValuesInResponse`, dirancang untuk menghindari flush/readback terpisah. Fake contract suite murni JavaScript sudah berkembang; real Apps Script runtime/API/performance belum diuji.
+
+### Status terkini yang harus dianggap otoritatif
+- Repo: `Reriolov4/Mantul-Dashboard`.
+- Branch: `restore-runtime-stage1-isolated`.
+- File: `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`.
+- Operator mengonfirmasi pada **22:35:17**: source sebelum hardening terbaru lulus **72/72**, `failures:[]`, seluruh safety flags false. Hasil tersebut hanya berlaku untuk commit sebelum patch terbaru.
+- Source-only audit menemukan typo `probeStartedAtMsAt` pada jalur probe; variabel tidak didefinisikan dan akan membuat pemeriksaan marker holder melempar ReferenceError. Diganti dengan helper murni `mantulAuditRT4A2aBMHolderFresh_()`, yang menerima hanya timestamp numerik finite, positif, tidak di masa depan, dan umur marker maksimal 800 ms. Ditambahkan tiga fake assertions.
+- Review lanjutan menemukan kegagalan `releaseLock()` pada tahap completion dapat terjadi setelah marker COMPLETE dan aggregate tersimpan. Sebelumnya exception dapat keluar tanpa mem-poison attempt. Fungsi completion kini menangkap error callback/lock-release dan memanggil poison helper untuk menulis marker FAILED serta state `PROBE_FAIL_STOPPED`; ditambahkan satu fake assertion.
+- Target fake suite terbaru: **76 assertions**. Hasil operator untuk revisi ini masih MENUNGGU.
+- Latest source commit: `180d0b23fd77641c69246bd2599076847a12e57b`.
+- Latest source blob: `234d29ab2093260ff2bc2e3a562d39f888c2eee3`.
+- Static source review: 1007 lines, 39 function declarations, 0 duplicate names, 76 fake assertions, lexical delimiter/string/comment scan bersih, typo lama tidak ada, dan tidak ditemukan token pemanggilan Apps Script service dalam body fake-test. Ini bukan full Apps Script parser atau runtime proof.
+- Isolated source push workflow **#210 / run 47537575065**: job `push-test-project` SUCCESS; step **“Push source to isolated test Apps Script project” SUCCESS**. Ini source sync saja, bukan deployment.
+- Hasil **72/72** tetap bukti untuk source revision sebelumnya. Jangan menyebut 76/76 lulus sebelum operator menjalankan ulang.
+
+### Langkah berikutnya — hanya satu tindakan operator
+Jalankan hanya fungsi fake-only ini pada isolated Apps Script project yang sudah menerima source commit terbaru:
+```javascript
+testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()
+```
+Target: `ok:true`, `testOnly:true`, `tests:76`, `failures:[]`, dan seluruh safety flags tetap `false`.
+
+Setelah hasil 76/76 diterima, lanjutkan **source-only audit** terhadap seluruh jalur ARM → holder → probe → completion → summary, termasuk lock-release failure dan state transition. Jangan langsung menjalankan runtime.
+
+### Larangan yang tetap berlaku
+Tidak ada approval untuk:
+- membuat Candidate A2a sink;
+- menjalankan bootstrap, budget runtime preflight, ledger benchmark, prepare, arm, holder, probe, summary, atau runtime service probe;
+- menulis Script Properties runtime atau memakai real ScriptLock/Spreadsheet/Sheets API;
+- mengaktifkan Advanced Sheets Service;
+- mengakses/mengubah production spreadsheet, backup, Maintenance Gate, FACT sheets, restore writer, triggers;
+- deployment atau mutasi production.
+
+Fake-only test di atas adalah satu-satunya tindakan yang diminta sekarang. Semua runtime action memerlukan approval eksplisit terpisah. Jangan menganggap approval untuk melanjutkan source review sebagai approval runtime.
+
+### Status readiness
+- Candidate A2a real runtime/API/performance: **NOT TESTED**.
+- Stage 3 dan Candidate A: **PERFORMANCE FAIL / STOP**.
+- End-to-end restore integration/rehearsal final: belum lulus.
+- Production restore: **NOT READY**.
+- Tidak ada exactly-once guarantee.
+
+### Instruksi pembuka untuk sesi ChatGPT berikutnya
+Mulai dengan membaca bagian HANDOFF terbaru ini dan `JURNAL_PEKERJAAN_MANTUL.md`. Pahami bahwa proyek ini adalah engineering jalur backup/rollback/restore yang aman dan dapat diaudit. Jangan membangun ulang proyek dari nol; lanjutkan arsitektur yang ada kecuali audit membuktikan perlu perubahan desain. Pertahankan batas source-only. Langkah pertama adalah meminta hasil operator untuk fungsi fake-only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` dengan target 76/76. Jangan menjalankan runtime, membuat sink, mengaktifkan Advanced Sheets, menyentuh production/backup/Gate/FACT/trigger, atau deploy. Setelah 76/76, lanjutkan audit source-only dan perbarui handoff serta jurnal lagi.
