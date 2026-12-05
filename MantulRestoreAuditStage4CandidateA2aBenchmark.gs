@@ -68,6 +68,10 @@ function mantulAuditRT4A2aBMTrialDecision_(outcome) {
 function mantulAuditRT4A2aBMMaxThresholdFailed_(outcome) {
   return !!outcome && Number(outcome.lockHoldMs)>MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_;
 }
+function mantulAuditRT4A2aBMStartTuple_(baseline,trial) {
+  return {baseline:baseline,trial:trial,status:'DISPATCH_MAY_HAVE_STARTED',appendAttempted:false,
+    dispatchMayHaveStarted:true,startedAtMs:Date.now()};
+}
 function mantulAuditRT4A2aBMRawTuple_(baseline,trial,outcome,wallMs) {
   return {
     baseline:baseline,trial:trial,status:outcome.status,
@@ -192,6 +196,12 @@ function runMantulRestoreAuditCandidateA2aPerformanceStage4() {
   if (typeof Sheets==='undefined' || !Sheets.Spreadsheets || !Sheets.Spreadsheets.Values ||
       typeof Sheets.Spreadsheets.Values.append!=='function')
     return {ok:false,testOnly:true,status:'ADVANCED_SHEETS_SERVICE_UNAVAILABLE',appendAttempted:false};
+  for (let bi=0;bi<MANTUL_AUDIT_RT4A2ABM_SIZES_.length;bi++) {
+    for (let ti=1;ti<=MANTUL_AUDIT_RT4A2ABM_TRIALS_;ti++) {
+      if (props.getProperty(mantulAuditRT4A2aBMRawKey_(MANTUL_AUDIT_RT4A2ABM_SIZES_[bi],ti))!==null)
+        return {ok:false,testOnly:true,status:'A2A_RAW_RECORDS_ALREADY_EXIST',appendAttempted:false};
+    }
+  }
   mantulAuditRT4A2aBMSetState_(props,'RUNNING');
   const reports=[];let stopReason=null;
   try {
@@ -206,12 +216,17 @@ function runMantulRestoreAuditCandidateA2aPerformanceStage4() {
         mantulAuditRT4A2aBMFail_('BASELINE_BOUNDARY_MISMATCH_'+baseline);
       const samples=[];let baselineStop=null;
       for (let trial=1;trial<=MANTUL_AUDIT_RT4A2ABM_TRIALS_;trial++) {
+        const rawKey=mantulAuditRT4A2aBMRawKey_(baseline,trial);
+        const startValue=JSON.stringify(mantulAuditRT4A2aBMStartTuple_(baseline,trial));
+        if (startValue.length>2048) mantulAuditRT4A2aBMFail_('RAW_START_TUPLE_TOO_LARGE');
+        props.setProperty(rawKey,startValue);
+        if (props.getProperty(rawKey)!==startValue) mantulAuditRT4A2aBMFail_('RAW_START_TUPLE_READBACK_MISMATCH');
         const event=mantulAuditRT4A2aBMEvent_('L'+baseline,trial),started=Date.now();
         const outcome=appendMantulRestoreAuditCandidateA2aStage4(event);
         const wallMs=Date.now()-started;
         const tuple=mantulAuditRT4A2aBMRawTuple_(baseline,trial,outcome,wallMs);
         rawIndex++;
-        const rawKey=mantulAuditRT4A2aBMRawKey_(baseline,trial),rawValue=JSON.stringify(tuple);
+        const rawValue=JSON.stringify(tuple);
         if (rawValue.length>2048) mantulAuditRT4A2aBMFail_('RAW_TUPLE_TOO_LARGE');
         props.setProperty(rawKey,rawValue);
         if (props.getProperty(rawKey)!==rawValue) mantulAuditRT4A2aBMFail_('RAW_TUPLE_READBACK_MISMATCH_'+rawIndex);
@@ -389,6 +404,9 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
     tuple.lockWaitMs===10&&tuple.protectedBodyMs===40&&tuple.lockReleaseMs===2&&tuple.lockHoldMs===42&&
     tuple.lookupMs===5&&tuple.rowsScanned===3&&tuple.wrapperWallMs===77&&tuple.apiResponseVerified&&
     tuple.lockReleaseSucceeded&&tuple.appendAttempted);
+  const startedTuple=mantulAuditRT4A2aBMStartTuple_(100,3);
+  check('dispatch_start_marker_is_durable_shape',startedTuple.status==='DISPATCH_MAY_HAVE_STARTED'&&
+    startedTuple.baseline===100&&startedTuple.trial===3&&startedTuple.dispatchMayHaveStarted===true);
   check('raw_tuple_has_no_event_payload',!Object.prototype.hasOwnProperty.call(tuple,'payload')&&
     !Object.prototype.hasOwnProperty.call(tuple,'event'));
   check('raw_key_is_deterministic',mantulAuditRT4A2aBMRawKey_(0,1)===MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_+'001');
