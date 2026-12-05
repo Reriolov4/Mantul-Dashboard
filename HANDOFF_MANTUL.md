@@ -5741,3 +5741,14 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Source diperbaiki pada commit `1f3a12402870b8a43d23d9e7df0663597c791cb9`: assertion empty-ledger diubah menjadi zero unnecessary scan; ditambahkan skenario ledger non-empty tanpa matching ID untuk membuktikan tepat satu precheck scan sebelum append.
 - Belum ada runtime test setelah koreksi. Next operator action: pastikan workflow source sync commit koreksi selesai SUCCESS, lalu jalankan kembali hanya `testMantulRestoreAuditCandidateAContractsStage4()` di isolated project dan kirim log lengkap.
 - Jangan jalankan append runtime Candidate A; Stage 4 sink belum dibuat/dikonfigurasi. Stage 3 tetap FAIL/STOP; production restore tetap NOT READY.
+
+
+## 5 Desember 2026 — Stage 4 Candidate A fake contracts PASS
+
+- Operator menjalankan ulang `testMantulRestoreAuditCandidateAContractsStage4()` setelah koreksi assertion.
+- Hasil: `ok:true`, `tests:21`, `failures:[]`, phase `CANDIDATE_A_FAKE_CONTRACTS`.
+- Source correction commit `1f3a12402870b8a43d23d9e7df0663597c791cb9` telah tersinkron ke isolated Apps Script project; workflow `47496305528` completed SUCCESS, job dan push step SUCCESS.
+- Seluruh safety flags false: tidak ada real SpreadsheetApp, real ScriptLock, Script Properties, sink creation, production/backup/Gate/FACT/restore-writer access, trigger, deployment, atau production mutation. `exactlyOnceClaimed:false`.
+- PASS ini hanya membuktikan fake dependency contracts. Ini bukan pengukuran latency Spreadsheet atau ScriptLock nyata dan tidak membatalkan Stage 3 FAIL/STOP.
+- **Next gate:** minta approval eksplisit terpisah sebelum membuat satu Stage 4 disposable sink baru dan menjalankan real Spreadsheet performance benchmark. Pertahankan threshold yang telah ditetapkan (lock hold p95 <= 1.000 ms; max <= 2.000 ms); kegagalan threshold berarti STOP. Jangan reuse Stage 2/3 sink. Jangan jalankan append Candidate A sampai sink baru dibuat dan dikonfigurasi secara eksplisit.
+- Production restore tetap **NOT READY**; belum ada integrasi Gate/production atau deployment.
