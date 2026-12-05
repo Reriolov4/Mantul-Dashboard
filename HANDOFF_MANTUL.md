@@ -5844,3 +5844,10 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Candidate A's lockHoldMs is calculated before finally calls releaseLock(); it excludes release-call duration. Future harness must define protected-body duration separately and calculate acquire-to-release total only after release returns.
 - writeVerifyMs is inclusive of setValues + flush + direct readback; lookupMs is inclusive of precheck submetrics. Do not sum inclusive aggregates with subcomponents or subtract independent p95 values.
 - These are offline findings only. Do not change runtime source, create a sink, or rerun the failed Candidate A benchmark as part of this audit.
+
+
+### Candidate A2a next design option
+- Investigate (offline first) Google Sheets API values.append with includeValuesInResponse=true through Apps Script Advanced Sheets Service. The API can return appended cell values in updates.updatedData; Advanced Sheets service must be enabled before use. Official references: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/append and https://developers.google.com/apps-script/advanced/sheets.
+- Hypothesis: replace setValues + flush + direct getValues with one append request and validate the returned seven-field envelope. Keep precheck, append request, and response validation under the same ScriptLock.
+- Must validate logical-table detection, tableRange/updatedRange, exactly one row, seven response values, RAW input, UNFORMATTED_VALUE response, and exact canonical match. Ambiguous post-dispatch error => OUTCOME_UNKNOWN; no blind retry.
+- This is proposal only: Advanced Sheets service is not enabled, no runtime source changed, and no sink created. Fake contracts/static review precede any implementation. A fresh disposable sink and real performance experiment require separate explicit approval.
