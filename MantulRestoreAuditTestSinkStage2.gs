@@ -107,7 +107,7 @@ function mantulVerifyRestoreAuditTestSinkSchemaStage2_(spreadsheet) {
 }
 
 function mantulRestoreAuditTestSinkResultStage2_(spreadsheet, phase) {
-  return {
+  const result = {
     ok:true,
     testOnly:true,
     phase:phase,
@@ -122,4 +122,6 @@ function mantulRestoreAuditTestSinkResultStage2_(spreadsheet, phase) {
     maintenanceGateAccess:false,
     restoreWriter:false
   };
+  Logger.log('MANTUL RESTORE AUDIT TEST SINK STAGE 2: ' + JSON.stringify(result));
+  return result;
 }
