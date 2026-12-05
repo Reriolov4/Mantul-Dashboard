@@ -3775,3 +3775,11 @@ Review setelah benchmark fake contracts 33/33 PASS menemukan bahwa kegagalan pel
 2. Operator jalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`, target 69/69, failures kosong, semua safety flags false.
 3. Tidak menjalankan bootstrap, budget runtime preflight, benchmark, prepare, arm, holder, probe, summary, Advanced Sheets enablement, atau runtime service calls tanpa approval eksplisit terpisah.
 4. Candidate A2a real runtime/API/performance tetap NOT TESTED; Stage3 dan Candidate A tetap PERFORMANCE FAIL/STOP; production restore tetap NOT READY.
+
+
+### Verifikasi workflow setelah patch zero-wait
+- Workflow source commit `28b1c31b54f727aeb2e75dccd627808dc000cf55`: run `47536211319`, job `push-test-project` dan step `Push source to isolated test Apps Script project` = **SUCCESS**.
+- Workflow commit handoff `4d05c6399079a26d12c94bd905bd8ba177088ad1`: run `47536221447` = **SUCCESS**.
+- Workflow commit jurnal `6424f042dc0d49fc037dec500305ac7e179c9fd6`: run `47536228621` = **SUCCESS**.
+- Static source check setelah push: 955 lines, 37 function declarations, 0 duplicate declarations, 69 fake assertions (70 kemunculan `check(` termasuk deklarasi helper), zero-wait guard/test ada. Pemeriksaan ini bukan parser Apps Script penuh.
+- Operator berikutnya hanya menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`, target `tests:69`, `failures:[]`, seluruh safety flags false.
