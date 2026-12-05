@@ -6073,3 +6073,37 @@ That approval would not include semantic/race tests, reuse or modification of an
 - Ini menutup fake contract gate untuk A2a benchmark harness. Ini bukan bukti runtime atau performa. Tidak ada sink bootstrap, Advanced Sheets enablement, append, benchmark ledger, atau short-lock probe yang dijalankan.
 - Next decision is a separate, explicit runtime-test authorization discussion. Before approval, explain exact scope, disposable sink creation, Script Properties, Advanced Sheets service enablement, measured append to synthetic-only sink, possible partial/ambiguous outcomes and no rerun policy. Keep production/backup/Gate/FACT/restore writer/trigger/deployment out of scope.
 - Candidate A and Stage3 remain PERFORMANCE FAIL/STOP; production restore remains NOT READY.
+
+
+## HANDOFF — 5 Desember 2026 — Candidate A2a benchmark harness atomic-claim hardening (source-only)
+
+### Source changes
+- Candidate A2a benchmark harness source was hardened after the 16:34:39 fake-contract result (24/24 PASS).
+- Added a small lock helper that always releases ScriptLock after its callback and fails closed when lock acquisition is unavailable.
+- Sink bootstrap now obtains an atomic ScriptLock-protected claim: it checks both the sink property and bootstrap marker, then persists/readbacks `CREATING` before releasing the lock and creating the spreadsheet. Concurrent bootstrap calls cannot both win. If execution stops after the claim, `CREATING` remains a deliberate blocker; do not auto-clear or create another sink.
+- Benchmark runner now requires bootstrap state exactly `READY`, verifies the pinned sink ID, and atomically claims `RUNNING` while checking all 100 deterministic raw-trial keys. A second runner sees the prior state and stops. The claim lock is released before spreadsheet seeding and before any A2a append wrapper call; no nested ScriptLock is introduced.
+- State transitions use a short ScriptLock-protected read/write/readback section.
+- Short-lock probe preparation, sample append (fresh read-modify-write), and summary/state transition are serialized under ScriptLock. Probe measurement occurs before the separate evidence-write critical section, so the second lock does not contaminate the measured wait interval. Sample count is capped at 20; parallel probes cannot overwrite one another's sample array.
+- Holder cleanup uses nested try/finally so ScriptLock release is attempted even if writing the `DONE` marker throws.
+- Probe lock-release exceptions are retained in the sample and cause fail-stop; summary requires zero timeouts and zero release failures.
+
+### Fake contract coverage
+- Added 9 fake assertions for lock callback execution/release, callback-error cleanup, lock-unavailable fail-closed behavior, single-winner bootstrap claim, bootstrap READY prerequisite, single-winner runner claim, and lock release from claim helpers.
+- Benchmark fake suite expected count is now **33 assertions** (previous 24 + 9). This is not yet a PASS result; the operator has not rerun it against the new source.
+- These tests exercise fake lock/property dependencies sequentially. They do not prove real Apps Script ScriptLock concurrency, nor do they prove global exactly-once behavior.
+
+### Commits and source sync
+- Fake-test additions commit: `55aa07641a4f59bd7e3d9bd7577f31a231646618`.
+- Atomic claim / probe serialization commit: `8412eac225322473aa8e542de6ad4e3cfbe63cbb`.
+- Probe release-failure handling commit: `223efe21dc16553030f4f43dbc019ee728f38532`.
+- Latest source workflow run `47526768005` was **in progress** when this handoff entry was prepared; its `push-test-project` job was running the `Push source to isolated test Apps Script project` step. Do not claim source sync success until the run and that step finish SUCCESS.
+
+### Safety / current disposition
+- Source-only changes. No Apps Script function was executed by the assistant; no sink was created; no Script Properties were written; Advanced Sheets Service was not enabled; no benchmark or short-lock probe was run.
+- No production, backup, Gate, FACT, restore writer, trigger, deployment, or production mutation was accessed.
+- Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP. Candidate A2a core fake contracts previously PASS 56/56. Candidate A2a benchmark harness fake contracts previously PASS 24/24; revised 33-assertion suite awaits operator retest. Real API/runtime/performance remains NOT TESTED. Production restore remains NOT READY.
+
+### Next
+1. Confirm workflow `47526768005` and its isolated Apps Script push step complete SUCCESS.
+2. Then run only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` in the isolated Apps Script editor and send the complete log. Expected: `ok:true`, `tests:33`, `failures:[]`, and all safety flags false.
+3. Do not run sink bootstrap, append wrapper, benchmark runner, prepare/hold/probe/summary runtime functions, enable Advanced Sheets Service, or access production/backup/Gate/FACT/restore writer/trigger/deployment. Any real performance experiment still requires separate explicit approval.
