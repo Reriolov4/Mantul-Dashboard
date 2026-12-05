@@ -84,69 +84,90 @@ function mantulAuditRT4A2aAppendWithDeps_(deps, event) {
   try { context = deps.getContext(); }
   catch (err) {
     return {status:'RECONCILIATION_UNAVAILABLE',acknowledged:false,appendAttempted:false,
-      error:String(err && err.message || err),spreadsheetIo:true,lockHoldMs:0};
+      error:String(err && err.message || err),spreadsheetIo:true,lockHoldMs:0,
+      protectedBodyMs:0,lockReleaseMs:0,lockReleaseSucceeded:null};
   }
   if (!context || !context.sheet || typeof context.spreadsheetId !== 'string' ||
       !context.spreadsheetId || typeof context.sheet.getLastRow !== 'function' ||
       typeof context.sheet.getRange !== 'function')
     return {status:'RECONCILIATION_UNAVAILABLE',acknowledged:false,appendAttempted:false,
-      error:'CONTEXT_INVALID',spreadsheetIo:true,lockHoldMs:0};
+      error:'CONTEXT_INVALID',spreadsheetIo:true,lockHoldMs:0,
+      protectedBodyMs:0,lockReleaseMs:0,lockReleaseSucceeded:null};
 
   const lockStarted = Date.now(), lock = deps.lockFactory();
   if (!lock || typeof lock.tryLock !== 'function' || typeof lock.releaseLock !== 'function')
-    return {status:'LOCK_UNAVAILABLE',acknowledged:false,appendAttempted:false,spreadsheetIo:false,lockHoldMs:0};
+    return {status:'LOCK_UNAVAILABLE',acknowledged:false,appendAttempted:false,spreadsheetIo:false,
+      lockHoldMs:0,protectedBodyMs:0,lockReleaseMs:0,lockReleaseSucceeded:null};
   if (!lock.tryLock(15000))
     return {status:'LOCK_UNAVAILABLE',acknowledged:false,appendAttempted:false,
-      lockWaitMs:Date.now()-lockStarted,lockHoldMs:0,spreadsheetIo:false};
+      lockWaitMs:Date.now()-lockStarted,lockHoldMs:0,protectedBodyMs:0,
+      lockReleaseMs:0,lockReleaseSucceeded:null,spreadsheetIo:false};
 
   const acquired = Date.now();
   let attempted = false, lookupMs = 0, rowsScanned = 0;
+  let result = null, releaseStarted = 0, releaseEnded = 0, releaseError = null;
   try {
     const lookupStart = Date.now();
     const pre = mantulAuditRT4Find_(context.sheet, expected.envelope.eventId);
     lookupMs = Date.now() - lookupStart;
     rowsScanned = pre.rowsScanned;
     const classified = mantulAuditRT4Classify_(pre.matches, expected);
-    if (classified) return Object.assign(classified,{
-      lockWaitMs:acquired-lockStarted,lockHoldMs:Date.now()-acquired,
-      lookupMs:lookupMs,rowsScanned:rowsScanned,appendAttempted:false,spreadsheetIo:true
-    });
-
-    // Mark attempted before dispatch: any thrown API error is conservatively ambiguous.
-    attempted = true;
-    const request = {
-      spreadsheetId:context.spreadsheetId,
-      range:MANTUL_AUDIT_RT4A2A_RANGE_,
-      requestBody:{majorDimension:'ROWS',values:mantulAuditRT2Row_(expected)},
-      query:{
-        valueInputOption:'RAW',
-        insertDataOption:'INSERT_ROWS',
-        includeValuesInResponse:true,
-        responseValueRenderOption:'UNFORMATTED_VALUE',
-        responseDateTimeRenderOption:'SERIAL_NUMBER'
+    if (classified) {
+      result = Object.assign(classified,{
+        lookupMs:lookupMs,rowsScanned:rowsScanned,appendAttempted:false,spreadsheetIo:true
+      });
+    } else {
+      // Mark attempted before dispatch: any thrown API error is conservatively ambiguous.
+      attempted = true;
+      const request = {
+        spreadsheetId:context.spreadsheetId,
+        range:MANTUL_AUDIT_RT4A2A_RANGE_,
+        requestBody:{majorDimension:'ROWS',values:mantulAuditRT2Row_(expected)},
+        query:{
+          valueInputOption:'RAW',
+          insertDataOption:'INSERT_ROWS',
+          includeValuesInResponse:true,
+          responseValueRenderOption:'UNFORMATTED_VALUE',
+          responseDateTimeRenderOption:'SERIAL_NUMBER'
+        }
+      };
+      const response = deps.appendValues(request);
+      const verified = mantulAuditRT4A2aValidateResponse_(response,expected,pre.lastRow,context.spreadsheetId);
+      if (!verified.ok) {
+        result = {
+          status:'OUTCOME_UNKNOWN',acknowledged:false,appendAttempted:true,
+          reason:verified.reason,lookupMs:lookupMs,rowsScanned:rowsScanned,
+          spreadsheetIo:true,apiResponseVerified:false
+        };
+      } else {
+        result = {
+          status:'ACKNOWLEDGED',acknowledged:true,appendAttempted:true,matchCount:1,
+          row:verified.row,updatedRange:verified.updatedRange,tableRange:verified.tableRange,
+          lookupMs:lookupMs,rowsScanned:rowsScanned,spreadsheetIo:true,apiResponseVerified:true
+        };
       }
-    };
-    const response = deps.appendValues(request);
-    const verified = mantulAuditRT4A2aValidateResponse_(response,expected,pre.lastRow,context.spreadsheetId);
-    if (!verified.ok) return {
-      status:'OUTCOME_UNKNOWN',acknowledged:false,appendAttempted:true,
-      reason:verified.reason,lockWaitMs:acquired-lockStarted,lockHoldMs:Date.now()-acquired,
-      lookupMs:lookupMs,rowsScanned:rowsScanned,spreadsheetIo:true,apiResponseVerified:false
-    };
-    return {
-      status:'ACKNOWLEDGED',acknowledged:true,appendAttempted:true,matchCount:1,
-      row:verified.row,updatedRange:verified.updatedRange,tableRange:verified.tableRange,
-      lockWaitMs:acquired-lockStarted,lockHoldMs:Date.now()-acquired,
-      lookupMs:lookupMs,rowsScanned:rowsScanned,spreadsheetIo:true,apiResponseVerified:true
-    };
+    }
   } catch (err) {
-    return {status:attempted?'OUTCOME_UNKNOWN':'RECONCILIATION_UNAVAILABLE',acknowledged:false,
+    result = {status:attempted?'OUTCOME_UNKNOWN':'RECONCILIATION_UNAVAILABLE',acknowledged:false,
       appendAttempted:attempted,error:String(err && err.message || err),
-      lockWaitMs:acquired-lockStarted,lockHoldMs:Date.now()-acquired,
       lookupMs:lookupMs,rowsScanned:rowsScanned,spreadsheetIo:true,apiResponseVerified:false};
   } finally {
-    lock.releaseLock();
+    // Measure the full lock interval, including the releaseLock() call itself.
+    releaseStarted = Date.now();
+    try { lock.releaseLock(); }
+    catch (err) { releaseError = String(err && err.message || err); }
+    releaseEnded = Date.now();
   }
+
+  result = result || {status:'RECONCILIATION_UNAVAILABLE',acknowledged:false,
+    appendAttempted:attempted,spreadsheetIo:true};
+  result.lockWaitMs = acquired-lockStarted;
+  result.protectedBodyMs = releaseStarted-acquired;
+  result.lockReleaseMs = releaseEnded-releaseStarted;
+  result.lockHoldMs = releaseEnded-acquired;
+  result.lockReleaseSucceeded = !releaseError;
+  if (releaseError) result.lockReleaseError = releaseError;
+  return result;
 }
 
 /**
@@ -278,7 +299,7 @@ function testMantulRestoreAuditCandidateA2aContractsStage4() {
     firstFake.state.appendCalls[0].query.responseValueRenderOption==='UNFORMATTED_VALUE');
   check('append_occurs_inside_lock',firstFake.state.appendInsideLock[0]===true);
   check('no_separate_flush_or_direct_readback',firstFake.state.flushCalls===0&&firstFake.state.directReads===0);
-  check('lock_released_after_ack',firstFake.state.released&&firstFake.state.lockHeld===false);
+  check('lock_released_after_ack',firstFake.state.released&&firstFake.state.lockHeld===false);\n  check('lock_metrics_include_release_call',Number.isFinite(first.lockHoldMs)&&Number.isFinite(first.protectedBodyMs)&&\n    Number.isFinite(first.lockReleaseMs)&&first.lockHoldMs===first.protectedBodyMs+first.lockReleaseMs);\n  check('lock_release_success_is_explicit',first.lockReleaseSucceeded===true);
   check('precheck_once_on_empty_ledger',firstFake.state.getLastRowCalls===1&&firstFake.state.scanCalls===0);
 
   const seededRows=[mantulAuditRT2Row_(event('A2A_SEED',1))[0]];
@@ -339,7 +360,7 @@ function testMantulRestoreAuditCandidateA2aContractsStage4() {
   check('lock_unavailable_stops_before_append',unavailable.status==='LOCK_UNAVAILABLE'&&
     unavailableFake.state.appendCalls.length===0&&!unavailable.appendAttempted);
 
-  const contextFake=makeFake([]);
+  const releaseFailureFake=makeFake([]);\n  releaseFailureFake.deps.lockFactory=function() { return {\n    tryLock:function() { releaseFailureFake.state.lockHeld=true; return true; },\n    releaseLock:function() { throw new Error('INJECTED_RELEASE_FAILURE'); }\n  };};\n  const releaseFailure=mantulAuditRT4A2aAppendWithDeps_(releaseFailureFake.deps,event('A2A_RELEASE_FAIL',1));\n  check('release_failure_is_reported_without_retry',releaseFailure.status==='ACKNOWLEDGED'&&\n    releaseFailure.lockReleaseSucceeded===false&&releaseFailure.lockReleaseError==='INJECTED_RELEASE_FAILURE'&&\n    releaseFailureFake.state.appendCalls.length===1);\n\n  const contextFake=makeFake([]);
   contextFake.deps.getContext=function() { throw new Error('INJECTED_CONTEXT_FAILURE'); };
   const contextFailure=mantulAuditRT4A2aAppendWithDeps_(contextFake.deps,event('A2A_CONTEXT_FAIL',1));
   check('context_failure_stops_before_lock_and_append',contextFailure.status==='RECONCILIATION_UNAVAILABLE'&&
