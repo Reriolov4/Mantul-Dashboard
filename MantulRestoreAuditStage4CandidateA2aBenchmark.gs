@@ -65,6 +65,9 @@ function mantulAuditRT4A2aBMTrialDecision_(outcome) {
     return {continue:false,reason:'LOCK_TIMING_IDENTITY_MISMATCH'};
   return {continue:true,reason:null};
 }
+function mantulAuditRT4A2aBMMaxThresholdFailed_(outcome) {
+  return !!outcome && Number(outcome.lockHoldMs)>MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_;
+}
 function mantulAuditRT4A2aBMRawTuple_(baseline,trial,outcome,wallMs) {
   return {
     baseline:baseline,trial:trial,status:outcome.status,
@@ -215,7 +218,7 @@ function runMantulRestoreAuditCandidateA2aPerformanceStage4() {
         samples.push(tuple);
         const decision=mantulAuditRT4A2aBMTrialDecision_(outcome);
         if (!decision.continue) { baselineStop='TRIAL_'+trial+'_'+decision.reason;break; }
-        if (Number(outcome.lockHoldMs)>MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_) {
+        if (mantulAuditRT4A2aBMMaxThresholdFailed_(outcome)) {
           baselineStop='LOCK_HOLD_MAX_THRESHOLD_FAIL_TRIAL_'+trial;break;
         }
         if (sh.getLastRow()!==baseline+trial+1 || sh.getLastColumn()>7) {
@@ -392,7 +395,8 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('raw_key_is_distinct_per_trial',mantulAuditRT4A2aBMRawKey_(100,1)!==mantulAuditRT4A2aBMRawKey_(100,2));
   const stats=mantulAuditRT4A2aBMStats_([100,200,300,400,500]);
   check('stats_include_count_p50_p95_max',stats.count===5&&stats.p50===300&&stats.p95===500&&stats.max===500);
-  check('individual_max_threshold_stops_immediately',mantulAuditRT4A2aBMTrialDecision_(Object.assign({},good,{lockHoldMs:2001,protectedBodyMs:1999})) .continue===true && 2001>MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_);
+  check('individual_max_threshold_stops_immediately',mantulAuditRT4A2aBMMaxThresholdFailed_(Object.assign({},good,{lockHoldMs:2001}))===true);
+  check('individual_max_threshold_boundary_passes',mantulAuditRT4A2aBMMaxThresholdFailed_(Object.assign({},good,{lockHoldMs:2000}))===false);
   check('threshold_constants_unchanged',MANTUL_AUDIT_RT4A2ABM_LOCK_P95_MAX_===1000&&
     MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_===2000&&MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_===500);
   const result={ok:failures.length===0,testOnly:true,phase:'CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS',
