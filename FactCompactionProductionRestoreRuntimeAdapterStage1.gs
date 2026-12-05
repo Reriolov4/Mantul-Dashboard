@@ -197,7 +197,7 @@ function testMantulProductionRestoreRuntimeAdapterStage1() {
     }
   }
 
-  return {
+  const result = {
     ok:failures.length === 0,
     testOnly:true,
     runtimeIntegrated:false,
@@ -216,6 +216,8 @@ function testMantulProductionRestoreRuntimeAdapterStage1() {
     },
     next:'If ok=true, run verifyMantulRestoreRuntimeStage1PersistenceProbe() in a separate Apps Script invocation.'
   };
+  Logger.log('MANTUL RESTORE STAGE1 RESULT: ' + JSON.stringify(result));
+  return result;
 }
 
 /**
@@ -224,7 +226,7 @@ function testMantulProductionRestoreRuntimeAdapterStage1() {
  */
 function verifyMantulRestoreRuntimeStage1PersistenceProbe() {
   const props = PropertiesService.getScriptProperties();
-  return mantulRestoreStage1WithScriptLock_(() => {
+  const result = mantulRestoreStage1WithScriptLock_(() => {
     const raw = props.getProperty(MANTUL_RESTORE_STAGE1_PROBE_KEY_);
     if (!raw) return {
       ok:false,
@@ -254,4 +256,6 @@ function verifyMantulRestoreRuntimeStage1PersistenceProbe() {
       productionMutation:false
     };
   }, 5000);
+  Logger.log('MANTUL RESTORE STAGE1 PERSISTENCE RESULT: ' + JSON.stringify(result));
+  return result;
 }
