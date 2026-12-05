@@ -5525,3 +5525,11 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Langkah operator: jalankan `testMantulRestoreAuditReconciliationContractStage2()` di isolated Apps Script project dan kirim JSON log. Jangan jalankan bootstrap sink, append sink, gate, atau restore.
 - Test sink ID tetap `1XJCOcDlpaQIYP8OWldGhRK86wR3PqZ6w09Lm_bD82Mw`, kosong dan verified sebelumnya; pure test ini tidak mengaksesnya.
 - Production, backup, audit ledger, Maintenance Gate, FACT, restore writer, trigger, refresh/build/import, dan deployment tidak disentuh. Production restore tetap NOT READY.
+
+
+## 5 Desember 2026 — Perbaikan helper digest fake Stage 2
+- Eksekusi operator pertama menghasilkan 20 kegagalan berakar pada `MANTUL_AUDIT_RECON_DIGEST_INVALID`; penyebabnya helper digest test-only hanya menghasilkan 32 karakter hex sementara kontrak memvalidasi 64 karakter.
+- Diperbaiki pada `MantulRestoreAuditReconciliationContractStage2.gs`: fake digest kini memakai delapan lane 32-bit untuk menghasilkan 64 karakter hex. Ini hanya deterministic test digest, bukan SHA-256 dan tidak boleh dipakai untuk runtime/production.
+- Commit perbaikan: `23f5d7a3509747075d1056b4c808c521fb3a20ee`; workflow `47487240384`, step `Push source to isolated test Apps Script project`: SUCCESS.
+- Perlu operator menjalankan ulang `testMantulRestoreAuditReconciliationContractStage2()` dan mengirim log. Belum menyatakan 26-case PASS sampai log ulang diterima.
+- Tidak ada spreadsheet/test sink/production access atau mutation. Runtime adapter tetap belum diizinkan; production restore tetap NOT READY.
