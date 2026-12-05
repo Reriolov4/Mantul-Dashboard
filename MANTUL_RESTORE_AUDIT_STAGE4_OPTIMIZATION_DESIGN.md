@@ -391,3 +391,17 @@ Candidate A remains PERFORMANCE FAIL / STOP. Candidate A2a is IMPLEMENTED / FAKE
 - Candidate A benchmark is not suitable and must not be invoked.
 - Next offline task: implement and fake-test a dedicated A2a benchmark harness with raw per-trial evidence and strict stop semantics; review it statically and sync it to the isolated project. This source-only preparation does not create a sink, set Script Properties, enable Advanced Sheets, or call the real append wrapper.
 - After that review, request separate explicit approval for exactly one new disposable sink, A2a property configuration, Advanced Sheets enablement in the isolated project only, and the predeclared performance-only benchmark. No semantic/race tests or production actions.
+
+
+## 11. Candidate A2a dedicated benchmark harness — source-only preparation, 5 December 2026
+
+- Added `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`; this is separate from and must not reuse `MantulRestoreAuditStage4CandidateABenchmark.gs`.
+- The A2a harness is pinned to the isolated Apps Script project and reads only `MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_SINK_ID`. It has independent bootstrap, benchmark-state, raw-record, holder, and probe properties. It deny-lists production, backup, old test, Stage 2, Stage 3, and Candidate A sink IDs.
+- The one-time bootstrap uses a CREATING marker before workbook creation, refuses a second bootstrap attempt, creates exactly one AUDIT_EVENTS tab, writes the seven headers in A:G, and checks header-only lastRow plus no populated columns beyond G before binding the sink ID. It has not been executed.
+- The performance runner seeds canonical synthetic seven-field rows contiguously in A:G batches up to 500, then measures one monotonically growing ledger at baselines 0/100/500/1000/5000 with 20 appends each.
+- Every trial calls only the A2a append wrapper and is accepted only if ACKNOWLEDGED, appendAttempted, apiResponseVerified, lockReleaseSucceeded, all timing values finite/nonnegative, and `lockHoldMs = protectedBodyMs + lockReleaseMs`. Any anomaly stops immediately; any individual lockHold >2,000 ms stops immediately.
+- Raw tuples are retained individually under deterministic Script Property keys and read back after each write. They include baseline/trial, outcome, lockWait, protectedBody, release, full lockHold, lookup, rows scanned, wrapper wall time, row/range/table metadata, response verification, release success, and append attempted. No event payload is stored. Each serialized record is bounded to 2,048 characters; total Script Properties quota remains an explicit runtime validation risk.
+- Nearest-rank summaries use the same raw samples. The predeclared thresholds remain lockHold p95 <=1,000 ms and max <=2,000 ms. No retroactive threshold change.
+- Only after all ledger baselines pass can the separate short-lock phase collect 20 overlapping probes; p95 wait <=500 ms and zero timeouts. No semantic/race/fault-injection tests are part of this performance gate.
+- Fake-only harness suite currently contains 19 assertions. It does not access SpreadsheetApp, Sheets, Script Properties, LockService, or create a sink.
+- Current status: source implementation added; operator fake-contract run pending. No sink/property/service activation/runtime append/benchmark/probe has occurred. Separate explicit approval remains mandatory before any runtime setup or execution. Production restore remains NOT READY.
