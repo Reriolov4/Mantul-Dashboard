@@ -3667,3 +3667,11 @@ Review setelah benchmark fake contracts 33/33 PASS menemukan bahwa kegagalan pel
 2. Verifikasi workflow push source ke isolated Apps Script project benar-benar SUCCESS.
 3. Operator menjalankan hanya testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4(); target 61/61, failures kosong, safety flags false.
 4. Jangan menjalankan runtime bootstrap, prepare, arm, holder, probe, summary, benchmark, atau enable Advanced Sheets Service tanpa persetujuan eksplisit terpisah.
+
+### Follow-up source hardening — final fail-stop state
+- Final source commit 8d80be33836e5190b37ba05c7678fb6ef8e0bbc2 (blob 6672f9d50b1952c0eef0b63112741de71192c9b1).
+- Poison helper now persists PROBE_FAIL_STOPPED directly and verifies readback, avoiding a second ScriptLock acquisition when the failure itself is ScriptLock unavailability.
+- Summary now sets STOPPED for any incomplete claimed attempt, even before all 20 probe slots have been consumed. A failed attempt can no longer leave the run apparently pending for additional sampling.
+- Static checks on final source: 36 functions, zero duplicate declarations, 61 assertions, lexical structure balanced. Not a full Apps Script parser.
+- Source workflow run 47533506997 push step to isolated Apps Script project: SUCCESS.
+- Expected next operator action remains fake-only testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4(), target 61/61. No runtime actions authorized or performed.
