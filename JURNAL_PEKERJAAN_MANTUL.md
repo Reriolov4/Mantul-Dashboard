@@ -3325,3 +3325,18 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Error/timeout setelah request dikirim bersifat ambiguous: OUTCOME_UNKNOWN, tanpa blind retry. Respons tidak lengkap/mismatch juga tidak boleh ACK. Tidak ada pemindahan readback/acknowledgement ke luar lock.
 - Advanced Sheets Service belum diaktifkan dan source runtime tidak diubah. Ini hanya hipotesis offline yang perlu static review + fake contracts. Implementasi, sink baru, dan runtime performance experiment membutuhkan approval terpisah.
 - Semua sink lama tetap immutable. Production restore NOT READY.
+
+ 
+## 5 Desember 2026 — Implementasi Candidate A2a (fake-only, tanpa runtime service)
+
+- Pengguna menyetujui implementasi Candidate A2a di branch isolasi, termasuk fake contract tests; persetujuan tidak mencakup aktivasi Advanced Sheets Service, sink baru, benchmark nyata, atau production.
+- Menambahkan file baru `MantulRestoreAuditStage4CandidateA2a.gs`; Candidate A dan file benchmark A tidak diubah.
+- Core dependency-injected menjaga urutan: resolve context/schema sebelum lock; authoritative EVENT_ID precheck di dalam lock; append API + validasi response di dalam lock; release di finally.
+- Request memakai range `AUDIT_EVENTS!A:G`, RAW, INSERT_ROWS, includeValuesInResponse, UNFORMATTED_VALUE, dan SERIAL_NUMBER.
+- Response divalidasi: tableRange harus merepresentasikan table sebelum append; updatedRange harus tepat satu baris sesudah precheck lastRow; updatedRows=1, updatedColumns=7, updatedCells=7; updatedData harus satu row x tujuh nilai; tujuh nilai harus cocok persis dengan canonical envelope.
+- Koreksi dokumentasi: AppendValuesResponse tidak menyertakan spreadsheetId. Sink ID dipin oleh wrapper lewat Script Property khusus A2a dan daftar denylist; validasi response tidak mengklaim memeriksa spreadsheetId.
+- A2a memakai Script Property berbeda dari Candidate A dan menolak ID production, backup, old test, Stage 2, Stage 3, dan Candidate A. Tidak ada sink dibuat/dikonfigurasi.
+- Advanced Sheets Service belum diaktifkan; appsscript.json tidak diubah. Tidak ada runtime Sheets API/SpreadsheetApp/Script Properties/real LockService, production, backup, Gate, FACT, restore writer, trigger, atau deployment yang diakses oleh fake suite.
+- Local JS compile + fake harness (Stage 2 event builder memakai deterministic mock digest) menghasilkan `ok:true`, 46 tests, 0 failures. Ini bukan Apps Script execution atau bukti runtime service/latency/concurrency.
+- Setelah source sync, operator hanya menjalankan `testMantulRestoreAuditCandidateA2aContractsStage4()` di Apps Script project isolasi dan mengirim log lengkap. Jangan panggil runtime append wrapper, jangan buat sink, jangan aktifkan service, jangan benchmark.
+- Candidate A tetap PERFORMANCE FAIL / STOP. Candidate A2a IMPLEMENTED / FAKE-ONLY VALIDATION. Production restore NOT READY.
