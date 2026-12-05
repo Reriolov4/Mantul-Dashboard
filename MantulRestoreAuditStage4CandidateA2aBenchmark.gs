@@ -203,6 +203,22 @@ function mantulAuditRT4A2aBMWithLock_(lockFactory,callback) {
 function mantulAuditRT4A2aBMWithScriptLock_(callback) {
   return mantulAuditRT4A2aBMWithLock_(function(){return LockService.getScriptLock();},callback);
 }
+
+function mantulAuditRT4A2aBMSummaryWithLock_(props,lockFactory,callback) {
+  try {
+    return mantulAuditRT4A2aBMWithLock_(lockFactory,callback);
+  } catch(err) {
+    // Never leave PERFORMANCE_PASS visible after a summary lock/callback error.
+    // Poison without reacquiring a possibly stuck ScriptLock.
+    const reason='SUMMARY_LOCK_OR_CALLBACK_FAILURE:'+String(err&&err.message||err);
+    props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'STOPPED');
+    if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='STOPPED')
+      mantulAuditRT4A2aBMFail_('SUMMARY_FAIL_STOP_READBACK_MISMATCH');
+    return {ok:false,testOnly:true,phase:'STAGE4_CANDIDATE_A2A_PERFORMANCE_GATE',
+      performanceGate:'FAIL_STOP',status:reason,ledgerBenchmarkState:'STOPPED',
+      exactlyOnceClaimed:false,spreadsheetIo:false};
+  }
+}
 function mantulAuditRT4A2aBMProbeAttemptKey_(index) {
   if (!Number.isInteger(index) || index<1 || index>MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_)
     mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_INDEX_OUT_OF_RANGE');
@@ -211,22 +227,30 @@ function mantulAuditRT4A2aBMProbeAttemptKey_(index) {
 function mantulAuditRT4A2aBMArmProbeAttempt_(props,lockFactory) {
   // Arm the attempt BEFORE the holder acquires ScriptLock. Never claim it from
   // the measured probe path, because that would serialize behind the holder.
-  return mantulAuditRT4A2aBMWithLock_(lockFactory||function(){return LockService.getScriptLock();},function() {
-    if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES')
-      return {ok:false,status:'PROBE_STATE_CHANGED'};
-    const next=Number(props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_)||0);
-    if (!Number.isInteger(next) || next<0 || next>=MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_)
-      return {ok:false,status:'ALL_A2A_PROBE_ATTEMPTS_CLAIMED'};
-    const index=next+1,key=mantulAuditRT4A2aBMProbeAttemptKey_(index);
-    if (props.getProperty(key)!==null) mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_MARKER_ALREADY_EXISTS');
-    const marker=JSON.stringify({index:index,status:'ARMED',armedAtMs:Date.now()});
-    props.setProperty(key,marker);
-    if (props.getProperty(key)!==marker) mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_ARM_READBACK_MISMATCH');
-    props.setProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_,String(index));
-    if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_)!==String(index))
-      mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_COUNTER_READBACK_MISMATCH');
-    return {ok:true,index:index,key:key};
-  });
+  let claimedIndex=null;
+  try {
+    return mantulAuditRT4A2aBMWithLock_(lockFactory||function(){return LockService.getScriptLock();},function() {
+      if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES')
+        return {ok:false,status:'PROBE_STATE_CHANGED'};
+      const next=Number(props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_)||0);
+      if (!Number.isInteger(next) || next<0 || next>=MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_)
+        return {ok:false,status:'ALL_A2A_PROBE_ATTEMPTS_CLAIMED'};
+      const index=next+1,key=mantulAuditRT4A2aBMProbeAttemptKey_(index);
+      claimedIndex=index;
+      if (props.getProperty(key)!==null) mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_MARKER_ALREADY_EXISTS');
+      const marker=JSON.stringify({index:index,status:'ARMED',armedAtMs:Date.now()});
+      props.setProperty(key,marker);
+      if (props.getProperty(key)!==marker) mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_ARM_READBACK_MISMATCH');
+      props.setProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_,String(index));
+      if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_)!==String(index))
+        mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_COUNTER_READBACK_MISMATCH');
+      return {ok:true,index:index,key:key};
+    });
+  } catch(err) {
+    if (claimedIndex!==null) return mantulAuditRT4A2aBMFailProbeAttempt_(props,claimedIndex,
+      'PROBE_ARM_OR_LOCK_RELEASE_FAILED:'+String(err&&err.message||err));
+    throw err;
+  }
 }
 function mantulAuditRT4A2aBMFailProbeAttempt_(props,index,reason) {
   // Best-effort durable poison marker. If this write/readback fails, the
@@ -691,7 +715,7 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
 function summarizeMantulRestoreAuditCandidateA2aShortLockProbesStage4() {
   mantulAuditRT4A2aBMGuard_();
   const props=PropertiesService.getScriptProperties();
-  const result=mantulAuditRT4A2aBMWithScriptLock_(function() {
+  const result=mantulAuditRT4A2aBMSummaryWithLock_(props,function(){return LockService.getScriptLock();},function() {
     const state=props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_);
     const raw=props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_);
     if ((state!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES' && state!=='PROBE_FAIL_STOPPED') || raw===null)
@@ -802,6 +826,17 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   const probeAttempt=mantulAuditRT4A2aBMArmProbeAttempt_(probeProps,probeLockFactory);
   const armedMarker=JSON.parse(probeProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1)));
   check('probe_attempt_is_armed_before_holder_lock',probeAttempt.ok&&armedMarker.status==='ARMED'&&armedMarker.index===1);
+  const armReleaseProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES',
+    [MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_]:'[]',
+    [MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_]:'0'
+  });
+  const armReleaseFailure=mantulAuditRT4A2aBMArmProbeAttempt_(armReleaseProps,
+    function(){return {tryLock:function(){return true;},releaseLock:function(){throw new Error('FAKE_ARM_RELEASE_FAILURE');}};});
+  check('arm_lock_release_failure_poison_marks_attempt',
+    armReleaseFailure.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
+    JSON.parse(armReleaseProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='FAILED'&&
+    armReleaseProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='PROBE_FAIL_STOPPED');
   check('interrupted_armed_probe_fails_audit',mantulAuditRT4A2aBMAuditProbeAttempts_(probeProps,1).ok===false&&
     mantulAuditRT4A2aBMAuditProbeAttempts_(probeProps,1).incomplete===1);
   const measuredScriptLock={held:true,released:false};
@@ -865,6 +900,20 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
     completionReleaseFailure.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
     JSON.parse(completionReleaseProps.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01')).status==='FAILED'&&
     completionReleaseProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='PROBE_FAIL_STOPPED');
+  const summaryReleaseProps=fakeProps({[MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES'});
+  const summaryReleaseFailure=mantulAuditRT4A2aBMSummaryWithLock_(summaryReleaseProps,
+    function(){return {tryLock:function(){return true;},releaseLock:function(){throw new Error('FAKE_SUMMARY_RELEASE_FAILURE');}};},
+    function(){summaryReleaseProps.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'PERFORMANCE_PASS');return {ok:true};});
+  check('summary_lock_release_failure_never_leaves_performance_pass',
+    summaryReleaseFailure.performanceGate==='FAIL_STOP'&&
+    summaryReleaseProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='STOPPED');
+  const summaryCallbackFailureProps=fakeProps({[MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES'});
+  const summaryCallbackFailure=mantulAuditRT4A2aBMSummaryWithLock_(summaryCallbackFailureProps,
+    function(){return fakeLockFactory({held:false,released:false},true)();},
+    function(){summaryCallbackFailureProps.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'PERFORMANCE_PASS');throw new Error('FAKE_SUMMARY_CALLBACK_FAILURE');});
+  check('summary_callback_failure_poison_marks_stopped',
+    summaryCallbackFailure.performanceGate==='FAIL_STOP'&&
+    summaryCallbackFailureProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='STOPPED');
   const completedAggregate=JSON.parse(probeProps.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_));
   check('valid_probe_aggregate_json_is_accepted',mantulAuditRT4A2aBMParseProbeAggregate_('[]').ok===true);
   check('malformed_probe_aggregate_json_is_rejected',
