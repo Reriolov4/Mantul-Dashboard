@@ -6400,3 +6400,11 @@ The fake-contract gate is closed. Next is a separate design/safety review of the
 - Source diperketat: sample COMPLETE hanya valid jika `lockWaitMs` bertipe number, finite, dan **lebih besar dari 0**. Fake suite bertambah menjadi **69 assertions**, termasuk penolakan zero-wait sample.
 - Latest source commit: 28b1c31b54f727aeb2e75dccd627808dc000cf55; blob: 858d0b0d10e231d55a191dce844ca2cfb4da13f7. Menunggu operator menjalankan ulang hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` setelah source push ke isolated project SUCCESS.
 - Tidak ada runtime entrypoint, sink, Script Properties runtime, Advanced Sheets Service, spreadsheet, production/backup/Gate/FACT/restore writer/trigger/deployment yang dijalankan atau diakses. Production restore tetap NOT READY.
+
+
+### Verifikasi workflow setelah patch zero-wait
+- Workflow source commit `28b1c31b54f727aeb2e75dccd627808dc000cf55`: run `47536211319`, job `push-test-project` dan step `Push source to isolated test Apps Script project` = **SUCCESS**.
+- Workflow commit handoff `4d05c6399079a26d12c94bd905bd8ba177088ad1`: run `47536221447` = **SUCCESS**.
+- Workflow commit jurnal `6424f042dc0d49fc037dec500305ac7e179c9fd6`: run `47536228621` = **SUCCESS**.
+- Static source check setelah push: 955 lines, 37 function declarations, 0 duplicate declarations, 69 fake assertions (70 kemunculan `check(` termasuk deklarasi helper), zero-wait guard/test ada. Pemeriksaan ini bukan parser Apps Script penuh.
+- Operator berikutnya hanya menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`, target `tests:69`, `failures:[]`, seluruh safety flags false.
