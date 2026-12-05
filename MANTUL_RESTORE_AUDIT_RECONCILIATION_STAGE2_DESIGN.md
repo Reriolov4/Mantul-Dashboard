@@ -180,3 +180,25 @@ This is a **single-project cooperative-writer serialization protocol**, not a Sh
 6. Measure lock wait/hold and lookup/readback latency at increasing ledger sizes. Set an explicit operational threshold before considering production use.
 
 No trigger, deployment, audit append, or runtime adapter is authorized by this design checkpoint. The dedicated test sink remains empty until a separate explicit approval for isolated runtime implementation and operator execution. Production restore remains NOT READY.
+
+## 7E. Isolated real Apps Script adapter implemented — operator execution pending (5 December 2026)
+
+Source: `MantulRestoreAuditRuntimeAdapterStage2.gs`; source commit `cae0fd030eca1942664fc0769c32715b7ba31b6b`, followed by lock-timeout probe commit `22967e402f823f5876d039dd29e13a047866f7cb`. Latest isolated source push workflow `47488866952` completed successfully; exact step `Push source to isolated test Apps Script project` is SUCCESS.
+
+Runtime behavior implemented:
+- Real `Utilities.computeDigest(SHA_256)` hex digest, deterministic event identity and canonical envelope validation.
+- Adapter is pinned to the exact dedicated test sink ID `1XJCOcDlpaQIYP8OWldGhRK86wR3PqZ6w09Lm_bD82Mw` and verifies the configured Script Property, one-tab layout and exact seven headers before use.
+- Acquires project ScriptLock before sheet lookup; holds it over eventId precheck, one append, `SpreadsheetApp.flush()`, and exact full-envelope read-back; releases in `finally`.
+- Exact replay returns `ALREADY_RECORDED_EXACT`; same ID/different envelope returns `EVENT_ID_PAYLOAD_CONFLICT`; multiple rows return `DUPLICATE_EVENT_ID`; timeout returns `LOCK_UNAVAILABLE` without sheet I/O.
+- Any exception after append attempt returns `OUTCOME_UNKNOWN`; no blind append retry. Read-only reconciliation never appends.
+- Test-only fault injection covers exception after flush/before read-back. Test-only concurrency probe prepares a stable event in Script Properties and asks the operator to launch two independent executions within a 2.5-second lock hold. Separate lock-holder/short-timeout probe has no spreadsheet I/O.
+- Audit row mapping: EVENT_ID = deterministic ID; EVENT = MANTUL_RESTORE_AUDIT; ACTOR_EMAIL = normalized actor; ACTION = eventType; REASON_JSON = canonical complete envelope; AT_EPOCH_MS = occurredAt; OUTCOME = RECORDED.
+
+Operator entrypoints (run only in the isolated test Apps Script project):
+1. `testMantulRestoreAuditRuntimeAdapterStage2()` — writes two dedicated test rows (append/replay/conflict and ambiguous-after-flush/read-only reconciliation scenarios); inspect the complete JSON result and sink rows.
+2. `prepareMantulRestoreAuditConcurrencyProbeStage2()` — prepares one stable event without appending.
+3. Launch `runMantulRestoreAuditConcurrencyProbeStage2()` twice from two independent executions within 2.5 seconds; then run `verifyMantulRestoreAuditConcurrencyProbeStage2()`. Expected one ledger row, one ACKNOWLEDGED, one ALREADY_RECORDED_EXACT, and exact read-only reconciliation with matchCount=1.
+4. For lock timeout: run `holdMantulRestoreAuditScriptLockForTestStage2()`, then while it is active run `probeMantulRestoreAuditLockTimeoutStage2()`. Expected LOCK_UNAVAILABLE and spreadsheetIo=false. The probe does not write.
+5. If any result differs, stop and inspect; do not clear or manually edit the append-only test ledger.
+
+Current status: source has been pushed to the isolated Apps Script project, but no operator execution of the runtime adapter has yet been reported. The test sink may still be empty. Do not claim runtime PASS, concurrency proven, or exactly-once. No production, backup, Maintenance Gate, FACT, restore writer, trigger, deployment, refresh/build/import, or production audit ledger access is part of this source. Production restore remains NOT READY.
