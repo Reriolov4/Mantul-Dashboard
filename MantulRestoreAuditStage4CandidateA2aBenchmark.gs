@@ -228,9 +228,21 @@ function mantulAuditRT4A2aBMArmProbeAttempt_(props,lockFactory) {
     return {ok:true,index:index,key:key};
   });
 }
+function mantulAuditRT4A2aBMFailProbeAttempt_(props,index,reason) {
+  // Best-effort durable poison marker. If this write/readback fails, the
+  // pre-existing ARMED/MEASURING marker remains incomplete and audit rejects it.
+  const key=mantulAuditRT4A2aBMProbeAttemptKey_(index),raw=props.getProperty(key);
+  let prior=null;
+  try { prior=raw?JSON.parse(raw):null; } catch(ignore) {}
+  const failed=JSON.stringify({index:index,status:'FAILED',reason:String(reason||'UNKNOWN'),
+    priorStatus:prior&&prior.status||'UNREADABLE',failedAtMs:Date.now()});
+  props.setProperty(key,failed);
+  if (props.getProperty(key)!==failed) mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_FAILURE_MARKER_READBACK_MISMATCH');
+  return {ok:false,status:'PROBE_ATTEMPT_FAILED_STOPPED',reason:String(reason||'UNKNOWN')};
+}
 function mantulAuditRT4A2aBMStartProbeAttempt_(props,index,lockFactory) {
-  // Use a separate UserLock for the one-way ARMED -> MEASURING claim. Release
-  // it before the measured ScriptLock acquisition; never nest the two locks.
+  // UserLock serializes the one-way claim. Any acquisition, callback, or
+  // release ambiguity poisons this attempt; it is never retried.
   try {
     return mantulAuditRT4A2aBMWithLock_(lockFactory||function(){return LockService.getUserLock();},function() {
       const key=mantulAuditRT4A2aBMProbeAttemptKey_(index),raw=props.getProperty(key);
@@ -245,7 +257,7 @@ function mantulAuditRT4A2aBMStartProbeAttempt_(props,index,lockFactory) {
       return {ok:true,index:index,key:key};
     });
   } catch(err) {
-    return {ok:false,status:'PROBE_ATTEMPT_CLAIM_UNAVAILABLE',error:String(err&&err.message||err)};
+    return mantulAuditRT4A2aBMFailProbeAttempt_(props,index,String(err&&err.message||err));
   }
 }
 function mantulAuditRT4A2aBMCompleteProbeAttempt_(props,attempt,sample,lockFactory) {
@@ -286,7 +298,10 @@ function mantulAuditRT4A2aBMAuditProbeAttempts_(props,attemptCount) {
     const raw=props.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(i));
     let marker=null;
     try { marker=raw?JSON.parse(raw):null; } catch(ignore) {}
-    if (!marker || marker.index!==i || marker.status!=='COMPLETE') incomplete++;
+    if (!marker || marker.index!==i || marker.status!=='COMPLETE' ||
+        !marker.sample || marker.sample.index!==i || marker.sample.overlapped!==true ||
+        marker.sample.timeout===true || marker.sample.lockReleaseSucceeded!==true ||
+        !Number.isFinite(Number(marker.sample.lockWaitMs)) || Number(marker.sample.lockWaitMs)<0) incomplete++;
   }
   return {ok:incomplete===0,incomplete:incomplete,attemptCount:attemptCount};
 }
@@ -730,6 +745,33 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
     JSON.parse(probeProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='MEASURING');
   check('probe_attempt_cannot_be_started_twice',
     mantulAuditRT4A2aBMStartProbeAttempt_(probeProps,1,probeLockFactory).status==='PROBE_ATTEMPT_NOT_ARMED');
+  const busyClaimProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'ARMED',armedAtMs:1})
+  });
+  const unavailableUserLock=function(){return {tryLock:function(){return false;},releaseLock:function(){throw new Error('SHOULD_NOT_RELEASE');}};};
+  const busyClaim=mantulAuditRT4A2aBMStartProbeAttempt_(busyClaimProps,1,unavailableUserLock);
+  check('user_lock_unavailable_poison_marks_attempt',busyClaim.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
+    JSON.parse(busyClaimProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='FAILED');
+  const releaseFailProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'ARMED',armedAtMs:1})
+  });
+  const releaseFailUserLock=function(){return {tryLock:function(){return true;},releaseLock:function(){throw new Error('FAKE_RELEASE_FAILURE');}};};
+  const releaseFailClaim=mantulAuditRT4A2aBMStartProbeAttempt_(releaseFailProps,1,releaseFailUserLock);
+  check('user_lock_release_failure_poison_marks_attempt',releaseFailClaim.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
+    JSON.parse(releaseFailProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='FAILED');
+  check('failed_claim_cannot_be_retried',mantulAuditRT4A2aBMStartProbeAttempt_(releaseFailProps,1,userLockFactory).status==='PROBE_ATTEMPT_NOT_ARMED');
+  const invalidCompleteProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'COMPLETE',
+      sample:{index:1,lockWaitMs:10,overlapped:false,timeout:false,lockReleaseSucceeded:true}})
+  });
+  check('complete_marker_with_nonoverlap_is_rejected_by_audit',
+    mantulAuditRT4A2aBMAuditProbeAttempts_(invalidCompleteProps,1).ok===false);
+  const invalidReleaseProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'COMPLETE',
+      sample:{index:1,lockWaitMs:10,overlapped:true,timeout:false,lockReleaseSucceeded:false}})
+  });
+  check('complete_marker_with_release_failure_is_rejected_by_audit',
+    mantulAuditRT4A2aBMAuditProbeAttempts_(invalidReleaseProps,1).ok===false);
   const probeSample={index:1,lockWaitMs:600,timeout:false,overlapped:true,lockReleaseSucceeded:true};
   const probeCompleted=mantulAuditRT4A2aBMCompleteProbeAttempt_(probeProps,startedProbe,probeSample,probeLockFactory);
   check('probe_completion_persists_marker_and_sample',probeCompleted.ok&&probeCompleted.samples===1&&
