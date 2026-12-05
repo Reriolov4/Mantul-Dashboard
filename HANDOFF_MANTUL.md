@@ -6276,3 +6276,33 @@ The fake-contract gate is closed. Next is a separate design/safety review of the
 1. Run source static checks and sync workflow for this revision.
 2. Operator runs only testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() in isolated Apps Script; expected 39 tests, zero failures, all safety flags false.
 3. Review complete Script Properties quota budget and bootstrap orphan recovery policy before separate runtime approval.
+## HANDOFF UPDATE — 5 Desember 2026 — A2a probe failure-path hardening (source-only)
+
+### Operator checkpoint
+- Operator reran testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() at 21:51:49.
+- Result: ok:true, testOnly:true, tests:55, failures:[].
+- All real-service, sink, production, backup, Gate, FACT, restore-writer, trigger, Advanced Sheets enablement, deployment, production-mutation, and exactly-once flags were false. This is fake-only validation, not runtime/performance evidence.
+
+### Source-only findings and correction
+- Review found claim-path ambiguity: UserLock acquisition failure returned a transient unavailable status while leaving ARMED; releaseLock failure after a successful callback could leave MEASURING while reporting failure. Such an attempt must not be retried or mistaken for a valid sample.
+- Added mantulAuditRT4A2aBMFailProbeAttempt_(): best-effort durable FAILED poison marker with readback. If poison write/readback itself fails, the prior ARMED/MEASURING marker remains incomplete and the audit rejects it.
+- mantulAuditRT4A2aBMStartProbeAttempt_() now converts claim acquisition/callback/release ambiguity into a FAILED attempt. Since attempt index was already consumed at arm time, no retry/reset is allowed.
+- Holder ScriptLock acquisition failure now poisons the same armed attempt and transitions the benchmark state to PROBE_FAIL_STOPPED.
+- Attempt audit now requires COMPLETE plus a well-formed sample with matching index, overlap=true, no timeout, successful lock release, and finite nonnegative lock-wait metric. A malformed or semantically invalid COMPLETE marker is rejected.
+- Added fake contracts for UserLock unavailable, UserLock release failure, retry rejection, invalid COMPLETE/non-overlap, invalid COMPLETE/release failure, and holder lock unavailable. Suite count is now 61 assertions.
+
+### Latest source checkpoint
+- Branch: restore-runtime-stage1-isolated.
+- Latest source commit: 762559815854eb78b18ee041e3f9a32ea32292c5.
+- Latest source blob: 94c32317d0bfee676739c384773c5d89ed1ffc50.
+- Expected fake-only retest: testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4(), target ok:true, tests:61, failures:[], all safety flags false.
+- Static validation still required after this exact revision; do not assume the 55/55 operator result validates these later edits.
+
+### Concurrency boundary
+- UserLock coordinates executions for the same user; it is not a cross-user mutex. Any future runtime probe procedure must be restricted to one authorized operator/account unless a separate cross-user coordination design is implemented and reviewed. Do not describe UserLock as global exclusivity.
+- This source-only correction does not prove Apps Script lock semantics, property-write durability, or runtime behavior.
+
+### Safety disposition and next
+- No sink creation, Script Properties runtime write, Advanced Sheets enablement, append, benchmark, arm/holder/probe/summary runtime execution, production/backup/Gate/FACT/restore-writer/trigger access, or deployment was performed by the assistant.
+- Next: static source validation, workflow push-step verification, then operator runs only the fake contract function for 61 assertions.
+- Real Candidate A2a runtime/API/performance remains NOT TESTED; Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP; production restore remains NOT READY.
