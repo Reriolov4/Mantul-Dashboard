@@ -5647,3 +5647,38 @@ Stage 2 adapter 5/5, same-project concurrency, and lock-timeout tests remain PAS
 4. Jalankan `prepareMantulRestoreAuditBenchmarkRaceStage3()`, lalu dua eksekusi independen `runMantulRestoreAuditBenchmarkRaceStage3()`, kemudian `verifyMantulRestoreAuditBenchmarkRaceStage3()`.
 5. Ulangi pasangan `holdMantulRestoreAuditBenchmarkLockStage3()` + `probeMantulRestoreAuditBenchmarkShortLockStage3()` untuk sampel p95 yang memadai.
 6. Jika hasil menyimpang, STOP. Jangan clear sink, retry ambiguous append, atau sambungkan ke sink lain.
+
+
+## 5 Desember 2026 — Stage 3 ledger benchmark runtime: FAIL / STOP
+
+Operator menjalankan `runMantulRestoreAuditLedgerBenchmarkStage3()` pada disposable sink `1DWTnK9_PI5DRewWdYOHNJpLEGDAsrW61yq1O7FubH5w`. Harness menyelesaikan 20 append sintetis per tab (100 append total); seluruh outcome ACKNOWLEDGED dan final row counts sesuai (20, 120, 520, 1.020, 5.020). Ini hanya berarti eksekusi benchmark selesai, bukan threshold pass.
+
+### Hasil terhadap ambang tetap
+
+| Ledger awal | Lock hold p50 | p95 | Maksimum | Hasil |
+|---:|---:|---:|---:|---|
+| 0 | 579 ms | 1.616 ms | 1.810 ms | FAIL p95 |
+| 100 | 603 ms | 1.301 ms | 1.428 ms | FAIL p95 |
+| 500 | 591 ms | 1.034 ms | 1.114 ms | FAIL p95 |
+| 1.000 | 766 ms | 1.133 ms | 2.064 ms | FAIL p95 dan maksimum |
+| 5.000 | 1.224 ms | 1.831 ms | 1.916 ms | FAIL p95 |
+
+Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum <= 2.000 ms. Semua lima ukuran gagal p95; L1000 juga gagal maksimum. Karena aturan desain menyatakan setiap threshold gagal berarti benchmark FAIL / no production consideration, Stage 3 dihentikan pada checkpoint ini.
+
+### Observasi tambahan
+
+- Semua 100 measured appends berstatus ACKNOWLEDGED; tidak ada status append gagal pada rangkaian pengukuran.
+- Lock wait p95 berada pada 63–90 ms, tetapi wait rendah tidak mengompensasi lock hold yang melewati threshold.
+- Lookup p50/p95 meningkat dari L0 72/96 ms menjadi L5000 298/471 ms.
+- Rows scanned p50 pada L5000 mencapai 10.019, karena precheck dan post-write exact readback masing-masing melakukan pencarian; max tercatat 10.039. Ini mengonfirmasi biaya scan ledger penuh bertambah bersama ukuran ledger.
+- L5000 lock hold p50 sudah 1.224 ms, sedangkan p95 1.831 ms.
+- `ok:true` dan `LEDGER_BENCHMARK_COMPLETE` adalah status penyelesaian harness, bukan keputusan penerimaan performa.
+
+### Keputusan dan batas berikutnya
+
+- **Stage 3 performance gate: FAIL.** Jangan jalankan semantic, race, atau short-lock runtime tests pada checkpoint ini; aturan stop setelah threshold failure berlaku. Tidak ada penyesuaian threshold pasca-hoc.
+- Jangan melakukan append tambahan, clear/reseed, atau reuse disposable sink. Pertahankan workbook sebagai bukti benchmark.
+- Jangan mengintegrasikan Stage 2/3 audit adapter ke production, Maintenance Gate, atau restore writer. Production restore tetap **NOT READY**.
+- Langkah engineering berikutnya adalah review desain/source secara offline untuk mengurangi Spreadsheet I/O di dalam ScriptLock dan membatasi lookup, tanpa mengubah urutan atomik cooperative precheck -> append -> flush -> exact readback. Index hanya boleh menjadi acceleration hint, bukan unique constraint. Bila writer boundary lintas project/manual tidak dapat dikunci, evaluasi datastore dengan unique key transaksional.
+- Optimisasi atau benchmark lanjutan memerlukan rencana/approval terpisah sebelum membuat sink atau menjalankan write test baru.
+- Safety flags dari log tetap false untuk production, backup, Stage 2 sink, Gate, FACT, restore writer, trigger, deployment, dan production mutation. Tidak ada exactly-once global yang diklaim.
