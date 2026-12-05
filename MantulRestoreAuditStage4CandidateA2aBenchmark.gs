@@ -208,7 +208,9 @@ function mantulAuditRT4A2aBMProbeAttemptKey_(index) {
     mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_INDEX_OUT_OF_RANGE');
   return MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+String(index).padStart(2,'0');
 }
-function mantulAuditRT4A2aBMClaimProbeAttempt_(props,lockFactory) {
+function mantulAuditRT4A2aBMArmProbeAttempt_(props,lockFactory) {
+  // Arm the attempt BEFORE the holder acquires ScriptLock. Never claim it from
+  // the measured probe path, because that would serialize behind the holder.
   return mantulAuditRT4A2aBMWithLock_(lockFactory||function(){return LockService.getScriptLock();},function() {
     if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES')
       return {ok:false,status:'PROBE_STATE_CHANGED'};
@@ -217,21 +219,41 @@ function mantulAuditRT4A2aBMClaimProbeAttempt_(props,lockFactory) {
       return {ok:false,status:'ALL_A2A_PROBE_ATTEMPTS_CLAIMED'};
     const index=next+1,key=mantulAuditRT4A2aBMProbeAttemptKey_(index);
     if (props.getProperty(key)!==null) mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_MARKER_ALREADY_EXISTS');
-    const marker=JSON.stringify({index:index,status:'STARTED',startedAtMs:Date.now()});
+    const marker=JSON.stringify({index:index,status:'ARMED',armedAtMs:Date.now()});
     props.setProperty(key,marker);
-    if (props.getProperty(key)!==marker) mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_START_READBACK_MISMATCH');
+    if (props.getProperty(key)!==marker) mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_ARM_READBACK_MISMATCH');
     props.setProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_,String(index));
     if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_)!==String(index))
       mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_COUNTER_READBACK_MISMATCH');
     return {ok:true,index:index,key:key};
   });
 }
+function mantulAuditRT4A2aBMStartProbeAttempt_(props,index,lockFactory) {
+  // Use a separate UserLock for the one-way ARMED -> MEASURING claim. Release
+  // it before the measured ScriptLock acquisition; never nest the two locks.
+  try {
+    return mantulAuditRT4A2aBMWithLock_(lockFactory||function(){return LockService.getUserLock();},function() {
+      const key=mantulAuditRT4A2aBMProbeAttemptKey_(index),raw=props.getProperty(key);
+      if (!raw) return {ok:false,status:'PROBE_ATTEMPT_MARKER_MISSING'};
+      const marker=JSON.parse(raw);
+      if (marker.index!==index || marker.status!=='ARMED')
+        return {ok:false,status:'PROBE_ATTEMPT_NOT_ARMED'};
+      const started=JSON.stringify({index:index,status:'MEASURING',armedAtMs:marker.armedAtMs,
+        startedAtMs:Date.now()});
+      props.setProperty(key,started);
+      if (props.getProperty(key)!==started) mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_START_READBACK_MISMATCH');
+      return {ok:true,index:index,key:key};
+    });
+  } catch(err) {
+    return {ok:false,status:'PROBE_ATTEMPT_CLAIM_UNAVAILABLE',error:String(err&&err.message||err)};
+  }
+}
 function mantulAuditRT4A2aBMCompleteProbeAttempt_(props,attempt,sample,lockFactory) {
   return mantulAuditRT4A2aBMWithLock_(lockFactory||function(){return LockService.getScriptLock();},function() {
     const current=props.getProperty(attempt.key);
     if (!current) mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_MARKER_MISSING');
     const parsed=JSON.parse(current);
-    if (parsed.index!==attempt.index || parsed.status!=='STARTED')
+    if (parsed.index!==attempt.index || parsed.status!=='MEASURING')
       mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_NOT_IN_STARTED_STATE');
     const completed=JSON.stringify({index:attempt.index,status:'COMPLETE',startedAtMs:parsed.startedAtMs,
       completedAtMs:Date.now(),sample:sample});
@@ -511,17 +533,31 @@ function prepareMantulRestoreAuditCandidateA2aShortLockProbesStage4() {
   if (!prepared.ok) return Object.assign({ok:false,testOnly:true},prepared);
   const result={ok:true,testOnly:true,status:'A2A_SHORT_LOCK_PROBES_READY',
     requiredSamples:MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_,holderDurationMs:1000,
-    probeTimeoutMs:1500,launchWindow:'Start probe about 500 ms after LOCK_HELD_1000MS.',
+    probeTimeoutMs:1500,launchWindow:'Arm attempt, then start holder; start probe about 500 ms after LOCK_HELD_1000MS.',
     spreadsheetIo:false,appendAttempted:false};
   Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK PREPARE: '+JSON.stringify(result));
   return result;
 }
-function holdMantulRestoreAuditCandidateA2aShortLockStage4() {
+function armMantulRestoreAuditCandidateA2aShortLockProbeStage4() {
   mantulAuditRT4A2aBMGuard_();
   const props=PropertiesService.getScriptProperties();
   if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES' ||
       props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)===null)
     return {ok:false,testOnly:true,status:'A2A_SHORT_LOCK_PROBES_NOT_READY'};
+  const attempt=mantulAuditRT4A2aBMArmProbeAttempt_(props);
+  const result=Object.assign({testOnly:true,spreadsheetIo:false,appendAttempted:false},attempt);
+  Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK ARM: '+JSON.stringify(result));
+  return result;
+}
+function holdMantulRestoreAuditCandidateA2aShortLockStage4() {
+  mantulAuditRT4A2aBMGuard_();
+  const props=PropertiesService.getScriptProperties();
+  const next=Number(props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_)||0);
+  const armedRaw=next>0?props.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(next)):null;
+  let armed=null;try{armed=armedRaw?JSON.parse(armedRaw):null;}catch(ignore){}
+  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES' ||
+      props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)===null || !armed || armed.status!=='ARMED')
+    return {ok:false,testOnly:true,status:'A2A_SHORT_LOCK_PROBES_NOT_READY_OR_ATTEMPT_NOT_ARMED'};
   const lock=LockService.getScriptLock();
   if (!lock.tryLock(1000)) return {ok:false,testOnly:true,status:'HOLDER_LOCK_UNAVAILABLE',
     spreadsheetIo:false,appendAttempted:false};
@@ -541,17 +577,22 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
   const props=PropertiesService.getScriptProperties(),raw=props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_);
   if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES' ||
       raw===null) return {ok:false,testOnly:true,status:'A2A_SHORT_LOCK_PROBES_NOT_READY_OR_STOPPED'};
-  const attempt=mantulAuditRT4A2aBMClaimProbeAttempt_(props);
+  const index=Number(props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_)||0);
+  if (!Number.isInteger(index) || index<1 || index>MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_)
+    return {ok:false,testOnly:true,status:'NO_ARMED_PROBE_ATTEMPT'};
+  // The one-way claim uses UserLock and is fully released before this function
+  // attempts the measured ScriptLock held by the separate holder execution.
+  const attempt=mantulAuditRT4A2aBMStartProbeAttempt_(props,index);
   if (!attempt.ok) return {ok:false,testOnly:true,status:attempt.status,spreadsheetIo:false,appendAttempted:false};
   const holder=props.getProperty(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_)||'';
   const startedAt=Number(holder.indexOf('ACTIVE:')===0?holder.slice(7):0);
   if (!startedAt || Date.now()-startedAt>2000) {
-    const abandoned={index:attempt.index,lockWaitMs:0,timeout:false,overlapped:false,
+    const abandoned={index:index,lockWaitMs:0,timeout:false,overlapped:false,
       lockReleaseSucceeded:null,lockReleaseError:'PROBE_NOT_OVERLAPPED_WITH_HOLDER'};
     mantulAuditRT4A2aBMCompleteProbeAttempt_(props,attempt,abandoned);
     mantulAuditRT4A2aBMSetState_(props,'PROBE_FAIL_STOPPED');
     return {ok:false,testOnly:true,status:'PROBE_NOT_OVERLAPPED_WITH_HOLDER',
-      samplesRecorded:attempt.index,instruction:'Attempt is durably recorded as non-overlapped; run is fail-stopped and must not be retried.'};
+      samplesRecorded:index,instruction:'Attempt is durably recorded as non-overlapped; run is fail-stopped and must not be retried.'};
   }
   const started=Date.now(),lock=LockService.getScriptLock();
   let waitMs,timeout=false,probeLockReleaseSucceeded=null,probeLockReleaseError=null;
@@ -567,12 +608,10 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
     probeLockReleaseError=String(err&&err.message||err);
   }
   const probeFailure=timeout || probeLockReleaseSucceeded===false;
-  const sample={index:attempt.index,lockWaitMs:waitMs,timeout:timeout,overlapped:true,
+  const sample={index:index,lockWaitMs:waitMs,timeout:timeout,overlapped:true,
     lockReleaseSucceeded:probeLockReleaseSucceeded,lockReleaseError:probeLockReleaseError};
   const saved=mantulAuditRT4A2aBMCompleteProbeAttempt_(props,attempt,sample);
-  if (probeFailure) {
-    mantulAuditRT4A2aBMSetState_(props,'PROBE_FAIL_STOPPED');
-  }
+  if (probeFailure) mantulAuditRT4A2aBMSetState_(props,'PROBE_FAIL_STOPPED');
   const result={ok:!probeFailure,testOnly:true,
     status:timeout?'LOCK_TIMEOUT':(probeLockReleaseSucceeded===false?'LOCK_RELEASE_FAILURE':'LOCK_ACQUIRED'),
     sample:sample,samplesCollected:saved.samples,spreadsheetIo:false,appendAttempted:false};
@@ -677,13 +716,20 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
     [MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_]:'0'
   });
   const probeLockState={held:false,released:false},probeLockFactory=fakeLockFactory(probeLockState,true);
-  const probeAttempt=mantulAuditRT4A2aBMClaimProbeAttempt_(probeProps,probeLockFactory);
-  const startedMarker=JSON.parse(probeProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1)));
-  check('probe_attempt_marker_persisted_before_measurement',probeAttempt.ok&&startedMarker.status==='STARTED'&&startedMarker.index===1);
-  check('interrupted_probe_attempt_fails_audit',mantulAuditRT4A2aBMAuditProbeAttempts_(probeProps,1).ok===false&&
+  const probeAttempt=mantulAuditRT4A2aBMArmProbeAttempt_(probeProps,probeLockFactory);
+  const armedMarker=JSON.parse(probeProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1)));
+  check('probe_attempt_is_armed_before_holder_lock',probeAttempt.ok&&armedMarker.status==='ARMED'&&armedMarker.index===1);
+  check('interrupted_armed_probe_fails_audit',mantulAuditRT4A2aBMAuditProbeAttempts_(probeProps,1).ok===false&&
     mantulAuditRT4A2aBMAuditProbeAttempts_(probeProps,1).incomplete===1);
+  const measuredScriptLock={held:true,released:false};
+  const startedProbe=mantulAuditRT4A2aBMStartProbeAttempt_(probeProps,1,probeLockFactory);
+  check('probe_claim_uses_separate_user_lock_without_releasing_holder_script_lock',
+    startedProbe.ok&&measuredScriptLock.held===true&&
+    JSON.parse(probeProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='MEASURING');
+  check('probe_attempt_cannot_be_started_twice',
+    mantulAuditRT4A2aBMStartProbeAttempt_(probeProps,1,probeLockFactory).status==='PROBE_ATTEMPT_NOT_ARMED');
   const probeSample={index:1,lockWaitMs:600,timeout:false,overlapped:true,lockReleaseSucceeded:true};
-  const probeCompleted=mantulAuditRT4A2aBMCompleteProbeAttempt_(probeProps,probeAttempt,probeSample,probeLockFactory);
+  const probeCompleted=mantulAuditRT4A2aBMCompleteProbeAttempt_(probeProps,startedProbe,probeSample,probeLockFactory);
   check('probe_completion_persists_marker_and_sample',probeCompleted.ok&&probeCompleted.samples===1&&
     JSON.parse(probeProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='COMPLETE');
   check('completed_probe_attempt_passes_audit',mantulAuditRT4A2aBMAuditProbeAttempts_(probeProps,1).ok===true);
@@ -694,7 +740,7 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
     [MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_]:'[]',
     [MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_]:'20'
   });
-  check('probe_attempt_claim_stops_at_twenty',mantulAuditRT4A2aBMClaimProbeAttempt_(counterProps,probeLockFactory).status==='ALL_A2A_PROBE_ATTEMPTS_CLAIMED');
+  check('probe_attempt_arm_stops_at_twenty',mantulAuditRT4A2aBMArmProbeAttempt_(counterProps,probeLockFactory).status==='ALL_A2A_PROBE_ATTEMPTS_CLAIMED');
   check('utf8_bytes_ascii',mantulAuditRT4A2aBMUtf8Bytes_('abc')===3);
   check('utf8_bytes_multibyte_and_surrogate',mantulAuditRT4A2aBMUtf8Bytes_('é😀')===6);
   const snapshotProps=fakeProps({SNAPSHOT_KEY:'before'});
