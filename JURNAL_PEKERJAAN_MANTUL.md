@@ -3087,3 +3087,14 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Design update commit ce7cd38229ae4166c3f8a7f91949ef48fb321ee3.
 - Rencana test runtime (belum disetujui/diimplementasi): race dua invocation dengan ID/payload sama; ID sama/payload berbeda; append-after-write ambiguity; flush/readback failure; lock timeout; validasi semua writer satu project; benchmark ledger growth.
 - Tidak ada runtime adapter, append ke test sink, trigger, deployment, atau operasi produksi. Test sink tetap kosong. Production restore tetap NOT READY.
+
+## 5 Desember 2026 — Implementasi Stage 2 audit runtime adapter (isolated, menunggu operator)
+- Pengguna menyetujui implementasi adapter runtime dan pengujian nyata terbatas pada Apps Script project isolated serta spreadsheet audit test khusus.
+- Menambahkan `MantulRestoreAuditRuntimeAdapterStage2.gs`; commit awal `cae0fd030eca1942664fc0769c32715b7ba31b6b`, tambahan probe timeout `22967e402f823f5876d039dd29e13a047866f7cb`.
+- Workflow isolated push `47488866952` selesai SUCCESS; step `Push source to isolated test Apps Script project` SUCCESS.
+- Implementasi: SHA-256 hex nyata, canonical payload/envelope, deterministic eventId, validasi target ID sink dan schema tujuh kolom, ScriptLock project-wide dari precheck hingga append/flush/readback, exact replay, payload conflict, duplicate detection, lock timeout, OUTCOME_UNKNOWN setelah append attempt ambigu, dan read-only reconciliation.
+- Test runtime `testMantulRestoreAuditRuntimeAdapterStage2()` akan menulis dua row ke test sink untuk menguji append/replay/conflict dan ambiguous-after-flush + later read-only reconciliation.
+- Uji concurrency harus dua invocation independen: prepare probe; jalankan fungsi runner dua kali dalam 2.5 detik; verifikasi tepat satu row, satu ACKNOWLEDGED, satu ALREADY_RECORDED_EXACT.
+- Uji lock timeout memakai lock holder 10 detik dan probe tryLock 500ms; probe diharapkan LOCK_UNAVAILABLE tanpa Spreadsheet I/O.
+- Status saat jurnal: source sudah tersinkron, operator belum menjalankan fungsi runtime. Belum ada bukti runtime PASS, belum ada bukti concurrency nyata, tidak ada klaim exactly-once. Test sink bisa tetap kosong.
+- Semua aktivitas tetap isolated. Production/backup, Maintenance Gate, FACT, restore writer, audit production, trigger, deployment, refresh/build/import tidak disentuh. Production restore tetap NOT READY.
