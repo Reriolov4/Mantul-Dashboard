@@ -147,3 +147,27 @@ User approval received to create exactly one new disposable Stage 4 sink and run
 - New benchmark harness source is committed and being synchronized to the isolated Apps Script project; no sink has yet been created and no real Spreadsheet benchmark has run.
 - Stage 3 remains FAIL/STOP and its sink remains immutable evidence. Stage 2 sink is not reused.
 - Production restore remains NOT READY. No production, backup, Gate, FACT, restore writer, trigger, deployment, or production mutation is authorized.
+
+
+## 5 Desember 2026 — Stage 4 Candidate A ledger benchmark FAIL / offline diagnosis
+
+### Runtime evidence
+- Operator menjalankan `runMantulRestoreAuditStage4CandidateAPerformance()` sekali pada sink Stage 4 `1ywlljeW8knLnAK0bd-SAJZ0WZjDdBDufun6VeMKyB2k`.
+- Hanya baseline L0 yang dimulai; 20/20 append berstatus `ACKNOWLEDGED`. Final data rows 20.
+- Lock hold L0: p50 633 ms, p95 1.476 ms, maksimum 1.631 ms. Threshold pra-tetap p95 <= 1.000 ms gagal; maksimum <= 2.000 ms lulus. Harness berhenti dengan `LOCK_HOLD_THRESHOLD_FAIL_L0`; L100/L500/L1000/L5000 tidak dijalankan.
+- Lookup p95 315 ms; append+flush+direct-readback p95 1.157 ms; wrapper wall p95 2.040 ms. Percentile antar-metrik tidak boleh dikurangkan satu sama lain untuk mengklaim waktu komponen tertentu karena sampel p95 dapat berasal dari trial berbeda.
+- Short-lock probes tidak dijalankan. Sink berisi 20 row sintetis dan harus dipertahankan immutable; jangan clear, reuse, append manual, atau rerun benchmark. Script Property run state menghentikan rerun.
+- Seluruh safety flags false untuk production, backup, Stage 2/3 sink, Gate, FACT, restore writer, trigger, deployment, dan production mutation. Tidak ada exactly-once global yang diklaim.
+
+### Keputusan
+- Stage 4 Candidate A performance gate: **FAIL / STOP di L0**. Production restore tetap **NOT READY**.
+- Jangan menjalankan short-lock, semantic, race, fault-injection, atau benchmark ulang pada sink ini. Tidak ada integrasi Gate/restore writer atau deployment.
+- Source review menunjukkan satu panggilan `getLastRow()` tambahan setelah precheck yang dapat dihindari. Candidate A direvisi untuk memakai snapshot `pre.lastRow` sebagai append row; ini menghapus satu Spreadsheet service call dari critical section, tetapi belum diasumsikan cukup untuk melewati threshold.
+- Candidate A dan benchmark harness kini merekam komponen terpisah: precheck getLastRow, EVENT_ID read, matching-row read, setValues, flush, dan direct-row readback. Hasil komponen ini belum diukur pada runtime; source instrumentation baru disiapkan.
+- Prioritas diagnosis adalah memisahkan biaya write/flush/readback. Sharding bukan langkah pertama: L0 yang kosong tetap gagal dan p95 append/flush/readback lebih besar daripada p95 lookup, meskipun percentile tersebut tidak bisa dibandingkan secara aritmetika untuk menentukan komponen dominan secara pasti.
+
+### Validasi berikutnya
+1. Verifikasi source-sync workflow untuk Candidate A instrumentation dan benchmark reporting.
+2. Jalankan hanya `testMantulRestoreAuditCandidateAContractsStage4()` (fake-only) setelah source sync; target test count bertambah karena assertion penghematan getLastRow dan granular timing fields.
+3. Jangan jalankan runtime append atau benchmark. Sink Stage 4 yang gagal tetap immutable.
+4. Siapkan desain kandidat berikutnya berdasarkan pengukuran komponen. Untuk mengukur ulang secara nyata dibutuhkan satu sink disposable baru dan persetujuan terpisah; jangan membuat sink sekarang.
