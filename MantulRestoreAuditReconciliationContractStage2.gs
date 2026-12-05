@@ -215,7 +215,10 @@ function mantulAuditReconReadOnly_(sink, event, digestFn) {
 
 /** Stable fake digest: 4 x 32-bit lanes, test-only and non-cryptographic. */
 function mantulAuditReconFakeDigest_(text) {
-  const seeds=[2166136261,2246822519,3266489917,668265263];
+  // Eight independent 32-bit lanes => 64 hexadecimal characters.
+  // This is deterministic test data only, NOT a cryptographic SHA-256.
+  const seeds=[2166136261,2246822519,3266489917,668265263,
+    374761393,2654435761,1597334677,3812015801];
   return seeds.map((seed,lane)=>{
     let h=seed>>>0;
     for(let i=0;i<text.length;i++){
