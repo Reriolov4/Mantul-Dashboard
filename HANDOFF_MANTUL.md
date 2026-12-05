@@ -5494,3 +5494,12 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - The function does not append events and does not call Maintenance Gate, restore writer, FACT, import, refresh/build, triggers, or deployment. It runs only when the operator explicitly executes it in the isolated test Apps Script project.
 - After source push SUCCESS, operator should run the bootstrap once and share the JSON result. Confirm the returned ID is not any denylisted ID and phase is `CREATED_AND_VERIFIED` (or reconciled/verified on a retry). Do not proceed to audit append tests until that result is reviewed.
 - This commit prepares the bootstrap code only; it does not itself create the spreadsheet. Production remains untouched and restore remains NOT READY.
+
+
+## 5 Desember 2026 — Koreksi logging bootstrap audit test sink Stage 2
+- Operator menjalankan `createOrVerifyMantulRestoreAuditTestSinkStage2()` tetapi Execution Log tidak menampilkan hasil.
+- Review source menunjukkan fungsi mengembalikan object, tetapi helper hasil belum memanggil `Logger.log()`; ini menjelaskan mengapa hasil tidak terlihat di Execution Log dan **tidak membuktikan bootstrap gagal**.
+- Helper `mantulRestoreAuditTestSinkResultStage2_()` diperbaiki untuk menulis satu baris JSON berawalan `MANTUL RESTORE AUDIT TEST SINK STAGE 2:` sebelum mengembalikan object. Jalur CREATED, EXISTING_PROPERTY_VERIFIED, dan INTERRUPTED_CREATE_RECONCILED memakai helper yang sama.
+- Bootstrap tetap idempotent: retry memverifikasi ID Script Properties atau mencari judul Drive persis sebelum membuat spreadsheet baru. Tidak boleh membuat spreadsheet kedua secara manual.
+- Workflow isolated push terbaru perlu berstatus SUCCESS pada step `Push source to isolated test Apps Script project` sebelum operator refresh editor dan menjalankan ulang fungsi yang sama.
+- Belum ada bukti ID spreadsheet sink atau hasil schema/dataRows; tunggu JSON operator. Production, backup, audit ledger, Maintenance Gate, FACT, restore writer, trigger, dan deployment tidak disentuh. Restore tetap NOT READY.
