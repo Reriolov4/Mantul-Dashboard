@@ -3750,3 +3750,28 @@ Review setelah benchmark fake contracts 33/33 PASS menemukan bahwa kegagalan pel
 - After confirmed push, operator runs only testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4(), target ok:true, tests:68, failures:[], all safety flags false.
 - No runtime entrypoint or Apps Script service experiment was performed/authorized. No sink, production, backup, Gate, FACT, restore writer, trigger, or deployment access.
 - Candidate A2a real runtime/API/performance remains NOT TESTED; Stage3 and Candidate A remain PERFORMANCE FAIL/STOP; production restore remains NOT READY.
+
+
+## 5 Desember 2026 — Operator 68/68 PASS dan zero-wait contention guard (source-only)
+
+### Checkpoint operator
+- Pukul 22:24:49 operator menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`.
+- Hasil: `ok:true`, `testOnly:true`, `tests:68`, `failures:[]`; seluruh flags akses Sheets API/Spreadsheet/Lock/Properties, sink, production, backup, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, dan exactly-once false.
+- Hasil 68/68 mengesahkan source revision sebelumnya saja. Bukan bukti runtime/API/performance.
+
+### Temuan source-only lanjutan
+- Audit marker probe sebelumnya menerima `lockWaitMs:0` sebagai sample valid selama marker menyatakan `overlapped:true`.
+- Holder menulis marker ACTIVE sebelum sleep dan menulis DONE pada jalur finally. Jika penulisan DONE gagal, ACTIVE lama berpotensi tertinggal sementara ScriptLock tetap dilepas. Probe yang berjalan setelah lock dilepas dapat memperoleh lock tanpa menunggu, namun metadata ACTIVE stale saja berpotensi membuat sample terlihat overlap.
+- Dengan demikian audit harus mensyaratkan bukti contention aktual, bukan hanya flag `overlapped`.
+
+### Perubahan source
+- Source diperketat: `sample.lockWaitMs` harus bertipe number, finite, dan lebih besar dari 0; zero-wait marker ditolak.
+- Fake contract suite bertambah dari 68 menjadi **69 assertions**, termasuk test `complete_marker_without_observed_lock_contention_is_rejected`.
+- Commit source: 28b1c31b54f727aeb2e75dccd627808dc000cf55; blob: 858d0b0d10e231d55a191dce844ca2cfb4da13f7.
+- Patch source dilakukan melalui update file di branch isolated; workflow push Apps Script perlu diverifikasi sebelum operator retest.
+
+### Next dan batas
+1. Verifikasi workflow push source ke isolated Apps Script project SUCCESS.
+2. Operator jalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`, target 69/69, failures kosong, semua safety flags false.
+3. Tidak menjalankan bootstrap, budget runtime preflight, benchmark, prepare, arm, holder, probe, summary, Advanced Sheets enablement, atau runtime service calls tanpa approval eksplisit terpisah.
+4. Candidate A2a real runtime/API/performance tetap NOT TESTED; Stage3 dan Candidate A tetap PERFORMANCE FAIL/STOP; production restore tetap NOT READY.
