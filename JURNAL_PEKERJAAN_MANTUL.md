@@ -3340,3 +3340,13 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Local JS compile + fake harness (Stage 2 event builder memakai deterministic mock digest) menghasilkan `ok:true`, 46 tests, 0 failures. Ini bukan Apps Script execution atau bukti runtime service/latency/concurrency.
 - Setelah source sync, operator hanya menjalankan `testMantulRestoreAuditCandidateA2aContractsStage4()` di Apps Script project isolasi dan mengirim log lengkap. Jangan panggil runtime append wrapper, jangan buat sink, jangan aktifkan service, jangan benchmark.
 - Candidate A tetap PERFORMANCE FAIL / STOP. Candidate A2a IMPLEMENTED / FAKE-ONLY VALIDATION. Production restore NOT READY.
+
+
+## 5 Desember 2026 — Candidate A2a Apps Script fake contracts PASS
+
+- Pengguna menjalankan `testMantulRestoreAuditCandidateA2aContractsStage4()` pada project Apps Script isolasi; log 15:42:15 menunjukkan `ok:true`, `testOnly:true`, `tests:46`, `failures:[]`.
+- Seluruh safety flags false: tidak ada real Sheets API, Spreadsheet, Lock, Script Properties, sink baru, production, backup, sink Stage 2/3/Candidate A, Gate, FACT, restore writer, trigger, Advanced Sheets Service enablement, deployment, production mutation, atau klaim exactly-once.
+- Ini mengonfirmasi fake dependency contracts berjalan di Apps Script editor, tetapi tidak menguji integrasi Sheets API nyata, latency, maupun real ScriptLock concurrency.
+- Candidate A2a berstatus PASS 46/46 untuk fake contracts saja; runtime integration/performance belum diuji. Advanced Sheets Service tetap belum aktif dan sink A2a belum dibuat/dikonfigurasi.
+- Candidate A tetap PERFORMANCE FAIL / STOP; production restore tetap NOT READY.
+- Next: static review terakhir terhadap API request/response dan ambiguity handling. Setiap sink disposable baru, Script Property, aktivasi Advanced Sheets Service, dan performance-only runtime run membutuhkan persetujuan eksplisit terpisah. Sampai itu disetujui, jangan menjalankan runtime append wrapper, benchmark, semantic/race test, atau tindakan production.
