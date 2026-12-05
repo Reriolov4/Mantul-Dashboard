@@ -352,3 +352,14 @@ Candidate A remains PERFORMANCE FAIL / STOP. Candidate A2a is IMPLEMENTED / FAKE
 - No A2a sink exists/configured; Advanced Sheets service remains disabled; appsscript.json remains unchanged. No real append, runtime benchmark, semantic/race test, or production integration has been performed.
 - Next action is a separate approval request for a narrowly scoped disposable-sink setup and performance-only experiment. It must specify creation of one brand-new synthetic spreadsheet, configuration of the A2a property in the isolated project, enabling Advanced Sheets service only in that isolated project, and one predeclared performance-first run. It does not authorize semantic/race tests, reuse of any prior sink, or any production/backup/Gate/FACT/restore-writer/trigger/deployment access.
 - Until that separate approval is explicit, do not create/configure a sink, set Script Properties, enable Advanced Sheets service, or invoke appendMantulRestoreAuditCandidateA2aStage4(event).
+
+
+## 10.7 Candidate A2a lock timing instrumentation correction — 5 Desember 2026
+
+- Final static review noticed Candidate A2a inherited the Candidate A timing boundary: lockHoldMs was computed before finally invoked releaseLock(), so the metric excluded the release call.
+- Updated the transaction core to finalize timing only after releaseLock() returns (or throws). It now reports protectedBodyMs, lockReleaseMs, and lockHoldMs = total from successful acquisition timestamp through release-call completion. It also reports lockReleaseSucceeded and lockReleaseError when applicable.
+- A successful exact append response remains ACKNOWLEDGED even if releaseLock throws, because the write acknowledgement is already exact; the release failure is separately exposed and must be treated as an operational fault, not retried as a write.
+- Fake tests add assertions for the full timing identity, explicit release success, and release-error reporting without a second append. Existing protocol, lock placement, response validation, and OUTCOME_UNKNOWN behavior are unchanged.
+- Source commit d5c65cdcde777636bb4b006b5e76f894d4765993 initially failed isolated push due an escaped-newline formatting defect in inserted fake test lines. The defect was corrected in commit 51286360d534d031fb30ad0566d4e90239ea321e; workflow #125 / run 47501482274 completed SUCCESS and pushed the corrected source.
+- The prior 52/52 operator run validates the preceding source revision only. Re-run only testMantulRestoreAuditCandidateA2aContractsStage4() against the corrected source; expected count is 56 assertions, failures must be empty, and all safety flags must remain false.
+- Do not run the runtime append wrapper, create/configure a sink, enable Advanced Sheets service, or start a benchmark. A2a runtime experiment still requires separate explicit approval.
