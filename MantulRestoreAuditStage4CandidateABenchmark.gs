@@ -230,10 +230,10 @@ function probeMantulRestoreAuditStage4CandidateAShortLock() {
     samplesRecorded:samples.length,instruction:'The lock was already free when the probe acquired it; repeat the holder/probe pair.'};
   const sample={index:samples.length+1,lockWaitMs:waitMs,timeout:timeout,overlapped:true};
   samples.push(sample);props.setProperty(MANTUL_AUDIT_RT4BM_PROBES_PROP_,JSON.stringify(samples));
-  const failed=timeout||waitMs>MANTUL_AUDIT_RT4BM_PROBE_P95_MAX_;
-  if (failed) props.setProperty(MANTUL_AUDIT_RT4BM_RUN_PROP_,'PROBE_FAIL_STOPPED');
-  const result={ok:!failed,testOnly:true,status:timeout?'LOCK_TIMEOUT':(failed?'PROBE_THRESHOLD_FAIL_STOP':'LOCK_ACQUIRED'),
-    sample:sample,samplesCollected:samples.length,spreadsheetIo:false,appendAttempted:false};
+  if (timeout) props.setProperty(MANTUL_AUDIT_RT4BM_RUN_PROP_,'PROBE_FAIL_STOPPED');
+  const result={ok:!timeout,testOnly:true,status:timeout?'LOCK_TIMEOUT':'LOCK_ACQUIRED',
+    sample:sample,samplesCollected:samples.length,spreadsheetIo:false,appendAttempted:false,
+    note:'Evaluate the predeclared p95 threshold only after the complete 20-sample set.'};
   Logger.log('MANTUL RESTORE AUDIT STAGE 4 SHORT LOCK PROBE: '+JSON.stringify(result));
   return result;
 }
