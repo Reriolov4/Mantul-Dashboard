@@ -301,7 +301,7 @@ Decision: prioritize static API-shape review and a fake-only prototype contract 
 6. Release the project lock in `finally`.
 
 ### Important API response correction
-The Sheets API AppendValuesResponse does **not** provide a spreadsheetId field. The wrapper pins the request to a separately configured A2a sink ID and validates the returned table/update ranges and payload. It must not claim to validate a response spreadsheet identity.
+The Sheets API AppendValuesResponse provides a spreadsheetId field; Candidate A2a validates it against the pinned sink ID. The wrapper pins the request to a separately configured A2a sink ID and validates the returned table/update ranges and payload. It must not claim to validate a response spreadsheet identity.
 
 ### Isolation controls
 - A2a uses a distinct Script Property: `MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_SINK_ID`.
@@ -317,3 +317,14 @@ The Sheets API AppendValuesResponse does **not** provide a spreadsheetId field. 
 
 ### Current disposition
 Candidate A remains PERFORMANCE FAIL / STOP. Candidate A2a is IMPLEMENTED / FAKE-ONLY VALIDATION; runtime service and sink remain disabled/unconfigured. Production restore remains NOT READY. A fresh disposable sink and performance-only real runtime experiment require separate explicit approval.
+
+
+## 10.5 Static API response identity review — 5 Desember 2026
+
+- Pemeriksaan ulang dokumentasi resmi `spreadsheets.values.append` menemukan koreksi: `AppendValuesResponse` **memang memiliki field `spreadsheetId`** selain `tableRange` dan `updates`. Catatan sebelumnya yang menyatakan field tersebut tidak tersedia adalah keliru.
+- Candidate A2a diperkuat: `mantulAuditRT4A2aValidateResponse_` kini menerima expected spreadsheet ID dari context yang dipin oleh wrapper dan menolak respons jika `response.spreadsheetId` hilang atau tidak cocok. Kegagalan identitas menghasilkan `OUTCOME_UNKNOWN` setelah dispatch; tidak ada blind retry.
+- Fake contract suite menambahkan dua kasus: spreadsheet ID salah dan spreadsheet ID hilang. Respons fake normal kini menyertakan ID sink sintetis yang sama dengan context. Target suite setelah patch menjadi 50 assertions.
+- Dokumentasi API juga menegaskan bahwa `tableRange` adalah rentang tabel sebelum append (dapat kosong jika tabel tidak ditemukan), sedangkan `updates.updatedRange` menunjukkan rentang yang diubah. Validasi existing tetap mensyaratkan tabel header A1:G1 atau tabel kontinu sampai `pre.lastRow`, serta tepat satu row x tujuh nilai.
+- Catatan risiko struktur: `values.append` mencari logical table pada range A:G, sedangkan `SpreadsheetApp.getLastRow()` dapat dipengaruhi konten di kolom lain. Ketidaksesuaian akan ditolak sebagai `OUTCOME_UNKNOWN`, tetapi write mungkin sudah terjadi. Sink uji harus baru, terisolasi, hanya berisi header A:G dan append yang dilakukan wrapper; jangan gunakan workbook dengan data samping, gap, atau penulis eksternal.
+- Tidak ada Advanced Sheets Service yang diaktifkan, Script Property yang dikonfigurasi, sink yang dibuat, append runtime, atau benchmark. Patch hanya source dan fake contracts.
+- Next: tunggu source-sync workflow SUCCESS, lalu jalankan hanya `testMantulRestoreAuditCandidateA2aContractsStage4()` kembali untuk memverifikasi tambahan dua kasus. Jangan jalankan runtime wrapper atau benchmark.
