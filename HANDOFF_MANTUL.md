@@ -6418,3 +6418,10 @@ The fake-contract gate is closed. Next is a separate design/safety review of the
 - Fake suite kini **72 assertions** (69 sebelumnya + 3 tes helper: valid overlap, stale ACTIVE ditolak, wait terlalu singkat ditolak). Static source check: 979 lines, 38 fungsi, 0 deklarasi duplikat, helper dipakai audit, 0 undefined `started` pada fungsi probe.
 - Latest source commit: `69935dbb981aeeffb3965b17df61828ceb00dc1f`; blob: `3a7c27903cb7f5d77d245bcec01f0531d68897b7`. Menunggu workflow push isolated project SUCCESS dan operator menjalankan ulang hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` dengan target 72/72.
 - Tidak ada runtime entrypoint, sink, Script Properties runtime, Advanced Sheets Service, spreadsheet, production/backup/Gate/FACT/restore writer/trigger/deployment yang dijalankan atau diakses. Production restore tetap NOT READY.
+
+
+### Koreksi hasil probe dan source commit terbaru
+- Review pasca-patch menemukan hasil fungsi probe masih mengembalikan `ok:true` bila lock probe berhasil diambil tetapi validasi overlap timing gagal; state memang sudah fail-stop, namun flag hasilnya menyesatkan.
+- Dikoreksi menjadi `ok: !probeFailure && overlapValid`, sehingga overlap yang tidak terkonfirmasi juga mengembalikan `ok:false`.
+- Latest source commit sekarang `61448c0a2298815594e16f72334dde9afcd5115f`, blob `7dc031b0c414018256179fa280fbf02483f8f3de`. Karena ada patch koreksi setelah source commit sebelumnya, tunggu workflow commit terbaru SUCCESS sebelum operator retest.
+- Target fake suite tetap 72 assertions; source harus diuji ulang dari commit terbaru. Tidak ada runtime execution.
