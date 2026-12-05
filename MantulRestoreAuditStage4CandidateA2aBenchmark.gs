@@ -238,6 +238,11 @@ function mantulAuditRT4A2aBMFailProbeAttempt_(props,index,reason) {
     priorStatus:prior&&prior.status||'UNREADABLE',failedAtMs:Date.now()});
   props.setProperty(key,failed);
   if (props.getProperty(key)!==failed) mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_FAILURE_MARKER_READBACK_MISMATCH');
+  // Poison the run without waiting for ScriptLock: this path may be executing
+  // precisely because the measured ScriptLock could not be acquired.
+  props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'PROBE_FAIL_STOPPED');
+  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='PROBE_FAIL_STOPPED')
+    mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_FAILURE_STATE_READBACK_MISMATCH');
   return {ok:false,status:'PROBE_ATTEMPT_FAILED_STOPPED',reason:String(reason||'UNKNOWN')};
 }
 function mantulAuditRT4A2aBMStartProbeAttempt_(props,index,lockFactory) {
@@ -660,7 +665,8 @@ function summarizeMantulRestoreAuditCandidateA2aShortLockProbesStage4() {
       props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'PERFORMANCE_PASS');
       if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='PERFORMANCE_PASS')
         mantulAuditRT4A2aBMFail_('PERFORMANCE_PASS_STATE_READBACK_MISMATCH');
-    } else if (state==='PROBE_FAIL_STOPPED' || samples.length===MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_) {
+    } else if (state==='PROBE_FAIL_STOPPED' || incompleteAttempts>0 ||
+        samples.length===MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_) {
       props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'STOPPED');
       if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='STOPPED')
         mantulAuditRT4A2aBMFail_('STOPPED_STATE_READBACK_MISMATCH');
@@ -755,7 +761,8 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   const unavailableUserLock=function(){return {tryLock:function(){return false;},releaseLock:function(){throw new Error('SHOULD_NOT_RELEASE');}};};
   const busyClaim=mantulAuditRT4A2aBMStartProbeAttempt_(busyClaimProps,1,unavailableUserLock);
   check('user_lock_unavailable_poison_marks_attempt',busyClaim.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
-    JSON.parse(busyClaimProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='FAILED');
+    JSON.parse(busyClaimProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='FAILED'&&
+    busyClaimProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='PROBE_FAIL_STOPPED');
   const releaseFailProps=fakeProps({
     [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'ARMED',armedAtMs:1})
   });
