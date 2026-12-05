@@ -126,3 +126,9 @@ Source: `MantulRestoreAuditReconciliationContractStage2.gs`; entrypoint: `testMa
 ## 7B. Fake digest helper correction
 
 The first operator execution exposed one shared test-fixture defect: the deterministic fake digest emitted 32 hex characters while the contract validates a 64-character digest representation. The helper now uses eight 32-bit deterministic lanes to emit 64 hex characters. It is explicitly non-cryptographic and test-only; it is not SHA-256 and is prohibited for runtime or production identity. Commit `23f5d7a3509747075d1056b4c808c521fb3a20ee`; isolated source push workflow `47487240384` completed successfully. Await a fresh operator execution before declaring the 26-case contract PASS.
+
+## 7C. Operator execution — pure contract PASS
+
+Operator ran `testMantulRestoreAuditReconciliationContractStage2()` at 13:14:37 on 5 December 2026. Result: `ok:true`, `tests:26`, `failures:[]`. All safety flags were false: no runtime integration; no Spreadsheet, Drive, Script Properties, LockService, Maintenance Gate, restore writer, or production resource access; and no production mutation. The report explicitly states `exactlyOnceClaimed:false` and `concurrentUniquenessProven:false`.
+
+This closes the pure/in-memory contract validation checkpoint only. It does not prove real Spreadsheet concurrency, atomic uniqueness, or exactly-once append. No runtime audit adapter is implemented or authorized; no event was appended to the dedicated test sink. Production restore remains NOT READY. Next work is a design/review of sink-level serialization or uniqueness and race handling. Any runtime implementation or test-sink append requires separate explicit approval.
