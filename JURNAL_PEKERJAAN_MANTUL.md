@@ -3401,3 +3401,14 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Hasil 52/52 sebelumnya tetap valid hanya untuk revisi source sebelum timing correction. Operator harus mengulang hanya testMantulRestoreAuditCandidateA2aContractsStage4() pada source terbaru; target 56 assertion, failures kosong, semua safety flags false.
 - Tidak ada runtime append, sink, Script Property, Advanced Sheets service, benchmark, semantic/race test, production/backup/Gate/FACT/restore-writer/trigger/deployment yang dijalankan atau diubah.
 - Candidate A2a tetap fake-only; benchmark runtime memerlukan approval terpisah. Production restore tetap NOT READY.
+
+
+## 5 Desember 2026, 16:01 — A2a contracts 56/56 dan review harness benchmark
+
+- Pengguna menjalankan testMantulRestoreAuditCandidateA2aContractsStage4() pukul 16:01:28; hasil ok:true, testOnly:true, tests:56, failures:[]; semua safety flags false.
+- Hasil ini mengonfirmasi fake dependency contracts dan timing lock yang kini mencakup pemanggilan releaseLock(). Tidak membuktikan runtime Sheets API atau performa nyata.
+- Review MantulRestoreAuditStage4CandidateABenchmark.gs menemukan file tersebut khusus Candidate A: property, sink, dan pemanggilan append Candidate A. File itu tidak boleh dipakai atau dipindahkan pointer-nya untuk Candidate A2a.
+- Harness Candidate A juga membuang raw per-trial timing tuple dan hanya mengeluarkan ringkasan percentile; kelemahan ini tidak boleh diwariskan.
+- Ditetapkan kebutuhan harness khusus A2a: isolated project pin + A2a property only; sink disposable baru dengan satu tab AUDIT_EVENTS dan A:G saja; seed canonical synthetic rows; baseline 0/100/500/1000/5000 dengan 20 trial; stop pada anomali/threshold pertama; setiap trial wajib ACKNOWLEDGED, appendAttempted, apiResponseVerified, lockReleaseSucceeded; raw tuple disimpan; percentile nearest-rank; lockHold p95 <=1000ms dan max <=2000ms; short-lock probe performance-only 20 sampel p95 <=500ms dan zero timeout setelah seluruh baseline lolos.
+- Tidak boleh ada retry setelah dispatch/OUTCOME_UNKNOWN. Setelah runtime attempt, sink menjadi immutable dan tidak boleh clear/reseed/reuse.
+- Langkah selanjutnya adalah implementasi dan fake test harness A2a secara source-only. Belum ada sink/property/service enablement/runtime append/benchmark/production access. Approval runtime harus diminta terpisah setelah harness selesai direview.
