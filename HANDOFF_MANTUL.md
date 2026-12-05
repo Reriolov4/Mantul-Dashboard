@@ -5752,3 +5752,17 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - PASS ini hanya membuktikan fake dependency contracts. Ini bukan pengukuran latency Spreadsheet atau ScriptLock nyata dan tidak membatalkan Stage 3 FAIL/STOP.
 - **Next gate:** minta approval eksplisit terpisah sebelum membuat satu Stage 4 disposable sink baru dan menjalankan real Spreadsheet performance benchmark. Pertahankan threshold yang telah ditetapkan (lock hold p95 <= 1.000 ms; max <= 2.000 ms); kegagalan threshold berarti STOP. Jangan reuse Stage 2/3 sink. Jangan jalankan append Candidate A sampai sink baru dibuat dan dikonfigurasi secara eksplisit.
 - Production restore tetap **NOT READY**; belum ada integrasi Gate/production atau deployment.
+
+
+## 5 Desember 2026 — Stage 4 Candidate A performance experiment approved and harness prepared
+
+- User explicitly approved exactly one new disposable Stage 4 sink and a real Spreadsheet performance benchmark in the pinned isolated Apps Script project. Approval does not extend to production, backup, Gate, FACT, restore-writer integration, deployment, or post-performance semantic/race testing.
+- Added `MantulRestoreAuditStage4CandidateABenchmark.gs`, pinned to isolated script ID `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`.
+- Sink bootstrap `createMantulRestoreAuditStage4CandidateASink()` creates one new single-tab workbook, exact `AUDIT_EVENTS` headers, and stores only its ID in the dedicated Stage 4 Candidate A Script Property. It refuses a second creation if the property already exists.
+- Performance harness calls the real Candidate A append wrapper on one monotonically growing synthetic ledger at baseline sizes 0/100/500/1,000/5,000, 20 measured appends each. Rows are retained; no clearing/reseeding/reuse. It stops on first append anomaly or failed lock-hold threshold and blocks rerun.
+- Thresholds remain fixed: lock hold p95 <= 1,000 ms, max <= 2,000 ms. If all five sizes pass, a separate set of 20 overlapping one-second ScriptLock holder/probe samples measures short-lock wait; p95 <= 500 ms and zero timeouts. Non-overlapping probes are rejected; timeout stops.
+- Latest benchmark source changes: initial harness commit `b8f184784c80c9fa656c42b5089b684b20f03e17`; hardening commits `97e1af2b1b831827e2de6f3163305eea8979b04b`, `6aa1724f5cf23355b74b2d5f1de08fc96cb438ca`, and `a5e224c98d8b7b1657d949bc838d694648e20ca0`. Workflow `47497040277` was still in progress at last check; verify final push step before operator execution.
+- Design updated in commit `6f55a96fdd2fc9282560bb9eb5efc555f23cba5a`. Handoff/journal sync workflows must also be verified.
+- Operator sequence after sync: (1) run `createMantulRestoreAuditStage4CandidateASink()` exactly once; (2) only if sink-ready, run `runMantulRestoreAuditStage4CandidateAPerformance()` exactly once; (3) only if ledger result says `LEDGER_PASS_PENDING_SHORT_LOCK_PROBES`, prepare and collect 20 holder/probe pairs, then summarize. Do not rerun, clear, or reuse a sink after any failure/ambiguity.
+- Do not run Stage 4 semantic/race/fault-injection tests after performance pass without separate approval. Stage 3 remains FAIL/STOP and its sink immutable. Stage 2 sink is not reused.
+- Candidate A fake contract suite remains PASS 21/21. Production restore remains NOT READY; no production/backup/Gate/FACT/restore writer/trigger/deployment/production mutation.
