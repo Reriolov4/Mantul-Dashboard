@@ -143,7 +143,7 @@ function testMantulProductionRestoreRuntimeAdapterStage1() {
     });
 
     check('STALE_REVISION_REJECTED', () => {
-      const current = mantulRestoreStage1Parse_(props.getProperty(scratchKey), operationId);
+      const current = mantulRestoreStage1Parse_(mantulRestoreStage1Read_(props, scratchKey), operationId);
       const stale = mantulRestoreNextEnvelope_(current, {
         operationId:operationId,
         expectedRevision:1,
