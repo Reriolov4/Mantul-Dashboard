@@ -696,7 +696,8 @@ function summarizeMantulRestoreAuditCandidateA2aShortLockProbesStage4() {
 
 /** Fake-only harness contract suite. No Apps Script services are accessed. */
 function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
-  mantulAuditRT4A2aBMGuard_();
+  // This test entrypoint is deliberately service-free: no ScriptApp guard,
+  // Logger, PropertiesService, LockService, SpreadsheetApp, or Sheets API.
   let tests=0,failures=[];
   function check(name,condition,detail) { tests++;if(!condition)failures.push({name:name,detail:detail||null}); }
   function fakeProps(initial) {
@@ -912,6 +913,5 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
     candidateA2aSinkAccess:false,gateAccess:false,factAccess:false,restoreWriterAccess:false,
     triggerAccess:false,advancedSheetsServiceEnabled:false,deployment:false,productionMutation:false,
     exactlyOnceClaimed:false,note:'Pure fake harness contracts only; no Apps Script service is accessed.'};
-  Logger.log('MANTUL RESTORE AUDIT STAGE 4 CANDIDATE A2a BENCHMARK CONTRACTS: '+JSON.stringify(result));
   return result;
 }
