@@ -69,11 +69,13 @@ A caller must persist its own transition intent before invoking the audit sink a
 ## 5. Locking and concurrency contract
 
 - Never nest ScriptLock acquisition. Never call a gate adapter while already holding the shared ScriptLock.
-- Do not hold the global ScriptLock across Spreadsheet I/O in the restore audit writer.
-- Use deterministic event identity plus sink-level lookup/reconciliation to handle concurrent duplicate attempts.
-- If the selected sink cannot provide a safe uniqueness/serialization primitive, concurrent append cannot be claimed exactly-once. The contract must report that limitation and use fail-closed reconciliation; do not simulate atomicity with a process-local lock.
-- A short ScriptLock may protect Script Properties intent/sequence allocation only. Release it before audit spreadsheet operations.
-- Lock timeout/contention is a distinct result (LOCK_UNAVAILABLE), not permission to append without the required intent or to retry blindly.
+- For a Google Sheets audit sink, the event-ID precheck, append, flush, and exact read-back must be one serialized critical section guarded by the same project-wide ScriptLock. Releasing the lock between precheck and append reopens the concurrent duplicate race.
+- This audit critical section is a deliberate exception to the general restore rule that metadata locks must not be held during range I/O. Keep it separate from gate/session metadata transactions: release any metadata lock before entering the audit writer; the audit writer acquires and releases its own ScriptLock.
+- Apps Script `getScriptLock()` serializes executions across users/processes in one script project. It does not coordinate a different Apps Script project, manual spreadsheet edits, or other clients that bypass the writer. Therefore this protocol is safe only under a single-writer boundary: every append to this ledger must pass through the same project and lock. Restrict direct editor/writer access operationally; treat out-of-band edits as integrity incidents.
+- The ScriptLock is project-wide, not a named/per-event lock. Holding it during Spreadsheet I/O blocks every other execution in that project that uses the same lock, including gate/refresh/build paths. Measure wait time, hold time, timeout rate, and impact in the isolated project first. Do not carry this strategy into production without a separate contention review.
+- Do not substitute UserLock: different operators can execute concurrently. A separate audit service project is an alternative only if every writer routes through that one service and its lock; this introduces a separately authenticated service boundary and is not part of this stage.
+- If writers cannot be constrained to one project/lock, Google Sheets does not supply the required unique-key primitive. Use a datastore with an enforced unique key / transactional create-if-absent operation (for example, a properly secured database service) or retain the explicit no-exactly-once/fail-closed limitation. A second index tab or Script Properties marker is only an acceleration/reconciliation aid; it is not an atomic uniqueness constraint with the ledger.
+- Lock timeout/contention is a distinct result (LOCK_UNAVAILABLE), not permission to append without the lock or to retry blindly. Always release the lock in `finally`; flush pending spreadsheet writes before release.
 
 ## 6. Minimum test matrix (pure/fake first)
 
@@ -132,3 +134,49 @@ The first operator execution exposed one shared test-fixture defect: the determi
 Operator ran `testMantulRestoreAuditReconciliationContractStage2()` at 13:14:37 on 5 December 2026. Result: `ok:true`, `tests:26`, `failures:[]`. All safety flags were false: no runtime integration; no Spreadsheet, Drive, Script Properties, LockService, Maintenance Gate, restore writer, or production resource access; and no production mutation. The report explicitly states `exactlyOnceClaimed:false` and `concurrentUniquenessProven:false`.
 
 This closes the pure/in-memory contract validation checkpoint only. It does not prove real Spreadsheet concurrency, atomic uniqueness, or exactly-once append. No runtime audit adapter is implemented or authorized; no event was appended to the dedicated test sink. Production restore remains NOT READY. Next work is a design/review of sink-level serialization or uniqueness and race handling. Any runtime implementation or test-sink append requires separate explicit approval.
+
+## 7D. Concurrency and sink decision — design review checkpoint (5 December 2026)
+
+### Decision for the isolated Google Sheets test sink
+
+Use **one project-wide ScriptLock around the complete event critical section** as the candidate serialization mechanism to test:
+
+1. Acquire the shared ScriptLock; timeout => `LOCK_UNAVAILABLE`, no sheet I/O.
+2. Validate the sink ID/schema and find exact `eventId` matches while still holding the lock.
+3. Zero matches: append exactly one immutable row, call `SpreadsheetApp.flush()`, then search/read by eventId and compare the complete canonical event payload.
+4. One exact match: return `ALREADY_RECORDED_EXACT` without append.
+5. One mismatch or more than one match: fail closed as conflict/duplicate.
+6. Any ambiguous append/flush/readback result: return `OUTCOME_UNKNOWN`; never append again in that invocation. A later invocation may acquire the lock and perform read-only reconciliation. If zero rows remain after an ambiguous outcome, keep the operation blocked for manual review; do not infer that retry is safe.
+7. Release the lock in `finally`, after flush/readback where applicable.
+
+This is a **single-project cooperative-writer serialization protocol**, not a Sheets-native unique constraint and not an unconditional exactly-once guarantee. It only serializes writers that execute through the same Apps Script project and honor the same ScriptLock. Manual edits, external API clients, or another Apps Script project bypass this lock and can still create conflicts. Direct writer access must be restricted and the ledger treated as append-only by policy.
+
+### Alternatives evaluated
+
+| Option | Concurrency property | Decision |
+|---|---|---|
+| Sheets precheck + append without lock | Race: two writers can both observe zero and append | Reject |
+| ScriptLock around precheck → append → flush → read-back | Serializes cooperating executions in one Apps Script project; project-wide contention | Candidate for isolated test sink only |
+| UserLock | Different operators can write concurrently | Reject |
+| Script Properties event marker + Sheet append | No atomic transaction across properties and spreadsheet; split-brain/ambiguous commit remains | Not a uniqueness primitive |
+| Separate audit service project | Can centralize one lock only if every writer routes through it; adds authenticated service boundary | Defer; design separately if production contention requires it |
+| Datastore with enforced unique key / transactional create-if-absent | Can reject duplicate event IDs at storage boundary when correctly configured | Preferred fallback if single-project writer boundary cannot be guaranteed |
+
+### Contention and performance controls
+
+- The lock is project-wide, not per-event. It can block Maintenance Gate and other code paths that use ScriptLock while the audit writer performs Spreadsheet I/O. The isolated test must record lock wait duration, lock hold duration, lookup duration, append/flush/read-back duration, and lock timeout.
+- Use the event ID column as the lookup key and compare the full stored event after locating candidate rows. An index tab may reduce lookup cost but is only a rebuildable hint: the append-only ledger remains authoritative, and index/ledger writes are not transactional.
+- Benchmark empty, small, and growing ledger states; record row count and latency at each checkpoint. Do not invent a maximum safe row count or promise constant-time lookup.
+- If lock wait/hold time or contention is unacceptable, stop. Do not shorten the critical section by moving append outside the lock; move to a single-writer service or a datastore with enforced uniqueness.
+- A successful same-project lock smoke test proves only cooperative serialization for the tested executions. It does not prove exclusion of manual edits or writers in other projects.
+
+### Required isolated runtime test plan (not yet approved or implemented)
+
+1. Run two independent invocations with the exact same deterministic eventId and identical payload, deliberately overlapping their attempts. Expected ledger result: exactly one row; one caller gets `ACKNOWLEDGED`, the other `ALREADY_RECORDED_EXACT`.
+2. Repeat with the same eventId but different payload. Expected: one immutable row, the other caller gets `EVENT_ID_PAYLOAD_CONFLICT`; no update or second append.
+3. Inject append-after-write exception and flush/readback failures. Verify no blind retry, then invoke read-only reconciliation.
+4. Force lock timeout. Verify zero spreadsheet writes.
+5. Verify all event writes use the same project/lock path; document that manual/out-of-project writes are outside the guarantee.
+6. Measure lock wait/hold and lookup/readback latency at increasing ledger sizes. Set an explicit operational threshold before considering production use.
+
+No trigger, deployment, audit append, or runtime adapter is authorized by this design checkpoint. The dedicated test sink remains empty until a separate explicit approval for isolated runtime implementation and operator execution. Production restore remains NOT READY.
