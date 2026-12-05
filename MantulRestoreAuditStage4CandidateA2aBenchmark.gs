@@ -638,7 +638,7 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
   if (!attempt.ok) return {ok:false,testOnly:true,status:attempt.status,spreadsheetIo:false,appendAttempted:false};
   const holder=props.getProperty(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_)||'';
   const startedAt=Number(holder.indexOf('ACTIVE:')===0?holder.slice(7):0);
-  if (!startedAt || Date.now()-startedAt>2000) {
+  if (!startedAt || Date.now()-probeStartedAtMsAt>2000) {
     const abandoned={index:index,lockWaitMs:0,timeout:false,overlapped:false,
       lockReleaseSucceeded:null,lockReleaseError:'PROBE_NOT_OVERLAPPED_WITH_HOLDER'};
     mantulAuditRT4A2aBMCompleteProbeAttempt_(props,attempt,abandoned);
@@ -653,12 +653,12 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
   try {
     if (!lock.tryLock(1500)) { waitMs=Date.now()-probeStartedAtMs;timeout=true; }
     else {
-      waitMs=Date.now()-started;
+      waitMs=Date.now()-probeStartedAtMs;
       try { lock.releaseLock();probeLockReleaseSucceeded=true; }
       catch(err) { probeLockReleaseSucceeded=false;probeLockReleaseError=String(err&&err.message||err); }
     }
   } catch(err) {
-    waitMs=Date.now()-started;timeout=true;
+    waitMs=Date.now()-probeStartedAtMs;timeout=true;
     probeLockReleaseError=String(err&&err.message||err);
   }
   const probeFailure=timeout || probeLockReleaseSucceeded===false;
