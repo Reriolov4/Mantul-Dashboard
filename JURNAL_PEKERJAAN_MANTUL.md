@@ -2985,3 +2985,10 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Added explicit `Logger.log(JSON.stringify(result))` output to both isolated Stage 1 test functions so the operator can verify `ok`, `tests`, `failures`, and persistence phase.
 - Next checkpoint: wait for isolated branch push workflow SUCCESS; rerun primary test and separate persistence probe; accept only explicit `ok:true` and empty failures / `CROSS_INVOCATION_PERSISTENCE_PASS`.
 - No production branch, spreadsheet, deployment, gate, or restore writer touched.
+
+
+## 5 Des 2026 — Koreksi assertion Stage 1 berdasarkan hasil runtime nyata
+- Pengujian pertama menghasilkan 8/10 assertion PASS. Persistence lintas eksekusi PASS (`CROSS_INVOCATION_PERSISTENCE_PASS`, `removedProbe:true`).
+- Investigasi dua kegagalan: (1) assertion nested ScriptLock mengasumsikan akuisisi lock kedua pasti ditolak, padahal bukan kontrak yang aman untuk diuji demikian; diganti pemeriksaan `hasLock()` di dalam callback terlindungi. (2) stale revision ditolak oleh helper kontrak dengan kode `MANTUL_RESTORE_CONTRACT_REVISION_CONFLICT` sebelum pemanggilan save; cakupan try/catch diperbaiki dan ditambah verifikasi state properti tetap identik.
+- Perubahan hanya pada file test Stage 1 di branch isolated, commit `e612a8e`. Menunggu push workflow berhasil sebelum meminta operator menjalankan ulang.
+- Production tetap tidak disentuh; tidak ada deployment atau restore write.
