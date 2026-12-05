@@ -13,6 +13,7 @@
 const MANTUL_AUDIT_RT4A2ABM_SCRIPT_ID_ = '1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC';
 const MANTUL_AUDIT_RT4A2ABM_SINK_PROP_ = 'MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_SINK_ID';
 const MANTUL_AUDIT_RT4A2ABM_STATE_PROP_ = 'MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_BENCHMARK_STATE';
+const MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_ = 'MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_SINK_BOOTSTRAP_STATE';
 const MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_ = 'MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_RAW_';
 const MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_ = 'MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_PROBES';
 const MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_ = 'MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_HOLDER';
@@ -119,8 +120,13 @@ function createMantulRestoreAuditCandidateA2aSinkStage4() {
   mantulAuditRT4A2aBMGuard_();
   const props=PropertiesService.getScriptProperties();
   const existing=props.getProperty(MANTUL_AUDIT_RT4A2ABM_SINK_PROP_);
-  if (existing) return {ok:false,testOnly:true,status:'A2A_SINK_ALREADY_CONFIGURED',
-    spreadsheetId:existing,message:'No new workbook created; never clear or reuse this sink.'};
+  const bootstrap=props.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_);
+  if (existing || bootstrap) return {ok:false,testOnly:true,status:'A2A_SINK_ALREADY_CONFIGURED_OR_BOOTSTRAP_STARTED',
+    spreadsheetId:existing||null,bootstrapState:bootstrap||null,
+    message:'No new workbook created; never clear or reuse this sink.'};
+  props.setProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_,'CREATING');
+  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_)!=='CREATING')
+    mantulAuditRT4A2aBMFail_('BOOTSTRAP_STATE_READBACK_MISMATCH');
   const ss=SpreadsheetApp.create('DISPOSABLE — Mantul Restore Audit Stage 4 Candidate A2a');
   const tabs=ss.getSheets();
   if (tabs.length!==1) mantulAuditRT4A2aBMFail_('NEW_WORKBOOK_LAYOUT_UNEXPECTED');
@@ -135,6 +141,9 @@ function createMantulRestoreAuditCandidateA2aSinkStage4() {
   props.setProperty(MANTUL_AUDIT_RT4A2ABM_SINK_PROP_,id);
   if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_SINK_PROP_)!==id)
     mantulAuditRT4A2aBMFail_('SINK_PROPERTY_READBACK_MISMATCH');
+  props.setProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_,'READY');
+  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_)!=='READY')
+    mantulAuditRT4A2aBMFail_('BOOTSTRAP_READY_READBACK_MISMATCH');
   const result={ok:true,testOnly:true,status:'A2A_SINK_READY',spreadsheetId:id,
     spreadsheetUrl:ss.getUrl(),tabs:[MANTUL_AUDIT_RT4A2ABM_SHEET_],headers:MANTUL_AUDIT_RT4A2ABM_HEADERS_,
     initialDataRows:0,onlyColumns:'A:G',productionAccess:false,backupAccess:false,
@@ -206,6 +215,9 @@ function runMantulRestoreAuditCandidateA2aPerformanceStage4() {
         samples.push(tuple);
         const decision=mantulAuditRT4A2aBMTrialDecision_(outcome);
         if (!decision.continue) { baselineStop='TRIAL_'+trial+'_'+decision.reason;break; }
+        if (Number(outcome.lockHoldMs)>MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_) {
+          baselineStop='LOCK_HOLD_MAX_THRESHOLD_FAIL_TRIAL_'+trial;break;
+        }
         if (sh.getLastRow()!==baseline+trial+1 || sh.getLastColumn()>7) {
           baselineStop='ROW_OR_SIDE_COLUMN_MISMATCH_TRIAL_'+trial;break;
         }
@@ -380,6 +392,7 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('raw_key_is_distinct_per_trial',mantulAuditRT4A2aBMRawKey_(100,1)!==mantulAuditRT4A2aBMRawKey_(100,2));
   const stats=mantulAuditRT4A2aBMStats_([100,200,300,400,500]);
   check('stats_include_count_p50_p95_max',stats.count===5&&stats.p50===300&&stats.p95===500&&stats.max===500);
+  check('individual_max_threshold_stops_immediately',mantulAuditRT4A2aBMTrialDecision_(Object.assign({},good,{lockHoldMs:2001,protectedBodyMs:1999})) .continue===true && 2001>MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_);
   check('threshold_constants_unchanged',MANTUL_AUDIT_RT4A2ABM_LOCK_P95_MAX_===1000&&
     MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_===2000&&MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_===500);
   const result={ok:failures.length===0,testOnly:true,phase:'CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS',
