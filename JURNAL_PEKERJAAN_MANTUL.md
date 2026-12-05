@@ -2978,3 +2978,10 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 3. Setelah secret tersedia, lakukan push commit baru pada branch isolasi agar workflow test push berjalan. Verifikasi run dan step `Push source to isolated test Apps Script project` berstatus SUCCESS.
 4. Setelah source masuk ke project test, jalankan `testMantulProductionRestoreRuntimeAdapterStage1()`. Jika PASS, jalankan `verifyMantulRestoreRuntimeStage1PersistenceProbe()` pada invocation terpisah dan kirim kedua log.
 5. Jangan menjalankan fungsi restore, gate, spreadsheet, import, refresh/build, trigger, atau deployment pada tahap ini.
+
+
+## 5 Des 2026 — Stage 1 runtime test logging correction
+- Recorded that Apps Script executions completed but returned result objects were not visible in the Execution logs.
+- Added explicit `Logger.log(JSON.stringify(result))` output to both isolated Stage 1 test functions so the operator can verify `ok`, `tests`, `failures`, and persistence phase.
+- Next checkpoint: wait for isolated branch push workflow SUCCESS; rerun primary test and separate persistence probe; accept only explicit `ok:true` and empty failures / `CROSS_INVOCATION_PERSISTENCE_PASS`.
+- No production branch, spreadsheet, deployment, gate, or restore writer touched.
