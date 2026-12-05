@@ -646,12 +646,12 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
     return {ok:false,testOnly:true,status:'PROBE_NOT_OVERLAPPED_WITH_HOLDER',
       samplesRecorded:index,instruction:'Attempt is durably recorded as non-overlapped; run is fail-stopped and must not be retried.'};
   }
+  const lock=LockService.getScriptLock();
   const probeStartedAtMs=Date.now(),holderAgeMs=probeStartedAtMs-startedAt;
   const minimumExpectedWaitMs=Math.max(1,1000-holderAgeMs-100);
-  const lock=LockService.getScriptLock();
   let waitMs,timeout=false,probeLockReleaseSucceeded=null,probeLockReleaseError=null;
   try {
-    if (!lock.tryLock(1500)) { waitMs=Date.now()-started;timeout=true; }
+    if (!lock.tryLock(1500)) { waitMs=Date.now()-probeStartedAtMs;timeout=true; }
     else {
       waitMs=Date.now()-started;
       try { lock.releaseLock();probeLockReleaseSucceeded=true; }
