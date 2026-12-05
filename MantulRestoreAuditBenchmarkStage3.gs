@@ -214,18 +214,18 @@ function verifyMantulRestoreAuditBenchmarkRaceStage3() {
   Logger.log('MANTUL RESTORE AUDIT STAGE 3 RACE VERIFY: '+JSON.stringify(result)); return result;
 }
 
-/** Start this first, then run the short probe in a second execution within ~150 ms. */
+/** Start this first, then run the short probe in a second execution within ~500 ms. */
 function holdMantulRestoreAuditBenchmarkLockStage3() {
   mantulAuditBM3Guard_();
   const lock=LockService.getScriptLock();
   if(!lock.tryLock(1000)) return {ok:false,testOnly:true,status:'LOCK_UNAVAILABLE'};
-  try { Utilities.sleep(250); return {ok:true,testOnly:true,status:'LOCK_HELD_250MS',spreadsheetIo:false}; }
+  try { Logger.log('MANTUL AUDIT STAGE 3 SHORT LOCK HOLDER: LOCK_HELD_1000MS'); Utilities.sleep(1000); return {ok:true,testOnly:true,status:'LOCK_HELD_1000MS',spreadsheetIo:false}; }
   finally { lock.releaseLock(); }
 }
 function probeMantulRestoreAuditBenchmarkShortLockStage3() {
   mantulAuditBM3Guard_();
   const started=Date.now(),lock=LockService.getScriptLock();
-  if(!lock.tryLock(750)) {
+  if(!lock.tryLock(1500)) {
     const r={ok:false,testOnly:true,status:'LOCK_TIMEOUT',lockWaitMs:Date.now()-started,
       spreadsheetIo:false,appendAttempted:false};
     Logger.log('MANTUL RESTORE AUDIT STAGE 3 SHORT LOCK PROBE: '+JSON.stringify(r)); return r;
