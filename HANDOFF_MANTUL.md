@@ -6392,3 +6392,11 @@ The fake-contract gate is closed. Next is a separate design/safety review of the
 - Candidate A2a real Apps Script runtime/API/performance: NOT TESTED.
 - Stage 3 and Candidate A: PERFORMANCE FAIL / STOP.
 - Production restore: NOT READY.
+
+
+## 5 Desember 2026 — Candidate A2a fake 68/68 PASS dan probe contention guard
+- Operator mengonfirmasi pukul 22:24:49: fake-only contracts **68/68 PASS**, failures kosong, dan seluruh safety flags false. Ini menguji source sebelum hardening lanjutan di bawah; bukan runtime/API/performance.
+- Source-only review menemukan audit marker probe menerima `lockWaitMs: 0` walaupun `overlapped:true`. Marker ACTIVE yang tertinggal akibat jalur holder yang gagal menulis DONE berpotensi membuat probe yang sebenarnya tidak menunggu lock terlihat seperti overlap.
+- Source diperketat: sample COMPLETE hanya valid jika `lockWaitMs` bertipe number, finite, dan **lebih besar dari 0**. Fake suite bertambah menjadi **69 assertions**, termasuk penolakan zero-wait sample.
+- Latest source commit: 28b1c31b54f727aeb2e75dccd627808dc000cf55; blob: 858d0b0d10e231d55a191dce844ca2cfb4da13f7. Menunggu operator menjalankan ulang hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` setelah source push ke isolated project SUCCESS.
+- Tidak ada runtime entrypoint, sink, Script Properties runtime, Advanced Sheets Service, spreadsheet, production/backup/Gate/FACT/restore writer/trigger/deployment yang dijalankan atau diakses. Production restore tetap NOT READY.
