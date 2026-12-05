@@ -5484,3 +5484,13 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Important constraint: releasing ScriptLock during Spreadsheet I/O avoids global lock contention but does not itself enforce unique eventId under concurrent writers. Sink-level uniqueness/serialization capability must be proven or exactly-once must not be claimed; fail-closed reconciliation required.
 - Minimum 20-case pure/fake contract matrix documented. Runtime audit adapter is NOT approved by this design; requires dedicated non-production audit test spreadsheet and separate explicit user approval.
 - Next work: review the design contract for gaps and decide test sink/schema/concurrency strategy. Do not touch production audit ledger, Maintenance Gate, restore writer, FACT sheets, or deployment.
+
+
+## 5 Desember 2026 — Stage 2 test sink bootstrap prepared (isolated only)
+- User explicitly approved creating a dedicated, new non-production audit test spreadsheet, separate from production, backup, and the older shared test spreadsheet.
+- Added `MantulRestoreAuditTestSinkStage2.gs` on isolated branch. Entry point: `createOrVerifyMantulRestoreAuditTestSinkStage2()`.
+- The bootstrap uses a ScriptLock, a namespaced Script Property, exact Drive-title reconciliation after an interrupted create, and a denylist for the known production, backup, and unrelated prior test spreadsheet IDs.
+- It creates one spreadsheet with one tab `AUDIT_EVENTS`, exact seven-column headers matching the existing event envelope storage shape, frozen header, and no data rows. If a title match is ambiguous, sheet layout differs, or the sheet is not empty, it fails closed.
+- The function does not append events and does not call Maintenance Gate, restore writer, FACT, import, refresh/build, triggers, or deployment. It runs only when the operator explicitly executes it in the isolated test Apps Script project.
+- After source push SUCCESS, operator should run the bootstrap once and share the JSON result. Confirm the returned ID is not any denylisted ID and phase is `CREATED_AND_VERIFIED` (or reconciled/verified on a retry). Do not proceed to audit append tests until that result is reviewed.
+- This commit prepares the bootstrap code only; it does not itself create the spreadsheet. Production remains untouched and restore remains NOT READY.
