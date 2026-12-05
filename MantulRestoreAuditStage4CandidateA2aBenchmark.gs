@@ -574,8 +574,12 @@ function holdMantulRestoreAuditCandidateA2aShortLockStage4() {
       props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)===null || !armed || armed.status!=='ARMED')
     return {ok:false,testOnly:true,status:'A2A_SHORT_LOCK_PROBES_NOT_READY_OR_ATTEMPT_NOT_ARMED'};
   const lock=LockService.getScriptLock();
-  if (!lock.tryLock(1000)) return {ok:false,testOnly:true,status:'HOLDER_LOCK_UNAVAILABLE',
-    spreadsheetIo:false,appendAttempted:false};
+  if (!lock.tryLock(1000)) {
+    const failed=mantulAuditRT4A2aBMFailProbeAttempt_(props,next,'HOLDER_SCRIPT_LOCK_UNAVAILABLE');
+    const stopped=mantulAuditRT4A2aBMSetState_(props,'PROBE_FAIL_STOPPED');
+    return {ok:false,testOnly:true,status:failed.status,reason:failed.reason,
+      spreadsheetIo:false,appendAttempted:false};
+  }
   try {
     props.setProperty(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_,'ACTIVE:'+Date.now());
     Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK HOLDER: LOCK_HELD_1000MS');
@@ -759,6 +763,12 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   const releaseFailClaim=mantulAuditRT4A2aBMStartProbeAttempt_(releaseFailProps,1,releaseFailUserLock);
   check('user_lock_release_failure_poison_marks_attempt',releaseFailClaim.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
     JSON.parse(releaseFailProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='FAILED');
+  const holderBusyProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'ARMED',armedAtMs:1})
+  });
+  const holderBusyFailure=mantulAuditRT4A2aBMFailProbeAttempt_(holderBusyProps,1,'HOLDER_SCRIPT_LOCK_UNAVAILABLE');
+  check('holder_lock_unavailable_poison_marks_attempt',holderBusyFailure.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
+    JSON.parse(holderBusyProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='FAILED');
   check('failed_claim_cannot_be_retried',mantulAuditRT4A2aBMStartProbeAttempt_(releaseFailProps,1,userLockFactory).status==='PROBE_ATTEMPT_NOT_ARMED');
   const invalidCompleteProps=fakeProps({
     [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'COMPLETE',
