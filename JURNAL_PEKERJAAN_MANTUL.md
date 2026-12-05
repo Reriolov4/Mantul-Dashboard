@@ -3717,3 +3717,9 @@ Review setelah benchmark fake contracts 33/33 PASS menemukan bahwa kegagalan pel
 - Stage 3 dan Candidate A: PERFORMANCE FAIL / STOP.
 - Production restore: NOT READY.
 - Tidak ada sink/property/runtime/production/backup/Gate/FACT/restore-writer/trigger/deployment operation dilakukan assistant.
+
+
+### Follow-up — visible fake-test result logging
+- Source commit 7434cdade7092742e646cfb2b015d5a83115dbe4 (blob 4da85f11c96b767cde41cc8ff4d62b358e3383e3) adds console.log(JSON.stringify(result)) to the fake-only entrypoint, preserving visible 64-assertion output without calling Logger or another Apps Script service.
+- The fake-test entrypoint remains limited to pure JavaScript, in-memory fakes, and the V8 console logging interface. Direct Apps Script service-call scan remains expected to be zero.
+- This commit supersedes the previous source SHA in the preceding entry. Await its source-push workflow before operator retest.
