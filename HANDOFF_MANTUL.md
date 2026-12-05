@@ -5443,3 +5443,11 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Updated `FactCompactionProductionRestoreRuntimeAdapterStage1.gs` to emit explicit JSON result lines with `Logger.log` for both `testMantulProductionRestoreRuntimeAdapterStage1()` and `verifyMantulRestoreRuntimeStage1PersistenceProbe()`.
 - After the isolated push workflow succeeds, rerun the two functions in order, in separate invocations, and inspect Execution log for `MANTUL RESTORE STAGE1 RESULT` then `MANTUL RESTORE STAGE1 PERSISTENCE RESULT`.
 - Do not treat prior `Selesai` statuses as proof of assertions passing. Production remains untouched; no deployment is part of Stage 1.
+
+
+## 5 Des 2026 — Stage 1 assertion correction after real Apps Script run
+- First real runtime result: 8/10 assertions passed; persistence probe preparation succeeded. The separate invocation returned `CROSS_INVOCATION_PERSISTENCE_PASS` and removed the probe.
+- Two test assertions were invalid: nested ScriptLock acquisition was assumed to be blocked (not a valid assumption for this runtime); stale revision rejection was caught too narrowly because the pure contract helper raised `MANTUL_RESTORE_CONTRACT_REVISION_CONFLICT` before the adapter save call.
+- Corrected the lock assertion to verify `Lock.hasLock()` inside the protected callback. Corrected stale-revision assertion to catch the contract-level or adapter-level revision conflict and verify the stored serialized envelope remains byte-for-byte unchanged.
+- Isolated test source updated in commit `e612a8e`. Wait for workflow SUCCESS, then rerun the main Stage 1 test. If it reports `ok:true`, `tests:10`, and `failures:[]`, persistence has already passed for the prior run but should be rechecked against the fresh probe in a separate invocation.
+- No production branch, spreadsheet, deployment, gate, audit, or restore writer changed.
