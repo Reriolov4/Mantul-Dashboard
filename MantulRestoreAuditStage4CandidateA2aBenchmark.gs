@@ -389,6 +389,44 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   mantulAuditRT4A2aBMGuard_();
   let tests=0,failures=[];
   function check(name,condition,detail) { tests++;if(!condition)failures.push({name:name,detail:detail||null}); }
+  function fakeProps(initial) {
+    const data=Object.assign({},initial||{});
+    return {getProperty:function(k){return Object.prototype.hasOwnProperty.call(data,k)?data[k]:null;},
+      setProperty:function(k,v){data[k]=String(v);},data:data};
+  }
+  function fakeLockFactory(state,allow) {
+    return function(){return {tryLock:function(){if(!allow||state.held)return false;state.held=true;return true;},
+      releaseLock:function(){state.held=false;state.released=true;}};};
+  }
+  const lockState={held:false,released:false};
+  const lockValue=mantulAuditRT4A2aBMWithLock_(fakeLockFactory(lockState,true),function(){
+    check('lock_callback_runs_inside_lock',lockState.held===true);return 'LOCKED';
+  });
+  check('lock_helper_returns_callback_value',lockValue==='LOCKED');
+  check('lock_helper_releases_after_success',lockState.released===true&&lockState.held===false);
+  const throwLockState={held:false,released:false};let callbackThrew=false;
+  try { mantulAuditRT4A2aBMWithLock_(fakeLockFactory(throwLockState,true),function(){throw new Error('FAKE_CALLBACK_FAILURE');}); }
+  catch(err) { callbackThrew=String(err&&err.message||err)==='FAKE_CALLBACK_FAILURE'; }
+  check('lock_helper_releases_after_callback_error',callbackThrew&&throwLockState.released&& !throwLockState.held);
+  const busyLockState={held:false,released:false};let busyRejected=false;
+  try { mantulAuditRT4A2aBMWithLock_(fakeLockFactory(busyLockState,false),function(){return true;}); }
+  catch(err) { busyRejected=String(err&&err.message||err).indexOf('LOCK_UNAVAILABLE')>=0; }
+  check('lock_helper_fails_closed_when_lock_unavailable',busyRejected&&!busyLockState.released);
+  const claimProps=fakeProps(),claimLockState={held:false,released:false};
+  const claimFactory=fakeLockFactory(claimLockState,true);
+  const bootstrapClaim=mantulAuditRT4A2aBMClaimBootstrap_(claimProps,claimFactory);
+  const duplicateBootstrapClaim=mantulAuditRT4A2aBMClaimBootstrap_(claimProps,claimFactory);
+  check('bootstrap_claim_is_single_winner',bootstrapClaim.ok===true&&duplicateBootstrapClaim.ok===false&&
+    claimProps.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_)==='CREATING');
+  const runnerBeforeReady=mantulAuditRT4A2aBMClaimRunner_(claimProps,'SYNTHETIC_SINK_ID',claimFactory);
+  check('runner_claim_requires_bootstrap_ready',runnerBeforeReady.status==='A2A_SINK_BOOTSTRAP_NOT_READY');
+  claimProps.setProperty(MANTUL_AUDIT_RT4A2ABM_SINK_PROP_,'SYNTHETIC_SINK_ID');
+  claimProps.setProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_,'READY');
+  const runnerClaim=mantulAuditRT4A2aBMClaimRunner_(claimProps,'SYNTHETIC_SINK_ID',claimFactory);
+  const duplicateRunnerClaim=mantulAuditRT4A2aBMClaimRunner_(claimProps,'SYNTHETIC_SINK_ID',claimFactory);
+  check('runner_claim_is_single_winner',runnerClaim.ok===true&&duplicateRunnerClaim.status==='A2A_BENCHMARK_ALREADY_STARTED'&&
+    claimProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='RUNNING');
+  check('claim_helpers_release_lock',claimLockState.released===true&&!claimLockState.held);
   check('baseline_sizes_are_predeclared',JSON.stringify(MANTUL_AUDIT_RT4A2ABM_SIZES_)==='[0,100,500,1000,5000]');
   check('twenty_trials_per_baseline',MANTUL_AUDIT_RT4A2ABM_TRIALS_===20);
   check('nearest_rank_p50',mantulAuditRT4A2aBMPercentile_([9,1,5,3],0.50)===3);
