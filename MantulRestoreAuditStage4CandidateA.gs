@@ -19,15 +19,20 @@ function mantulAuditRT4Guard_() {
 
 /** One authoritative precheck scan. Matching rows are expanded to full envelopes. */
 function mantulAuditRT4Find_(sh,eventId) {
-  const last=sh.getLastRow(),matches=[];
-  if(last<2) return {matches:[],rowsScanned:0};
-  const ids=sh.getRange(2,1,last-1,1).getValues();
+  const lastStart=Date.now(),last=sh.getLastRow(),getLastRowMs=Date.now()-lastStart,matches=[];
+  if(last<2) return {matches:matches,rowsScanned:0,lastRow:last,
+    getLastRowMs:getLastRowMs,idReadMs:0,matchReadMs:0};
+  const idStart=Date.now(),ids=sh.getRange(2,1,last-1,1).getValues(),idReadMs=Date.now()-idStart;
+  let matchReadMs=0;
   for(let i=0;i<ids.length;i++) {
     if(String(ids[i][0])===eventId) {
+      const matchStart=Date.now();
       matches.push({row:i+2,values:sh.getRange(i+2,1,1,7).getValues()[0]});
+      matchReadMs+=Date.now()-matchStart;
     }
   }
-  return {matches:matches,rowsScanned:ids.length};
+  return {matches:matches,rowsScanned:ids.length,lastRow:last,
+    getLastRowMs:getLastRowMs,idReadMs:idReadMs,matchReadMs:matchReadMs};
 }
 function mantulAuditRT4ExactValues_(values,expected) {
   const row=mantulAuditRT2Row_(expected)[0];
@@ -76,38 +81,54 @@ function mantulAuditRT4AppendWithDeps_(deps,event,options) {
 
   const acquired=Date.now();
   let attempted=false,lookupMs=0,writeVerifyMs=0,rowsScanned=0,appendRow=null;
+  let precheckMetrics={getLastRowMs:0,idReadMs:0,matchReadMs:0};
+  let setValuesMs=0,flushMs=0,directReadbackMs=0;
   try {
     const lookupStart=Date.now(),pre=mantulAuditRT4Find_(sh,expected.envelope.eventId);
     lookupMs=Date.now()-lookupStart;rowsScanned+=pre.rowsScanned;
+    precheckMetrics={getLastRowMs:pre.getLastRowMs,idReadMs:pre.idReadMs,matchReadMs:pre.matchReadMs};
     const classified=mantulAuditRT4Classify_(pre.matches,expected);
     if(classified) return Object.assign(classified,{lockWaitMs:acquired-started,
       lockHoldMs:Date.now()-acquired,lookupMs:lookupMs,writeVerifyMs:0,rowsScanned:rowsScanned,
+      precheckMetrics:precheckMetrics,setValuesMs:0,flushMs:0,directReadbackMs:0,
       appendAttempted:false,spreadsheetIo:true});
 
-    // Capture the exact row while still holding the same cooperative lock.
-    appendRow=sh.getLastRow()+1;
-    const writeStart=Date.now();attempted=true;
+    // Reuse the authoritative precheck's lastRow snapshot; do not issue a second getLastRow().
+    appendRow=pre.lastRow+1;
+    attempted=true;
+    const setStart=Date.now();
     sh.getRange(appendRow,1,1,7).setValues(mantulAuditRT2Row_(expected));
+    setValuesMs=Date.now()-setStart;
+    const flushStart=Date.now();
     deps.flush();
+    flushMs=Date.now()-flushStart;
     if(o.faultAfterFlush) throw new Error('INJECTED_AFTER_FLUSH_BEFORE_READBACK');
 
     // Critical optimization: exact direct-row read-back, never a second ledger scan.
+    const readbackStart=Date.now();
     const saved=sh.getRange(appendRow,1,1,7).getValues()[0];
-    writeVerifyMs=Date.now()-writeStart;
+    directReadbackMs=Date.now()-readbackStart;
+    writeVerifyMs=Date.now()-setStart;
     if(mantulAuditRT4ExactValues_(saved,expected)) return {
       status:'ACKNOWLEDGED',acknowledged:true,matchCount:1,row:appendRow,
       lockWaitMs:acquired-started,lockHoldMs:Date.now()-acquired,lookupMs:lookupMs,
-      writeVerifyMs:writeVerifyMs,rowsScanned:rowsScanned,appendAttempted:true,spreadsheetIo:true
+      writeVerifyMs:writeVerifyMs,rowsScanned:rowsScanned,precheckMetrics:precheckMetrics,
+      setValuesMs:setValuesMs,flushMs:flushMs,directReadbackMs:directReadbackMs,
+      appendAttempted:true,spreadsheetIo:true
     };
     return {status:'OUTCOME_UNKNOWN',acknowledged:false,matchCount:0,row:appendRow,
       lockWaitMs:acquired-started,lockHoldMs:Date.now()-acquired,lookupMs:lookupMs,
-      writeVerifyMs:writeVerifyMs,rowsScanned:rowsScanned,appendAttempted:true,spreadsheetIo:true};
+      writeVerifyMs:writeVerifyMs,rowsScanned:rowsScanned,precheckMetrics:precheckMetrics,
+      setValuesMs:setValuesMs,flushMs:flushMs,directReadbackMs:directReadbackMs,
+      appendAttempted:true,spreadsheetIo:true};
   } catch(err) {
     writeVerifyMs=writeVerifyMs||0;
     return {status:attempted?'OUTCOME_UNKNOWN':'RECONCILIATION_UNAVAILABLE',acknowledged:false,
       error:String(err&&err.message||err),row:appendRow,lockWaitMs:acquired-started,
       lockHoldMs:Date.now()-acquired,lookupMs:lookupMs,writeVerifyMs:writeVerifyMs,
-      rowsScanned:rowsScanned,appendAttempted:attempted,spreadsheetIo:true};
+      rowsScanned:rowsScanned,precheckMetrics:precheckMetrics,setValuesMs:setValuesMs,
+      flushMs:flushMs,directReadbackMs:directReadbackMs,
+      appendAttempted:attempted,spreadsheetIo:true};
   } finally { lock.releaseLock(); }
 }
 
@@ -151,9 +172,9 @@ function testMantulRestoreAuditCandidateAContractsStage4() {
   }
   function makeFake(rows) {
     const state={rows:rows||[],scanCalls:0,directReads:0,appendRows:[],lockHeld:false,
-      getSheetCalls:0,flushCalls:0,readDuringLock:[],failDirectRead:false};
+      getSheetCalls:0,flushCalls:0,getLastRowCalls:0,readDuringLock:[],failDirectRead:false};
     const sh={
-      getLastRow:function(){return state.rows.length+1;},
+      getLastRow:function(){state.getLastRowCalls++;return state.rows.length+1;},
       getRange:function(row,col,numRows,numCols){
         return {
           getValues:function(){
@@ -199,12 +220,17 @@ function testMantulRestoreAuditCandidateAContractsStage4() {
   check('first_append_acknowledged',first.status==='ACKNOWLEDGED'&&first.appendAttempted);
   check('append_row_captured',first.row===2&&fresh.state.appendRows[0]===2);
   check('empty_ledger_skips_unneeded_scan',fresh.state.scanCalls===0&&first.rowsScanned===0);
+  check('single_last_row_read_reused_for_append',fresh.state.getLastRowCalls===1);
+  check('granular_timing_fields_present',first.precheckMetrics&&
+    Number.isFinite(first.precheckMetrics.getLastRowMs)&&Number.isFinite(first.setValuesMs)&&
+    Number.isFinite(first.flushMs)&&Number.isFinite(first.directReadbackMs));
 
   // A non-empty ledger with no matching ID must perform exactly one precheck scan.
   const seeded=makeFake([mantulAuditRT2Row_(event('RT4_EXISTING',1))[0]]);
   const seededAppend=mantulAuditRT4AppendWithDeps_(seeded.deps,event('RT4_NEW',1),null);
   check('one_precheck_scan_for_nonempty_ledger',seededAppend.status==='ACKNOWLEDGED'&&
     seeded.state.scanCalls===1&&seededAppend.rowsScanned===1&&seeded.state.rows.length===2);
+  check('nonempty_append_uses_single_last_row_read',seeded.state.getLastRowCalls===1);
   check('direct_row_readback_inside_lock',fresh.state.directReads===1&&fresh.state.readDuringLock[0]===true);
   check('flush_inside_lock',fresh.state.flushCalls===1);
 
