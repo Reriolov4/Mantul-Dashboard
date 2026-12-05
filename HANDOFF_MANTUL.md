@@ -6313,3 +6313,43 @@ The fake-contract gate is closed. Next is a separate design/safety review of the
 - Final static validation: 36 function declarations, no duplicates; 61 fake assertions; lexical delimiters/strings/comments balanced. This is not a full Apps Script parser.
 - Source workflow run 47533506997: isolated Apps Script push step completed SUCCESS. Workflow post-job cleanup may still be finishing; this is not deployment.
 - Operator must run only the fake contract function against this final source revision; target 61/61. Prior 55/55 predates these changes.
+
+
+## HANDOFF UPDATE — 5 Desember 2026 — A2a probe evidence reconciliation + service-free fake test (source-only)
+
+### Operator checkpoint
+- Operator confirmed the prior benchmark fake-contract revision passed **61/61** at 22:09:27. That result applies only to the source revision before this update.
+
+### Source-only review findings and corrections
+- Probe audit previously validated each durable COMPLETE marker but did not reconcile its sample against the aggregate probe array used for percentile calculations. A missing or altered aggregate sample could therefore leave the run apparently pending or permit evidence divergence.
+- The probe audit now requires:
+  - aggregate sample array length to equal the claimed attempt count;
+  - every marker to be COMPLETE with matching attempt/sample index;
+  - overlap exactly true, timeout exactly false, lock release exactly true;
+  - lock-wait to be a finite nonnegative JavaScript number (not a coercible null/string);
+  - aggregate sample JSON to match the corresponding durable marker sample.
+- Any incomplete marker or aggregate mismatch makes the performance gate fail closed and transitions the run to STOPPED. The summary reports aggregateSampleMismatches.
+- Holder ScriptLock acquisition failure already invokes the poison helper, which persists and verifies PROBE_FAIL_STOPPED without ScriptLock. Removed the redundant subsequent ScriptLock state update, which could block/fail on the exact lock contention being handled.
+- Added three fake assertions for aggregate tampering, missing aggregate evidence, and nonnumeric lock-wait values. Suite target is now **64 assertions**.
+- Source review found the fake-test entrypoint itself called ScriptApp.getScriptId() via the project guard and Logger.log() at completion. Although it did not touch Sheets, Spreadsheet, LockService, or PropertiesService, those were still Apps Script service calls and contradicted the stronger “no Apps Script service is accessed” statement. Removed the guard and Logger call from the fake-only test entrypoint. It now uses in-memory fake properties/locks and pure JavaScript only; runtime entrypoints retain their project guard.
+- Static call scan of the fake-test function body found **zero direct references/calls** to ScriptApp, Logger, PropertiesService, LockService, SpreadsheetApp, Sheets, or Utilities.
+
+### Latest source checkpoint
+- Branch: restore-runtime-stage1-isolated.
+- Source commits:
+  - 6c56195bd2042752a06a7ab3acde7949bf6176f1 — aggregate evidence reconciliation and holder fail-stop cleanup.
+  - 25f7d01e9bc4c893bca574e1c8e8f6fcc9a37108 — service-free fake test entrypoint.
+- Latest source blob: c6b888a55bc79eac55c17808c073850d7d8f8eb1.
+- Static checks: 36 function declarations, no duplicate declarations, 64 fake assertions, and zero direct Apps Script service calls in the fake-test entrypoint. This is source inspection, not a full Apps Script parser or runtime proof.
+- Source push workflow run 47535125661 is still in progress at the time of this handoff update. Do not ask operator to run the test until the isolated Apps Script push step is SUCCESS.
+
+### Next
+1. Verify workflow 47535125661, specifically “Push source to isolated test Apps Script project”, is SUCCESS.
+2. Operator then runs only testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4(); expected ok:true, tests:64, failures:[], and all safety flags false.
+3. If 64/64 passes, close this source-review correction checkpoint and continue source-only design review. Do not run bootstrap, benchmark, prepare, arm, holder, probe, summary, or enable Advanced Sheets Service without separate explicit approval.
+4. No runtime experiment, sink creation, property mutation, production/backup/Gate/FACT/restore-writer/trigger access, or deployment is authorized by this update.
+
+### Status
+- Candidate A2a real Apps Script runtime/API/performance: **NOT TESTED**.
+- Stage 3 and Candidate A: **PERFORMANCE FAIL / STOP**.
+- Production restore: **NOT READY**.
