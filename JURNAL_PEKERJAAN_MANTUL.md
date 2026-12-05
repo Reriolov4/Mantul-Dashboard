@@ -3048,3 +3048,15 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Test sink ID dicatat sebagai resource non-production Stage 2. Tetap jangan gunakan untuk production audit. Belum ada runtime audit append/reconciliation adapter dan belum ada klaim exactly-once/concurrency.
 - Next: lanjutkan pure/fake audit reconciliation contract sesuai 20-case design matrix; perkuat deterministic identity, canonical payload equality, append-once/ambiguous outcomes, duplicates, read failures, and fail-closed ACK. Setelah fake contract lulus, review desain concurrency dan ajukan persetujuan terpisah sebelum runtime adapter menyentuh test sink.
 - Production, backup, Maintenance Gate, FACT, restore writer, trigger, refresh/build/import, dan deployment tidak disentuh. Production restore tetap NOT READY.
+
+
+## 5 Desember 2026 — Pure audit reconciliation contract Stage 2 ditambahkan
+- Source baru: `MantulRestoreAuditReconciliationContractStage2.gs`; fungsi operator: `testMantulRestoreAuditReconciliationContractStage2()`.
+- Source hanya pure contract dan in-memory fake. Tidak memakai SpreadsheetApp, DriveApp, PropertiesService, LockService, Maintenance Gate, restore writer, atau resource production/test sink.
+- 26 test cases mencakup schema/envelope, canonical key ordering, null/absent/type distinction, deterministic event identity, retry-stable timestamp/sequence/payload bytes, unsupported values, exact precheck, same-ID payload conflict, duplicate IDs, append-once, readback by eventId, definite no-write, ambiguous append, later read-only reconciliation, unresolved no-row outcome, read/readback failure, digest tamper, concurrent precheck race, explicit non-exactly-once limitation, dan ACK gating.
+- Concurrent race test sengaja menunjukkan dua writer dapat sama-sama melihat nol lalu menambah dua row pada sink tanpa uniqueness primitive. Reconciliation mendeteksi `DUPLICATE_EVENT_ID` dan fail-closed. Tidak ada klaim exactly-once atau concurrency safety dari fake test.
+- Workflow awal gagal dua kali karena syntax report object; diperbaiki. Workflow final `47486640587` untuk commit source `27f7aaca568fc155f7cf94640b96624a6665f08a` berstatus SUCCESS, step push isolated Apps Script juga SUCCESS.
+- Status saat handoff: source sudah tersinkron ke isolated Apps Script project, tetapi fungsi test 26-case belum dijalankan operator. Tunggu log hasil sebelum menyatakan contract PASS.
+- Langkah operator: jalankan `testMantulRestoreAuditReconciliationContractStage2()` di isolated Apps Script project dan kirim JSON log. Jangan jalankan bootstrap sink, append sink, gate, atau restore.
+- Test sink ID tetap `1XJCOcDlpaQIYP8OWldGhRK86wR3PqZ6w09Lm_bD82Mw`, kosong dan verified sebelumnya; pure test ini tidak mengaksesnya.
+- Production, backup, audit ledger, Maintenance Gate, FACT, restore writer, trigger, refresh/build/import, dan deployment tidak disentuh. Production restore tetap NOT READY.
