@@ -58,3 +58,22 @@ The approved acceptance thresholds are fixed before execution:
 - conflict and ambiguous-write semantics remain fail-closed.
 
 These thresholds are not production SLOs. They are the user's approved experimental gates for this isolated test only.
+
+
+## Runtime result — 5 December 2026: FAIL / STOP
+
+The operator ran the ledger benchmark on disposable sink `1DWTnK9_PI5DRewWdYOHNJpLEGDAsrW61yq1O7FubH5w`. All 100 synthetic appends completed as ACKNOWLEDGED, but this is harness completion, not acceptance.
+
+| Initial ledger | Lock hold p50 | p95 | Max | Result |
+|---:|---:|---:|---:|---|
+| 0 | 579 ms | 1,616 ms | 1,810 ms | FAIL p95 |
+| 100 | 603 ms | 1,301 ms | 1,428 ms | FAIL p95 |
+| 500 | 591 ms | 1,034 ms | 1,114 ms | FAIL p95 |
+| 1,000 | 766 ms | 1,133 ms | 2,064 ms | FAIL p95 and max |
+| 5,000 | 1,224 ms | 1,831 ms | 1,916 ms | FAIL p95 |
+
+The predeclared thresholds remain lock-hold p95 <= 1,000 ms and maximum <= 2,000 ms. All five sizes fail p95; L1000 also fails max. Therefore Stage 3 performance gate is **FAIL** and the stop rule applies. Do not run the remaining semantic, race, or short-lock runtime tests at this checkpoint. Do not append more data, clear/reseed, or reuse the disposable sink.
+
+Lookup p50/p95 rises from 72/96 ms at L0 to 298/471 ms at L5000. Rows scanned p50 reaches 10,019 at L5000 because both precheck and post-write exact readback scan the ledger. L5000 lock-hold p50 is already 1,224 ms. Low lock wait does not compensate for excessive lock hold. `ok:true` / `LEDGER_BENCHMARK_COMPLETE` indicates harness execution completed, not that performance thresholds passed.
+
+Next engineering work is offline source/design review to reduce Spreadsheet I/O under ScriptLock and bound lookup while preserving cooperative atomic precheck -> append -> flush -> exact readback. An index remains an acceleration hint, never a uniqueness constraint. If out-of-project/manual writers cannot be excluded, evaluate a transactional datastore with an enforced unique key. Any new optimization benchmark requires a separate plan/approval and a new disposable sink. No production/backup/Stage 2/Gate/FACT/restore writer/trigger/deployment/production mutation was accessed. Production restore remains **NOT READY**.
