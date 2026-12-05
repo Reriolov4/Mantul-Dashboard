@@ -405,3 +405,10 @@ Candidate A remains PERFORMANCE FAIL / STOP. Candidate A2a is IMPLEMENTED / FAKE
 - Only after all ledger baselines pass can the separate short-lock phase collect 20 overlapping probes; p95 wait <=500 ms and zero timeouts. No semantic/race/fault-injection tests are part of this performance gate.
 - Fake-only harness suite currently contains 19 assertions. It does not access SpreadsheetApp, Sheets, Script Properties, LockService, or create a sink.
 - Current status: source implementation added; operator fake-contract run pending. No sink/property/service activation/runtime append/benchmark/probe has occurred. Separate explicit approval remains mandatory before any runtime setup or execution. Production restore remains NOT READY.
+
+
+### A2a harness durability correction — 5 December 2026
+- Each measured trial now persists and reads back a deterministic `DISPATCH_MAY_HAVE_STARTED` marker before calling the A2a append wrapper. The completed raw tuple replaces that marker only after the wrapper returns. An interrupted execution therefore leaves an explicit unresolved-trial marker instead of silently omitting the attempt.
+- Before benchmark RUNNING state is created, the runner checks all deterministic raw-trial keys and refuses to overwrite any existing evidence.
+- Sink bootstrap persists a CREATING marker before creating the workbook, so an interrupted bootstrap cannot automatically create a second sink.
+- The fake harness suite now contains 20 assertions. Source patch `5ed77a5feb19a701992310f638709d476c8f12c9`; workflow #138 / run `47503533734` was queued at the time of this addendum. Runtime remains unauthorized and unexecuted.
