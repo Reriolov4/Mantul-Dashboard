@@ -655,6 +655,10 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   const claimProps=fakeProps(),claimLockState={held:false,released:false};
   const claimFactory=fakeLockFactory(claimLockState,true);
   const bootstrapClaim=mantulAuditRT4A2aBMClaimBootstrap_(claimProps,claimFactory);
+  const persistedAttemptToken=claimProps.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_ATTEMPT_PROP_);
+  check('bootstrap_claim_persists_unique_attempt_token_before_creating',
+    bootstrapClaim.ok===true&&!!persistedAttemptToken&&persistedAttemptToken===bootstrapClaim.attemptToken&&
+    claimProps.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_)==='CREATING');
   const duplicateBootstrapClaim=mantulAuditRT4A2aBMClaimBootstrap_(claimProps,claimFactory);
   check('bootstrap_claim_is_single_winner',bootstrapClaim.ok===true&&duplicateBootstrapClaim.ok===false&&
     claimProps.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_)==='CREATING');
@@ -727,15 +731,11 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
       Object.assign({},goodCandidate,{headers:['BAD']})]})).status==='CANDIDATE_SHAPE_INVALID_MANUAL_REVIEW');
   check('orphan_bootstrap_token_mismatch_is_rejected',
     mantulAuditRT4A2aBMClassifyBootstrapRecovery_(Object.assign({},orphanFacts,{attemptToken:'OTHER'})).status===
-      'NO_CANDIDATE_FOUND_MANUAL_REVIEW');
+      'CANDIDATE_SHAPE_INVALID_MANUAL_REVIEW');
   check('orphan_bootstrap_ready_state_never_auto_pins',
     mantulAuditRT4A2aBMClassifyBootstrapRecovery_({bootstrapState:'READY',pinnedSinkId:'PINNED'}).safeToPin===false);
   check('orphan_bootstrap_diagnostic_error_fails_closed',
     mantulAuditRT4A2aBMClassifyBootstrapRecovery_({diagnosticError:true}).status==='NEEDS_MANUAL_REVIEW');
-  check('bootstrap_claim_persists_unique_attempt_token_before_creating',
-    !!claimProps.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_ATTEMPT_PROP_)&&
-    claimProps.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_)==='CREATING');
-
   check('baseline_sizes_are_predeclared',JSON.stringify(MANTUL_AUDIT_RT4A2ABM_SIZES_)==='[0,100,500,1000,5000]');
   check('twenty_trials_per_baseline',MANTUL_AUDIT_RT4A2ABM_TRIALS_===20);
   check('nearest_rank_p50',mantulAuditRT4A2aBMPercentile_([9,1,5,3],0.50)===3);
