@@ -1,0 +1,99 @@
+# Mantul Restore Audit — Stage 4 Optimization Design (Offline)
+
+Date: 5 December 2026  
+Branch: `restore-runtime-stage1-isolated`  
+Status: design proposal only; no implementation or runtime test authorized.
+
+## 1. Why Stage 3 stopped
+
+Stage 3's predeclared performance gate failed at every tested ledger size. Lock-hold p95 was 1,616 / 1,301 / 1,034 / 1,133 / 1,831 ms for starting ledgers of 0 / 100 / 500 / 1,000 / 5,000 rows. The 1,000-row case also exceeded the 2,000 ms maximum (2,064 ms). The benchmark must remain FAIL; no threshold is changed retroactively.
+
+Source review confirms the dominant avoidable work:
+- `mantulAuditBM3Append_()` performs a full event-ID scan before append and another full scan after flush.
+- `mantulAuditBM3Find_()` reads every ID in the tab; on a match it then reads the matching full row separately.
+- Stage 3 already opens the spreadsheet and validates the selected tab/header before each append enters ScriptLock. Therefore Stage 3 isolated the critical section from open/layout setup, but the two full scans remain.
+- Stage 2 is less efficient: `mantulAuditRT2Sheet_()` opens the spreadsheet, validates tab layout and reads the header after acquiring ScriptLock.
+
+## 2. Invariants that must not change
+
+For cooperating writers in one Apps Script project, keep the entire duplicate decision and append serialized under the same project ScriptLock:
+
+1. Acquire ScriptLock.
+2. Check the authoritative event-ID location for the deterministic event ID.
+3. If one exact row exists, return `ALREADY_RECORDED_EXACT`; if the ID exists with another payload, return conflict; if multiple rows exist, fail closed.
+4. If absent, append exactly once.
+5. Call `SpreadsheetApp.flush()` before releasing the lock.
+6. Read back the exact newly written row and compare the complete immutable envelope.
+7. Return `ACKNOWLEDGED` only after exact read-back. If the append may have happened but cannot be confirmed, return `OUTCOME_UNKNOWN`; never blindly retry.
+8. Release the lock in `finally`.
+
+Do not release the lock between precheck and append. Do not treat Script Properties, a cache, or a secondary index as a uniqueness constraint. Do not claim global exactly-once: this protocol can serialize only cooperating writers in the same script project.
+
+## 3. Candidate optimization A — remove redundant work first
+
+This is the smallest change and should be measured independently before adding partitioning.
+
+### Immutable setup outside ScriptLock
+- Resolve the configured, pinned spreadsheet ID.
+- Open the spreadsheet and resolve the expected tab.
+- Validate spreadsheet identity, tab identity, and static header/schema before acquiring ScriptLock.
+- Pass the already-resolved sheet handle into the append transaction.
+
+This follows the Stage 3 arrangement and removes Stage 2's open/layout/header calls from the critical section. It does not protect against manual/external schema edits; those actors are outside the cooperative lock boundary and must remain an explicit operational limitation.
+
+### One authoritative precheck + direct-row read-back
+- Under ScriptLock, read the selected tab's current last row and perform the authoritative event-ID precheck.
+- If absent, calculate `appendRow = lastRow + 1` while still holding the lock.
+- Write the complete seven-column row to that exact row, flush, then read back only `appendRow` across all seven columns.
+- Compare every field and the canonical payload/envelope. Do not run a second full event-ID scan after the write.
+- Because the lock excludes other cooperating writers, direct read-back of the exact row is sufficient to acknowledge this writer's append. It does not detect a simultaneous manual or out-of-project duplicate; no Sheets/ScriptLock design can claim that protection.
+
+Expected benefit: remove one O(N) scan and its range calls from every successful append. The remaining precheck is still O(N), so this alone is not a long-term bounded lookup strategy.
+
+## 4. Candidate optimization B — deterministic ledger partitioning
+
+If candidate A still misses the latency gate, evaluate a clean, sharded restore-audit sink in a separately approved disposable project/sink.
+
+- Use a fixed, versioned shard count (candidate: 64 tabs) and a deterministic bucket derived from the event ID, e.g. the first fixed-width hexadecimal segment of the SHA-256 event ID modulo the shard count.
+- Every writer and read-only reconciler must use the same versioned routing function. The same event ID must always map to exactly one shard.
+- Under the same project ScriptLock, scan only the selected shard for the event ID; append to that shard; flush; read back the exact appended row.
+- Detect duplicate IDs within the selected shard and fail closed. Preserve full-envelope comparison for exact replay versus payload conflict.
+- Keep a read-only logical view/export that can combine shards for audit review; it is not used as the write-path uniqueness mechanism.
+- Do not add a Script Properties event-ID-to-row map as an authoritative index. A stale/missing property after an ambiguous write could cause a duplicate append. Any optional index is only a hint and cannot bypass the shard's authoritative precheck.
+
+A clean new sink is required for this experiment. Do not migrate or reuse the failed Stage 3 workbook, Stage 2 sink, or the existing Maintenance Gate operational audit ledger. Existing unsharded ledger migration would require a separate verified migration plan and is out of scope.
+
+## 5. Alternatives and decision
+
+| Option | Assessment |
+|---|---|
+| Keep full-column scan before and after append | Rejected: Stage 3 measured p95 failure at every size. |
+| Release ScriptLock between precheck and append | Rejected: reintroduces the duplicate race. |
+| Script Properties/cache index as the sole precheck | Rejected: not atomic with Sheets append; ambiguous failure can leave a missing/stale index. |
+| TextFinder over the entire ledger | Possible experiment, not assumed bounded or fast; must be benchmarked and cannot be described as O(1) without evidence. |
+| Candidate A: direct exact-row read-back | Recommended first; minimal protocol change, removes redundant post-write scan. |
+| Candidate B: deterministic shards + direct exact-row read-back | Recommended if A does not meet latency target; bounds ordinary lookup to one partition, subject to skew and shard growth. |
+| Transactional datastore with enforced unique key / create-if-absent | Required alternative if manual, external, or cross-project writers cannot be excluded and duplicate rejection is a hard requirement. |
+
+The existing `MaintenanceGateAdapter.gs` operational audit writer is not a substitute: it has no event-ID deduplication and holds the same project-wide ScriptLock during spreadsheet open, schema check, append, flush, and read-back. Do not integrate the Stage 2 restore adapter unchanged or silently repurpose the Gate ledger.
+
+## 6. Stage 4 experiment plan — requires separate approval
+
+No Stage 4 sink, source implementation, or runtime experiment is authorized by this document.
+
+If approved later:
+1. Implement candidate A only in a separately pinned isolated Apps Script project; add fake contract tests for row-number capture, exact direct-row read-back, replay, payload conflict, duplicate precheck, and ambiguous post-flush outcome.
+2. Static review the full critical section and confirm no nested ScriptLock calls.
+3. Create a brand-new disposable synthetic sink. Do not reuse prior sinks.
+4. Run performance-first trials across predeclared ledger sizes, with both balanced and deliberately skewed shard distributions if candidate B is tested. Include concurrent same-project short-lock probes to measure impact on other ScriptLock users.
+5. Preserve the existing experimental target of lock-hold p95 <= 1,000 ms and max <= 2,000 ms unless a new target is explicitly agreed **before** collecting measurements. Any failure stops that experiment; no post-hoc threshold relaxation.
+6. Only after performance acceptance, run isolated semantic, same-project race, conflict, ambiguity/reconciliation, and lock-timeout tests.
+7. Publish evidence and a new readiness review. Production integration remains a separate decision and requires separate explicit approval.
+
+## 7. Current decision and safety boundary
+
+- Stage 3 remains **FAIL / STOP** and its workbook is immutable evidence.
+- Stage 2 isolated correctness/concurrency tests remain PASS, but its O(N) lookup and observed 2.9–3.9 second lock holds make it unsuitable for direct production integration.
+- This document is an offline design proposal only. No Apps Script source, spreadsheet, Script Property, ScriptLock, trigger, Gate, backup, FACT, restore writer, production data, deployment, or audit ledger was accessed or changed for this review.
+- Production restore remains **NOT READY**.
+- Continue the existing architecture; the evidence does not justify a rebuild.
