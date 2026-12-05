@@ -412,3 +412,10 @@ Candidate A remains PERFORMANCE FAIL / STOP. Candidate A2a is IMPLEMENTED / FAKE
 - Before benchmark RUNNING state is created, the runner checks all deterministic raw-trial keys and refuses to overwrite any existing evidence.
 - Sink bootstrap persists a CREATING marker before creating the workbook, so an interrupted bootstrap cannot automatically create a second sink.
 - The fake harness suite now contains 20 assertions. Source patch `5ed77a5feb19a701992310f638709d476c8f12c9`; workflow #138 / run `47503533734` was queued at the time of this addendum. Runtime remains unauthorized and unexecuted.
+
+
+### A2a raw trial key indexing correction — 5 December 2026
+- The 16:22:58 fake harness run failed only `raw_key_is_deterministic` (19/20); all safety flags remained false.
+- Root cause: the one-based trial number was added directly to the baseline offset, making the first deterministic key `002` rather than `001`. Corrected to zero-based trial offset `trial - 1`, then one-based key formatting.
+- Added key-boundary contracts for `001`, `020`, `021`, and `100`, and fail-closed range validation. Fake suite target is now 24.
+- Fix commit `4cbda4b85238e2d7e3252445651825d10bf03df6`; await successful Apps Script source push before operator retest. Runtime remains unexecuted.
