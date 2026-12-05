@@ -44,8 +44,10 @@ function mantulAuditRT4A2aParseRange_(range) {
  * pins the request to a separately configured sink ID; the response validator
  * verifies tableRange, updatedRange, dimensions, and exact returned values.
  */
-function mantulAuditRT4A2aValidateResponse_(response, expected, priorLastRow) {
+function mantulAuditRT4A2aValidateResponse_(response, expected, priorLastRow, expectedSpreadsheetId) {
   if (!response || typeof response !== 'object') return {ok:false,reason:'RESPONSE_MISSING'};
+  if (String(response.spreadsheetId || '') !== String(expectedSpreadsheetId || ''))
+    return {ok:false,reason:'SPREADSHEET_ID_MISMATCH'};
   const table = mantulAuditRT4A2aParseRange_(response.tableRange);
   const updates = response.updates;
   if (!table || table.startRow !== 1 || table.endRow !== priorLastRow)
@@ -124,7 +126,7 @@ function mantulAuditRT4A2aAppendWithDeps_(deps, event) {
       }
     };
     const response = deps.appendValues(request);
-    const verified = mantulAuditRT4A2aValidateResponse_(response,expected,pre.lastRow);
+    const verified = mantulAuditRT4A2aValidateResponse_(response,expected,pre.lastRow,context.spreadsheetId);
     if (!verified.ok) return {
       status:'OUTCOME_UNKNOWN',acknowledged:false,appendAttempted:true,
       reason:verified.reason,lockWaitMs:acquired-lockStarted,lockHoldMs:Date.now()-acquired,
@@ -239,12 +241,15 @@ function testMantulRestoreAuditCandidateA2aContractsStage4() {
           throw new Error('INJECTED_API_TRANSPORT_FAILURE');
         const updatedRow = previousLastRow+1;
         const response = {
+          spreadsheetId:'FAKE_A2A_SPREADSHEET_ID_1234567890',
           tableRange:'AUDIT_EVENTS!A1:G'+previousLastRow,
           updates:{updatedRange:'AUDIT_EVENTS!A'+updatedRow+':G'+updatedRow,
             updatedRows:1,updatedColumns:7,updatedCells:7,
             updatedData:{range:'AUDIT_EVENTS!A'+updatedRow+':G'+updatedRow,
               majorDimension:'ROWS',values:[row]}}
         };
+        if (state.mode === 'bad_spreadsheet_id') response.spreadsheetId='WRONG_FAKE_SPREADSHEET_ID';
+        if (state.mode === 'missing_spreadsheet_id') delete response.spreadsheetId;
         if (state.mode === 'bad_range') response.updates.updatedRange='AUDIT_EVENTS!A99:G99';
         if (state.mode === 'bad_table') response.tableRange='AUDIT_EVENTS!A1:G99';
         if (state.mode === 'bad_dimensions') response.updates.updatedCells=6;
@@ -293,6 +298,8 @@ function testMantulRestoreAuditCandidateA2aContractsStage4() {
   check('duplicate_event_id_fails_closed',duplicate.status==='DUPLICATE_EVENT_ID'&&!duplicate.appendAttempted);
 
   const malformedCases=[
+    ['spreadsheet_id_mismatch','bad_spreadsheet_id','SPREADSHEET_ID_MISMATCH'],
+    ['missing_spreadsheet_id','missing_spreadsheet_id','SPREADSHEET_ID_MISMATCH'],
     ['table_range_mismatch','bad_table','TABLE_RANGE_MISMATCH'],
     ['updated_range_mismatch','bad_range','UPDATED_RANGE_MISMATCH'],
     ['updated_dimensions_mismatch','bad_dimensions','UPDATED_DIMENSIONS_MISMATCH'],
