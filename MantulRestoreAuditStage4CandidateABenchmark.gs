@@ -130,6 +130,12 @@ function runMantulRestoreAuditStage4CandidateAPerformance() {
         lockWaitMs:mantulAuditRT4BMStats_(outcomes.map(x=>Number(x.lockWaitMs)||0)),
         lockHoldMs:lockHold,lookupMs:mantulAuditRT4BMStats_(outcomes.map(x=>Number(x.lookupMs)||0)),
         appendFlushDirectReadbackMs:mantulAuditRT4BMStats_(outcomes.map(x=>Number(x.writeVerifyMs)||0)),
+        precheckGetLastRowMs:mantulAuditRT4BMStats_(outcomes.map(x=>Number(x.precheckMetrics&&x.precheckMetrics.getLastRowMs)||0)),
+        precheckIdReadMs:mantulAuditRT4BMStats_(outcomes.map(x=>Number(x.precheckMetrics&&x.precheckMetrics.idReadMs)||0)),
+        precheckMatchReadMs:mantulAuditRT4BMStats_(outcomes.map(x=>Number(x.precheckMetrics&&x.precheckMetrics.matchReadMs)||0)),
+        setValuesMs:mantulAuditRT4BMStats_(outcomes.map(x=>Number(x.setValuesMs)||0)),
+        flushMs:mantulAuditRT4BMStats_(outcomes.map(x=>Number(x.flushMs)||0)),
+        directReadbackMs:mantulAuditRT4BMStats_(outcomes.map(x=>Number(x.directReadbackMs)||0)),
         wrapperWallMs:mantulAuditRT4BMStats_(outcomes.map(x=>Number(x.wallMs)||0)),
         rowsScanned:mantulAuditRT4BMStats_(outcomes.map(x=>Number(x.rowsScanned)||0)),
         finalDataRows:sh.getLastRow()-1};
