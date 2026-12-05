@@ -6046,3 +6046,12 @@ That approval would not include semantic/race tests, reuse or modification of an
 - Added fake assertions for the dispatch-start marker. Current harness target is **20/20**, not 19.
 - Latest source patch commit: `5ed77a5feb19a701992310f638709d476c8f12c9`; workflow #138 / run `47503533734` is queued/in progress at handoff update time. Wait for completed SUCCESS, including Apps Script push step, before asking operator to run the fake suite.
 - Still source-only. Do not run sink creation, performance runner, append wrapper, or probes.
+
+
+### A2a benchmark fake-test correction — 5 December 2026
+- Operator fake suite at 16:22:58 returned 19/20 with one failure: `raw_key_is_deterministic`. All safety flags were false; no services or sink were accessed.
+- Root cause: raw-key formula added one-based trial number to the baseline offset, shifting the first record from `001` to `002`. Corrected to `baselineIndex * trials + (trial - 1)`, then one-based formatting.
+- Added explicit boundary assertions: first baseline trial 001, first baseline trial 20 = 020, next baseline starts 021, final baseline trial 20 = 100. Fake suite is now **24 assertions**.
+- Invalid baseline/trial inputs fail closed with `RAW_KEY_ARGUMENT_OUT_OF_RANGE`.
+- Fix commit: `4cbda4b85238e2d7e3252445651825d10bf03df6`. Wait for workflow SUCCESS including Apps Script push step; then rerun only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`.
+- No sink/bootstrap/runtime benchmark/Advanced Sheets enablement/production action has occurred.
