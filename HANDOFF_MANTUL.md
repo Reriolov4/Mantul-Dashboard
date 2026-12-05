@@ -6055,3 +6055,12 @@ That approval would not include semantic/race tests, reuse or modification of an
 - Invalid baseline/trial inputs fail closed with `RAW_KEY_ARGUMENT_OUT_OF_RANGE`.
 - Fix commit: `4cbda4b85238e2d7e3252445651825d10bf03df6`. Wait for workflow SUCCESS including Apps Script push step; then rerun only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`.
 - No sink/bootstrap/runtime benchmark/Advanced Sheets enablement/production action has occurred.
+
+
+### A2a benchmark contract review follow-up — 5 Desember 2026
+- Operator menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` pukul 16:31:53: `ok:true`, `tests:24`, `failures:[]`; seluruh safety flags false. Ini fake-only, bukan runtime/performance test.
+- Workflow dokumentasi sebelumnya #143, #144, #145 seluruhnya selesai SUCCESS dan masing-masing push source ke isolated Apps Script project.
+- Static review menemukan dua assertion raw-key yang menguji kondisi sama; satu diganti dengan assertion eksplisit bahwa baseline di luar daftar dan trial 0 ditolak fail-closed (`RAW_KEY_ARGUMENT_OUT_OF_RANGE`). Jumlah assertion tetap 24, tetapi cakupan uji lebih bermakna.
+- Patch test-only commit `08e0f693913a9c2985d4340324a165167dee0d54`; tunggu workflow push source terbaru SUCCESS, lalu operator ulangi hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` untuk mengonfirmasi 24/24 revisi.
+- Tidak ada sink dibuat, property diset, Advanced Sheets service diaktifkan, runtime append/benchmark/probe dijalankan, atau akses production/backup/Gate/FACT/restore writer/trigger/deployment.
+- Runtime approval tetap terpisah dan belum diminta/diberikan. Production restore NOT READY.
