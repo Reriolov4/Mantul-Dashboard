@@ -6107,3 +6107,9 @@ That approval would not include semantic/race tests, reuse or modification of an
 1. Confirm workflow `47526768005` and its isolated Apps Script push step complete SUCCESS.
 2. Then run only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` in the isolated Apps Script editor and send the complete log. Expected: `ok:true`, `tests:33`, `failures:[]`, and all safety flags false.
 3. Do not run sink bootstrap, append wrapper, benchmark runner, prepare/hold/probe/summary runtime functions, enable Advanced Sheets Service, or access production/backup/Gate/FACT/restore writer/trigger/deployment. Any real performance experiment still requires separate explicit approval.
+
+
+### Post-checkpoint sync verification — 5 Desember 2026
+- Source commit `223efe21dc16553030f4f43dbc019ee728f38532`: workflow run `47526768005` completed SUCCESS; job `push-test-project` and step `Push source to isolated test Apps Script project` both SUCCESS.
+- Handoff commit `c3a7591759b578f3c00f5a644c1c077870e0bec9`: workflow run `47526823390` completed SUCCESS; isolated Apps Script push step SUCCESS.
+- Source is synced to the isolated Apps Script project. This is source sync only, not a web-app deployment and not a runtime test.
