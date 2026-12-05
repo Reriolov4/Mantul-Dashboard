@@ -3675,3 +3675,45 @@ Review setelah benchmark fake contracts 33/33 PASS menemukan bahwa kegagalan pel
 - Static checks on final source: 36 functions, zero duplicate declarations, 61 assertions, lexical structure balanced. Not a full Apps Script parser.
 - Source workflow run 47533506997 push step to isolated Apps Script project: SUCCESS.
 - Expected next operator action remains fake-only testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4(), target 61/61. No runtime actions authorized or performed.
+
+
+## 5 Desember 2026 — Candidate A2a probe evidence reconciliation + service-free fake suite (source-only)
+
+### Checkpoint operator
+- Pukul 22:09:27 operator mengonfirmasi benchmark fake contracts revisi sebelumnya **61/61 PASS**, failures kosong, dan seluruh safety flags false.
+- Hasil 61/61 tersebut hanya berlaku untuk source revision sebelum koreksi source-only pada sesi ini.
+
+### Temuan review
+1. Audit marker probe memvalidasi setiap marker COMPLETE, tetapi belum membandingkan sampel marker dengan aggregate probe array yang dipakai menghitung percentile. Aggregate yang hilang/berubah dapat menyebabkan status pending yang tidak dapat dilanjutkan atau bukti agregat berbeda dari marker individual.
+2. Jalur holder yang gagal memperoleh ScriptLock memanggil poison helper yang sudah menulis dan memverifikasi PROBE_FAIL_STOPPED secara langsung, lalu mencoba mengambil ScriptLock lagi untuk menulis state yang sama. Upaya kedua ini tidak diperlukan dan dapat tertahan oleh lock contention yang sedang ditangani.
+3. Entry point fake test memanggil project guard berbasis ScriptApp.getScriptId() dan Logger.log(). Keduanya adalah Apps Script services; dengan demikian klaim “no Apps Script service is accessed” terlalu luas untuk revisi sebelumnya, meskipun tidak ada Spreadsheet/Sheets/Lock/Properties yang disentuh.
+
+### Perubahan source
+- Commit 6c56195bd2042752a06a7ab3acde7949bf6176f1:
+  - Audit probe sekarang mensyaratkan jumlah aggregate sample sama dengan jumlah attempt.
+  - Setiap sample aggregate harus identik dengan sample pada marker COMPLETE yang sesuai.
+  - Validasi ketat: matching index, overlapped tepat true, timeout tepat false, lockReleaseSucceeded tepat true, dan lockWaitMs harus bertipe number, finite, serta nonnegative.
+  - Aggregate mismatch/incomplete attempt membuat audit gagal; summary mengubah state ke STOPPED dan melaporkan aggregateSampleMismatches.
+  - Menghapus state update kedua yang mengambil ScriptLock setelah holder-lock failure; poison helper sudah mengunci state fail-stop secara langsung.
+  - Menambah tiga assertions: aggregate tampering, missing aggregate sample, dan nonnumeric lock wait.
+- Commit 25f7d01e9bc4c893bca574e1c8e8f6fcc9a37108:
+  - Menghapus ScriptApp guard dan Logger dari entrypoint fake-only.
+  - Runtime entrypoints tetap memakai project guard.
+  - Fake suite sekarang menggunakan in-memory fake properties/locks dan pure JavaScript; static scan pada body fungsi tidak menemukan direct call ke ScriptApp, Logger, PropertiesService, LockService, SpreadsheetApp, Sheets, atau Utilities.
+- Latest source blob: c6b888a55bc79eac55c17808c073850d7d8f8eb1.
+- Function declarations: 36; duplicate: 0.
+- Fake assertions: **64**.
+- Static scan service calls in fake-test entrypoint: 0. Ini bukan full Apps Script parser atau runtime proof.
+
+### Workflow and next action
+- Source push workflow run 47535125661 masih IN_PROGRESS saat jurnal ini ditulis. Operator tidak boleh menjalankan test sebelum step “Push source to isolated test Apps Script project” SUCCESS.
+- Setelah push SUCCESS, operator hanya menjalankan testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4().
+- Expected output: ok:true, testOnly:true, tests:64, failures:[], dan seluruh safety flags false.
+- Tidak menjalankan bootstrap/sink creation, benchmark, prepare, arm, holder, probe, summary, Advanced Sheets enablement, atau runtime service calls. Semua memerlukan approval eksplisit terpisah.
+
+### Batas dan status
+- Fake contracts 64/64 belum diuji operator untuk source revision terbaru.
+- Candidate A2a real Apps Script runtime/API/performance: NOT TESTED.
+- Stage 3 dan Candidate A: PERFORMANCE FAIL / STOP.
+- Production restore: NOT READY.
+- Tidak ada sink/property/runtime/production/backup/Gate/FACT/restore-writer/trigger/deployment operation dilakukan assistant.
