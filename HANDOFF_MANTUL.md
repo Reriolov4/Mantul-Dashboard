@@ -5911,3 +5911,13 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 1. Lakukan static review terakhir atas bentuk request/response Sheets API, table detection, exact envelope, dan penanganan ambiguity.
 2. Setelah review, ajukan keputusan terpisah sebelum tindakan runtime apa pun. Pengukuran nyata memerlukan sink disposable baru, konfigurasi property A2a, aktivasi Advanced Sheets Service, dan satu performance-only run yang dibatasi.
 3. Sampai ada persetujuan eksplisit, jangan membuat sink, mengatur Script Property, mengaktifkan Advanced Sheets Service, menjalankan `appendMantulRestoreAuditCandidateA2aStage4()`, benchmark, semantic/race test, atau menyentuh production/backup/Gate/FACT/restore writer/trigger/deployment.
+
+
+## HANDOFF — 5 Desember 2026 — Candidate A2a response identity hardening
+
+- Review dokumentasi resmi Google mengoreksi catatan sebelumnya: `AppendValuesResponse` dari `spreadsheets.values.append` menyediakan field `spreadsheetId`. Candidate A2a sebelumnya belum memvalidasi field ini.
+- Source telah diperbarui agar `mantulAuditRT4A2aValidateResponse_` membandingkan `response.spreadsheetId` dengan ID context yang dipin oleh wrapper. ID hilang/salah menghasilkan `OUTCOME_UNKNOWN` setelah dispatch; tidak ada retry otomatis.
+- Fake suite menambah dua skenario (wrong/missing spreadsheetId); respons fake normal menyertakan ID sintetis yang sesuai. Target suite menjadi 50 assertions.
+- Static caveat: API append mencari logical table dalam A:G, sedangkan `getLastRow()` dapat dipengaruhi isi di kolom lain. Ketidaksesuaian akan fail closed sebagai OUTCOME_UNKNOWN, tetapi append bisa saja sudah terjadi. Karena itu eksperimen nanti wajib memakai sink disposable baru yang hanya berisi header A:G dan append terkontrol wrapper, tanpa gap/data samping/penulis eksternal.
+- Belum ada sink, Script Property, aktivasi Advanced Sheets Service, runtime append, benchmark, atau akses production. Candidate A2a masih fake-only; production restore NOT READY.
+- Next operator action setelah workflow source sync SUCCESS: jalankan hanya `testMantulRestoreAuditCandidateA2aContractsStage4()` dan kirim log lengkap. Jangan jalankan runtime append wrapper atau benchmark.
