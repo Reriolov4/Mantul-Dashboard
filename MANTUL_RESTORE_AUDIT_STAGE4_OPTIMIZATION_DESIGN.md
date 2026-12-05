@@ -251,3 +251,28 @@ Additional timer boundary notes:
 - Measure lock acquisition-to-release as two distinct values where practical: protected-body duration and release call duration. If a single total is published, calculate it only after release returns, using a timestamp captured immediately before tryLock and immediately after releaseLock. Ensure every return path is structured so the measured total is finalized after release.
 - Keep combined writeVerifyMs and lookupMs labelled as inclusive aggregates; do not add them to their component timings.
 - The failed Candidate A sink remains immutable. These reporting corrections must not be tested by rerunning or appending to that sink. A future real measurement requires a newly approved disposable sink and a separately reviewed harness revision.
+
+
+### 10.3 Candidate A2a — single-request append with response values (proposal only)
+
+A promising write-path hypothesis is the Google Sheets API `spreadsheets.values.append` with `includeValuesInResponse=true`, accessed through the Apps Script Advanced Sheets service. The API documentation says the append response can include the values of cells appended (`updates.updatedData`); the Advanced Sheets service exposes the Sheets API methods and must be enabled in the Apps Script project. References: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/append and https://developers.google.com/apps-script/advanced/sheets.
+
+Potential transaction shape, still under the same project ScriptLock:
+1. Perform the existing authoritative EVENT_ID precheck.
+2. If absent, call the Sheets API append endpoint for the seven-column row using RAW input, INSERT_ROWS, includeValuesInResponse=true, and an unformatted response representation.
+3. Validate the response metadata (spreadsheet identity, updated range, one updated row, expected column count) and compare the returned seven values against the complete canonical envelope.
+4. Return ACKNOWLEDGED only on exact response match. Missing/malformed/mismatched response or any ambiguous exception after request dispatch returns OUTCOME_UNKNOWN; never blind retry.
+5. Release ScriptLock in finally.
+
+Potential benefit: replace separate setValues, SpreadsheetApp.flush, and direct getValues calls with one synchronous API request whose response contains the appended values. This may reduce round trips and lock duration, but no latency improvement is claimed until measured.
+
+Mandatory caveats and prototype gates:
+- `values.append` locates a logical table within the supplied A1 range and appends after that table; it does not write to a caller-selected fixed row. The prototype must verify table detection, returned tableRange/updatedRange, exactly one appended row, and seven returned values for both header-only and seeded ledgers.
+- The Advanced Sheets service must be enabled. No manifest or project setting is changed in this offline design stage.
+- Use RAW input and UNFORMATTED_VALUE response to minimize unwanted parsing/rendering transformations; exact comparison must still handle the epoch field's numeric representation deliberately.
+- Keep the authoritative precheck and append in the same ScriptLock. Do not release the lock before the API call/response validation. ScriptLock still coordinates only cooperating executions in the same Apps Script project.
+- A transport/API error after dispatch may be ambiguous: return OUTCOME_UNKNOWN, do not retry, and reconcile read-only by event ID before any later attempt. Do not interpret an exception as proof that no row was written.
+- API response values are a candidate acknowledgement source, but the prototype must verify that the response represents the appended cell values as required for the seven-field envelope. Do not weaken the exact-acknowledgement rule.
+- This remains an isolated prototype only. It needs fake contracts, static review, then a separately approved fresh disposable sink and performance-only experiment. No current sink may be reused.
+
+Decision: prioritize static API-shape review and a fake-only prototype contract design for Candidate A2a. Do not implement or enable Advanced Sheets service, create a sink, or run runtime tests until a separate implementation/measurement approval is given.
