@@ -85,7 +85,10 @@ function mantulAuditRT4A2aBMRawTuple_(baseline,trial,outcome,wallMs) {
   };
 }
 function mantulAuditRT4A2aBMRawKey_(baseline,trial) {
-  const index=MANTUL_AUDIT_RT4A2ABM_SIZES_.indexOf(baseline)*MANTUL_AUDIT_RT4A2ABM_TRIALS_+trial;
+  const baselineIndex=MANTUL_AUDIT_RT4A2ABM_SIZES_.indexOf(baseline);
+  if (baselineIndex<0 || !Number.isInteger(trial) || trial<1 || trial>MANTUL_AUDIT_RT4A2ABM_TRIALS_)
+    mantulAuditRT4A2aBMFail_('RAW_KEY_ARGUMENT_OUT_OF_RANGE');
+  const index=baselineIndex*MANTUL_AUDIT_RT4A2ABM_TRIALS_+(trial-1);
   return MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_+String(index+1).padStart(3,'0');
 }
 function mantulAuditRT4A2aBMEvent_(label,trial) {
@@ -410,6 +413,10 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('raw_tuple_has_no_event_payload',!Object.prototype.hasOwnProperty.call(tuple,'payload')&&
     !Object.prototype.hasOwnProperty.call(tuple,'event'));
   check('raw_key_is_deterministic',mantulAuditRT4A2aBMRawKey_(0,1)===MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_+'001');
+  check('raw_key_first_trial_starts_at_one',mantulAuditRT4A2aBMRawKey_(0,1)===MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_+'001');
+  check('raw_key_last_trial_first_baseline_is_020',mantulAuditRT4A2aBMRawKey_(0,20)===MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_+'020');
+  check('raw_key_next_baseline_starts_at_021',mantulAuditRT4A2aBMRawKey_(100,1)===MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_+'021');
+  check('raw_key_last_baseline_last_trial_is_100',mantulAuditRT4A2aBMRawKey_(5000,20)===MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_+'100');
   check('raw_key_is_distinct_per_trial',mantulAuditRT4A2aBMRawKey_(100,1)!==mantulAuditRT4A2aBMRawKey_(100,2));
   const stats=mantulAuditRT4A2aBMStats_([100,200,300,400,500]);
   check('stats_include_count_p50_p95_max',stats.count===5&&stats.p50===300&&stats.p95===500&&stats.max===500);
