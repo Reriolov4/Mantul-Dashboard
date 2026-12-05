@@ -1,6 +1,6 @@
 # MANTUL RESTORE AUDIT RECONCILIATION — STAGE 2 DESIGN
 
-Status: DESIGN ONLY — NOT APPROVED FOR RUNTIME IMPLEMENTATION
+Status: DESIGN BASELINE + ISOLATED RUNTIME ADAPTER IMPLEMENTED — OPERATOR VALIDATION PENDING; PRODUCTION NOT APPROVED
 Branch: restore-runtime-stage1-isolated
 Date: 5 December 2026
 
@@ -113,7 +113,7 @@ Before any runtime implementation is proposed:
 - Benchmark read-by-eventId cost and sheet growth; consider bounded index/partition strategy without claiming uniqueness not enforced by the sink.
 - Review scopes/authorization and confirm no production IDs/secrets are referenced.
 
-Runtime implementation requires separate explicit user approval after the pure contract and test sink design are reviewed. No runtime audit adapter is authorized by this document.
+At the initial design checkpoint, runtime implementation required separate explicit user approval after the pure contract and test sink design were reviewed. That separate approval was received on 5 December 2026 for the isolated runtime adapter and dedicated test sink only; see §7E. Production runtime integration, restore writer integration, triggers, deployment, and production operations remain unapproved.
 
 ## 8. Explicit non-goals
 
