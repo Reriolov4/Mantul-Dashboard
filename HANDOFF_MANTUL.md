@@ -5620,3 +5620,30 @@ After Stage 2 operator validation passed, source review compared the isolated ad
 
 ### Current status
 Stage 2 adapter 5/5, same-project concurrency, and lock-timeout tests remain PASS. The new source review adds a production-suitability blocker: O(N) lookup under a project-wide lock and 2.9–3.9 second observed hold. Production restore remains NOT READY. No code path, production resource, backup, gate, FACT, trigger, deployment, or production audit ledger was changed.
+
+
+## 5 Desember 2026 — Stage 3 benchmark harness disiapkan (operator runtime pending)
+
+- Pengguna menyetujui disposable benchmark sink baru yang terpisah dari sink Stage 2, dengan ambang tetap sebelum pengukuran:
+  - ScriptLock hold p95 <= 1.000 ms; maksimum <= 2.000 ms.
+  - Gate-like short-lock probe p95 wait <= 500 ms; zero timeout.
+  - Race same-project menghasilkan tepat satu row.
+  - Same ID/different payload ditolak sebagai conflict tanpa append kedua.
+  - Ambiguitas sesudah flush menjadi OUTCOME_UNKNOWN; tidak ada blind retry; read-only reconciliation memeriksa row.
+- Source baru `MantulRestoreAuditBenchmarkStage3.gs`, commit harness `7ac161f3e30b6e02e8b0c0b24bf022f4a442d639`.
+- Harness dipin ke Apps Script project isolated `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`; setiap entrypoint memeriksa Script ID.
+- Fungsi bootstrap membuat satu spreadsheet disposable baru, lima tab synthetic ledger 0/100/500/1.000/5.000 rows, dan menyimpan ID pada Script Property khusus. Jika property sudah terisi, fungsi menolak membuat/reuse sink lain.
+- Benchmark mengukur 20 append per ukuran: lock wait/hold p50/p95/max, lookup duration, append+flush+readback, rows scanned, dan outcome. Critical section tetap precheck -> append -> flush -> exact readback.
+- Semantic test meliputi exact replay, payload conflict, injected exception after flush/before readback, dan later read-only reconciliation. Race test membutuhkan dua eksekusi independen pada project yang sama. Short-lock holder/probe tidak melakukan Spreadsheet I/O; perlu pengulangan berpasangan untuk menghitung p95, satu sampel bukan p95.
+- Semua data sintetis; tidak menyalin data customer/sales. Tidak ada referensi ke production ID, backup ID, atau Stage 2 sink ID.
+- Dokumen desain rinci: `MANTUL_RESTORE_AUDIT_STAGE3_BENCHMARK_DESIGN.md`, commit `524d89ca2c62a0d0d114e2207455f2d84b035a7c`.
+- Belum ada spreadsheet yang dibuat dan belum ada runtime benchmark dieksekusi oleh assistant. Menunggu operator menjalankan fungsi di project isolated.
+- Batas tetap: tidak ada production, backup, Stage 2 sink, Maintenance Gate, FACT, restore writer, trigger, deployment, refresh/build/import, atau production mutation. Production restore tetap NOT READY.
+
+### Urutan operator berikutnya
+1. Jalankan `createMantulRestoreAuditBenchmarkSinkStage3()` satu kali; pastikan `BENCHMARK_SINK_READY` dan ID spreadsheet baru.
+2. Jalankan `runMantulRestoreAuditLedgerBenchmarkStage3()`; simpan JSON lengkap.
+3. Jalankan `testMantulRestoreAuditBenchmarkSemanticsStage3()`.
+4. Jalankan `prepareMantulRestoreAuditBenchmarkRaceStage3()`, lalu dua eksekusi independen `runMantulRestoreAuditBenchmarkRaceStage3()`, kemudian `verifyMantulRestoreAuditBenchmarkRaceStage3()`.
+5. Ulangi pasangan `holdMantulRestoreAuditBenchmarkLockStage3()` + `probeMantulRestoreAuditBenchmarkShortLockStage3()` untuk sampel p95 yang memadai.
+6. Jika hasil menyimpang, STOP. Jangan clear sink, retry ambiguous append, atau sambungkan ke sink lain.
