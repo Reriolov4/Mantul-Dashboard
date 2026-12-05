@@ -3019,3 +3019,13 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Added `MANTUL_RESTORE_AUDIT_RECONCILIATION_STAGE2_DESIGN.md` (commit `b40bef54d1188aad626a20a4f245b1f0f594e644`). Specifies deterministic event ID, canonical payload and digest, append-once protocol, read-by-eventId reconciliation, ambiguous outcomes, duplicate/mismatch detection, lock/read failures and fail-closed progression; 20 minimum fake contract cases.
 - Concurrency caveat: not holding global ScriptLock during Spreadsheet I/O reduces contention but no longer serializes appends. Spreadsheet row append does not prove uniqueness. Must establish sink-level uniqueness/serialization or explicitly avoid exactly-once claims and fail closed.
 - Stage 2 remains design-only. No test spreadsheet created, no runtime audit adapter, no production ledger/gate/restore/FACT/deployment touched. Runtime implementation needs separate explicit approval after test sink/schema/concurrency design.
+
+
+## 5 Desember 2026 — Stage 2 audit test sink bootstrap disetujui dan disiapkan
+- Pengguna menyetujui pembuatan satu Google Spreadsheet baru khusus audit test, terpisah dari production, backup, dan spreadsheet test lama.
+- Menambahkan `MantulRestoreAuditTestSinkStage2.gs` pada branch `restore-runtime-stage1-isolated`. Fungsi eksplisit: `createOrVerifyMantulRestoreAuditTestSinkStage2()`.
+- Bootstrap memakai ScriptLock dan Script Properties namespaced; bila eksekusi terputus setelah file dibuat, retry mencari judul Drive yang persis sama sebelum membuat file baru. Lebih dari satu file dengan judul tersebut ditolak.
+- Spreadsheet harus tepat satu tab `AUDIT_EVENTS`, tujuh header yang ditetapkan, dan hanya header tanpa baris data. Layout berbeda atau tidak kosong => fail closed.
+- Denylist mencegah pemakaian ID production, backup, dan spreadsheet test lama yang diketahui. Fungsi tidak append event dan tidak mengakses Maintenance Gate, restore writer, FACT, import, refresh/build, trigger, atau deployment.
+- Source bootstrap disiapkan; spreadsheet belum dibuat sampai operator menjalankan fungsi di project Apps Script terisolasi setelah workflow push SUCCESS. Tinjau JSON hasil dan ID sebelum tahap append/reconciliation.
+- Production tetap tidak disentuh; restore tetap NOT READY.
