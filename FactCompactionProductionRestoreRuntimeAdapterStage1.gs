@@ -81,6 +81,7 @@ function testMantulProductionRestoreRuntimeAdapterStage1() {
   const sizeKey = MANTUL_RESTORE_STAGE1_TEST_PREFIX_ + 'SIZE';
   const operationId = 'STAGE1-' + String(Date.now());
   const session = {operationId:operationId, phase:'STAGE1_SMOKE', activeBatch:null};
+  let probePrepared = false;
 
   try {
     check('SCRIPT_LOCK_ACQUIRE_RELEASE', () => {
@@ -117,7 +118,7 @@ function testMantulProductionRestoreRuntimeAdapterStage1() {
     });
 
     check('SCRIPT_PROPERTIES_INITIAL_WRITE_AND_READBACK', () => {
-      props.deleteProperty(scratchKey);
+      mantulRestoreStage1WithScriptLock_(() => props.deleteProperty(scratchKey), 5000);
       const saved = mantulRestoreStage1SaveVerified_(props, scratchKey,
         built.serialized, operationId, null);
       return saved.revision === 1 && props.getProperty(scratchKey) === built.serialized;
@@ -156,12 +157,15 @@ function testMantulProductionRestoreRuntimeAdapterStage1() {
 
     check('SCRIPT_PROPERTIES_8000_CHARACTER_VALUE_ROUND_TRIP', () => {
       const value = 'x'.repeat(MANTUL_RESTORE_STAGE1_MAX_VALUE_CHARS_);
-      props.setProperty(sizeKey, value);
-      return props.getProperty(sizeKey) === value;
+      return mantulRestoreStage1WithScriptLock_(() => {
+        props.setProperty(sizeKey, value);
+        return props.getProperty(sizeKey) === value;
+      }, 5000);
     });
 
     check('PERSISTENCE_PROBE_SLOT_AVAILABLE', () => {
-      return props.getProperty(MANTUL_RESTORE_STAGE1_PROBE_KEY_) === null;
+      return mantulRestoreStage1WithScriptLock_(() =>
+        props.getProperty(MANTUL_RESTORE_STAGE1_PROBE_KEY_) === null, 5000);
     });
 
     check('PERSISTENCE_PROBE_PREPARED_FOR_NEXT_INVOCATION', () => {
@@ -174,7 +178,8 @@ function testMantulProductionRestoreRuntimeAdapterStage1() {
       return mantulRestoreStage1WithScriptLock_(() => {
         if (props.getProperty(MANTUL_RESTORE_STAGE1_PROBE_KEY_) !== null) return false;
         props.setProperty(MANTUL_RESTORE_STAGE1_PROBE_KEY_, JSON.stringify(probe));
-        return props.getProperty(MANTUL_RESTORE_STAGE1_PROBE_KEY_) === JSON.stringify(probe);
+        probePrepared = props.getProperty(MANTUL_RESTORE_STAGE1_PROBE_KEY_) === JSON.stringify(probe);
+        return probePrepared;
       }, 5000);
     });
   } finally {
@@ -194,7 +199,7 @@ function testMantulProductionRestoreRuntimeAdapterStage1() {
     runtimeIntegrated:false,
     tests:tests,
     failures:failures,
-    persistenceProbePrepared:props.getProperty(MANTUL_RESTORE_STAGE1_PROBE_KEY_) !== null,
+    persistenceProbePrepared:probePrepared,
     scope:{
       scriptPropertiesOnly:true,
       scriptLockOnly:true,
