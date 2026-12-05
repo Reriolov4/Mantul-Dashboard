@@ -46,7 +46,8 @@ function mantulAuditRT4A2aParseRange_(range) {
  */
 function mantulAuditRT4A2aValidateResponse_(response, expected, priorLastRow, expectedSpreadsheetId) {
   if (!response || typeof response !== 'object') return {ok:false,reason:'RESPONSE_MISSING'};
-  if (String(response.spreadsheetId || '') !== String(expectedSpreadsheetId || ''))
+  if (typeof response.spreadsheetId !== 'string' || !expectedSpreadsheetId ||
+      response.spreadsheetId !== String(expectedSpreadsheetId))
     return {ok:false,reason:'SPREADSHEET_ID_MISMATCH'};
   const table = mantulAuditRT4A2aParseRange_(response.tableRange);
   const updates = response.updates;
