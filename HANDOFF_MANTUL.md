@@ -6483,3 +6483,40 @@ Fake-only test di atas adalah satu-satunya tindakan yang diminta sekarang. Semua
 
 ### Instruksi pembuka untuk sesi ChatGPT berikutnya
 Mulai dengan membaca bagian HANDOFF terbaru ini dan `JURNAL_PEKERJAAN_MANTUL.md`. Pahami bahwa proyek ini adalah engineering jalur backup/rollback/restore yang aman dan dapat diaudit. Jangan membangun ulang proyek dari nol; lanjutkan arsitektur yang ada kecuali audit membuktikan perlu perubahan desain. Pertahankan batas source-only. Langkah pertama adalah meminta hasil operator untuk fungsi fake-only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` dengan target 76/76. Jangan menjalankan runtime, membuat sink, mengaktifkan Advanced Sheets, menyentuh production/backup/Gate/FACT/trigger, atau deploy. Setelah 76/76, lanjutkan audit source-only dan perbarui handoff serta jurnal lagi.
+
+## 5 Desember 2026 — Candidate A2a 76/76 PASS dan hardening ARM/SUMMARY (source-only)
+
+### Konfirmasi operator
+- Pukul 22:46:50 operator menjalankan testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4().
+- Hasil: ok:true, testOnly:true, tests:76, failures:[]
+- Seluruh flags real Sheets API, Spreadsheet, Lock, Script Properties, sink, production, backup, Stage2/Stage3/Candidate A/Candidate A2a sink, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, dan exactly-once tetap false.
+- Ini mengesahkan source commit 180d0b23fd77641c69246bd2599076847a12e57b, bukan perubahan source hardening setelahnya.
+
+### Temuan source-only lanjutan
+1. ARM lock-release failure: mantulAuditRT4A2aBMArmProbeAttempt_() sebelumnya tidak menangkap kegagalan releaseLock() setelah marker ARMED/counter berhasil ditulis. Kini attempt yang sudah mulai diklaim dipaksa menjadi marker FAILED dan state PROBE_FAIL_STOPPED jika callback/lock release gagal. Kegagalan sebelum index diklaim tetap dilempar karena belum ada attempt yang dibuat.
+2. SUMMARY lock lifecycle: summary sebelumnya menulis PERFORMANCE_PASS di dalam callback yang masih berada di bawah ScriptLock. Jika pelepasan lock gagal setelah callback, state dapat tertinggal sebagai PASS meskipun fungsi summary gagal. Kini callback hanya menghitung hasil; state PERFORMANCE_PASS baru ditulis dan diverifikasi setelah wrapper memastikan lock berhasil dilepas. Jika lock/callback/pass commit gagal, helper berusaha mengubah state menjadi STOPPED dan memverifikasi readback.
+3. Ditambahkan tiga fake assertions: ARM release failure mem-poison attempt; summary release failure tidak meninggalkan PERFORMANCE_PASS; summary callback failure mem-poison state STOPPED.
+
+### Source terbaru dan validasi statis
+- Source commit: 6e257cc76c2aa92a4d5ffbebc938a805b7bce1a6.
+- Source blob: 1e557022f0318be7b9caede115890e52775a4f48.
+- File MantulRestoreAuditStage4CandidateA2aBenchmark.gs, branch restore-runtime-stage1-isolated.
+- Static scan: 1069 lines, 40 function declarations, 0 duplicate declarations, 79 fake assertions, delimiter/string/comment lexical scan bersih, typo lama tidak ada, fake-test body tidak memiliki token pemanggilan Apps Script service.
+- Static scan bukan parser Apps Script penuh dan bukan runtime proof.
+- Isolated source push workflow #215 / run 47538462796: job push-test-project SUCCESS; step Push source to isolated test Apps Script project SUCCESS. Bukan deployment.
+
+### Next action
+- Operator menjalankan hanya testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() pada isolated project. Target: ok:true, tests:79, failures:[], seluruh safety flags false.
+- Hasil 76/76 adalah valid untuk commit sebelumnya saja; jangan menyebut source 79 assertions sudah lulus sebelum hasil operator diterima.
+- Jika 79/79 lulus, lanjutkan source-only audit pada state machine ARM → holder → probe → completion → summary dan periksa recovery/poison behavior. Jangan lompat ke runtime.
+
+### Batas
+- Tidak ada runtime function atau Apps Script service yang dijalankan oleh assistant.
+- Tidak ada sink dibuat, Script Properties runtime ditulis, Advanced Sheets diaktifkan, atau production/backup/Gate/FACT/restore writer/trigger diakses.
+- Tidak ada deployment.
+- Candidate A2a real runtime/API/performance: NOT TESTED.
+- Stage 3 dan Candidate A: PERFORMANCE FAIL / STOP.
+- Production restore: NOT READY. Tidak ada exactly-once guarantee.
+
+### Instruksi sesi berikutnya
+Mulai dari hasil 76/76 yang sudah dikonfirmasi operator, tetapi source saat ini sudah berkembang menjadi 79 assertions. Minta operator menjalankan hanya fake-only testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() untuk target 79/79. Lanjutkan source-only review setelah hasilnya. Tidak ada approval runtime, sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/trigger access, atau deployment.
