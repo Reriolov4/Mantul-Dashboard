@@ -3211,3 +3211,12 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Design Stage 4 diperbarui dengan checkpoint implementasi. Stage 3 tetap FAIL/STOP dan workbook bukti tidak disentuh. Stage 4 runtime benchmark belum dilakukan.
 - Next: verifikasi workflow, static review, jalankan fake-only contract suite di project isolated. Pembuatan sink disposable Stage 4 dan benchmark Spreadsheet nyata memerlukan approval terpisah; threshold tetap p95 <= 1.000 ms dan max <= 2.000 ms.
 - Production restore tetap NOT READY; tidak ada akses/perubahan production, backup, Gate, FACT, restore writer, trigger, deployment, atau mutasi produksi.
+
+
+### Verifikasi final source sync — 5 Desember 2026
+- Source Candidate A `c20de2f581b2bba5cc8c4bb283b18b2be1eae480`: workflow `47495931300` SUCCESS; job dan push step SUCCESS.
+- Design Stage 4 `a7825e23dcca4519f725e282292cfec1ff5a06f5`: workflow `47495967642` SUCCESS; job dan push step SUCCESS.
+- Handoff `e27370ba8c3feb36ca4277edafc7fe150e0b19d8`: workflow `47495997335` SUCCESS; job dan push step SUCCESS.
+- Journal `d5db48a90c247ecd1b6931c2b61f282daf250e5a`: workflow `47496002163` SUCCESS; job dan push step SUCCESS.
+- Keempat workflow hanya push source ke project Apps Script terisolasi. Tidak ada deployment.
+- Fake contract suite Kandidat A belum dijalankan. Langkah operator berikutnya: jalankan `testMantulRestoreAuditCandidateAContractsStage4()` di Apps Script project terisolasi dan kirim log lengkap. Jangan jalankan `appendMantulRestoreAuditCandidateAStage4()`; sink Stage 4 belum dikonfigurasi.
