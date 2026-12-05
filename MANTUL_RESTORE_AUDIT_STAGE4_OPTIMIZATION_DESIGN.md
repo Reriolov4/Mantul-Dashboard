@@ -97,3 +97,21 @@ If approved later:
 - This document is an offline design proposal only. No Apps Script source, spreadsheet, Script Property, ScriptLock, trigger, Gate, backup, FACT, restore writer, production data, deployment, or audit ledger was accessed or changed for this review.
 - Production restore remains **NOT READY**.
 - Continue the existing architecture; the evidence does not justify a rebuild.
+
+
+## 8. Candidate A implementation checkpoint — 5 December 2026
+
+User approved implementation of Candidate A in the pinned isolated Apps Script project only. This approval does not authorize a sink creation, spreadsheet runtime write, production integration, Gate integration, or deployment.
+
+- Added `MantulRestoreAuditStage4CandidateA.gs`, commit `c20de2f581b2bba5cc8c4bb283b18b2be1eae480`.
+- Adapter entrypoint is pinned to isolated script ID `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`.
+- Runtime entrypoint fails closed with `SINK_NOT_CONFIGURED` until a dedicated Stage 4 sink ID is explicitly provisioned in the isolated project's Script Properties. This source file does not create a spreadsheet or set the property.
+- Candidate A resolves the sheet handle and validates workbook identity, one-tab layout, and exact seven-column header before acquiring ScriptLock.
+- Under the same project ScriptLock, it performs one authoritative EVENT_ID precheck, captures `appendRow`, writes the seven-column envelope, flushes, then reads back exactly that row. It does not run a second full-ledger scan after the write.
+- The existing Stage 2 canonical event validation/row-serialization helpers are reused as pure envelope functions; no Stage 2 sink ID/property is referenced by Candidate A.
+- Duplicate ID rows fail closed; exact replay returns `ALREADY_RECORDED_EXACT`; same ID/different envelope returns `EVENT_ID_PAYLOAD_CONFLICT`; append uncertainty/readback failure returns `OUTCOME_UNKNOWN` and never triggers a blind retry.
+- Added fake-only contract entrypoint `testMantulRestoreAuditCandidateAContractsStage4()`. It covers setup-before-lock, append-row capture, one precheck scan, direct-row readback while locked, flush under lock, exact replay, payload conflict, duplicate precheck, ambiguous post-flush, later read-only reconciliation, and direct-readback failure. The fake suite performs no real SpreadsheetApp, PropertiesService, or LockService access.
+- Static source review is still required before runtime experiments. The fake suite, even if it passes, cannot establish real Apps Script lock timing or Spreadsheet latency.
+- No Stage 4 sink has been created; no Stage 4 runtime test has been run. The failed Stage 3 sink remains untouched evidence.
+- Next approved boundary: static review and fake-only contract test in the isolated project. Creating a new disposable Stage 4 sink and running performance-first real Spreadsheet trials still requires separate explicit approval. Performance acceptance must retain the predeclared p95 <= 1,000 ms and max <= 2,000 ms thresholds; any failure stops the experiment.
+- Production restore remains **NOT READY**. No production/backup/Gate/FACT/restore writer/trigger/deployment/production mutation is authorized.
