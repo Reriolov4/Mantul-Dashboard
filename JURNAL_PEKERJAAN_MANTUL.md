@@ -3029,3 +3029,12 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Denylist mencegah pemakaian ID production, backup, dan spreadsheet test lama yang diketahui. Fungsi tidak append event dan tidak mengakses Maintenance Gate, restore writer, FACT, import, refresh/build, trigger, atau deployment.
 - Source bootstrap disiapkan; spreadsheet belum dibuat sampai operator menjalankan fungsi di project Apps Script terisolasi setelah workflow push SUCCESS. Tinjau JSON hasil dan ID sebelum tahap append/reconciliation.
 - Production tetap tidak disentuh; restore tetap NOT READY.
+
+
+## 5 Desember 2026 — Koreksi logging bootstrap audit test sink Stage 2
+- Operator menjalankan `createOrVerifyMantulRestoreAuditTestSinkStage2()` tetapi Execution Log tidak menampilkan hasil.
+- Review source menunjukkan fungsi mengembalikan object, tetapi helper hasil belum memanggil `Logger.log()`; ini menjelaskan mengapa hasil tidak terlihat di Execution Log dan **tidak membuktikan bootstrap gagal**.
+- Helper `mantulRestoreAuditTestSinkResultStage2_()` diperbaiki untuk menulis satu baris JSON berawalan `MANTUL RESTORE AUDIT TEST SINK STAGE 2:` sebelum mengembalikan object. Jalur CREATED, EXISTING_PROPERTY_VERIFIED, dan INTERRUPTED_CREATE_RECONCILED memakai helper yang sama.
+- Bootstrap tetap idempotent: retry memverifikasi ID Script Properties atau mencari judul Drive persis sebelum membuat spreadsheet baru. Tidak boleh membuat spreadsheet kedua secara manual.
+- Workflow isolated push terbaru perlu berstatus SUCCESS pada step `Push source to isolated test Apps Script project` sebelum operator refresh editor dan menjalankan ulang fungsi yang sama.
+- Belum ada bukti ID spreadsheet sink atau hasil schema/dataRows; tunggu JSON operator. Production, backup, audit ledger, Maintenance Gate, FACT, restore writer, trigger, dan deployment tidak disentuh. Restore tetap NOT READY.
