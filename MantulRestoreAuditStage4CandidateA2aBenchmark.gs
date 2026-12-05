@@ -631,6 +631,7 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   function fakeProps(initial) {
     const data=Object.assign({},initial||{});
     return {getProperty:function(k){return Object.prototype.hasOwnProperty.call(data,k)?data[k]:null;},
+      getProperties:function(){return Object.assign({},data);},
       setProperty:function(k,v){data[k]=String(v);},data:data};
   }
   function fakeLockFactory(state,allow) {
@@ -692,6 +693,9 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('probe_attempt_claim_stops_at_twenty',mantulAuditRT4A2aBMClaimProbeAttempt_(counterProps,probeLockFactory).status==='ALL_A2A_PROBE_ATTEMPTS_CLAIMED');
   check('utf8_bytes_ascii',mantulAuditRT4A2aBMUtf8Bytes_('abc')===3);
   check('utf8_bytes_multibyte_and_surrogate',mantulAuditRT4A2aBMUtf8Bytes_('é😀')===6);
+  const snapshotProps=fakeProps({SNAPSHOT_KEY:'before'});
+  const propertySnapshot=snapshotProps.getProperties();propertySnapshot.SNAPSHOT_KEY='after';
+  check('fake_properties_snapshot_is_detached',snapshotProps.getProperty('SNAPSHOT_KEY')==='before');
   const budgetProps=fakeProps();
   const budget=mantulAuditRT4A2aBMPropertyBudget_(budgetProps);
   check('properties_budget_reserves_all_trials_and_attempts',budget.ok&&budget.projectedBytes<=budget.operationalBudgetBytes&&
