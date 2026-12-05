@@ -3277,3 +3277,14 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 2. Jalankan hanya `testMantulRestoreAuditCandidateAContractsStage4()` (fake-only) setelah source sync; target test count bertambah karena assertion penghematan getLastRow dan granular timing fields.
 3. Jangan jalankan runtime append atau benchmark. Sink Stage 4 yang gagal tetap immutable.
 4. Siapkan desain kandidat berikutnya berdasarkan pengukuran komponen. Untuk mengukur ulang secara nyata dibutuhkan satu sink disposable baru dan persetujuan terpisah; jangan membuat sink sekarang.
+
+
+### Verifikasi source sync dan instruksi operator — 5 Desember 2026
+- Candidate A instrumentation commit `29ebd5f69fbcf6a5da9f39423e41ee4d0798ff74`: workflow `47497926192` SUCCESS; isolated Apps Script push step SUCCESS.
+- Benchmark component reporting commit `363a9e27fa7794a071ad42c16c4c41e1968523e5`: workflow `47497932123` SUCCESS; isolated Apps Script push step SUCCESS.
+- Stage 4 design commit `3a8f74afaac7da27b31db5f5daa42ba00b0565be`: workflow `47497958732` SUCCESS; isolated Apps Script push step SUCCESS.
+- Handoff commit `71fa0d22d858c5a87c2c4976224fd79914f8ea38`: workflow `47497966755` SUCCESS; isolated Apps Script push step SUCCESS.
+- Journal commit `0bf962a9bc744c9e5c0a07430f4030f504979202`: workflow `47497973701` SUCCESS; isolated Apps Script push step SUCCESS.
+- Runtime source now emits granular timing for precheck getLastRow, EVENT_ID read, matching-row read, setValues, flush, and direct-row readback. Benchmark harness aggregates these fields in future approved benchmark runs.
+- Fake contract suite now has 24 assertions. Operator next action: run only `testMantulRestoreAuditCandidateAContractsStage4()` and send the complete log. This test is fake-only; it does not access real SpreadsheetApp, LockService, Script Properties, or any sink. Do not run append or benchmark functions.
+- Stage 4 benchmark sink `1ywlljeW8knLnAK0bd-SAJZ0WZjDdBDufun6VeMKyB2k` remains immutable evidence with 20 synthetic rows. No new sink is authorized or created. Production restore remains NOT READY.
