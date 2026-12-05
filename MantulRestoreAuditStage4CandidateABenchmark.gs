@@ -212,7 +212,8 @@ function holdMantulRestoreAuditStage4CandidateAShortLock() {
 function probeMantulRestoreAuditStage4CandidateAShortLock() {
   mantulAuditRT4BMGuard_();
   const props=PropertiesService.getScriptProperties(),raw=props.getProperty(MANTUL_AUDIT_RT4BM_PROBES_PROP_);
-  if (raw===null) return {ok:false,testOnly:true,status:'SHORT_LOCK_PROBES_NOT_PREPARED'};
+  if (props.getProperty(MANTUL_AUDIT_RT4BM_RUN_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES' ||
+      raw===null) return {ok:false,testOnly:true,status:'SHORT_LOCK_PROBES_NOT_READY_OR_STOPPED'};
   const samples=JSON.parse(raw);
   if (samples.length>=MANTUL_AUDIT_RT4BM_PROBE_TRIALS_)
     return {ok:false,testOnly:true,status:'ALL_PROBE_SAMPLES_COLLECTED',samples:samples.length};
@@ -253,7 +254,9 @@ function summarizeMantulRestoreAuditStage4CandidateAShortLockProbes() {
   else if (state==='PROBE_FAIL_STOPPED' || samples.length===MANTUL_AUDIT_RT4BM_PROBE_TRIALS_)
     props.setProperty(MANTUL_AUDIT_RT4BM_RUN_PROP_,'STOPPED');
   const result={ok:passed,testOnly:true,phase:'STAGE4_CANDIDATE_A_PERFORMANCE_GATE',
-    performanceGate:passed?'PASS':'PENDING_OR_FAIL_STOP',probeSamples:samples.length,
+    performanceGate:passed?'PASS':(state==='PROBE_FAIL_STOPPED' ||
+      (samples.length===MANTUL_AUDIT_RT4BM_PROBE_TRIALS_ && (timeouts>0 || p95>MANTUL_AUDIT_RT4BM_PROBE_P95_MAX_))
+        ?'FAIL_STOP':'PENDING'),probeSamples:samples.length,
     lockWaitMs:mantulAuditRT4BMStats_(waits),timeouts:timeouts,
     thresholds:{lockHoldP95Ms:MANTUL_AUDIT_RT4BM_LOCK_P95_MAX_,lockHoldMaxMs:MANTUL_AUDIT_RT4BM_LOCK_MAX_MAX_,
       shortLockProbeP95WaitMs:MANTUL_AUDIT_RT4BM_PROBE_P95_MAX_,shortLockProbeTimeouts:0},
