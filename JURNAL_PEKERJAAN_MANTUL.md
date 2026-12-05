@@ -3723,3 +3723,30 @@ Review setelah benchmark fake contracts 33/33 PASS menemukan bahwa kegagalan pel
 - Source commit 7434cdade7092742e646cfb2b015d5a83115dbe4 (blob 4da85f11c96b767cde41cc8ff4d62b358e3383e3) adds console.log(JSON.stringify(result)) to the fake-only entrypoint, preserving visible 64-assertion output without calling Logger or another Apps Script service.
 - The fake-test entrypoint remains limited to pure JavaScript, in-memory fakes, and the V8 console logging interface. Direct Apps Script service-call scan remains expected to be zero.
 - This commit supersedes the previous source SHA in the preceding entry. Await its source-push workflow before operator retest.
+
+
+## 5 Desember 2026 — Operator 64/64 PASS and malformed aggregate fail-stop hardening
+
+### Operator result
+- Pukul 22:20:10 operator menjalankan testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4().
+- Result: ok:true, testOnly:true, tests:64, failures:[].
+- Semua flags akses Sheets API/Spreadsheet/Lock/Properties, sink, production, backup, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, dan exactly-once tetap false.
+- Result ini hanya mengesahkan revisi 64 assertions sebelum patch berikutnya, bukan runtime/performance.
+
+### Source-only review finding
+- Summary probe sebelumnya melakukan JSON.parse langsung terhadap aggregate probe property. Bila JSON corrupt, root bukan array, atau ada sample null/non-object, exception dapat terjadi sebelum state diubah ke STOPPED.
+- Ini berpotensi meninggalkan evidence aggregate yang corrupt sementara status run tetap pending; fail-stop harus mencakup kegagalan parse/shape, bukan hanya perbandingan marker.
+ 
+### Implementasi
+- Source commit 392c7edab8a0c3855f55d3e9de23f26288ab0240; blob c4efa7f7c2f9f8710ab743582ab5284fbd7ffdf7.
+- Added mantulAuditRT4A2aBMParseProbeAggregate_(): catches invalid JSON; rejects non-array roots; rejects null, array, and non-object sample entries.
+- Summary converts aggregate parse/shape errors to persisted STOPPED with readback verification and returns FAIL_STOP diagnostic.
+- Ordinary summary now exposes aggregateSampleMismatches.
+- Fake suite expanded from 64 to **68 assertions** (four parser-shape contracts).
+- Static checks: 37 function declarations, no duplicate declarations, 68 assertions, zero direct Apps Script service calls in fake test entrypoint. This is not a full Apps Script parser/runtime test.
+
+### Workflow and next
+- Source push workflow run 47535765835 was IN_PROGRESS when this journal entry was created; operator retest must wait until the isolated source-push step is SUCCESS.
+- After confirmed push, operator runs only testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4(), target ok:true, tests:68, failures:[], all safety flags false.
+- No runtime entrypoint or Apps Script service experiment was performed/authorized. No sink, production, backup, Gate, FACT, restore writer, trigger, or deployment access.
+- Candidate A2a real runtime/API/performance remains NOT TESTED; Stage3 and Candidate A remain PERFORMANCE FAIL/STOP; production restore remains NOT READY.
