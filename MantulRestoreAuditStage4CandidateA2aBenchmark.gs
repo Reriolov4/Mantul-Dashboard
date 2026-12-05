@@ -138,6 +138,9 @@ function mantulAuditRT4A2aBMSheet_(id) {
 function createMantulRestoreAuditCandidateA2aSinkStage4() {
   mantulAuditRT4A2aBMGuard_();
   const props=PropertiesService.getScriptProperties();
+  const budget=mantulAuditRT4A2aBMPropertyBudget_(props);
+  if (!budget.ok) return {ok:false,testOnly:true,status:'A2A_SCRIPT_PROPERTIES_BUDGET_FAIL',
+    propertyBudget:budget,spreadsheetCreated:false};
   const claim=mantulAuditRT4A2aBMClaimBootstrap_(props,function(){return LockService.getScriptLock();});
   if (!claim.ok) return Object.assign(claim,{
     message:'No new workbook created; never clear or reuse this sink.'});
@@ -303,6 +306,9 @@ function mantulAuditRT4A2aBMPropertyBudget_(props) {
   reserve(MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_,16);
   reserve(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_,128);
   reserve(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_ATTEMPT_PROP_,64);
+  reserve(MANTUL_AUDIT_RT4A2ABM_SINK_PROP_,256);
+  reserve(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_,32);
+  reserve(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,64);
   const projectedBytes=currentBytes+plannedBytes;
   return {ok:invalidValues===0 && projectedBytes<=MANTUL_AUDIT_RT4A2ABM_PROPERTY_BUDGET_BYTES_,
     currentBytes:currentBytes,plannedAdditionalBytes:plannedBytes,projectedBytes:projectedBytes,
@@ -489,19 +495,20 @@ function prepareMantulRestoreAuditCandidateA2aShortLockProbesStage4() {
   const props=PropertiesService.getScriptProperties();
   const prepared=mantulAuditRT4A2aBMWithScriptLock_(function() {
     const budget=mantulAuditRT4A2aBMPropertyBudget_(props);
-    if (!budget.ok) return false;
+    if (!budget.ok) return {ok:false,status:'A2A_SCRIPT_PROPERTIES_BUDGET_FAIL',propertyBudget:budget};
     if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES')
-      return false;
-    if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)!==null) return false;
+      return {ok:false,status:'PROBES_ALREADY_PREPARED_OR_LEDGER_NOT_READY'};
+    if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)!==null)
+      return {ok:false,status:'PROBES_ALREADY_PREPARED_OR_LEDGER_NOT_READY'};
     props.setProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_,'[]');
     if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)!=='[]')
       mantulAuditRT4A2aBMFail_('PROBE_PROPERTY_READBACK_MISMATCH');
     props.setProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_,'0');
     if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_)!=='0')
       mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_COUNTER_INIT_MISMATCH');
-    return true;
+    return {ok:true};
   });
-  if (!prepared) return {ok:false,testOnly:true,status:'PROBES_ALREADY_PREPARED_OR_LEDGER_NOT_READY'};
+  if (!prepared.ok) return Object.assign({ok:false,testOnly:true},prepared);
   const result={ok:true,testOnly:true,status:'A2A_SHORT_LOCK_PROBES_READY',
     requiredSamples:MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_,holderDurationMs:1000,
     probeTimeoutMs:1500,launchWindow:'Start probe about 500 ms after LOCK_HELD_1000MS.',
