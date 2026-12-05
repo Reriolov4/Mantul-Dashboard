@@ -3132,7 +3132,7 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
   - Race same-project menghasilkan tepat satu row.
   - Same ID/different payload ditolak sebagai conflict tanpa append kedua.
   - Ambiguitas sesudah flush menjadi OUTCOME_UNKNOWN; tidak ada blind retry; read-only reconciliation memeriksa row.
-- Source baru `MantulRestoreAuditBenchmarkStage3.gs`, commit harness `7ac161f3e30b6e02e8b0c0b24bf022f4a442d639`.
+- Source baru `MantulRestoreAuditBenchmarkStage3.gs`, initial commit `7ac161f3e30b6e02e8b0c0b24bf022f4a442d639`; koreksi short-lock overlap window 1.000 ms / probe timeout 1.500 ms commit `26396580352aab5cb4f2fd30d481faef774c16d5` (source sync workflow pending saat catatan ini dibuat).
 - Harness dipin ke Apps Script project isolated `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`; setiap entrypoint memeriksa Script ID.
 - Fungsi bootstrap membuat satu spreadsheet disposable baru, lima tab synthetic ledger 0/100/500/1.000/5.000 rows, dan menyimpan ID pada Script Property khusus. Jika property sudah terisi, fungsi menolak membuat/reuse sink lain.
 - Benchmark mengukur 20 append per ukuran: lock wait/hold p50/p95/max, lookup duration, append+flush+readback, rows scanned, dan outcome. Critical section tetap precheck -> append -> flush -> exact readback.
