@@ -5837,3 +5837,10 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - No production integration, Gate integration, audit migration, FACT access, backup access, trigger, deployment, or mutation.
 - ScriptLock guarantees only serialization among cooperating executions in the same Apps Script project; never claim global exactly-once.
 - Read latest handoff, journal, design, and source on this branch before continuing in a new session.
+
+
+### Candidate A2 static instrumentation findings
+- Current benchmark report drops raw per-trial component timings after calculating p50/p95/max. Future evidence must preserve per-trial tuples so component timings can be correlated on the same append.
+- Candidate A's lockHoldMs is calculated before finally calls releaseLock(); it excludes release-call duration. Future harness must define protected-body duration separately and calculate acquire-to-release total only after release returns.
+- writeVerifyMs is inclusive of setValues + flush + direct readback; lookupMs is inclusive of precheck submetrics. Do not sum inclusive aggregates with subcomponents or subtract independent p95 values.
+- These are offline findings only. Do not change runtime source, create a sink, or rerun the failed Candidate A benchmark as part of this audit.
