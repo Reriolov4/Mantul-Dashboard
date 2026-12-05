@@ -760,7 +760,7 @@ function summarizeMantulRestoreAuditCandidateA2aShortLockProbesStage4() {
       aggregateMismatch===0 && timeouts===0 && releaseFailures===0 && nonOverlapped===0 &&
       p95<=MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_;
     if (!passed && (state==='PROBE_FAIL_STOPPED' || incompleteAttempts>0 || aggregateMismatch>0 ||
-        samples.length===MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_) {
+        samples.length===MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_)) {
       props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'STOPPED');
       if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='STOPPED')
         mantulAuditRT4A2aBMFail_('STOPPED_STATE_READBACK_MISMATCH');
