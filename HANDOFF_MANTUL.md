@@ -1,3 +1,42 @@
+## 5 Desember 2026 — Candidate A2a property-budget guard dan orphan-bootstrap evidence (source-only)
+
+### Source checkpoint
+- Branch: `restore-runtime-stage1-isolated`.
+- Source file: `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`.
+- Latest source change: commit `6825e50c8e98441d6f5e5d3af0a109b0fccfeddc` (property-budget preflight); preceding implementation commit `28963a7d88344de95f8896fb391264ea7d9e7005`.
+- Source blob SHA after latest change: `e3551166baca89abb7d2619fe2ce334a95728f4e`.
+- Expected fake contract suite: **52 assertions**. This revision has NOT yet been run in Apps Script; prior 39/39 result applies only to the previous source revision.
+
+### Property storage safety
+- Current Google Apps Script quotas document a 9 KB maximum per property value and 500 KB total per property store: https://developers.google.com/apps-script/guides/services/quotas
+- New preflight uses UTF-8 byte accounting for existing key/value pairs and planned A2a evidence. It reserves space for 100 raw trial records, 20 durable probe-attempt markers, aggregate probe evidence, and metadata.
+- Individual raw records and probe markers are capped at 2,048 bytes; aggregate probe JSON is capped at 8,192 bytes.
+- The harness imposes an operational ceiling of 350 KiB, leaving at least 150 KiB below the documented 500 KB store limit, including a 16 KiB explicit reserve inside the estimate.
+- Existing Script Properties are included in the estimate. A value above the documented 9 KB cap, or projected use above 350 KiB, fails closed.
+- Preflight occurs before sink creation and before the benchmark RUNNING claim. Probe preparation repeats the budget check and returns a distinct budget-failure status.
+- The estimate is conservative planning, not a guarantee against undocumented accounting overhead or quota changes. Runtime remains untested.
+
+### Orphan bootstrap evidence
+- Bootstrap claim now persists a timestamp attempt token before setting state `CREATING`.
+- The disposable workbook name includes the same token: `DISPOSABLE — Mantul Restore Audit Stage 4 Candidate A2a [BOOTSTRAP <token>]`.
+- If execution stops after workbook creation but before sink ID / READY persistence, the token provides a deterministic manual search key. Existing CREATING/attempt markers continue to block a second bootstrap.
+- A pure classifier accepts operator-supplied candidate evidence and checks exact tokenized name, accessibility, non-denied ID, exactly one `AUDIT_EVENTS` tab, exact A:G headers, and header-only dimensions.
+- Even exactly one matching candidate is classified `ORPHAN_CANDIDATE_REQUIRES_MANUAL_CONFIRMATION`; `safeToPin:false`, `automaticAction:false`. No code pins an ID, searches Drive, deletes candidates, clears markers, or creates a replacement.
+- Zero candidates, multiple candidates, malformed shape, token mismatch, or diagnostic error remain manual-review/STOP conditions.
+
+### Static validation
+- Source contains 37 function declarations with no duplicate declarations.
+- Lightweight lexical delimiter scan passed: balanced braces, parentheses, and brackets; no unterminated strings/comments detected. This is not a full Apps Script parser.
+- Fake contract assertions detected: **52** (39 previous + 13 new quota/bootstrap assertions).
+- No Apps Script runtime, Script Properties, spreadsheet, sink creation, Advanced Sheets enablement, benchmark, probe, trigger, Gate, FACT, production, backup, restore writer, or deployment was accessed or modified by the assistant.
+
+### Next operator validation
+1. Wait for source-push workflow and isolated Apps Script push step to report SUCCESS.
+2. Run only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` in the isolated Apps Script project.
+3. Expected: `ok:true`, `tests:52`, `failures:[]`, and all service/sink/production safety flags false.
+4. Do NOT run bootstrap, budget runtime preflight entrypoints, benchmark, prepare, holder, probe, summary, or enable Advanced Sheets Service. A runtime experiment still requires separate explicit approval.
+5. If 52/52 passes, continue source-only review and refine the operator manual orphan-search checklist. Production restore remains NOT READY.
+
 ## 3 Desember 2026 — Implementasi BUILD recovery diagnostic (read-only)
 
 ### Perubahan source
