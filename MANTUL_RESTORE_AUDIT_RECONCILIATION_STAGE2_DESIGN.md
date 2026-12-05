@@ -202,3 +202,35 @@ Operator entrypoints (run only in the isolated test Apps Script project):
 5. If any result differs, stop and inspect; do not clear or manually edit the append-only test ledger.
 
 Current status: source has been pushed to the isolated Apps Script project, but no operator execution of the runtime adapter has yet been reported. The test sink may still be empty. Do not claim runtime PASS, concurrency proven, or exactly-once. No production, backup, Maintenance Gate, FACT, restore writer, trigger, deployment, refresh/build/import, or production audit ledger access is part of this source. Production restore remains NOT READY.
+
+## 7F. Operator runtime validation complete — isolated PASS (5 December 2026)
+
+The isolated real Apps Script runtime adapter and both contention probes have now been executed by the operator.
+
+### Runtime adapter — 5/5 PASS
+testMantulRestoreAuditRuntimeAdapterStage2() returned ok:true, tests:5, failures:[]
+- Initial append: ACKNOWLEDGED, one exact match.
+- Exact replay: ALREADY_RECORDED_EXACT, no append.
+- Same event ID with changed payload: EVENT_ID_PAYLOAD_CONFLICT, no append.
+- Injected exception after flush/before read-back: OUTCOME_UNKNOWN; no blind retry.
+- Later read-only reconciliation: ALREADY_RECORDED_EXACT, one exact match.
+
+The adapter's report kept production/backup/Maintenance Gate/restore writer/FACT/trigger/deployment/production mutation flags false and exactlyOnceClaimed:false.
+
+### Same-project concurrency — PASS within tested boundary
+Two independent executions of the same prepared event started at 13:47:50 and 13:47:53:
+- Invocation A: ACKNOWLEDGED, appendAttempted:true.
+- Invocation B: ALREADY_RECORDED_EXACT, appendAttempted:false.
+- Both reported one expected row; read-only verifier returned ok:true, matchCount:1, expectedRows:1, concurrencyProven:true, exactlyOnceClaimed:false.
+
+Observed lock wait was 92 ms and 1,934 ms; lock hold was 3,877 ms and 2,864 ms. This demonstrates serialization only for cooperating executions in the same Apps Script project. It does not protect against manual edits, external API clients, or another Apps Script project. It is not a Sheets-native unique-key constraint and must not be described as unconditional exactly-once.
+
+### Lock timeout — PASS
+The lock holder held the project ScriptLock for 10,000 ms with no spreadsheet I/O. A concurrent probe returned LOCK_UNAVAILABLE after 628 ms, with spreadsheetIo:false and appendAttempted:false. This confirms the probe fails closed before sheet access when the project lock is unavailable.
+
+### Design implications / unresolved gates
+- Stage 2 isolated runtime validation is complete: adapter 5/5, same-project concurrency PASS, lock-timeout PASS.
+- The measured 2.9–3.9 second lock holds are material because ScriptLock is project-wide and may block gate/refresh/build paths using the same lock. A separate contention/latency review and explicit threshold are required before production consideration.
+- The single-project writer boundary must be operationally enforceable. If manual/out-of-project writers cannot be excluded, use a datastore with an enforced unique key/transactional create-if-absent or preserve the explicit no-global-exactly-once limitation.
+- No production integration, restore writer, Maintenance Gate integration, production audit append, trigger, deployment, FACT access, backup access, or production operation is approved by these results. Production restore remains NOT READY.
+- No further test-sink writes are required for this Stage 2 validation. Next step is design review only: quantify project-wide lock contention and decide whether the cooperative writer boundary is acceptable or a transactional datastore is necessary.
