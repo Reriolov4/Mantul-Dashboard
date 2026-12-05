@@ -6006,3 +6006,34 @@ That approval would not include semantic/race tests, reuse or modification of an
 - Candidate A benchmark is not reusable; do not run it.
 - No A2a sink, property, Advanced Sheets service enablement, runtime append, benchmark, or production access has occurred.
 - Next task is source-only implementation and fake testing of the dedicated A2a benchmark harness. This is not authorization for runtime actions.
+
+
+## HANDOFF — 5 Desember 2026, Candidate A2a benchmark harness source-only implementation
+
+### Repository verification and starting point
+- Branch: `restore-runtime-stage1-isolated`; isolated Apps Script project remains `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`.
+- Re-read the latest handoff and journal entries. Latest operator result remains Candidate A2a fake contracts 56/56 at 16:01:28; no real sink, Script Property, Advanced Sheets service enablement, runtime append, or production access.
+- Re-reviewed `MantulRestoreAuditStage4CandidateA.gs` and `MantulRestoreAuditStage4CandidateABenchmark.gs`. Candidate A benchmark is not reusable: it is bound to Candidate A property and append entrypoint.
+- Latest confirmed source-sync baseline before this work: commit `51286360d534d031fb30ad0566d4e90239ea321e`, workflow #125 / run `47501482274`, push job and Apps Script push step SUCCESS.
+
+### Source-only implementation
+- Added `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`.
+- Dedicated entrypoints:
+  - `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` — pure fake contracts only.
+  - `createMantulRestoreAuditCandidateA2aSinkStage4()` — one-time new disposable sink bootstrap; not run.
+  - `runMantulRestoreAuditCandidateA2aPerformanceStage4()` — one irreversible performance-first run; not run.
+  - Separate short-lock probe prepare / holder / probe / summary functions; not run.
+- Uses only the A2a sink property and rejects the production, backup, old test, Stage 2, Stage 3, and Candidate A sink IDs. A2a benchmark state, bootstrap state, raw tuple prefix, and probe keys are distinct from Candidate A.
+- Bootstrap writes a one-time CREATING marker before creating a workbook, then validates a single AUDIT_EVENTS tab, exact A:G headers, header-only row count, and no content beyond column G before binding the A2a sink property. If bootstrap is interrupted, the marker blocks another automatic create attempt.
+- Synthetic seed rows are canonical seven-field event rows and are written in contiguous A:G batches of at most 500.
+- One monotonically growing ledger is measured at baselines 0/100/500/1000/5000, with 20 trials per baseline. Every raw tuple is persisted under a deterministic per-trial Script Property key and read back immediately. Tuple includes baseline/trial, status, lock wait, protected body, release duration, full lock hold, lookup, rows scanned, wrapper wall time, row/range/table metadata, API response verification, release success, and append attempted; no event payload is stored.
+- Each trial must be ACKNOWLEDGED, appendAttempted, apiResponseVerified, lockReleaseSucceeded, and have finite/nonnegative timing fields with the full lock timing identity. Any anomaly stops immediately; individual lockHold >2,000 ms stops immediately. At each completed baseline, nearest-rank lockHold p95 must be <=1,000 ms and max <=2,000 ms. No retry, clear, reseed, or rerun.
+- Raw records are stored one per property, bounded to 2,048 characters each; 100 trial records are expected at most. Script Properties quota and runtime behavior still require real isolated validation; do not treat the bound as proof of quota safety.
+- Short-lock probes remain a separate performance-only phase after all five baselines pass: 20 overlapping samples, p95 wait <=500 ms, zero timeouts.
+- Fake suite currently defines 19 assertions covering baseline/trial constants, nearest-rank percentiles, strict trial acceptance, timing identity, raw tuple fields/no payload, deterministic raw keys, stats, max threshold, and fixed thresholds. Operator execution is pending.
+
+### Safety and next
+- This is source-only preparation. No Apps Script runtime entrypoint was executed, no sink created, no property set, no Advanced Sheets service enabled, no real ScriptLock or Spreadsheet API access, and no production/backup/Gate/FACT/restore writer/trigger/deployment action.
+- After the source push workflow succeeds, run only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`. Expected: `ok:true`, `tests:19`, `failures:[]`, all safety flags false.
+- Do not run sink bootstrap, performance harness, A2a append wrapper, or short-lock probes yet. A separate explicit approval is still required for one new disposable sink, A2a property configuration, Advanced Sheets enablement in the isolated project, and the performance-only run.
+- Candidate A and Stage 3 remain PERFORMANCE FAIL / STOP. Candidate A2a core fake contracts remain PASS 56/56; production restore remains NOT READY.
