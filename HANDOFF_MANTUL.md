@@ -6306,3 +6306,10 @@ The fake-contract gate is closed. Next is a separate design/safety review of the
 - No sink creation, Script Properties runtime write, Advanced Sheets enablement, append, benchmark, arm/holder/probe/summary runtime execution, production/backup/Gate/FACT/restore-writer/trigger access, or deployment was performed by the assistant.
 - Next: static source validation, workflow push-step verification, then operator runs only the fake contract function for 61 assertions.
 - Real Candidate A2a runtime/API/performance remains NOT TESTED; Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP; production restore remains NOT READY.
+
+### Follow-up correction — 5 Desember 2026
+- Final source commit after the first failure-path patch: 8d80be33836e5190b37ba05c7678fb6ef8e0bbc2; blob 6672f9d50b1952c0eef0b63112741de71192c9b1.
+- Failure-poison helper now also writes and reads back PROBE_FAIL_STOPPED directly (without waiting for ScriptLock, which may be the lock that failed). Summary moves to STOPPED whenever any claimed attempt is incomplete, not only when 20 samples are collected.
+- Final static validation: 36 function declarations, no duplicates; 61 fake assertions; lexical delimiters/strings/comments balanced. This is not a full Apps Script parser.
+- Source workflow run 47533506997: isolated Apps Script push step completed SUCCESS. Workflow post-job cleanup may still be finishing; this is not deployment.
+- Operator must run only the fake contract function against this final source revision; target 61/61. Prior 55/55 predates these changes.
