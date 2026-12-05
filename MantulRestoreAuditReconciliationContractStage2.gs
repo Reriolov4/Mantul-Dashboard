@@ -391,7 +391,7 @@ function testMantulRestoreAuditReconciliationContractStage2() {
     exactlyOnceClaimed:false,concurrentUniquenessProven:false,
     message:failures.length===0
       ? 'Stage 2 pure audit reconciliation contract passed with in-memory fakes only. This does not prove real Spreadsheet concurrency or exactly-once append.'
-      : 'Stage 2 pure audit reconciliation contract failed with in-memory fakes only.';
+      : 'Stage 2 pure audit reconciliation contract failed with in-memory fakes only.'
   if(typeof Logger!=='undefined') Logger.log(
     'MANTUL RESTORE AUDIT RECONCILIATION STAGE 2: '+JSON.stringify(report));
   return report;
