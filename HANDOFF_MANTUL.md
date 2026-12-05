@@ -5598,3 +5598,25 @@ Operator validation completed in the isolated Apps Script project and dedicated 
 1. Update and review the Stage 2 design/readiness documents with these operator results and lock latency caveat.
 2. Perform a separate design review of writer-boundary enforcement and project-wide ScriptLock contention. Decide whether a single-project cooperative writer is operationally enforceable or whether a datastore with an enforced unique key is required.
 3. Do not integrate this adapter into the production restore writer, Maintenance Gate, production audit ledger, or any production workflow until a separate explicit design review and approval. No more sink writes are needed for the completed Stage 2 validation.
+
+## 5 Desember 2026 — Post-Stage-2 source review: lock contention + O(N) audit lookup
+
+After Stage 2 operator validation passed, source review compared the isolated adapter with MaintenanceGateAdapter.gs.
+
+### Findings
+- Stage 2 mantulAuditRT2Find_() reads the full EVENT_ID column up to getLastRow() under the project ScriptLock, then reads matching rows individually. Lookup cost grows O(N) with audit ledger size.
+- appendMantulRestoreAuditEventStage2() acquires ScriptLock before sink open/layout/header validation and holds it through lookup → append → flush → exact read-back.
+- Operator-observed lock holds were 3,877 ms and 2,864 ms on the small isolated test sink. This is a baseline only; no growing-ledger benchmark or production latency claim is available.
+- MaintenanceGateAdapter.gs uses the same project ScriptLock. Its existing operational audit writer holds the lock while opening the sheet, checking schema, appending, flushing, and reading back. It does not deduplicate event IDs. Gate state/lease/admission helpers also use the same project lock for short metadata transactions.
+- Authorized gate mutation source separates STARTED audit from the metadata mutation and writes terminal audit after the mutation releases its lock; do not introduce nested lock calls. Even so, audit I/O can delay any same-project function that needs ScriptLock.
+
+### Decision / next stage
+- Do not integrate the Stage 2 adapter unchanged into production.
+- Preserve precheck → append → flush → exact read-back serialization for cooperating writers; never release the lock between precheck and append.
+- Future isolated design should remove safe, immutable setup work (pinned sink open and static schema validation) from the critical section, and specify a bounded operation-scoped lookup/partition. Any index is only an acceleration hint, never a uniqueness constraint.
+- If manual/external/other-project writers cannot be excluded and duplicate rejection is required, evaluate a datastore with an enforced unique event key / transactional create-if-absent. The current Sheets + ScriptLock protocol cannot guarantee global uniqueness.
+- The existing Maintenance Gate audit writer is not restore-idempotent and must not be reused as though it were.
+- A separate performance stage needs a disposable non-production sink, predeclared latency/timeout thresholds, growing-ledger sizes (suggested 0/100/500/1,000/5,000 rows), concurrent short-lock probes, and ambiguity injection. No additional test-sink writes or new sink creation are authorized by this review; seek separate approval first.
+
+### Current status
+Stage 2 adapter 5/5, same-project concurrency, and lock-timeout tests remain PASS. The new source review adds a production-suitability blocker: O(N) lookup under a project-wide lock and 2.9–3.9 second observed hold. Production restore remains NOT READY. No code path, production resource, backup, gate, FACT, trigger, deployment, or production audit ledger was changed.
