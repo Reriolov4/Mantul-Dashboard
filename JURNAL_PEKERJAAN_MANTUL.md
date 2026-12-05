@@ -3412,3 +3412,18 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Ditetapkan kebutuhan harness khusus A2a: isolated project pin + A2a property only; sink disposable baru dengan satu tab AUDIT_EVENTS dan A:G saja; seed canonical synthetic rows; baseline 0/100/500/1000/5000 dengan 20 trial; stop pada anomali/threshold pertama; setiap trial wajib ACKNOWLEDGED, appendAttempted, apiResponseVerified, lockReleaseSucceeded; raw tuple disimpan; percentile nearest-rank; lockHold p95 <=1000ms dan max <=2000ms; short-lock probe performance-only 20 sampel p95 <=500ms dan zero timeout setelah seluruh baseline lolos.
 - Tidak boleh ada retry setelah dispatch/OUTCOME_UNKNOWN. Setelah runtime attempt, sink menjadi immutable dan tidak boleh clear/reseed/reuse.
 - Langkah selanjutnya adalah implementasi dan fake test harness A2a secara source-only. Belum ada sink/property/service enablement/runtime append/benchmark/production access. Approval runtime harus diminta terpisah setelah harness selesai direview.
+
+
+## 5 Desember 2026 — Implementasi source-only benchmark harness Candidate A2a
+
+- Melanjutkan dari checkpoint 16:01:28: `testMantulRestoreAuditCandidateA2aContractsStage4()` PASS 56/56; semua safety flags false.
+- Verifikasi ulang branch engineering `restore-runtime-stage1-isolated`, handoff/jurnal terbaru, dan file Candidate A serta Candidate A benchmark. Ditemukan benchmark Candidate A tidak boleh digunakan untuk Candidate A2a karena memakai property, sink guard, dan append entrypoint Candidate A. Harness lama juga tidak mempertahankan raw tuple per percobaan.
+- Menambahkan `MantulRestoreAuditStage4CandidateA2aBenchmark.gs` khusus A2a. Semua nama property/state/probe terpisah dari Candidate A dan sink A2a dipin ke isolated Apps Script project.
+- Harness menyediakan one-time disposable sink bootstrap, performance-only ledger run, penyimpanan raw tuple per trial, nearest-rank summaries, serta fase short-lock probes yang terpisah. Tidak ada entrypoint runtime yang dijalankan.
+- Sink bootstrap memasang marker CREATING sebelum create, menolak bootstrap kedua, dan memverifikasi satu tab AUDIT_EVENTS, header tepat A:G, row header saja, serta tidak ada populated column di luar G.
+- Ledger memakai canonical synthetic seven-field rows, contiguous A:G seed batches maksimal 500, baseline 0/100/500/1000/5000, 20 measured trials per baseline, stop-on-first anomaly, dan no retry. Trial hanya diterima jika ACKNOWLEDGED + appendAttempted + apiResponseVerified + lockReleaseSucceeded; timing fields harus finite/nonnegative dan identity lockHold = protectedBody + release.
+- Raw tuple disimpan satu per Script Property deterministik, maksimum 2,048 karakter per record, dan langsung dibaca kembali. Tidak menyimpan event payload. Total kuota Script Properties tetap perlu diperiksa saat runtime terisolasi; batas ukuran record bukan jaminan quota total.
+- Gate performa tidak berubah: lockHold p95 <=1.000 ms, max <=2.000 ms; max individual melewati 2.000 ms menghentikan run langsung. Setelah seluruh baseline lulus, short-lock probes 20 overlap, p95 <=500 ms, zero timeout.
+- Fake suite harness menambahkan 19 assertion. Target operator retest: 19/19 PASS.
+- Tidak ada sink baru, Script Property, Advanced Sheets enablement, runtime append, benchmark, short-lock probe, production/backup/Gate/FACT/restore-writer/trigger/deployment yang dijalankan atau diubah.
+- Next: tunggu source-sync workflow SUCCESS, lalu operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`. Approval runtime terpisah tetap wajib. Candidate A dan Stage 3 tetap FAIL/STOP; Candidate A2a core fake contracts 56/56; production restore NOT READY.
