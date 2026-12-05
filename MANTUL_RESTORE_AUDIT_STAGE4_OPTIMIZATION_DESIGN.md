@@ -276,3 +276,44 @@ Mandatory caveats and prototype gates:
 - This remains an isolated prototype only. It needs fake contracts, static review, then a separately approved fresh disposable sink and performance-only experiment. No current sink may be reused.
 
 Decision: prioritize static API-shape review and a fake-only prototype contract design for Candidate A2a. Do not implement or enable Advanced Sheets service, create a sink, or run runtime tests until a separate implementation/measurement approval is given.
+
+ 
+## 10.4 Candidate A2a implementation — fake-only prototype (5 December 2026)
+
+### Source added
+- New isolated file: `MantulRestoreAuditStage4CandidateA2a.gs`.
+- New transaction core: `mantulAuditRT4A2aAppendWithDeps_(deps,event)`.
+- New runtime wrapper: `appendMantulRestoreAuditCandidateA2aStage4(event)`.
+- New fake-only suite: `testMantulRestoreAuditCandidateA2aContractsStage4()`.
+
+### Implemented protocol
+1. Resolve and validate the sink context/schema before acquiring the project ScriptLock.
+2. Under the same project ScriptLock, run the Candidate A authoritative EVENT_ID precheck.
+3. If no event exists, call the injected append dependency with:
+   - range `AUDIT_EVENTS!A:G`
+   - `valueInputOption=RAW`
+   - `insertDataOption=INSERT_ROWS`
+   - `includeValuesInResponse=true`
+   - `responseValueRenderOption=UNFORMATTED_VALUE`
+   - `responseDateTimeRenderOption=SERIAL_NUMBER`
+4. Validate `tableRange`, `updates.updatedRange`, exactly one updated row, seven updated columns/cells, `updatedData` shape, and exact seven-field envelope.
+5. ACK only when the response passes every check. Any exception after dispatch or malformed response returns `OUTCOME_UNKNOWN`; no blind retry.
+6. Release the project lock in `finally`.
+
+### Important API response correction
+The Sheets API AppendValuesResponse does **not** provide a spreadsheetId field. The wrapper pins the request to a separately configured A2a sink ID and validates the returned table/update ranges and payload. It must not claim to validate a response spreadsheet identity.
+
+### Isolation controls
+- A2a uses a distinct Script Property: `MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_SINK_ID`.
+- Runtime wrapper deny-lists production, backup, old test workbook, Stage 2 sink, Stage 3 sink, and Candidate A sink IDs.
+- Advanced Sheets service is not enabled by this change. `appsscript.json` remains unchanged.
+- No A2a sink was created or configured. No SpreadsheetApp, Script Properties, real LockService, Sheets API, production, backup, Gate, FACT, restore writer, trigger, or deployment was accessed by the fake suite.
+
+### Validation performed
+- Combined source compilation and fake contract execution were run in a local JavaScript harness using deterministic mocked SHA-256 output for the Stage 2 pure event builder.
+- Result: `ok:true`, `tests:46`, `failures:[]`.
+- This is offline simulated fake validation only. It is **not** an Apps Script execution, not real Advanced Sheets Service validation, not real Spreadsheet latency, and not real ScriptLock concurrency.
+- Next operator validation after source sync: run only `testMantulRestoreAuditCandidateA2aContractsStage4()` in the isolated Apps Script editor and send the complete log. Do not run `appendMantulRestoreAuditCandidateA2aStage4()`, create a sink, enable the service, or run a benchmark.
+
+### Current disposition
+Candidate A remains PERFORMANCE FAIL / STOP. Candidate A2a is IMPLEMENTED / FAKE-ONLY VALIDATION; runtime service and sink remain disabled/unconfigured. Production restore remains NOT READY. A fresh disposable sink and performance-only real runtime experiment require separate explicit approval.
