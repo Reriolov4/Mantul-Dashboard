@@ -5451,3 +5451,27 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Corrected the lock assertion to verify `Lock.hasLock()` inside the protected callback. Corrected stale-revision assertion to catch the contract-level or adapter-level revision conflict and verify the stored serialized envelope remains byte-for-byte unchanged.
 - Isolated test source updated in commit `e612a8e`. Wait for workflow SUCCESS, then rerun the main Stage 1 test. If it reports `ok:true`, `tests:10`, and `failures:[]`, persistence has already passed for the prior run but should be rechecked against the fresh probe in a separate invocation.
 - No production branch, spreadsheet, deployment, gate, audit, or restore writer changed.
+
+
+## 5 Desember 2026 — Stage 1 isolated runtime adapter PASS (operator verified)
+
+### Bukti runtime Apps Script
+- `testMantulProductionRestoreRuntimeAdapterStage1()` pada 12:39:12: `ok:true`, `testOnly:true`, `runtimeIntegrated:false`, `tests:10`, `failures:[]`, `persistenceProbePrepared:true`.
+- `verifyMantulRestoreRuntimeStage1PersistenceProbe()` pada 12:40:00, invocation terpisah: `ok:true`, `phase:CROSS_INVOCATION_PERSISTENCE_PASS`, `probeAgeMs:48583`, `removedProbe:true`, `spreadsheetAccess:false`, `productionMutation:false`.
+- Scope flags primary test: Script Properties + ScriptLock only; Spreadsheet/Drive/audit/Maintenance Gate/restore writer/production mutation semuanya false.
+- Source push for assertion correction commit `e612a8e559eea5c2da7a475d6390c3b60d2e1a2d`: workflow run `47484769839`, exact step `Push source to isolated test Apps Script project` SUCCESS.
+
+### Kesimpulan terbatas
+- Stage 1 lulus untuk smoke test runtime Script Properties/ScriptLock, digest/envelope helper, revision rejection, read-back, nilai 8.000 karakter, dan persistence lintas invocation.
+- Ini bukan bukti atomic multi-key property transaction, batas kuota maksimum, independent concurrent execution contention, audit sink behavior, SpreadsheetApp range semantics, atau restore writer/verifier/recovery integration.
+- `runtimeIntegrated:false` tetap benar. Production restore tetap NOT READY.
+
+### Next stage — desain dan persetujuan Stage 2
+- Tahap berikutnya: desain/kontrak isolated restore audit reconciliation lebih dulu, terutama deterministic event ID + exact payload reconciliation, duplicate/ambiguous append, lock contention, dan larangan retry blind.
+- Existing `MaintenanceGateAdapter` operational audit writer menggunakan shared ScriptLock selama Spreadsheet I/O dan tidak memiliki dedupe event ID; jangan langsung menggunakannya sebagai restore audit sink tanpa adapter/reconciliation terisolasi.
+- Sebelum Stage 2 runtime implementation, tetapkan spreadsheet audit test non-production, skema audit minimum, simulasi append sukses tetapi respons ambigu, duplicate event ID, payload mismatch, dan fail-closed behavior. Minta persetujuan terpisah sebelum runtime Apps Script audit adapter.
+- Spreadsheet range adapter (250/500/1.000 row benchmark) tetap tahap sesudah audit reconciliation contract; writer/verifier/recovery integration lebih jauh lagi.
+
+### Safety
+- Tidak ada production spreadsheet, backup, Script Properties, audit ledger, Maintenance Gate, trigger, cache, import, refresh/build, restore, publish, atau deployment yang diakses/diubah selama Stage 1.
+- Jangan menjalankan restore/gate functions. User tetap mengelola deployment sendiri; jangan gunakan Manage deployments.
