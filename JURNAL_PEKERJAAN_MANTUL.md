@@ -3530,3 +3530,28 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 
 ### Berikutnya
 Fake-contract gate sudah tertutup. Lanjutkan dengan review keselamatan dan desain eksperimen runtime terisolasi secara terpisah: disposable sink, Script Properties khusus, Advanced Sheets Service, kemungkinan append ambigu dan no-retry, kuota total Script Properties, serta retensi bukti. Jangan menjalankan bootstrap, benchmark, atau probe sebelum ada persetujuan eksplisit operator. Production, backup, Gate, FACT, restore writer, trigger, dan deployment tetap di luar cakupan.
+
+## 5 Desember 2026 — Candidate A2a durable short-lock probe attempt ledger (source-only)
+
+### Latar belakang
+Review setelah benchmark fake contracts 33/33 PASS menemukan bahwa kegagalan pelepasan ScriptLock pada probe dapat membuat pencatatan sampel berikutnya gagal. Bukti probe perlu memiliki identitas dan status attempt persisten sebelum pengukuran, sehingga eksekusi terputus tidak menghilang dari denominator.
+
+### Implementasi
+- Source menambahkan deterministic attempt markers MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_PROBE_ATTEMPT_01..20 dan counter MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_PROBE_NEXT_INDEX.
+- Claim attempt dilakukan di bawah ScriptLock singkat: marker STARTED ditulis dan dibaca kembali sebelum measured lock acquisition.
+- Completion memperbarui marker menjadi COMPLETE beserta sample, lalu menulis aggregate probe array secara serialized. Interruption sebelum completion meninggalkan STARTED; interruption setelah COMPLETE tetapi sebelum aggregate array tersimpan menghasilkan mismatch yang ditolak summary.
+- Summary memeriksa semua marker, counter, jumlah sample, timeout, release failure, non-overlap, dan threshold p95. Passing memerlukan 20 attempt lengkap dan konsisten.
+- Probe non-overlap disimpan sebagai attempt invalid, lalu state menjadi PROBE_FAIL_STOPPED; index tidak dapat diulang.
+- Enam fake assertions baru menguji marker STARTED, interrupted attempt, completion marker/sample, corrupt marker, dan batas 20 attempt. Expected suite kini 39 tests.
+
+### Batas validasi
+- Fake assertions 39 belum dijalankan operator; hasil 33/33 hanya berlaku untuk source revision sebelumnya.
+- Belum ada bukti runtime untuk ScriptLock, Script Properties, concurrent claims, quota total, atau performa.
+- Total Script Properties budget harus dihitung sebelum runtime. Batas 2048 karakter per record tidak membuktikan kuota total cukup.
+- Bootstrap yang berhenti setelah spreadsheet dibuat tetapi sebelum ID dan READY tersimpan tetap memerlukan rekonsiliasi manual; tidak boleh otomatis membuat sink baru.
+- Tidak ada sink dibuat, Script Properties diubah, Advanced Sheets Service diaktifkan, benchmark/probe runtime dijalankan, atau production/backup disentuh.
+
+### Next
+1. Static review source dan workflow source sync.
+2. Operator menjalankan hanya testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() pada isolated Apps Script; target 39/39 dan seluruh safety flags false.
+3. Lanjutkan analisis quota budget dan orphan-bootstrap recovery sebelum meminta izin runtime terpisah.
