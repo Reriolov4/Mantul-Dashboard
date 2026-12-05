@@ -3197,3 +3197,17 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Dokumen proposal dibuat: `MANTUL_RESTORE_AUDIT_STAGE4_OPTIMIZATION_DESIGN.md`, commit `f52fe871589ddd7d6aea1b467c9c0bd982ebb2ff`. Belum ada source runtime change, sink baru, Apps Script execution, atau deployment.
 - Stage 3 tetap FAIL/STOP; sink Stage 3 dipertahankan sebagai bukti. Production restore tetap NOT READY.
 - Next: verifikasi workflow sync dokumen Stage 4. Implementasi kandidat A dan benchmark baru memerlukan approval terpisah, project isolated, serta sink disposable baru. Tidak ada produksi/backup/Gate/FACT/restore writer/trigger/refresh/build/import/deployment yang disentuh.
+
+
+## 5 Desember 2026 — Stage 4 Candidate A isolated implementation
+
+- Setelah user menyetujui implementasi Kandidat A di project terisolasi, dibuat `MantulRestoreAuditStage4CandidateA.gs` (commit `c20de2f581b2bba5cc8c4bb283b18b2be1eae480`).
+- Implementasi memindahkan resolusi/open spreadsheet serta validasi layout/header ke sebelum ScriptLock. Critical section tetap satu lock yang meliputi satu precheck EVENT_ID, penangkapan nomor baris append, setValues tujuh kolom, flush, dan exact direct-row readback. Tidak ada scan ledger kedua setelah append.
+- Exact replay, same-ID/different-envelope conflict, duplicate ID, ambiguous post-flush, dan readback failure ditangani fail-closed. Outcome tidak pasti menghasilkan `OUTCOME_UNKNOWN`, tanpa retry otomatis.
+- Event validation dan row serializer menggunakan helper canonical Stage 2 yang bersifat pure; tidak menggunakan Stage 2 sink atau property.
+- Fake contract test `testMantulRestoreAuditCandidateAContractsStage4()` disertakan untuk menguji kontrak tanpa real SpreadsheetApp/PropertiesService/LockService. Tes ini belum dijalankan.
+- Runtime wrapper dikunci ke isolated script ID dan tidak dapat berjalan sebelum properti sink Stage 4 dikonfigurasi. Tidak ada sink dibuat, property disetel, atau spreadsheet ditulis.
+- Workflow source sync `47495931300` masih in progress pada pemeriksaan terakhir; wajib verifikasi step push sebelum menyatakan source tersinkron.
+- Design Stage 4 diperbarui dengan checkpoint implementasi. Stage 3 tetap FAIL/STOP dan workbook bukti tidak disentuh. Stage 4 runtime benchmark belum dilakukan.
+- Next: verifikasi workflow, static review, jalankan fake-only contract suite di project isolated. Pembuatan sink disposable Stage 4 dan benchmark Spreadsheet nyata memerlukan approval terpisah; threshold tetap p95 <= 1.000 ms dan max <= 2.000 ms.
+- Production restore tetap NOT READY; tidak ada akses/perubahan production, backup, Gate, FACT, restore writer, trigger, deployment, atau mutasi produksi.
