@@ -292,9 +292,10 @@ function testMantulRestoreAuditReconciliationContractStage2() {
   check('PRECHECK_SAME_ID_DIFFERENT_PAYLOAD_CONFLICT',()=>{
     const sink=mantulAuditReconFakeSink_(),e=make();
     sink.state.rows.push(exactRow(e));
-    const altered=Object.assign({},e,{payloadCanonical:'{"phase":"OTHER"}'});
-    const r=mantulAuditReconAppendOnce_(sink,altered,digest);
-    return r.status==='EVENT_ID_PAYLOAD_CONFLICT'&&sink.state.appendCalls===0;
+    const changed=make({payload:{phase:'FAILED',batchKey:'BATCH-007',rows:9}});
+    const r=mantulAuditReconAppendOnce_(sink,changed,digest);
+    return changed.envelope.eventId===e.envelope.eventId &&
+      r.status==='EVENT_ID_PAYLOAD_CONFLICT'&&sink.state.appendCalls===0;
   });
   check('PRECHECK_DUPLICATE_IDS_FAIL_CLOSED',()=>{
     const sink=mantulAuditReconFakeSink_(),e=make(),row=exactRow(e);
@@ -356,11 +357,10 @@ function testMantulRestoreAuditReconciliationContractStage2() {
   check('EVENT_ID_REUSE_WITH_CHANGED_PAYLOAD_CONFLICTS',()=>{
     const sink=mantulAuditReconFakeSink_(),e=make();
     sink.state.rows.push(exactRow(e));
-    const changed=make({occurredAt:e.envelope.occurredAt+1});
-    // Same logical ID but altered envelope bytes is a hard conflict.
-    changed.envelope.eventId=e.envelope.eventId;
+    const changed=make({payload:{phase:'FAILED',batchKey:'BATCH-007',rows:9}});
     const r=mantulAuditReconAppendOnce_(sink,changed,digest);
-    return r.status==='EVENT_ID_PAYLOAD_CONFLICT'&&sink.state.appendCalls===0;
+    return changed.envelope.eventId===e.envelope.eventId &&
+      r.status==='EVENT_ID_PAYLOAD_CONFLICT'&&sink.state.appendCalls===0;
   });
   check('CONCURRENT_PRECHECK_RACE_PRODUCES_DUPLICATE_AND_FAILS_CLOSED',()=>{
     const sink=mantulAuditReconFakeSink_(),e=make();
