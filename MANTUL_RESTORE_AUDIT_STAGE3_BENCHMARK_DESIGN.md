@@ -2,7 +2,7 @@
 
 Date: 5 December 2026  
 Branch: `restore-runtime-stage1-isolated`  
-Status: harness committed; operator runtime benchmark pending.
+Status: harness committed; isolated source push pending final workflow confirmation; operator runtime benchmark pending.
 
 
 
@@ -19,7 +19,7 @@ Approval: on 5 December 2026 the operator approved a **new disposable isolated b
 - Any failed threshold means **benchmark FAIL / no production consideration**. No post-hoc threshold changes.
 
 ### Harness and data boundaries
-- New source: `MantulRestoreAuditBenchmarkStage3.gs`.
+- New source: `MantulRestoreAuditBenchmarkStage3.gs` (initial commit `7ac161f3e30b6e02e8b0c0b24bf022f4a442d639`; short-lock probe refinement commit `26396580352aab5cb4f2fd30d481faef774c16d5`).
 - Hard-pinned Apps Script project ID: `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`. Every operator entrypoint checks this project ID.
 - The sink is created fresh by `createMantulRestoreAuditBenchmarkSinkStage3()`; its ID is stored in a dedicated Script Property. If the property already exists, the function refuses to create or reuse another workbook.
 - The disposable workbook has five independent tabs with synthetic starting ledgers of 0, 100, 500, 1,000, and 5,000 rows. The harness never references the Stage 2 sink ID or any production/backup ID.
