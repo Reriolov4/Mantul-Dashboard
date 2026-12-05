@@ -2992,3 +2992,22 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Investigasi dua kegagalan: (1) assertion nested ScriptLock mengasumsikan akuisisi lock kedua pasti ditolak, padahal bukan kontrak yang aman untuk diuji demikian; diganti pemeriksaan `hasLock()` di dalam callback terlindungi. (2) stale revision ditolak oleh helper kontrak dengan kode `MANTUL_RESTORE_CONTRACT_REVISION_CONFLICT` sebelum pemanggilan save; cakupan try/catch diperbaiki dan ditambah verifikasi state properti tetap identik.
 - Perubahan hanya pada file test Stage 1 di branch isolated, commit `e612a8e`. Menunggu push workflow berhasil sebelum meminta operator menjalankan ulang.
 - Production tetap tidak disentuh; tidak ada deployment atau restore write.
+
+
+## 5 Desember 2026 — Stage 1 isolated runtime adapter PASS
+
+### Hasil operator
+- 12:39:12 — `testMantulProductionRestoreRuntimeAdapterStage1()`: `ok:true`, `tests:10`, `failures:[]`, `testOnly:true`, `runtimeIntegrated:false`, `persistenceProbePrepared:true`.
+- 12:40:00 — `verifyMantulRestoreRuntimeStage1PersistenceProbe()` pada invocation terpisah: `ok:true`, `CROSS_INVOCATION_PERSISTENCE_PASS`, `probeAgeMs:48583`, `removedProbe:true`, `spreadsheetAccess:false`, `productionMutation:false`.
+- Workflow run `47484769839` untuk source correction commit `e612a8e559eea5c2da7a475d6390c3b60d2e1a2d`: exact push step SUCCESS.
+
+### Kesimpulan
+- Stage 1 isolated runtime smoke test PASS. Real Apps Script Script Properties/ScriptLock basic operation, digest/envelope, revision rejection, read-back, 8.000-character test value, and cross-invocation persistence have now been exercised.
+- Batas: bukan uji atomic multi-property transaction, maximum quota, independent concurrent execution contention, audit spreadsheet append/reconciliation, SpreadsheetApp range semantics, atau integrated restore writer/verifier/recovery.
+- Production restore tetap NOT READY; `runtimeIntegrated:false`.
+
+### Rencana checkpoint berikutnya
+- Stage 2 dimulai dengan desain/kontrak isolated restore audit reconciliation, bukan langsung menyentuh audit production. Wajib menangani deterministic event IDs, exact payload read-back/reconciliation, duplicate/ambiguous append, lock contention, dan fail-closed retry.
+- Existing operational audit adapter menahan shared ScriptLock saat Spreadsheet I/O dan tidak deduplicate event ID; perlu adapter/test sink terpisah dan strategi lock yang tidak nested.
+- Tentukan audit test spreadsheet non-production dan skema minimal sebelum meminta persetujuan runtime implementation Stage 2. Range adapter benchmark 250/500/1.000 rows tetap tahap berikutnya.
+- Tidak ada production resource, gate, audit ledger, restore, atau deployment yang disentuh.
