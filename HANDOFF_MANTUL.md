@@ -6141,3 +6141,33 @@ At 20:50:19, operator ran only `testMantulRestoreAuditCandidateA2aBenchmarkContr
 
 ### Next action
 The fake-contract gate is closed. Next is a separate design/safety review of the exact isolated runtime experiment, including sink creation, dedicated Script Properties, Advanced Sheets Service enablement, append ambiguity/no-retry policy, total Script Properties quota, and evidence retention. Do not execute bootstrap, benchmark, or probes until the operator gives explicit approval for that runtime scope. Production, backup, Gate, FACT, restore writer, triggers, and deployment remain excluded.
+
+## HANDOFF UPDATE — 5 Desember 2026 — Candidate A2a durable short-lock probe attempts (source-only)
+
+### Source changes
+- Candidate A2a short-lock probe now claims deterministic per-attempt Script Property markers (PROBE_ATTEMPT_01 through _20) under a short ScriptLock before starting measurement.
+- Marker is persisted/read back as STARTED before measured lock acquisition. An interruption leaves a visible incomplete attempt.
+- Completion changes the same marker to COMPLETE with the sample, then appends the sample to the serialized probe summary array under the same critical section. Marker/array disagreement blocks a passing summary.
+- Probe attempt counter is initialized during prepare and incremented atomically with marker creation. No more than 20 attempts can be claimed.
+- Summary audits every claimed marker and requires exactly 20 claimed attempts, 20 complete markers, 20 aggregate samples, zero timeout, zero release failure, zero non-overlapped samples, and p95 within threshold.
+- A non-overlapped attempt is durably recorded as invalid and forces PROBE_FAIL_STOPPED; its index cannot be retried or replaced.
+- Added six fake assertions for STARTED-before-measurement, interrupted attempt rejection, completion persistence, completed marker acceptance, corrupt marker rejection, and the 20-attempt ceiling.
+- New expected benchmark fake contract count: 39. This is a target only; operator has not run the revised source.
+
+### Limits / remaining review
+- This is source-level evidence design plus fake contracts; it does not establish real Script Properties atomicity, ScriptLock concurrency, quota capacity, or runtime timing.
+- The aggregate probe array remains for summary/report convenience; per-attempt markers are the durable completeness ledger.
+- Total Script Properties quota and worst-case aggregate+marker+100 raw tuple budget remain to be assessed before runtime approval.
+- Bootstrap interrupted after spreadsheet creation but before sink ID/READY persistence remains a manual-recovery blocker; no automatic sink discovery, cleanup, or replacement is permitted.
+- Do not execute bootstrap, append, benchmark, prepare/holder/probe/summary runtime entrypoints, or enable Advanced Sheets Service without separate explicit approval.
+
+### Current safety disposition
+- Source-only changes on restore-runtime-stage1-isolated; no sink/property/runtime/production/backup/trigger/deployment operation was performed by the assistant.
+- Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP.
+- Candidate A2a benchmark fake contracts prior operator result: 33/33 PASS for previous source revision. Revised suite target is 39 assertions and awaits operator execution.
+- Candidate A2a real runtime/performance remains NOT TESTED; production restore remains NOT READY.
+
+### Next
+1. Run source static checks and sync workflow for this revision.
+2. Operator runs only testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() in isolated Apps Script; expected 39 tests, zero failures, all safety flags false.
+3. Review complete Script Properties quota budget and bootstrap orphan recovery policy before separate runtime approval.
