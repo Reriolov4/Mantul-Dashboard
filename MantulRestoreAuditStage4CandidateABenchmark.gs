@@ -225,9 +225,13 @@ function probeMantulRestoreAuditStage4CandidateAShortLock() {
   let waitMs,timeout=false;
   if (!lock.tryLock(1500)) { waitMs=Date.now()-started;timeout=true; }
   else { waitMs=Date.now()-started;lock.releaseLock(); }
+  if (!timeout && waitMs<25) return {ok:false,testOnly:true,status:'PROBE_NOT_OVERLAPPED_WITH_HOLDER',
+    samplesRecorded:samples.length,instruction:'The lock was already free when the probe acquired it; repeat the holder/probe pair.'};
   const sample={index:samples.length+1,lockWaitMs:waitMs,timeout:timeout,overlapped:true};
   samples.push(sample);props.setProperty(MANTUL_AUDIT_RT4BM_PROBES_PROP_,JSON.stringify(samples));
-  const result={ok:!timeout&&waitMs<=MANTUL_AUDIT_RT4BM_PROBE_P95_MAX_,testOnly:true,status:timeout?'LOCK_TIMEOUT':'LOCK_ACQUIRED',
+  const failed=timeout||waitMs>MANTUL_AUDIT_RT4BM_PROBE_P95_MAX_;
+  if (failed) props.setProperty(MANTUL_AUDIT_RT4BM_RUN_PROP_,'PROBE_FAIL_STOPPED');
+  const result={ok:!failed,testOnly:true,status:timeout?'LOCK_TIMEOUT':(failed?'PROBE_THRESHOLD_FAIL_STOP':'LOCK_ACQUIRED'),
     sample:sample,samplesCollected:samples.length,spreadsheetIo:false,appendAttempted:false};
   Logger.log('MANTUL RESTORE AUDIT STAGE 4 SHORT LOCK PROBE: '+JSON.stringify(result));
   return result;
@@ -238,15 +242,16 @@ function summarizeMantulRestoreAuditStage4CandidateAShortLockProbes() {
   mantulAuditRT4BMGuard_();
   const props=PropertiesService.getScriptProperties(),state=props.getProperty(MANTUL_AUDIT_RT4BM_RUN_PROP_);
   const raw=props.getProperty(MANTUL_AUDIT_RT4BM_PROBES_PROP_);
-  if (state!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES' || raw===null)
+  if ((state!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES' && state!=='PROBE_FAIL_STOPPED') || raw===null)
     return {ok:false,testOnly:true,status:'PROBE_SET_NOT_READY'};
   const samples=JSON.parse(raw);
   const waits=samples.map(x=>x.lockWaitMs),timeouts=samples.filter(x=>x.timeout).length;
   const p95=mantulAuditRT4BMPercentile_(waits,0.95);
-  const passed=samples.length===MANTUL_AUDIT_RT4BM_PROBE_TRIALS_ && timeouts===0 &&
-    p95<=MANTUL_AUDIT_RT4BM_PROBE_P95_MAX_;
+  const passed=state!=='PROBE_FAIL_STOPPED' && samples.length===MANTUL_AUDIT_RT4BM_PROBE_TRIALS_ &&
+    timeouts===0 && p95<=MANTUL_AUDIT_RT4BM_PROBE_P95_MAX_;
   if (passed) props.setProperty(MANTUL_AUDIT_RT4BM_RUN_PROP_,'PERFORMANCE_PASS');
-  else if (samples.length===MANTUL_AUDIT_RT4BM_PROBE_TRIALS_) props.setProperty(MANTUL_AUDIT_RT4BM_RUN_PROP_,'STOPPED');
+  else if (state==='PROBE_FAIL_STOPPED' || samples.length===MANTUL_AUDIT_RT4BM_PROBE_TRIALS_)
+    props.setProperty(MANTUL_AUDIT_RT4BM_RUN_PROP_,'STOPPED');
   const result={ok:passed,testOnly:true,phase:'STAGE4_CANDIDATE_A_PERFORMANCE_GATE',
     performanceGate:passed?'PASS':'PENDING_OR_FAIL_STOP',probeSamples:samples.length,
     lockWaitMs:mantulAuditRT4BMStats_(waits),timeouts:timeouts,
