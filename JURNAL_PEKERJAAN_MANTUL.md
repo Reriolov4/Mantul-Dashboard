@@ -1,3 +1,13 @@
+## 5 Desember 2026 — Koreksi fake Properties contract Candidate A2a
+
+- Error runtime dari pengguna: `TypeError: props.getProperties is not a function` pada `mantulAuditRT4A2aBMPropertyBudget_`, dipanggil dari fake contract suite.
+- Akar masalah: factory `fakeProps()` hanya menyediakan `getProperty()` dan `setProperty()`, sedangkan helper budget membutuhkan `getProperties()`.
+- Koreksi source: fake adapter kini menyediakan `getProperties()` yang mengembalikan shallow copy dari map internal, sesuai perilaku snapshot PropertiesService dan mencegah mutasi snapshot mengubah store fake.
+- Ditambahkan assertion `fake_properties_snapshot_is_detached`. Target suite berubah dari 52 menjadi **53 assertions**.
+- Perubahan hanya pada source test harness di branch `restore-runtime-stage1-isolated`; tidak menyentuh production, backup, sink, Script Properties, Spreadsheet, lock, trigger, Advanced Sheets, benchmark, atau deployment.
+- Validasi runtime 53/53 masih menunggu pengguna menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` setelah source push SUCCESS.
+- Jangan jalankan bootstrap, budget runtime preflight, benchmark, prepare, holder, probe, summary, atau mengaktifkan Advanced Sheets. Production restore tetap NOT READY.
+
 ## 3 Desember 2026 — Implementasi BUILD recovery diagnostic (read-only)
 
 ### Perubahan source
