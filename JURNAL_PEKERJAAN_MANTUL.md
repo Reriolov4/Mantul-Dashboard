@@ -3184,3 +3184,16 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Langkah engineering berikutnya adalah review desain/source secara offline untuk mengurangi Spreadsheet I/O di dalam ScriptLock dan membatasi lookup, tanpa mengubah urutan atomik cooperative precheck -> append -> flush -> exact readback. Index hanya boleh menjadi acceleration hint, bukan unique constraint. Bila writer boundary lintas project/manual tidak dapat dikunci, evaluasi datastore dengan unique key transaksional.
 - Optimisasi atau benchmark lanjutan memerlukan rencana/approval terpisah sebelum membuat sink atau menjalankan write test baru.
 - Safety flags dari log tetap false untuk production, backup, Stage 2 sink, Gate, FACT, restore writer, trigger, deployment, dan production mutation. Tidak ada exactly-once global yang diklaim.
+
+
+## 5 Desember 2026 — Stage 4 audit optimization design (offline)
+
+- Branch `restore-runtime-stage1-isolated` dan dokumen utama dibaca ulang dari GitHub; source Stage 2 adapter, Stage 3 benchmark, dan Gate operational audit writer diperiksa.
+- Dua workflow dokumentasi sebelumnya (`47495212639`, `47495217154`) dipastikan completed SUCCESS, job dan push step SUCCESS.
+- Review menegaskan Stage 3 telah memindahkan open spreadsheet/tab/header validation ke luar lock. Bottleneck yang masih tersisa adalah dua full-column EVENT_ID scan (precheck + post-flush verification) di dalam ScriptLock. Pada L5000, rows scanned p50 10.019.
+- Rancangan optimisasi pertama: pertahankan satu ScriptLock untuk precheck → append → flush → exact readback, tetapi setelah flush baca kembali baris append yang diketahui secara langsung, bukan scan seluruh ledger untuk kedua kalinya. Stage 2 juga perlu memindahkan immutable open/layout setup keluar lock.
+- Jika precheck masih terlalu lambat, evaluasi deterministic event-ID sharding (candidate 64 tabs) agar precheck hanya membaca satu shard; routing harus deterministik/versioned dan semua writer harus mematuhi protokol. Cache/Script Properties bukan uniqueness constraint.
+- Existing Gate audit writer tidak idempotent dan berbagi project ScriptLock; tidak diubah atau dipakai sebagai restore audit sink.
+- Dokumen proposal dibuat: `MANTUL_RESTORE_AUDIT_STAGE4_OPTIMIZATION_DESIGN.md`, commit `f52fe871589ddd7d6aea1b467c9c0bd982ebb2ff`. Belum ada source runtime change, sink baru, Apps Script execution, atau deployment.
+- Stage 3 tetap FAIL/STOP; sink Stage 3 dipertahankan sebagai bukti. Production restore tetap NOT READY.
+- Next: verifikasi workflow sync dokumen Stage 4. Implementasi kandidat A dan benchmark baru memerlukan approval terpisah, project isolated, serta sink disposable baru. Tidak ada produksi/backup/Gate/FACT/restore writer/trigger/refresh/build/import/deployment yang disentuh.
