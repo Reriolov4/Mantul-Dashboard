@@ -5851,3 +5851,43 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Hypothesis: replace setValues + flush + direct getValues with one append request and validate the returned seven-field envelope. Keep precheck, append request, and response validation under the same ScriptLock.
 - Must validate logical-table detection, tableRange/updatedRange, exactly one row, seven response values, RAW input, UNFORMATTED_VALUE response, and exact canonical match. Ambiguous post-dispatch error => OUTCOME_UNKNOWN; no blind retry.
 - This is proposal only: Advanced Sheets service is not enabled, no runtime source changed, and no sink created. Fake contracts/static review precede any implementation. A fresh disposable sink and real performance experiment require separate explicit approval.
+
+ 
+## HANDOFF — 5 Desember 2026 — Candidate A2a fake-only implementation
+
+### Project and branch
+- Satu rangkaian project Mantul Dashboard; bukan rebuild.
+- Dashboard utama tetap di `perf/page2-single-pass`.
+- Restore engineering tetap di `restore-runtime-stage1-isolated`.
+- User melakukan deployment web app sendiri; assistant tidak menjalankan Manage deployments.
+
+### Current checkpoint
+- Stage 3 performance: FAIL / STOP.
+- Stage 4 Candidate A fake contracts: PASS 24/24.
+- Candidate A real performance: FAIL / STOP at L0 (20/20 ACKNOWLEDGED; lock-hold p95 1,476 ms > 1,000 ms).
+- Stage 2, Stage 3, and Candidate A sinks remain immutable. Candidate A sink `1ywlljeW8knLnAK0bd-SAJZ0WZjDdBDufun6VeMKyB2k` must never be cleared, appended, reused, or benchmarked again.
+- Production restore remains NOT READY.
+
+### Candidate A2a implementation
+- New file: `MantulRestoreAuditStage4CandidateA2a.gs`.
+- Core: `mantulAuditRT4A2aAppendWithDeps_(deps,event)`.
+- Runtime wrapper: `appendMantulRestoreAuditCandidateA2aStage4(event)`.
+- Fake suite: `testMantulRestoreAuditCandidateA2aContractsStage4()`.
+- Request remains inside same project ScriptLock after authoritative EVENT_ID precheck. Response validation remains inside lock. No separate flush or direct readback; API response values are checked for exact seven-field envelope.
+- Request flags: RAW, INSERT_ROWS, includeValuesInResponse=true, UNFORMATTED_VALUE, SERIAL_NUMBER.
+- Response validation: tableRange; updatedRange immediately after precheck lastRow; one updated row, seven columns/cells; one-row/seven-value updatedData; exact envelope.
+- Any exception after dispatch or malformed response => OUTCOME_UNKNOWN; no blind retry. Later call may only reconcile through the authoritative precheck and return ALREADY_RECORDED_EXACT.
+- Sheets API response does not contain spreadsheetId. Wrapper pins a distinct A2a Script Property and checks sink ID against denylist; do not claim response identity validation.
+- A2a sink property: `MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_SINK_ID`. It is currently not configured. Denylist includes production, backup, old test, Stage 2, Stage 3, and Candidate A sink IDs.
+- Advanced Sheets Service is NOT enabled. `appsscript.json` unchanged. No new sink created.
+
+### Validation and next operator step
+- Offline source compilation + deterministic fake harness: PASS, 46/46, zero failures. This does not test Apps Script runtime, Advanced Sheets service, Spreadsheet latency, or real ScriptLock concurrency.
+- After source sync workflow completes SUCCESS, run only `testMantulRestoreAuditCandidateA2aContractsStage4()` in the isolated Apps Script editor and send the complete log.
+- Do NOT run `appendMantulRestoreAuditCandidateA2aStage4()`, create/configure a sink, enable Advanced Sheets Service, run a real benchmark, run semantic/race tests, or touch production.
+- Any new disposable sink and real performance-only run require separate explicit approval.
+
+### Safety boundary
+- No production, backup, Maintenance Gate, FACT, restore writer, trigger, deployment, or production mutation.
+- ScriptLock coordinates only cooperating executions in the same Apps Script project; no global exactly-once claim.
+- Candidate A remains PERFORMANCE FAIL / STOP. Candidate A2a is IMPLEMENTED / FAKE-ONLY VALIDATION. Production restore remains NOT READY.
