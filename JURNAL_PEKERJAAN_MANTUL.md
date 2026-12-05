@@ -3503,3 +3503,30 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Source commit `223efe21dc16553030f4f43dbc019ee728f38532`: workflow run `47526768005` completed SUCCESS, including isolated Apps Script push step SUCCESS.
 - Handoff documentation commit `c3a7591759b578f3c00f5a644c1c077870e0bec9`: workflow run `47526823390` completed SUCCESS, including isolated Apps Script push step SUCCESS.
 - Source sync is confirmed; it does not establish runtime test, benchmark performance, or web-app deployment.
+
+
+## 5 Desember 2026 — Candidate A2a benchmark fake contracts retest 33/33 PASS
+
+### Hasil operator
+- Pukul 20:50:19 operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` di isolated Apps Script project.
+- Log: `ok:true`, `testOnly:true`, phase `CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS`, `tests:33`, `failures:[]`.
+- Semua safety flags false: tidak ada real Sheets API/Spreadsheet/Lock/Script Properties, sink creation, akses production/backup/sink eksperimen sebelumnya, Gate/FACT/restore writer/trigger, Advanced Sheets Service enablement, deployment, production mutation, atau exactly-once claim.
+- Catatan dari fungsi: pure fake harness contracts only; no Apps Script service is accessed.
+
+### Workflow
+- Source sync run `47526768005`: SUCCESS, termasuk push step isolated Apps Script.
+- Handoff workflow run `47526908036`: SUCCESS.
+- Journal workflow run `47526912687`: SUCCESS.
+- Workflow ini membuktikan source push, bukan runtime/performance test atau web-app deployment.
+
+### Status setelah retest
+- Candidate A2a benchmark fake contracts: **PASS 33/33**.
+- Candidate A2a core fake contracts: sebelumnya **PASS 56/56**.
+- Real ScriptLock concurrency dan Apps Script runtime: NOT TESTED oleh fake suite.
+- Real Sheets API append/readback: NOT TESTED.
+- Performance benchmark dan short-lock probes: NOT RUN.
+- Stage 3 dan Candidate A: PERFORMANCE FAIL / STOP.
+- Production restore: NOT READY.
+
+### Berikutnya
+Fake-contract gate sudah tertutup. Lanjutkan dengan review keselamatan dan desain eksperimen runtime terisolasi secara terpisah: disposable sink, Script Properties khusus, Advanced Sheets Service, kemungkinan append ambigu dan no-retry, kuota total Script Properties, serta retensi bukti. Jangan menjalankan bootstrap, benchmark, atau probe sebelum ada persetujuan eksplisit operator. Production, backup, Gate, FACT, restore writer, trigger, dan deployment tetap di luar cakupan.
