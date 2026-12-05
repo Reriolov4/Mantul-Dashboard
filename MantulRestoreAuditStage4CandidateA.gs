@@ -198,7 +198,13 @@ function testMantulRestoreAuditCandidateAContractsStage4() {
   const fresh=makeFake([]),e1=event('RT4_FIRST',1),first=mantulAuditRT4AppendWithDeps_(fresh.deps,e1,null);
   check('first_append_acknowledged',first.status==='ACKNOWLEDGED'&&first.appendAttempted);
   check('append_row_captured',first.row===2&&fresh.state.appendRows[0]===2);
-  check('one_precheck_scan_only',fresh.state.scanCalls===1&&first.rowsScanned===0);
+  check('empty_ledger_skips_unneeded_scan',fresh.state.scanCalls===0&&first.rowsScanned===0);
+
+  // A non-empty ledger with no matching ID must perform exactly one precheck scan.
+  const seeded=makeFake([mantulAuditRT2Row_(event('RT4_EXISTING',1))[0]]);
+  const seededAppend=mantulAuditRT4AppendWithDeps_(seeded.deps,event('RT4_NEW',1),null);
+  check('one_precheck_scan_for_nonempty_ledger',seededAppend.status==='ACKNOWLEDGED'&&
+    seeded.state.scanCalls===1&&seededAppend.rowsScanned===1&&seeded.state.rows.length===2);
   check('direct_row_readback_inside_lock',fresh.state.directReads===1&&fresh.state.readDuringLock[0]===true);
   check('flush_inside_lock',fresh.state.flushCalls===1);
 
