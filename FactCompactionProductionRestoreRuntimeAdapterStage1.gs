@@ -41,6 +41,10 @@ function mantulRestoreStage1Parse_(raw, operationId) {
   return mantulRestoreParseEnvelope_(raw, operationId, mantulRestoreStage1Digest_);
 }
 
+function mantulRestoreStage1Read_(props, key) {
+  return mantulRestoreStage1WithScriptLock_(() => props.getProperty(key), 5000);
+}
+
 function mantulRestoreStage1SaveVerified_(props, key, serialized, operationId, expectedRevision) {
   return mantulRestoreStage1WithScriptLock_(() => {
     const currentRaw = props.getProperty(key);
@@ -121,11 +125,11 @@ function testMantulProductionRestoreRuntimeAdapterStage1() {
       mantulRestoreStage1WithScriptLock_(() => props.deleteProperty(scratchKey), 5000);
       const saved = mantulRestoreStage1SaveVerified_(props, scratchKey,
         built.serialized, operationId, null);
-      return saved.revision === 1 && props.getProperty(scratchKey) === built.serialized;
+      return saved.revision === 1 && mantulRestoreStage1Read_(props, scratchKey) === built.serialized;
     });
 
     check('SCRIPT_PROPERTIES_REVISION_INCREMENT', () => {
-      const current = mantulRestoreStage1Parse_(props.getProperty(scratchKey), operationId);
+      const current = mantulRestoreStage1Parse_(mantulRestoreStage1Read_(props, scratchKey), operationId);
       const next = mantulRestoreNextEnvelope_(current, {
         operationId:operationId,
         expectedRevision:1,
