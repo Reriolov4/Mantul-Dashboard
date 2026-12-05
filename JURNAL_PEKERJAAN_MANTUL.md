@@ -3427,3 +3427,12 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Fake suite harness menambahkan 19 assertion. Target operator retest: 19/19 PASS.
 - Tidak ada sink baru, Script Property, Advanced Sheets enablement, runtime append, benchmark, short-lock probe, production/backup/Gate/FACT/restore-writer/trigger/deployment yang dijalankan atau diubah.
 - Next: tunggu source-sync workflow SUCCESS, lalu operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`. Approval runtime terpisah tetap wajib. Candidate A dan Stage 3 tetap FAIL/STOP; Candidate A2a core fake contracts 56/56; production restore NOT READY.
+
+
+### 5 Desember 2026 — A2a benchmark harness durable dispatch marker
+
+- Hardening tambahan: setiap measured trial sekarang menulis dan membaca kembali deterministic raw property marker `DISPATCH_MAY_HAVE_STARTED` sebelum memanggil append wrapper. Sesudah wrapper kembali, marker diganti dengan raw tuple lengkap.
+- Jika execution terputus di sekitar dispatch, evidence tidak hilang begitu saja; marker tetap menunjukkan percobaan yang unresolved. Harness menolak start jika ada raw-trial key lama, sehingga partial evidence tidak ditimpa.
+- Sink bootstrap juga memasang dan memverifikasi marker CREATING sebelum membuat spreadsheet; kegagalan/timeout bootstrap memblokir pembuatan sink otomatis kedua.
+- Fake contract harness bertambah menjadi 20 assertion. Source patch `5ed77a5feb19a701992310f638709d476c8f12c9`; workflow #138 / run `47503533734` masih queued/in progress saat catatan ini ditulis.
+- Belum ada runtime entrypoint yang dijalankan. Tetap tunggu workflow SUCCESS, lalu jalankan hanya fake harness contracts 20/20.
