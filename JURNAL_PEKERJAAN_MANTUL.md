@@ -3334,7 +3334,7 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Core dependency-injected menjaga urutan: resolve context/schema sebelum lock; authoritative EVENT_ID precheck di dalam lock; append API + validasi response di dalam lock; release di finally.
 - Request memakai range `AUDIT_EVENTS!A:G`, RAW, INSERT_ROWS, includeValuesInResponse, UNFORMATTED_VALUE, dan SERIAL_NUMBER.
 - Response divalidasi: tableRange harus merepresentasikan table sebelum append; updatedRange harus tepat satu baris sesudah precheck lastRow; updatedRows=1, updatedColumns=7, updatedCells=7; updatedData harus satu row x tujuh nilai; tujuh nilai harus cocok persis dengan canonical envelope.
-- Koreksi dokumentasi: AppendValuesResponse menyediakan spreadsheetId; Candidate A2a memvalidasinya terhadap sink ID yang dipin. Sink ID dipin oleh wrapper lewat Script Property khusus A2a dan daftar denylist; validasi response tidak mengklaim memeriksa spreadsheetId.
+- Koreksi dokumentasi: AppendValuesResponse menyediakan spreadsheetId; Candidate A2a mensyaratkan field string dan memvalidasinya agar sama persis dengan sink ID yang dipin. Sink ID dipin oleh wrapper lewat Script Property khusus A2a dan daftar denylist.
 - A2a memakai Script Property berbeda dari Candidate A dan menolak ID production, backup, old test, Stage 2, Stage 3, dan Candidate A. Tidak ada sink dibuat/dikonfigurasi.
 - Advanced Sheets Service belum diaktifkan; appsscript.json tidak diubah. Tidak ada runtime Sheets API/SpreadsheetApp/Script Properties/real LockService, production, backup, Gate, FACT, restore writer, trigger, atau deployment yang diakses oleh fake suite.
 - Local JS compile + fake harness (Stage 2 event builder memakai deterministic mock digest) menghasilkan `ok:true`, 46 tests, 0 failures. Ini bukan Apps Script execution atau bukti runtime service/latency/concurrency.
@@ -3360,3 +3360,31 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Ditemukan caveat table boundary: API mencari logical table pada A:G, sedangkan `getLastRow()` bisa mencakup konten di kolom lain. Mismatch fail-closed, tetapi append mungkin sudah terjadi; sink eksperimen harus baru dan bersih, header A:G saja, tanpa gap/data samping/penulis eksternal.
 - Perubahan hanya source dan dokumen. Tidak mengaktifkan Advanced Sheets Service, mengatur Script Property, membuat sink, menjalankan runtime append/benchmark, atau menyentuh production.
 - Next: setelah source-sync workflow SUCCESS, operator menjalankan hanya fake suite Candidate A2a dan mengirim log. Production restore tetap NOT READY.
+
+
+## 5 Desember 2026 — Candidate A2a fake contracts 52/52 dan final static review
+
+### Hasil operator dan sinkronisasi source
+- Source hardening commit aff4bb320f191e7ea2a3c67ea54d76e13c7675e3 berhasil disinkronkan ke isolated Apps Script project melalui GitHub Actions #120 / run 47500805401; job push source berstatus SUCCESS.
+- Pengguna menjalankan hanya testMantulRestoreAuditCandidateA2aContractsStage4() pada pukul 15:48:15.
+- Log: ok:true, testOnly:true, tests:52, failures:[] .
+- Angka 52 merupakan jumlah assertion aktual yang dihitung dinamis, termasuk pemeriksaan context resolved before lock; angka ini menggantikan estimasi target sebelumnya 50.
+- Seluruh safety flags pada log tetap false: real Sheets API, SpreadsheetApp, real ScriptLock, Script Properties, sink creation, production, backup, Stage 2/3/Candidate A sink, Gate, FACT, restore writer, trigger, Advanced Sheets service enabled, deployment, production mutation, exactly-once claim.
+- Test dijalankan di Apps Script project isolasi, tetapi hanya menguji fake dependency contracts. Ini bukan integrasi Sheets API nyata, bukan uji latency, dan bukan real ScriptLock concurrency.
+
+### Hasil final static review
+- Request append menggunakan RAW, INSERT_ROWS, includeValuesInResponse=true, UNFORMATTED_VALUE, dan SERIAL_NUMBER.
+- Runtime wrapper dipin ke isolated Apps Script project; membutuhkan Script Property khusus A2a, menolak deny-list sink yang diketahui, memeriksa satu tab AUDIT_EVENTS dan header tujuh kolom. Wrapper tidak membuat sink dan tidak mengaktifkan Advanced Sheets service.
+- Response validator mensyaratkan spreadsheetId berupa string dan sama persis dengan context ID; memvalidasi tableRange, updatedRange tepat pada baris setelah precheck lastRow, satu row/tujuh kolom/tujuh cell, updatedData satu row x tujuh nilai, serta exact canonical envelope.
+- Context/schema diselesaikan sebelum ScriptLock. Authoritative EVENT_ID precheck, append API, dan validasi response tetap di dalam lock yang sama. Jaminan lock hanya untuk eksekusi kooperatif dalam Apps Script project yang sama; bukan unique constraint Sheets dan bukan exactly-once global.
+- Exception setelah dispatch atau response mismatch menghasilkan OUTCOME_UNKNOWN tanpa blind retry; pemanggilan selanjutnya hanya dapat melakukan rekonsiliasi melalui precheck authoritative.
+- Risiko table boundary tetap ada: API mencari logical table pada A:G, sedangkan getLastRow() dapat dipengaruhi isi kolom lain. Jika mismatch diketahui setelah append, row mungkin sudah tertulis. Sink uji harus benar-benar baru, hanya header A:G, tanpa gap/data samping, dan tanpa penulis eksternal/manual.
+
+### Keputusan dan batas berikutnya
+- Stage 3 tetap PERFORMANCE FAIL / STOP.
+- Candidate A tetap PERFORMANCE FAIL / STOP.
+- Candidate A2a: fake contracts PASS 52/52; real API/runtime/performance NOT TESTED.
+- Production restore tetap NOT READY.
+- Tidak ada sink A2a dibuat/dikonfigurasi, Script Property diset, Advanced Sheets service diaktifkan, runtime append, benchmark, semantic/race test, atau tindakan production/backup/Gate/FACT/restore-writer/trigger/deployment.
+- Tahap berikutnya bukan langsung menjalankan append. Perlu persetujuan eksplisit terpisah untuk satu sink disposable sintetis baru, konfigurasi property A2a di isolated project, aktivasi Advanced Sheets service hanya pada project isolasi, dan satu performance-first run yang sudah ditetapkan threshold-nya sebelum pengukuran.
+- Persetujuan tersebut tidak mencakup semantic/race tests, reuse sink lama, atau akses production/backup/Gate/FACT/restore writer/trigger/deployment. Sampai approval diterima, jangan menjalankan appendMantulRestoreAuditCandidateA2aStage4(event).
