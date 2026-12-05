@@ -3800,3 +3800,45 @@ Review setelah benchmark fake contracts 33/33 PASS menemukan bahwa kegagalan pel
 - Dikoreksi menjadi `ok: !probeFailure && overlapValid`, sehingga overlap yang tidak terkonfirmasi juga mengembalikan `ok:false`.
 - Latest source commit sekarang `61448c0a2298815594e16f72334dde9afcd5115f`, blob `7dc031b0c414018256179fa280fbf02483f8f3de`. Karena ada patch koreksi setelah source commit sebelumnya, tunggu workflow commit terbaru SUCCESS sebelum operator retest.
 - Target fake suite tetap 72 assertions; source harus diuji ulang dari commit terbaru. Tidak ada runtime execution.
+
+ 
+## 5 Desember 2026 — Candidate A2a hardening setelah operator 72/72 (source-only)
+
+### Checkpoint operator
+- Pukul 22:35:17 operator mengonfirmasi fake-only contracts Candidate A2a: `ok:true`, `testOnly:true`, `tests:72`, `failures:[]`.
+- Seluruh flags real Sheets API, Spreadsheet, Lock, Script Properties, sink, production, backup, Stage2/Stage3/Candidate A/Candidate A2a sink, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, dan exactly-once tetap `false`.
+- Hasil tersebut mengesahkan source revision sebelum hardening pada entri ini; bukan validasi untuk source terbaru dan bukan bukti runtime/API/performance.
+
+### Temuan source-only #1 — typo pada freshness guard
+- Audit langsung terhadap jalur `probeMantulRestoreAuditCandidateA2aShortLockStage4()` menemukan ekspresi `Date.now()-probeStartedAtMsAt>2000`.
+- Identifier `probeStartedAtMsAt` tidak dideklarasikan di fungsi maupun global source. Cabang probe dengan marker ACTIVE akan berpotensi melempar ReferenceError sebelum pengukuran lock.
+- Koreksi: helper pure `mantulAuditRT4A2aBMHolderFresh_(holderStartedAtMs, nowMs)` memvalidasi tipe number, finite, timestamp holder positif, now tidak lebih awal dari holder, dan usia marker maksimal 800 ms. Probe memakai helper ini untuk menolak marker stale/invalid sebelum meminta ScriptLock.
+- Ditambahkan tiga fake assertions: marker fresh diterima; marker stale ditolak; timestamp future/invalid ditolak.
+
+### Temuan source-only #2 — lock release gagal saat completion
+- `mantulAuditRT4A2aBMCompleteProbeAttempt_()` sebelumnya memakai helper lock dengan release di blok finally. Jika callback sudah menulis marker COMPLETE dan aggregate tetapi `releaseLock()` gagal, error dapat keluar setelah evidence tampak lengkap tanpa poison marker.
+- Koreksi: completion kini menangkap kegagalan callback/lock acquisition/release dan memanggil `mantulAuditRT4A2aBMFailProbeAttempt_()` untuk mengubah marker menjadi FAILED serta state menjadi `PROBE_FAIL_STOPPED`, dengan readback verification.
+- Ditambahkan fake assertion yang mensimulasikan release failure setelah completion callback berjalan; kontrak mengharuskan marker FAILED dan state PROBE_FAIL_STOPPED.
+
+### Source, static review, dan workflow
+- Latest source commit: `180d0b23fd77641c69246bd2599076847a12e57b`.
+- Latest source blob: `234d29ab2093260ff2bc2e3a562d39f888c2eee3`.
+- File: `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`, branch `restore-runtime-stage1-isolated`.
+- Static review: 1007 lines; 39 function declarations; 0 duplicate declarations; **76 fake assertions**; lexical scan delimiter/string/comment bersih; typo `probeStartedAtMsAt` tidak ditemukan; tidak ada token pemanggilan Apps Script service pada body fake-only test.
+- Static scan bukan full Apps Script parser dan bukan runtime proof.
+- Isolated source push workflow **#210 / run 47537575065**: job `push-test-project` SUCCESS; step `Push source to isolated test Apps Script project` SUCCESS.
+- Source push bukan deployment dan tidak menyentuh web app production.
+
+### Berikutnya
+1. Operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` pada isolated project. Target `ok:true`, `tests:76`, `failures:[]`, seluruh safety flags false.
+2. Hasil 72/72 sebelumnya jangan dipakai untuk mengklaim revisi 76 assertions sudah lulus.
+3. Setelah 76/76, lanjut source-only audit pada alur ARM → holder → probe → completion → summary, termasuk semua lock release dan fail-stop state.
+4. Jangan jalankan runtime bootstrap/benchmark/prepare/arm/holder/probe/summary, jangan buat sink, jangan aktifkan Advanced Sheets, dan jangan melakukan real service test tanpa approval eksplisit terpisah.
+
+### Batas dan status
+- Tidak ada runtime function atau Apps Script service yang dijalankan oleh assistant.
+- Tidak ada sink, Script Properties runtime, Spreadsheet/Sheets API, production/backup/Gate/FACT/restore writer/trigger/deployment yang diakses atau dimutasi.
+- Candidate A2a real runtime/API/performance: **NOT TESTED**.
+- Stage 3 dan Candidate A: **PERFORMANCE FAIL / STOP**.
+- Production restore: **NOT READY**.
+- Tidak ada exactly-once guarantee.
