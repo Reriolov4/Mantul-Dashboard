@@ -2,7 +2,7 @@
 
 Date: 5 December 2026  
 Branch: `restore-runtime-stage1-isolated`  
-Status: design proposal only; no implementation or runtime test authorized.
+Status: Candidate A implemented and fake contracts PASS; Stage 4 disposable-sink performance experiment explicitly approved, source harness prepared; real sink/runtime benchmark pending.
 
 ## 1. Why Stage 3 stopped
 
@@ -77,9 +77,9 @@ A clean new sink is required for this experiment. Do not migrate or reuse the fa
 
 The existing `MaintenanceGateAdapter.gs` operational audit writer is not a substitute: it has no event-ID deduplication and holds the same project-wide ScriptLock during spreadsheet open, schema check, append, flush, and read-back. Do not integrate the Stage 2 restore adapter unchanged or silently repurpose the Gate ledger.
 
-## 6. Stage 4 experiment plan — requires separate approval
+## 6. Stage 4 experiment plan — approval received for Candidate A performance benchmark
 
-No Stage 4 sink, source implementation, or runtime experiment is authorized by this document.
+The user explicitly approved one new disposable Stage 4 sink and a real Spreadsheet performance benchmark in the pinned isolated project. Approval does not extend to production, backup, Gate, FACT, restore-writer integration, deployment, or semantic/race testing after a performance pass.
 
 If approved later:
 1. Implement candidate A only in a separately pinned isolated Apps Script project; add fake contract tests for row-number capture, exact direct-row read-back, replay, payload conflict, duplicate precheck, and ambiguous post-flush outcome.
@@ -115,3 +115,35 @@ User approved implementation of Candidate A in the pinned isolated Apps Script p
 - No Stage 4 sink has been created; no Stage 4 runtime test has been run. The failed Stage 3 sink remains untouched evidence.
 - Next approved boundary: static review and fake-only contract test in the isolated project. Creating a new disposable Stage 4 sink and running performance-first real Spreadsheet trials still requires separate explicit approval. Performance acceptance must retain the predeclared p95 <= 1,000 ms and max <= 2,000 ms thresholds; any failure stops the experiment.
 - Production restore remains **NOT READY**. No production/backup/Gate/FACT/restore writer/trigger/deployment/production mutation is authorized.
+
+
+## 9. Stage 4 Candidate A performance harness — 5 December 2026
+
+User approval received to create exactly one new disposable Stage 4 sink and run a performance-first real Spreadsheet experiment in the pinned isolated Apps Script project.
+
+### Source and safeguards
+- Added `MantulRestoreAuditStage4CandidateABenchmark.gs`; the source is pinned to isolated script ID `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`.
+- Sink bootstrap `createMantulRestoreAuditStage4CandidateASink()` creates one new spreadsheet with exactly one `AUDIT_EVENTS` tab and the seven expected headers. It refuses to create another sink when the Stage 4 sink property is already set.
+- The benchmark uses one monotonically growing ledger, preserving all synthetic seed and measured rows. It targets baselines 0, 100, 500, 1,000, and 5,000; adds 20 measured Candidate A appends at each baseline; never clears, truncates, or reuses a prior Stage 2/3 sink.
+- Each measured append calls the actual Candidate A runtime wrapper. The wrapper resolves/validates the sheet before the project ScriptLock; inside one lock it performs one authoritative EVENT_ID precheck, append, flush, and exact direct-row readback.
+- The harness stops on the first non-ACKNOWLEDGED append or lock-hold threshold failure. It never retries an ambiguous append and marks the run state to prevent rerun/reseed.
+- Lock-hold thresholds remain fixed: p95 <= 1,000 ms and max <= 2,000 ms. The percentile uses nearest-rank calculation. No threshold will be relaxed after seeing results.
+- Only if all five ledger-size trials pass does the harness permit 20 same-project short-lock contention probes. Each probe requires an overlapping one-second lock holder; non-overlapping samples are rejected, not counted. Threshold remains p95 wait <= 500 ms and zero timeouts.
+- A timeout during a short-lock probe stops the probe sequence. The final summary passes only with exactly 20 overlapping samples, zero timeouts, and p95 <= 500 ms.
+- No semantic, race, fault-injection, migration, or production integration tests are included in this approval. Any such next phase requires a separate decision after performance results.
+- The one Stage 4 sink and its synthetic contents are immutable benchmark evidence after execution. Do not clear or reuse it.
+
+### Operator sequence
+1. Verify the source-sync workflow for the latest benchmark source commit has completed SUCCESS, including the isolated Apps Script push step.
+2. Run `createMantulRestoreAuditStage4CandidateASink()` exactly once in the isolated Apps Script editor; capture the complete log and new spreadsheet ID.
+3. Only after `STAGE4_CANDIDATE_A_SINK_READY`, run `runMantulRestoreAuditStage4CandidateAPerformance()` exactly once; capture the full JSON log. Do not rerun if it returns an error, STOP, or ambiguous outcome.
+4. If and only if it returns `LEDGER_PASS_PENDING_SHORT_LOCK_PROBES`, run `prepareMantulRestoreAuditStage4CandidateAShortLockProbes()` once.
+5. Collect 20 paired holder/probe samples. Run `holdMantulRestoreAuditStage4CandidateAShortLock()`; about 500 ms after its `LOCK_HELD_1000MS` log, run `probeMantulRestoreAuditStage4CandidateAShortLock()` in a separate independent execution. Repeat until 20 valid overlapping samples are recorded. A `PROBE_NOT_OVERLAPPED_WITH_HOLDER` is not a sample; repeat the pair. Any timeout stops.
+6. Run `summarizeMantulRestoreAuditStage4CandidateAShortLockProbes()` once and capture the full log.
+7. Stop after the performance gate. Do not run semantic/race/fault-injection tests or integrate into production without separate approval.
+
+### Current checkpoint
+- Candidate A fake contract suite: PASS, 21/21, no failures.
+- New benchmark harness source is committed and being synchronized to the isolated Apps Script project; no sink has yet been created and no real Spreadsheet benchmark has run.
+- Stage 3 remains FAIL/STOP and its sink remains immutable evidence. Stage 2 sink is not reused.
+- Production restore remains NOT READY. No production, backup, Gate, FACT, restore writer, trigger, deployment, or production mutation is authorized.
