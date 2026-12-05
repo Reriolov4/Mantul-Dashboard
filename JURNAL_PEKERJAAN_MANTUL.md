@@ -3436,3 +3436,12 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Sink bootstrap juga memasang dan memverifikasi marker CREATING sebelum membuat spreadsheet; kegagalan/timeout bootstrap memblokir pembuatan sink otomatis kedua.
 - Fake contract harness bertambah menjadi 20 assertion. Source patch `5ed77a5feb19a701992310f638709d476c8f12c9`; workflow #138 / run `47503533734` masih queued/in progress saat catatan ini ditulis.
 - Belum ada runtime entrypoint yang dijalankan. Tetap tunggu workflow SUCCESS, lalu jalankan hanya fake harness contracts 20/20.
+
+
+### 5 Desember 2026 — Perbaikan raw-key A2a setelah fake test 19/20
+
+- Log operator 16:22:58: benchmark fake contracts gagal hanya pada `raw_key_is_deterministic`; 19 kontrak lainnya lolos dan semua safety flags tetap false.
+- Root cause ditemukan pada formula indeks: offset baseline ditambah nomor trial one-based, sehingga key pertama bergeser ke 002. Formula diperbaiki menjadi `baselineIndex * trials + (trial - 1)`, lalu dikonversi ke urutan key satu-based.
+- Ditambahkan empat boundary assertions untuk key 001, 020, 021, dan 100, serta fail-closed untuk baseline/trial di luar rentang. Jumlah suite menjadi 24 assertions.
+- Commit perbaikan: `4cbda4b85238e2d7e3252445651825d10bf03df6`. Menunggu workflow dan sinkronisasi Apps Script project isolasi.
+- Tidak ada akses Sheets/Script Properties/LockService nyata, sink baru, append, benchmark, atau perubahan production.
