@@ -6113,3 +6113,31 @@ That approval would not include semantic/race tests, reuse or modification of an
 - Source commit `223efe21dc16553030f4f43dbc019ee728f38532`: workflow run `47526768005` completed SUCCESS; job `push-test-project` and step `Push source to isolated test Apps Script project` both SUCCESS.
 - Handoff commit `c3a7591759b578f3c00f5a644c1c077870e0bec9`: workflow run `47526823390` completed SUCCESS; isolated Apps Script push step SUCCESS.
 - Source is synced to the isolated Apps Script project. This is source sync only, not a web-app deployment and not a runtime test.
+
+
+## HANDOFF UPDATE — 5 Desember 2026 — Candidate A2a benchmark fake contracts 33/33 PASS
+
+### Operator-provided result
+At 20:50:19, operator ran only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` in the isolated Apps Script project. Exact result:
+- `ok:true`, `testOnly:true`, phase `CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS`.
+- `tests:33`, `failures:[]`.
+- All safety flags false: no real Sheets API, Spreadsheet, Lock, Script Properties, sink creation, production/backup/old sink, Gate/FACT/restore writer/trigger, Advanced Sheets enablement, deployment, production mutation, or exactly-once claim.
+- Result note explicitly states pure fake harness contracts only; no Apps Script service accessed.
+
+### Documentation/source workflow verification
+- Source push run `47526768005`: SUCCESS, including isolated Apps Script push step.
+- Handoff update run `47526908036`: SUCCESS.
+- Journal update run `47526912687`: SUCCESS.
+- These confirm source synchronization only, not real runtime/performance testing or web-app deployment.
+
+### Updated disposition
+- Candidate A2a benchmark fake contracts: **PASS 33/33**.
+- Candidate A2a core fake contracts: prior **PASS 56/56**.
+- Real Apps Script lock/concurrency behavior: NOT TESTED by this fake suite.
+- Real Sheets API append/readback behavior: NOT TESTED.
+- Candidate A2a performance benchmark and short-lock probes: NOT RUN.
+- Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP.
+- Production restore remains NOT READY.
+
+### Next action
+The fake-contract gate is closed. Next is a separate design/safety review of the exact isolated runtime experiment, including sink creation, dedicated Script Properties, Advanced Sheets Service enablement, append ambiguity/no-retry policy, total Script Properties quota, and evidence retention. Do not execute bootstrap, benchmark, or probes until the operator gives explicit approval for that runtime scope. Production, backup, Gate, FACT, restore writer, triggers, and deployment remain excluded.
