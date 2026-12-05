@@ -2951,3 +2951,30 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Tidak ada spreadsheet, Script Properties, audit ledger, gate, trigger, cache, import, refresh/build, restore, publish, atau deployment production diakses/diubah.
 - `P1_FACT` tidak disentuh.
 - User tetap mengelola deployment sendiri; jangan gunakan Manage deployments.
+
+
+## 5 Desember 2026 — Stage 1 runtime adapter smoke harness (isolated)
+
+### Perubahan source
+- Menambahkan `FactCompactionProductionRestoreRuntimeAdapterStage1.gs` pada branch `restore-runtime-stage1-isolated`.
+- Adapter ini menggunakan `PropertiesService.getScriptProperties()`, `LockService.getScriptLock()`, dan digest SHA-256 melalui `Utilities.computeDigest()`.
+- Menambahkan `testMantulProductionRestoreRuntimeAdapterStage1()` dengan 10 pemeriksaan runtime: lock acquire/release, nested ScriptLock tidak re-entrant, format/stabilitas digest, envelope round-trip dengan digest nyata, property write/read-back, revision increment, stale revision rejection, round-trip nilai 8.000 karakter, ketersediaan slot probe, dan persiapan probe lintas invocation.
+- Menambahkan `verifyMantulRestoreRuntimeStage1PersistenceProbe()` yang harus dijalankan pada invocation terpisah. Fungsi ini memverifikasi probe tetap ada setelah eksekusi pertama berakhir, lalu menghapus hanya key probe tersebut.
+- Semua akses Script Properties pada adapter smoke test dilakukan di dalam critical section ScriptLock. Kunci sementara menggunakan prefix `MANTUL_RESTORE_STAGE1_TEST_`.
+- Scope sengaja dibatasi pada Script Properties dan ScriptLock. Tidak ada akses SpreadsheetApp/DriveApp, audit sheet, Maintenance Gate state, trigger, restore writer, FACT sheet, deployment, atau produksi.
+- Menambahkan workflow `.github/workflows/deploy-restore-stage1-test.yml`. Workflow hanya berjalan pada push branch `restore-runtime-stage1-isolated`, memakai secret terpisah `CLASP_TEST_CREDENTIALS`, dan Script ID test yang diberikan pengguna. Workflow hanya menjalankan `clasp push --force`; tidak ada `clasp deploy` atau Deployment ID.
+
+### Batas validasi
+- Pemeriksaan sintaks JavaScript statis pada file adapter: PASS.
+- Belum ada hasil Apps Script runtime. Target push tetap belum tervalidasi sampai secret `CLASP_TEST_CREDENTIALS` tersedia dan workflow step push sukses.
+- Nested lock check menguji sifat non-reentrant dalam satu invocation; ini belum membuktikan contention antara dua eksekusi Apps Script independen.
+- Probe lintas invocation baru terbukti setelah operator menjalankan fungsi verifier pada eksekusi terpisah.
+- Pengujian nilai 8.000 karakter membuktikan hanya nilai uji tersebut dapat ditulis/dibaca; bukan pengukuran batas maksimum kuota PropertiesService.
+- Restore session store, writer, independent verifier, audit reconciliation, recovery coordinator, dan gate transition belum diintegrasikan. Production restore tetap NOT READY.
+
+### Langkah operator berikutnya
+1. Tambahkan GitHub Actions repository secret bernama `CLASP_TEST_CREDENTIALS`, berisi credential clasp dari akun Google yang memiliki akses Editor ke project Apps Script pengujian.
+2. Jangan mengubah atau mengganti secret produksi `CLASP_CREDENTIALS`, `SCRIPT_ID`, atau `DEPLOYMENT_ID`.
+3. Setelah secret tersedia, lakukan push commit baru pada branch isolasi agar workflow test push berjalan. Verifikasi run dan step `Push source to isolated test Apps Script project` berstatus SUCCESS.
+4. Setelah source masuk ke project test, jalankan `testMantulProductionRestoreRuntimeAdapterStage1()`. Jika PASS, jalankan `verifyMantulRestoreRuntimeStage1PersistenceProbe()` pada invocation terpisah dan kirim kedua log.
+5. Jangan menjalankan fungsi restore, gate, spreadsheet, import, refresh/build, trigger, atau deployment pada tahap ini.
