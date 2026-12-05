@@ -412,7 +412,14 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
     startedTuple.baseline===100&&startedTuple.trial===3&&startedTuple.dispatchMayHaveStarted===true);
   check('raw_tuple_has_no_event_payload',!Object.prototype.hasOwnProperty.call(tuple,'payload')&&
     !Object.prototype.hasOwnProperty.call(tuple,'event'));
-  check('raw_key_is_deterministic',mantulAuditRT4A2aBMRawKey_(0,1)===MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_+'001');
+  let invalidRawKeyInputsFailClosed=true;
+  try { mantulAuditRT4A2aBMRawKey_(50,1); invalidRawKeyInputsFailClosed=false; } catch(err) {
+    invalidRawKeyInputsFailClosed=invalidRawKeyInputsFailClosed&&String(err&&err.message||err).indexOf('RAW_KEY_ARGUMENT_OUT_OF_RANGE')>=0;
+  }
+  try { mantulAuditRT4A2aBMRawKey_(0,0); invalidRawKeyInputsFailClosed=invalidRawKeyInputsFailClosed&&false; } catch(err) {
+    invalidRawKeyInputsFailClosed=invalidRawKeyInputsFailClosed&&String(err&&err.message||err).indexOf('RAW_KEY_ARGUMENT_OUT_OF_RANGE')>=0;
+  }
+  check('raw_key_invalid_baseline_and_trial_fail_closed',invalidRawKeyInputsFailClosed);
   check('raw_key_first_trial_starts_at_one',mantulAuditRT4A2aBMRawKey_(0,1)===MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_+'001');
   check('raw_key_last_trial_first_baseline_is_020',mantulAuditRT4A2aBMRawKey_(0,20)===MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_+'020');
   check('raw_key_next_baseline_starts_at_021',mantulAuditRT4A2aBMRawKey_(100,1)===MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_+'021');
