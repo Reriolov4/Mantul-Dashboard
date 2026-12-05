@@ -5709,3 +5709,17 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Tunggu workflow source sync untuk commit dokumen Stage 4 dan verifikasi step push-nya.
 - Sesudah itu, langkah berikut yang memerlukan keputusan pengguna adalah approval terpisah untuk implementasi kandidat A di project isolated dan eksperimen baru dengan sink disposable baru. Jangan jalankan semantic/race/short-lock test Stage 3 setelah stop rule; jangan reuse/clear sink Stage 3.
 - Production restore tetap **NOT READY**. Tidak ada production/backup/Gate/FACT/restore writer/trigger/refresh/build/import/deployment atau production mutation yang dilakukan. Tidak ada klaim global exactly-once.
+
+
+## 5 Desember 2026 — Stage 4 Candidate A isolated implementation
+
+- User authorized implementation of Candidate A in the pinned isolated Apps Script project only. This does not authorize new sink creation, spreadsheet runtime writes, production integration, Gate integration, or deployment.
+- Added `MantulRestoreAuditStage4CandidateA.gs`, commit `c20de2f581b2bba5cc8c4bb283b18b2be1eae480`.
+- Runtime guard pins script ID `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`. Runtime wrapper fails closed while `MANTUL_RESTORE_STAGE4_CANDIDATE_A_SINK_ID` is unset. The file does not create a sink or write Script Properties.
+- Candidate A validates/open-resolves the dedicated sheet before lock; within one project ScriptLock it performs one EVENT_ID precheck -> captures append row -> writes seven columns -> flush -> exact direct-row readback. No post-write full-ledger scan.
+- Reuses Stage 2's pure canonical event validation and row serializer only; no Stage 2 sink/property reference in Candidate A.
+- Added fake-only contract test `testMantulRestoreAuditCandidateAContractsStage4()` for setup-before-lock, captured append row, one precheck scan, direct readback under lock, flush under lock, exact replay, payload conflict, duplicate fail-closed, ambiguous post-flush, later reconciliation, and readback failure. Fake test does not use real SpreadsheetApp/PropertiesService/LockService.
+- Source commit workflow: `47495931300` was in progress at last poll; verify its final status and push step before claiming sync complete.
+- Stage 4 design updated with implementation checkpoint. No real sink, spreadsheet runtime write, or runtime latency benchmark has been performed. Stage 3 failed sink remains untouched.
+- Next: finish static review, verify workflow, then run fake-only contract suite in isolated Apps Script project. A new Stage 4 disposable sink and real performance-first spreadsheet tests require separate approval. Keep p95 <= 1,000 ms / max <= 2,000 ms thresholds predeclared; any failure stops.
+- Production restore remains **NOT READY**. No production/backup/Gate/FACT/restore writer/trigger/deployment/production mutation occurred. No global exactly-once claim.
