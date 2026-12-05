@@ -243,3 +243,9 @@ After separate approval, implement only in a separate non-production Apps Script
 - Production restore remains **NOT READY**.
 - Current work is design-only. The next approval request is limited to Stage 1 isolated runtime adapter implementation, after confirming the separate test Apps Script project and resolving the shared ScriptLock/audit strategy.
 - No production resource, gate, Script Properties, audit ledger, spreadsheet, trigger, cache, import, build, refresh, restore, publish, or deployment was accessed or changed by this review. `P1_FACT` remains untouched.
+
+### Stage 2 audit concurrency clarification — 5 December 2026
+- The audit writer's serialization lock is a distinct critical section from restore metadata/gate locks. Do not nest them: finish/release the metadata lock, then invoke the audit writer, which acquires the project ScriptLock for event lookup → append → flush → exact read-back.
+- This deliberate audit exception does not change the rule that restore FACT range I/O occurs outside metadata locks. The project-wide audit ScriptLock may still block other project executions using ScriptLock; this must be measured in isolation and reviewed separately before production adoption.
+- The candidate Google Sheets protocol only serializes cooperating writers in the same Apps Script project. It does not constrain manual edits, external clients, or other script projects. If exclusive single-project routing cannot be enforced, use a datastore with an enforced unique key or keep exactly-once unclaimed and fail closed.
+- Design detail and test matrix are in MANTUL_RESTORE_AUDIT_RECONCILIATION_STAGE2_DESIGN.md §7D. No runtime adapter, test-sink append, trigger, deployment, or production operation is authorized by this review.
