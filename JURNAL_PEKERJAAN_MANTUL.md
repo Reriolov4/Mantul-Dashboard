@@ -3239,3 +3239,17 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Makna: kontrak fake dependency Candidate A lulus; tidak membuktikan Apps Script ScriptLock concurrency atau Spreadsheet latency nyata. Stage 3 performance gate tetap FAIL/STOP dan production restore tetap NOT READY.
 - Langkah berikut memerlukan approval eksplisit: membuat disposable sink Stage 4 yang baru (tidak menggunakan ulang sink Stage 2/3), lalu menjalankan benchmark real Spreadsheet dengan threshold pra-tetap lock hold p95 <= 1.000 ms dan max <= 2.000 ms. Jika threshold gagal, STOP. Tidak ada runtime append sampai sink baru disiapkan dan dikonfigurasi dengan izin.
 - Tidak ada production, backup, Gate, FACT, restore writer, trigger, deployment, atau production mutation.
+
+
+## 5 Desember 2026 — Approval dan harness benchmark performa Stage 4 Candidate A
+
+- User menyetujui pembuatan tepat satu disposable sink Stage 4 baru dan benchmark performa Spreadsheet nyata pada Apps Script project terisolasi. Tidak ada izin untuk production, backup, Gate, FACT, restore-writer integration, deployment, atau semantic/race test lanjutan.
+- Source harness baru: `MantulRestoreAuditStage4CandidateABenchmark.gs`, pinned ke isolated script ID `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`.
+- `createMantulRestoreAuditStage4CandidateASink()` membuat satu spreadsheet baru, satu tab `AUDIT_EVENTS`, tujuh header tepat, lalu menyimpan ID pada Stage 4 Candidate A Script Property. Jika property telah terisi, fungsi menolak membuat sink kedua.
+- `runMantulRestoreAuditStage4CandidateAPerformance()` memakai wrapper Candidate A sungguhan pada satu ledger sintetis yang tumbuh monotonik: baseline 0/100/500/1.000/5.000, 20 append per baseline. Semua seed dan measured rows dipertahankan; tidak ada clear/reseed/reuse. Hentikan pada append anomaly atau threshold lock-hold gagal; tidak ada retry dan state mencegah rerun.
+- Threshold tetap: lock hold p95 <= 1.000 ms dan max <= 2.000 ms. Jika seluruh lima baseline lolos, jalankan 20 short-lock contention probes yang benar-benar overlap dengan holder satu detik; p95 wait <= 500 ms dan zero timeout. Probe non-overlap tidak dihitung; timeout menghentikan probe.
+- Commit source awal `b8f184784c80c9fa656c42b5089b684b20f03e17`; hardening `97e1af2b1b831827e2de6f3163305eea8979b04b`, `6aa1724f5cf23355b74b2d5f1de08fc96cb438ca`, `a5e224c98d8b7b1657d949bc838d694648e20ca0`. Workflow source terbaru `47497040277` masih berjalan saat pemeriksaan terakhir; verifikasi push step.
+- Dokumen desain diperbarui commit `6f55a96fdd2fc9282560bb9eb5efc555f23cba5a`. Handoff dan jurnal perlu diverifikasi setelah push.
+- Urutan operator: (1) jalankan `createMantulRestoreAuditStage4CandidateASink()` sekali; (2) hanya jika log sink-ready, jalankan `runMantulRestoreAuditStage4CandidateAPerformance()` sekali; (3) hanya jika hasil ledger `LEDGER_PASS_PENDING_SHORT_LOCK_PROBES`, siapkan dan kumpulkan 20 pasangan holder/probe lalu ringkas. Jangan rerun, clear, atau reuse sink setelah failure/ambiguity.
+- Jangan jalankan semantic/race/fault-injection tests setelah performance pass tanpa approval terpisah. Stage 3 tetap FAIL/STOP; sink Stage 3 immutable. Stage 2 sink tidak digunakan ulang.
+- Fake contract Candidate A tetap PASS 21/21. Production restore tetap NOT READY; tidak ada akses/perubahan production, backup, Gate, FACT, restore writer, trigger, deployment, atau mutasi produksi.
