@@ -3334,7 +3334,7 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Core dependency-injected menjaga urutan: resolve context/schema sebelum lock; authoritative EVENT_ID precheck di dalam lock; append API + validasi response di dalam lock; release di finally.
 - Request memakai range `AUDIT_EVENTS!A:G`, RAW, INSERT_ROWS, includeValuesInResponse, UNFORMATTED_VALUE, dan SERIAL_NUMBER.
 - Response divalidasi: tableRange harus merepresentasikan table sebelum append; updatedRange harus tepat satu baris sesudah precheck lastRow; updatedRows=1, updatedColumns=7, updatedCells=7; updatedData harus satu row x tujuh nilai; tujuh nilai harus cocok persis dengan canonical envelope.
-- Koreksi dokumentasi: AppendValuesResponse tidak menyertakan spreadsheetId. Sink ID dipin oleh wrapper lewat Script Property khusus A2a dan daftar denylist; validasi response tidak mengklaim memeriksa spreadsheetId.
+- Koreksi dokumentasi: AppendValuesResponse menyediakan spreadsheetId; Candidate A2a memvalidasinya terhadap sink ID yang dipin. Sink ID dipin oleh wrapper lewat Script Property khusus A2a dan daftar denylist; validasi response tidak mengklaim memeriksa spreadsheetId.
 - A2a memakai Script Property berbeda dari Candidate A dan menolak ID production, backup, old test, Stage 2, Stage 3, dan Candidate A. Tidak ada sink dibuat/dikonfigurasi.
 - Advanced Sheets Service belum diaktifkan; appsscript.json tidak diubah. Tidak ada runtime Sheets API/SpreadsheetApp/Script Properties/real LockService, production, backup, Gate, FACT, restore writer, trigger, atau deployment yang diakses oleh fake suite.
 - Local JS compile + fake harness (Stage 2 event builder memakai deterministic mock digest) menghasilkan `ok:true`, 46 tests, 0 failures. Ini bukan Apps Script execution atau bukti runtime service/latency/concurrency.
@@ -3350,3 +3350,13 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Candidate A2a berstatus PASS 46/46 untuk fake contracts saja; runtime integration/performance belum diuji. Advanced Sheets Service tetap belum aktif dan sink A2a belum dibuat/dikonfigurasi.
 - Candidate A tetap PERFORMANCE FAIL / STOP; production restore tetap NOT READY.
 - Next: static review terakhir terhadap API request/response dan ambiguity handling. Setiap sink disposable baru, Script Property, aktivasi Advanced Sheets Service, dan performance-only runtime run membutuhkan persetujuan eksplisit terpisah. Sampai itu disetujui, jangan menjalankan runtime append wrapper, benchmark, semantic/race test, atau tindakan production.
+
+
+## 5 Desember 2026 — Candidate A2a hardening identitas respons API
+
+- Review ulang dokumentasi resmi Google menemukan `AppendValuesResponse` menyertakan `spreadsheetId`; catatan desain terdahulu yang menyatakan tidak ada field tersebut dikoreksi.
+- Candidate A2a kini memvalidasi `response.spreadsheetId` terhadap spreadsheet ID dari context wrapper. Respons dengan ID salah atau hilang ditolak sebagai `OUTCOME_UNKNOWN` setelah dispatch, tanpa blind retry.
+- Fake contracts menambah dua kasus identitas respons (wrong/missing ID); fake response normal kini menyertakan ID sink sintetis yang benar. Target test count 50.
+- Ditemukan caveat table boundary: API mencari logical table pada A:G, sedangkan `getLastRow()` bisa mencakup konten di kolom lain. Mismatch fail-closed, tetapi append mungkin sudah terjadi; sink eksperimen harus baru dan bersih, header A:G saja, tanpa gap/data samping/penulis eksternal.
+- Perubahan hanya source dan dokumen. Tidak mengaktifkan Advanced Sheets Service, mengatur Script Property, membuat sink, menjalankan runtime append/benchmark, atau menyentuh production.
+- Next: setelah source-sync workflow SUCCESS, operator menjalankan hanya fake suite Candidate A2a dan mengirim log. Production restore tetap NOT READY.
