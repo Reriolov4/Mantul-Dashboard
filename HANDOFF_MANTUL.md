@@ -5960,3 +5960,25 @@ A separate explicit approval is required before:
 4. Running a single predeclared performance-first benchmark with immutable evidence and stop-on-first-threshold-failure behavior.
 
 That approval would not include semantic/race tests, reuse or modification of any existing sink, or any production/backup/Gate/FACT/restore-writer/trigger/deployment access. Until approved, do not run appendMantulRestoreAuditCandidateA2aStage4(event).
+
+
+## HANDOFF — 5 Desember 2026 — Candidate A2a release-inclusive timing correction
+
+### Why this patch was needed
+- Static review found that A2a lockHoldMs, like the earlier Candidate A metric, was calculated before releaseLock() completed. That under-reported the full lock-held interval.
+- Transaction core now reports protectedBodyMs (acquired through immediately before release), lockReleaseMs (release call duration), and lockHoldMs (acquired through release-call completion). lockReleaseSucceeded and lockReleaseError expose release failures separately.
+- An exact API response remains ACKNOWLEDGED if releaseLock throws; this prevents a caller from blindly retrying an already-acknowledged append. The release failure is separately reported as an operational fault.
+
+### Source sync
+- Initial instrumentation commit d5c65cdcde777636bb4b006b5e76f894d4765993 had an escaped-newline formatting defect in the inserted fake-test lines; workflow #124 failed at clasp push with SyntaxError. No successful sync is claimed for that revision.
+- Corrected commit 51286360d534d031fb30ad0566d4e90239ea321e; workflow #125 / run 47501482274 completed SUCCESS, including isolated Apps Script push.
+
+### Next operator action
+- The earlier 52/52 test log applies to the previous source revision. Run only testMantulRestoreAuditCandidateA2aContractsStage4() again against the newly synced source.
+- Expected count: 56 assertions; require ok:true and failures:[]; all safety flags must remain false.
+- Do not run appendMantulRestoreAuditCandidateA2aStage4(event), do not create/configure a sink, do not set Script Properties, do not enable Advanced Sheets service, and do not run any benchmark.
+
+### Current disposition
+- Candidate A remains PERFORMANCE FAIL / STOP.
+- Candidate A2a: previous revision fake contracts PASS 52/52; latest release-inclusive timing revision awaits operator fake-contract retest.
+- No A2a runtime append/performance test; no new sink/property/service; production restore NOT READY.
