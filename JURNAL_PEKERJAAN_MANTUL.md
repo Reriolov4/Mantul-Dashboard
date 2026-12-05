@@ -3075,3 +3075,15 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Batas penting: `exactlyOnceClaimed:false`, `concurrentUniquenessProven:false`. Ini PASS untuk pure/in-memory contract saja; bukan bukti concurrency Spreadsheet sungguhan atau exactly-once.
 - Stage 2 pure contract dinyatakan PASS. Belum ada runtime audit adapter, append ke test sink, integrasi Maintenance Gate, restore writer, atau akses/mutasi production. Restore tetap NOT READY.
 - Tindak lanjut: review opsi sink-level serialization/uniqueness dan strategi race handling secara desain. Jangan lanjut ke runtime implementation atau test-sink append tanpa approval eksplisit.
+
+## 5 Desember 2026 — Review concurrency sink Stage 2 (design only)
+- Review ulang source MaintenanceGateAdapter.gs dan dokumen desain/readiness restore setelah Stage 2 pure contract 26/26 PASS.
+- Temuan: audit writer existing mengunci ScriptLock dari schema check sampai append/flush/readback, sehingga eksekusi dalam satu project terserialisasi, tetapi belum melakukan precheck/dedupe EVENT_ID. Karena lock adalah project-wide, lock ini juga menahan jalur lain yang menggunakan ScriptLock.
+- Dokumen resmi Apps Script menyatakan getScriptLock() mencegah eksekusi bersamaan lintas pengguna/proses pada satu project; getUserLock() hanya per pengguna. Spreadsheet flush direkomendasikan sebelum melepas lock. Lock tidak melindungi edit manual, klien eksternal, atau project lain.
+- Keputusan kandidat untuk test sink isolated: precheck → append sekali → flush → exact read-back dilakukan dalam satu critical section ScriptLock yang sama. Ini hanya serialisasi cooperative writer dalam satu project; bukan unique constraint native Sheets dan bukan exactly-once tanpa syarat.
+- Menolak precheck tanpa lock, UserLock, serta marker Script Properties sebagai primitive uniqueness karena tidak atomik dengan ledger sheet.
+- Jika semua writer tidak bisa dipaksa melewati satu project/lock, gunakan datastore dengan enforced unique key/transactional create-if-absent atau pertahankan no-exactly-once + fail-closed. Dedicated audit service project ditunda karena perlu service boundary/authentication dan semua writer wajib melewatinya.
+- Risiko: ScriptLock project-wide menimbulkan contention pada Maintenance Gate dan proses lain. Test isolated wajib mengukur wait/hold/lookup/append/flush/readback latency dan timeout seiring pertumbuhan ledger; jangan mengurangi lock scope dengan melepas lock di antara precheck dan append.
+- Design update commit ce7cd38229ae4166c3f8a7f91949ef48fb321ee3.
+- Rencana test runtime (belum disetujui/diimplementasi): race dua invocation dengan ID/payload sama; ID sama/payload berbeda; append-after-write ambiguity; flush/readback failure; lock timeout; validasi semua writer satu project; benchmark ledger growth.
+- Tidak ada runtime adapter, append ke test sink, trigger, deployment, atau operasi produksi. Test sink tetap kosong. Production restore tetap NOT READY.
