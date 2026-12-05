@@ -6037,3 +6037,12 @@ That approval would not include semantic/race tests, reuse or modification of an
 - After the source push workflow succeeds, run only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`. Expected: `ok:true`, `tests:19`, `failures:[]`, all safety flags false.
 - Do not run sink bootstrap, performance harness, A2a append wrapper, or short-lock probes yet. A separate explicit approval is still required for one new disposable sink, A2a property configuration, Advanced Sheets enablement in the isolated project, and the performance-only run.
 - Candidate A and Stage 3 remain PERFORMANCE FAIL / STOP. Candidate A2a core fake contracts remain PASS 56/56; production restore remains NOT READY.
+
+
+### Harness hardening addendum — 5 Desember 2026
+- Added a durable `DISPATCH_MAY_HAVE_STARTED` raw marker before each A2a append call. The marker is written and read back before dispatch, then replaced with the completed raw tuple. If execution terminates around dispatch, the marker preserves an unresolved attempt rather than losing the trial record.
+- Before setting benchmark state to RUNNING, the harness refuses to start if any deterministic raw-trial key already exists. This prevents accidental overwrite/reuse after partial or orphaned evidence.
+- One-time sink bootstrap now writes and verifies a CREATING marker before spreadsheet creation; an interrupted bootstrap blocks another automatic create.
+- Added fake assertions for the dispatch-start marker. Current harness target is **20/20**, not 19.
+- Latest source patch commit: `5ed77a5feb19a701992310f638709d476c8f12c9`; workflow #138 / run `47503533734` is queued/in progress at handoff update time. Wait for completed SUCCESS, including Apps Script push step, before asking operator to run the fake suite.
+- Still source-only. Do not run sink creation, performance runner, append wrapper, or probes.
