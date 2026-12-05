@@ -3634,3 +3634,36 @@ Review setelah benchmark fake contracts 33/33 PASS menemukan bahwa kegagalan pel
 - Status: A2a real runtime/API/performance NOT TESTED; Stage3 dan Candidate A PERFORMANCE FAIL/STOP; production restore NOT READY.
 - Next: operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`, target 55/55 PASS dan seluruh safety flags false. Setelah itu source-only review dilanjutkan. Approval runtime tetap terpisah.
 - Estimasi progres keseluruhan sampai production-safe restore: 40–45%; production readiness tetap 0% / NOT READY.
+
+## 5 Desember 2026 — Candidate A2a probe failure-path hardening (source-only)
+
+### Checkpoint operator
+- 21:51:49: operator menjalankan testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4().
+- Hasil revisi sebelumnya: ok:true, tests:55, failures:[]; semua safety flags false. Hasil ini tidak memvalidasi source patch yang dibuat setelahnya.
+
+### Temuan
+- Jalur klaim probe menangkap kegagalan UserLock lalu mengembalikan status unavailable, tetapi marker dapat tertinggal ARMED.
+- Jika callback berhasil mengubah marker ke MEASURING tetapi releaseLock() gagal, fungsi dapat mengembalikan kegagalan sementara marker tetap MEASURING.
+- Holder yang gagal memperoleh ScriptLock juga sebelumnya dapat meninggalkan attempt ARMED tanpa status fail-stop.
+- Audit marker COMPLETE sebelumnya hanya memeriksa status/index, belum memvalidasi kelengkapan dan semantik sampel.
+
+### Implementasi
+- Commit source awal 701c8bcfb887a8c003ff54a573d41f1c55387ccb: menambah helper poison marker FAILED, mengubah kegagalan UserLock acquisition/callback/release menjadi attempt FAILED, memperketat audit COMPLETE sample, dan menambah fake contracts.
+- Commit source lanjutan 762559815854eb78b18ee041e3f9a32ea32292c5: kegagalan holder memperoleh ScriptLock kini juga mem-poison attempt dan memindahkan state ke PROBE_FAIL_STOPPED; suite bertambah menjadi 61 assertions.
+- Blob source terakhir: 94c32317d0bfee676739c384773c5d89ed1ffc50.
+- Jika penulisan/readback marker FAILED gagal, marker ARMED/MEASURING yang tertinggal tetap dihitung incomplete oleh audit; tidak ada retry/reset.
+- Audit kini menolak marker COMPLETE jika sample hilang, index tidak cocok, overlap bukan true, timeout, lock release bukan true, atau lock-wait bukan angka finite nonnegative.
+- Batas penting: UserLock hanya mengoordinasikan eksekusi dari user yang sama, bukan mutex lintas pengguna. Prosedur runtime kelak wajib single authorized operator/account atau desain koordinasi lintas-user harus direview terpisah.
+
+### Validasi dan batas
+- Suite fake terbaru: 61 assertions, BELUM dijalankan operator.
+- Hasil 55/55 tetap berlaku hanya untuk source revision sebelum patch failure-path.
+- Static validation dan workflow source-push verification untuk revision terbaru harus diselesaikan sebelum meminta retest.
+- Tidak ada sink, Script Properties runtime, Advanced Sheets Service, append/benchmark/probe runtime, production/backup/Gate/FACT/restore writer/trigger, atau deployment yang diakses/dimodifikasi.
+- Candidate A2a real runtime/API/performance NOT TESTED; production restore NOT READY.
+
+### Berikutnya
+1. Jalankan static validation (duplicate function declarations, balanced delimiters/strings/comments, assertion count 61).
+2. Verifikasi workflow push source ke isolated Apps Script project benar-benar SUCCESS.
+3. Operator menjalankan hanya testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4(); target 61/61, failures kosong, safety flags false.
+4. Jangan menjalankan runtime bootstrap, prepare, arm, holder, probe, summary, benchmark, atau enable Advanced Sheets Service tanpa persetujuan eksplisit terpisah.
