@@ -307,7 +307,7 @@ function mantulAuditRT4A2aBMAuditProbeAttempts_(props,attemptCount,aggregateSamp
     const sample=marker&&marker.sample;
     const sampleValid=!!sample && sample.index===i && sample.overlapped===true &&
       sample.timeout===false && sample.lockReleaseSucceeded===true &&
-      typeof sample.lockWaitMs==='number' && Number.isFinite(sample.lockWaitMs) && sample.lockWaitMs>=0;
+      typeof sample.lockWaitMs==='number' && Number.isFinite(sample.lockWaitMs) && sample.lockWaitMs>0;
     if (!marker || marker.index!==i || marker.status!=='COMPLETE' || !sampleValid) incomplete++;
     if (Array.isArray(aggregateSamples) && aggregateSamples.length>=i &&
         (!sample || JSON.stringify(aggregateSamples[i-1])!==JSON.stringify(sample))) aggregateMismatch++;
@@ -843,6 +843,13 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   });
   check('complete_marker_with_non_numeric_lock_wait_is_rejected',
     mantulAuditRT4A2aBMAuditProbeAttempts_(malformedSampleProps,1,[{index:1,lockWaitMs:null,
+      overlapped:true,timeout:false,lockReleaseSucceeded:true}]).incomplete===1);
+  const zeroWaitProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'COMPLETE',
+      sample:{index:1,lockWaitMs:0,overlapped:true,timeout:false,lockReleaseSucceeded:true}})
+  });
+  check('complete_marker_without_observed_lock_contention_is_rejected',
+    mantulAuditRT4A2aBMAuditProbeAttempts_(zeroWaitProps,1,[{index:1,lockWaitMs:0,
       overlapped:true,timeout:false,lockReleaseSucceeded:true}]).incomplete===1);
   const orphanProps=fakeProps({[MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:'{broken'});
   check('corrupt_probe_attempt_marker_fails_audit',mantulAuditRT4A2aBMAuditProbeAttempts_(orphanProps,1).ok===false);
