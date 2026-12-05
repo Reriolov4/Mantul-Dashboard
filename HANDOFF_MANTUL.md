@@ -5682,3 +5682,30 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Langkah engineering berikutnya adalah review desain/source secara offline untuk mengurangi Spreadsheet I/O di dalam ScriptLock dan membatasi lookup, tanpa mengubah urutan atomik cooperative precheck -> append -> flush -> exact readback. Index hanya boleh menjadi acceleration hint, bukan unique constraint. Bila writer boundary lintas project/manual tidak dapat dikunci, evaluasi datastore dengan unique key transaksional.
 - Optimisasi atau benchmark lanjutan memerlukan rencana/approval terpisah sebelum membuat sink atau menjalankan write test baru.
 - Safety flags dari log tetap false untuk production, backup, Stage 2 sink, Gate, FACT, restore writer, trigger, deployment, dan production mutation. Tidak ada exactly-once global yang diklaim.
+
+
+## 5 Desember 2026 — Stage 4 audit optimization design (offline review)
+
+### Checkpoint dan workflow
+- Branch `restore-runtime-stage1-isolated` diverifikasi pada head `42cb225b3f6f1b45bc48f9ea07778e2d60268d74` sebelum review.
+- Handoff source yang dibaca: `HANDOFF_MANTUL.md` (blob `8d53d9559ba8d3a248cb23065ddeb09b43ee2526`); journal `JURNAL_PEKERJAAN_MANTUL.md`; `PRODUCTION_RESTORE_DESIGN.md`; `MANTUL_PRODUCTION_RESTORE_RUNTIME_READINESS_REVIEW.md`; Stage 3 benchmark design; serta source Stage 2 adapter, Stage 3 harness, dan `MaintenanceGateAdapter.gs`.
+- Dokumentasi push sebelumnya selesai: workflow `47495212639` dan `47495217154`, job `push-test-project` SUCCESS, termasuk step push source ke isolated Apps Script project. Ini source sync, bukan deployment.
+
+### Temuan source review pasca Stage 3 FAIL
+- Stage 3 sudah membuka spreadsheet, memilih tab, dan memvalidasi header sebelum memanggil append helper; jadi setup itu sudah berada di luar ScriptLock pada benchmark.
+- Critical section Stage 3 masih menjalankan full-column EVENT_ID scan sebelum append dan full-column scan kedua setelah flush. Pada L5000, rows scanned p50 10.019; lookup p50/p95 298/471 ms. Inilah target optimisasi paling langsung.
+- Stage 2 lebih mahal karena `mantulAuditRT2Sheet_()` membuka spreadsheet, mengecek layout, dan membaca header setelah ScriptLock diperoleh.
+- Stage 3 dapat membaca kembali tepat baris append yang baru ditulis (tujuh kolom lengkap) setelah flush, tanpa scan kedua. Dengan ScriptLock yang masih dipegang, cooperating writer tidak dapat menyisipkan append di antara precheck dan write. Ini tidak melindungi dari manual/external/other-project writer.
+- Precheck full scan yang tersisa masih O(N). Kandidat lanjutan adalah deterministic sharding berdasarkan event ID (misalnya 64 shard) dengan semua writer memakai routing version yang sama dan precheck authoritative hanya pada shard terpilih. Script Properties/cache index tidak boleh menjadi satu-satunya sumber uniqueness.
+- Existing Gate audit writer tetap berbeda: tidak memiliki event-ID deduplication dan melakukan open/schema check/append/flush/readback di bawah project ScriptLock. Jangan gunakan sebagai restore-idempotent atau mengubahnya dalam tahap ini.
+
+### Artefak dan keputusan
+- Ditambahkan `MANTUL_RESTORE_AUDIT_STAGE4_OPTIMIZATION_DESIGN.md`, commit `f52fe871589ddd7d6aea1b467c9c0bd982ebb2ff`.
+- Rekomendasi berurutan: kandidat A (setup immutable di luar lock + satu authoritative precheck + flush + exact direct-row readback) terlebih dahulu; jika masih gagal, kandidat B (deterministic partitioned ledger + direct-row readback) pada sink baru yang disposable.
+- Alternatif transactional datastore dengan enforced unique key/create-if-absent tetap pilihan wajib bila manual, external, atau cross-project writer tidak dapat dikecualikan dan duplicate rejection merupakan persyaratan keras.
+- Dokumen Stage 4 hanya proposal desain offline. Tidak ada implementasi source, sink baru, runtime test, atau perubahan threshold yang dilakukan/diotorisasi.
+
+### Next / safety
+- Tunggu workflow source sync untuk commit dokumen Stage 4 dan verifikasi step push-nya.
+- Sesudah itu, langkah berikut yang memerlukan keputusan pengguna adalah approval terpisah untuk implementasi kandidat A di project isolated dan eksperimen baru dengan sink disposable baru. Jangan jalankan semantic/race/short-lock test Stage 3 setelah stop rule; jangan reuse/clear sink Stage 3.
+- Production restore tetap **NOT READY**. Tidak ada production/backup/Gate/FACT/restore writer/trigger/refresh/build/import/deployment atau production mutation yang dilakukan. Tidak ada klaim global exactly-once.
