@@ -3497,3 +3497,9 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 1. Verifikasi workflow `47526768005` beserta isolated Apps Script push step SUCCESS.
 2. Operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`; target `ok:true`, `tests:33`, `failures:[]`, seluruh safety flags false.
 3. Jangan menjalankan bootstrap sink, append wrapper, benchmark, short-lock prepare/holder/probe/summary, mengaktifkan Advanced Sheets Service, atau menyentuh production/backup/Gate/FACT/restore writer/trigger/deployment. Runtime performance experiment memerlukan approval eksplisit terpisah.
+
+
+### Post-checkpoint sync verification — 5 Desember 2026
+- Source commit `223efe21dc16553030f4f43dbc019ee728f38532`: workflow run `47526768005` completed SUCCESS, including isolated Apps Script push step SUCCESS.
+- Handoff documentation commit `c3a7591759b578f3c00f5a644c1c077870e0bec9`: workflow run `47526823390` completed SUCCESS, including isolated Apps Script push step SUCCESS.
+- Source sync is confirmed; it does not establish runtime test, benchmark performance, or web-app deployment.
