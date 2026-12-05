@@ -3038,3 +3038,13 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Bootstrap tetap idempotent: retry memverifikasi ID Script Properties atau mencari judul Drive persis sebelum membuat spreadsheet baru. Tidak boleh membuat spreadsheet kedua secara manual.
 - Workflow isolated push terbaru perlu berstatus SUCCESS pada step `Push source to isolated test Apps Script project` sebelum operator refresh editor dan menjalankan ulang fungsi yang sama.
 - Belum ada bukti ID spreadsheet sink atau hasil schema/dataRows; tunggu JSON operator. Production, backup, audit ledger, Maintenance Gate, FACT, restore writer, trigger, dan deployment tidak disentuh. Restore tetap NOT READY.
+
+
+## 5 Desember 2026 — Operator verification audit test sink Stage 2 PASS
+- Operator menjalankan ulang `createOrVerifyMantulRestoreAuditTestSinkStage2()` pada isolated Apps Script project dan mengirim log pukul 12:55:32.
+- Hasil: `ok:true`, `testOnly:true`, `phase:EXISTING_PROPERTY_VERIFIED`; spreadsheet ID `1XJCOcDlpaQIYP8OWldGhRK86wR3PqZ6w09Lm_bD82Mw`; tab `AUDIT_EVENTS`; tujuh header persis sesuai kontrak; `dataRows:0`.
+- Flags `productionAccess`, `backupAccess`, `auditAppend`, `maintenanceGateAccess`, dan `restoreWriter` semuanya false.
+- Ini membuktikan property ID tersimpan menunjuk ke spreadsheet test yang layout-nya lolos verifikasi dan masih kosong. Tidak ada append event yang dilakukan. Phase EXISTING_PROPERTY_VERIFIED juga menunjukkan spreadsheet yang sama diverifikasi ulang, bukan membuat file baru.
+- Test sink ID dicatat sebagai resource non-production Stage 2. Tetap jangan gunakan untuk production audit. Belum ada runtime audit append/reconciliation adapter dan belum ada klaim exactly-once/concurrency.
+- Next: lanjutkan pure/fake audit reconciliation contract sesuai 20-case design matrix; perkuat deterministic identity, canonical payload equality, append-once/ambiguous outcomes, duplicates, read failures, and fail-closed ACK. Setelah fake contract lulus, review desain concurrency dan ajukan persetujuan terpisah sebelum runtime adapter menyentuh test sink.
+- Production, backup, Maintenance Gate, FACT, restore writer, trigger, refresh/build/import, dan deployment tidak disentuh. Production restore tetap NOT READY.
