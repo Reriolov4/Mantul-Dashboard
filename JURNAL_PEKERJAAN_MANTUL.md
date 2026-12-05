@@ -3288,3 +3288,18 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Runtime source now emits granular timing for precheck getLastRow, EVENT_ID read, matching-row read, setValues, flush, and direct-row readback. Benchmark harness aggregates these fields in future approved benchmark runs.
 - Fake contract suite now has 24 assertions. Operator next action: run only `testMantulRestoreAuditCandidateAContractsStage4()` and send the complete log. This test is fake-only; it does not access real SpreadsheetApp, LockService, Script Properties, or any sink. Do not run append or benchmark functions.
 - Stage 4 benchmark sink `1ywlljeW8knLnAK0bd-SAJZ0WZjDdBDufun6VeMKyB2k` remains immutable evidence with 20 synthetic rows. No new sink is authorized or created. Production restore remains NOT READY.
+
+
+## 5 Desember 2026 — Candidate A2 correctness-preserving design
+
+- Melanjutkan audit di branch `restore-runtime-stage1-isolated`; branch dashboard utama `perf/page2-single-pass` tidak disentuh.
+- Keputusan desain: Candidate A2 tidak memindahkan direct-row readback ke luar ScriptLock. Setelah flush, penulis cooperating berikutnya dapat memperoleh lock dan melakukan precheck sebelum transaksi pertama menyelesaikan readback. Tanpa bukti konsistensi visibilitas untuk urutan ini, pemindahan tersebut berisiko membuka duplicate window.
+- Critical section tetap mencakup authoritative EVENT_ID precheck, append tujuh kolom, flush, dan exact direct-row readback. ACK hanya diberikan setelah seluruh tujuh field cocok; ketidakpastian setelah append tetap OUTCOME_UNKNOWN tanpa blind retry.
+- Candidate A L0 tetap PERFORMANCE FAIL/STOP: 20/20 append ACKNOWLEDGED, tetapi lock-hold p95 1.476 ms melampaui batas 1.000 ms; max 1.631 ms masih di bawah 2.000 ms. Lookup p95 315 ms dan append/flush/direct-readback p95 1.157 ms adalah percentile terpisah, tidak boleh dikurangkan untuk mengestimasi komponen.
+- Source telah memiliki granular timing fields (getLastRow, EVENT_ID read, matching-row read, setValues, flush, direct readback), tetapi nilai runtime granular belum dikumpulkan.
+- Desain A2 menetapkan urutan: offline audit timer boundaries; rancang pencatatan raw per-trial component timings; minta approval terpisah sebelum membuat satu sink disposable baru dan mengukur runtime; pilih optimasi berdasarkan komponen yang terbukti dominan.
+- Sharding hanya dipertimbangkan jika precheck terbukti dominan pada ledger besar; tidak dapat diasumsikan menyelesaikan L0. Perubahan write primitive hanya boleh diuji dengan lock dan acknowledgement invariants tetap utuh. Script Properties/cache tidak boleh menjadi authoritative uniqueness index.
+- Sink Candidate A `1ywlljeW8knLnAK0bd-SAJZ0WZjDdBDufun6VeMKyB2k` immutable, berisi 20 synthetic rows; jangan clear, append, reuse, atau rerun. Stage 2/3 sinks juga immutable.
+- Tidak ada source runtime, sink, Script Property, ScriptLock, spreadsheet, trigger, Gate, backup, FACT, restore writer, production data, atau deployment yang diakses/diubah pada tahap desain ini.
+- Candidate A2 berstatus DESIGN / OFFLINE REVIEW ONLY. Production restore tetap NOT READY. Tidak ada klaim global exactly-once.
+- Next: audit timer boundaries dan desain raw per-trial report secara statis; jangan membuat sink atau menjalankan runtime benchmark tanpa approval terpisah.
