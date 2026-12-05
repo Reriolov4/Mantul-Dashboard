@@ -3388,3 +3388,16 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Tidak ada sink A2a dibuat/dikonfigurasi, Script Property diset, Advanced Sheets service diaktifkan, runtime append, benchmark, semantic/race test, atau tindakan production/backup/Gate/FACT/restore-writer/trigger/deployment.
 - Tahap berikutnya bukan langsung menjalankan append. Perlu persetujuan eksplisit terpisah untuk satu sink disposable sintetis baru, konfigurasi property A2a di isolated project, aktivasi Advanced Sheets service hanya pada project isolasi, dan satu performance-first run yang sudah ditetapkan threshold-nya sebelum pengukuran.
 - Persetujuan tersebut tidak mencakup semantic/race tests, reuse sink lama, atau akses production/backup/Gate/FACT/restore writer/trigger/deployment. Sampai approval diterima, jangan menjalankan appendMantulRestoreAuditCandidateA2aStage4(event).
+
+
+## 5 Desember 2026 — Koreksi pengukuran lock Candidate A2a
+
+- Review lanjutan menemukan metrik lockHoldMs pada Candidate A2a masih dihitung sebelum releaseLock() selesai, sehingga tidak mencakup durasi pemanggilan releaseLock(). Ini mewarisi keterbatasan instrumentasi Candidate A dan tidak layak dipakai sebagai full lock-hold metric.
+- Transaction core direstrukturisasi agar hasil transaksi difinalisasi setelah blok finally. Field baru: protectedBodyMs (acquired sampai tepat sebelum release), lockReleaseMs (durasi release call), lockHoldMs (acquired sampai release call selesai), lockReleaseSucceeded, dan lockReleaseError bila gagal.
+- Jika respons append telah exact dan ACKNOWLEDGED tetapi releaseLock melempar error, status append tetap ACKNOWLEDGED dan error release dilaporkan terpisah. Ini mencegah retry append yang sebenarnya sudah terkonfirmasi.
+- Fake suite menambahkan tiga assertion eksplisit: konsistensi total timing, flag release success, dan release failure terlapor tanpa second append. Satu transaksi fake tambahan juga menjalankan context-before-lock assertion dinamis; expected total suite menjadi 56 assertion.
+- Commit awal d5c65cdcde777636bb4b006b5e76f894d4765993 gagal pada workflow #124 karena escaped newline di baris fake test (SyntaxError saat clasp push). Tidak ada sync sukses untuk commit itu.
+- Formatting diperbaiki pada commit 51286360d534d031fb30ad0566d4e90239ea321e; workflow #125 / run 47501482274 SUCCESS dan isolated Apps Script push step berhasil.
+- Hasil 52/52 sebelumnya tetap valid hanya untuk revisi source sebelum timing correction. Operator harus mengulang hanya testMantulRestoreAuditCandidateA2aContractsStage4() pada source terbaru; target 56 assertion, failures kosong, semua safety flags false.
+- Tidak ada runtime append, sink, Script Property, Advanced Sheets service, benchmark, semantic/race test, production/backup/Gate/FACT/restore-writer/trigger/deployment yang dijalankan atau diubah.
+- Candidate A2a tetap fake-only; benchmark runtime memerlukan approval terpisah. Production restore tetap NOT READY.
