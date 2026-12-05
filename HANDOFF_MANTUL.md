@@ -5562,3 +5562,39 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Lock timeout probe: run `holdMantulRestoreAuditScriptLockForTestStage2()`, then while it is active run `probeMantulRestoreAuditLockTimeoutStage2()`; expected LOCK_UNAVAILABLE with spreadsheetIo=false. Probe itself performs no sheet I/O.
 - Operator has not yet executed any Stage 2 runtime function after this source push. Do not claim runtime PASS or concurrency proof until logs are reviewed. Inspect test sink rows after first runtime test; do not delete/edit ledger rows.
 - No production/backup/Maintenance Gate/FACT/restore writer/trigger/deployment/refresh/build/import or production audit ledger access. User continues to own deployment; no Manage deployments. Production restore remains NOT READY.
+
+## 5 Desember 2026 — Stage 2 runtime adapter + concurrency + lock-timeout operator PASS
+
+Operator validation completed in the isolated Apps Script project and dedicated audit test sink.
+
+### Runtime adapter test
+- testMantulRestoreAuditRuntimeAdapterStage2() returned ok:true, tests:5, failures:[].
+- First append: ACKNOWLEDGED, matchCount:1, appendAttempted:true.
+- Exact replay: ALREADY_RECORDED_EXACT, matchCount:1, no append.
+- Same event ID with changed payload: EVENT_ID_PAYLOAD_CONFLICT, no append.
+- Injected exception after flush/before read-back: OUTCOME_UNKNOWN; no blind retry.
+- Later read-only reconciliation: ALREADY_RECORDED_EXACT, matchCount:1, no append.
+- Runtime adapter reported productionAccess:false, backupAccess:false, maintenanceGateAccess:false, restoreWriterAccess:false, factAccess:false, triggerAccess:false, deployment:false, productionMutation:false, and exactlyOnceClaimed:false.
+
+### Real same-project concurrency probe
+- Prepared stable event ID: MRA1_cdc8a21cd9538d7f8a839cae2e6413de46fe95afbf31cde90b040eb3dc88e431.
+- Two independent executions started at 13:47:50 and 13:47:53.
+- First returned ACKNOWLEDGED, appendAttempted:true; second returned ALREADY_RECORDED_EXACT, appendAttempted:false.
+- Both reported expectedRowsForEventId:1; verifier returned ok:true, matchCount:1, expectedRows:1, concurrencyProven:true, exactlyOnceClaimed:false.
+- Observed lock waits: 92 ms and 1,934 ms; lock holds: 3,877 ms and 2,864 ms. This confirms serialization for the tested cooperative executions, and also highlights project-wide lock contention/latency that must be reviewed before any production design.
+
+### Real lock-timeout probe
+- Lock holder reported lockHeldMs:10000, spreadsheetIo:false.
+- Concurrent probe returned LOCK_UNAVAILABLE, lockWaitMs:628, spreadsheetIo:false, appendAttempted:false.
+- This verifies fail-closed behavior when the project ScriptLock cannot be acquired.
+
+### Stage 2 conclusion and limits
+- Isolated Stage 2 runtime validation: PASS (5/5 adapter cases, same-project concurrency probe PASS, lock-timeout probe PASS).
+- The concurrency result proves only cooperative executions in this one Apps Script project honoring its project-wide ScriptLock. It is not a Sheets-native unique constraint, does not protect manual edits/external clients/other Apps Script projects, and does not justify an unconditional exactly-once claim.
+- Lock hold measurements are material: the overlapping calls held the project lock for about 2.9–3.9 seconds. Any future production design must assess impact on gate/refresh/build code sharing ScriptLock and set an explicit contention/latency threshold.
+- No production, backup, Maintenance Gate, FACT, restore writer, production audit ledger, trigger, deployment, refresh/build/import, or production mutation was accessed or performed. User remains responsible for deployments. Production restore remains NOT READY.
+
+### Next
+1. Update and review the Stage 2 design/readiness documents with these operator results and lock latency caveat.
+2. Perform a separate design review of writer-boundary enforcement and project-wide ScriptLock contention. Decide whether a single-project cooperative writer is operationally enforceable or whether a datastore with an enforced unique key is required.
+3. Do not integrate this adapter into the production restore writer, Maintenance Gate, production audit ledger, or any production workflow until a separate explicit design review and approval. No more sink writes are needed for the completed Stage 2 validation.
