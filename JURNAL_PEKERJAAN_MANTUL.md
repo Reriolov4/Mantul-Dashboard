@@ -3303,3 +3303,14 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Tidak ada source runtime, sink, Script Property, ScriptLock, spreadsheet, trigger, Gate, backup, FACT, restore writer, production data, atau deployment yang diakses/diubah pada tahap desain ini.
 - Candidate A2 berstatus DESIGN / OFFLINE REVIEW ONLY. Production restore tetap NOT READY. Tidak ada klaim global exactly-once.
 - Next: audit timer boundaries dan desain raw per-trial report secara statis; jangan membuat sink atau menjalankan runtime benchmark tanpa approval terpisah.
+
+
+## 5 Desember 2026 — Temuan audit statis instrumentasi Candidate A
+
+- Audit statis pada MantulRestoreAuditStage4CandidateA.gs dan MantulRestoreAuditStage4CandidateABenchmark.gs menemukan bahwa harness mengumpulkan hasil setiap append dalam array outcomes, tetapi laporan akhir hanya menyimpan statistik p50/p95/max per metrik. Raw timing tuple per trial tidak dipertahankan, sehingga korelasi komponen dalam transaksi yang sama hilang.
+- lockHoldMs dibuat saat return object sebelum blok finally memanggil releaseLock(); metrik ini tidak mencakup durasi release call. Untuk laporan berikutnya harus dibedakan protected-body duration dan release duration; total acquire-to-release dihitung setelah release selesai.
+- writeVerifyMs merupakan durasi gabungan dari sebelum setValues hingga sesudah direct readback; lookupMs mencakup precheck dan overlap dengan metrik getLastRow/ID read/matching read. Keduanya adalah aggregate inklusif dan tidak boleh dijumlahkan lagi dengan subkomponen.
+- Percentile tiap komponen dihitung secara independen. P95 antar-metrik tidak boleh dikurangkan untuk memperkirakan waktu komponen.
+- Tidak ada source runtime yang diubah, tidak ada benchmark/sink yang dijalankan atau disentuh. Sink Candidate A tetap immutable.
+- Koreksi wajib untuk harness eksperimen baru: pertahankan raw per-trial timings, definisikan timer boundaries dan unit, pisahkan protected-body dan release duration, hitung total setelah release, serta beri label jelas pada metrik agregat inklusif.
+- Tidak ada otorisasi membuat sink baru. Candidate A2 tetap DESIGN / OFFLINE REVIEW ONLY; production restore NOT READY.
