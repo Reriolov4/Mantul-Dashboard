@@ -97,10 +97,11 @@ function mantulAuditRT2Row_(event){
 /** Append one immutable event. Test controls: {testOnly:true,holdLockMs:0..5000,fault:'AFTER_APPEND_BEFORE_FLUSH'|'AFTER_FLUSH_BEFORE_READBACK'} */
 function appendMantulRestoreAuditEventStage2(event,options){
   const expected=mantulAuditRT2Validate_(event),o=options||{};
-  if((o.holdLockMs||o.fault)&&o.testOnly!==true)mantulAuditRT2Fail_('TEST_CONTROL_NOT_ALLOWED');
+  if((o.holdLockMs||o.fault||o.lockTimeoutMs!==undefined)&&o.testOnly!==true)mantulAuditRT2Fail_('TEST_CONTROL_NOT_ALLOWED');
   const hold=Number.isSafeInteger(o.holdLockMs)?Math.max(0,Math.min(5000,o.holdLockMs)):0;
+  const lockTimeout=Number.isSafeInteger(o.lockTimeoutMs)?Math.max(1,Math.min(15000,o.lockTimeoutMs)):15000;
   const started=Date.now(),lock=LockService.getScriptLock();
-  if(!lock.tryLock(15000))return {status:'LOCK_UNAVAILABLE',acknowledged:false,lockWaitMs:Date.now()-started,lockHoldMs:0,spreadsheetIo:false,appendAttempted:false};
+  if(!lock.tryLock(lockTimeout))return {status:'LOCK_UNAVAILABLE',acknowledged:false,lockWaitMs:Date.now()-started,lockHoldMs:0,spreadsheetIo:false,appendAttempted:false};
   const acquired=Date.now();let attempted=false,lookupMs=0;
   try{
     if(hold)Utilities.sleep(hold);
@@ -207,4 +208,20 @@ function holdMantulRestoreAuditScriptLockForTestStage2(){
   try{Logger.log('MANTUL AUDIT LOCK HOLDER: LOCK_HELD_FOR_10000_MS');Utilities.sleep(10000);
     return mantulAuditRT2Log_('MANTUL AUDIT LOCK HOLDER',{ok:true,testOnly:true,lockHeldMs:10000,spreadsheetIo:false});
   }finally{lock.releaseLock();}
+}
+
+/** Probe the same project ScriptLock with a short timeout; never touches the sink. */
+function probeMantulRestoreAuditLockTimeoutStage2(){
+  const started=Date.now(),lock=LockService.getScriptLock();
+  if(!lock.tryLock(500))return mantulAuditRT2Log_('MANTUL AUDIT LOCK TIMEOUT PROBE',{
+    ok:true,testOnly:true,status:'LOCK_UNAVAILABLE',lockWaitMs:Date.now()-started,
+    spreadsheetIo:false,appendAttempted:false,
+    note:'Expected while holdMantulRestoreAuditScriptLockForTestStage2() is holding the project lock.'
+  });
+  lock.releaseLock();
+  return mantulAuditRT2Log_('MANTUL AUDIT LOCK TIMEOUT PROBE',{
+    ok:false,testOnly:true,status:'LOCK_WAS_AVAILABLE',lockWaitMs:Date.now()-started,
+    spreadsheetIo:false,appendAttempted:false,
+    note:'No spreadsheet operation occurred. Repeat while the 10-second lock holder is active.'
+  });
 }
