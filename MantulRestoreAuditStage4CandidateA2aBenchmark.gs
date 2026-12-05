@@ -1,0 +1,394 @@
+/**
+ * MANTUL RESTORE — STAGE 4 CANDIDATE A2a PERFORMANCE HARNESS
+ * Source-only preparation for the isolated Apps Script project.
+ *
+ * This file does not create a sink, set Script Properties, enable Advanced
+ * Sheets, or execute the benchmark unless an operator explicitly runs one
+ * of its runtime entrypoints after a separate approval.
+ *
+ * Raw measured tuples are persisted one-per-property (bounded, deterministic
+ * keys) so every trial remains auditable and no large aggregate property is
+ * required. Any runtime attempt makes the sink/run immutable.
+ */
+const MANTUL_AUDIT_RT4A2ABM_SCRIPT_ID_ = '1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC';
+const MANTUL_AUDIT_RT4A2ABM_SINK_PROP_ = 'MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_SINK_ID';
+const MANTUL_AUDIT_RT4A2ABM_STATE_PROP_ = 'MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_BENCHMARK_STATE';
+const MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_ = 'MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_RAW_';
+const MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_ = 'MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_PROBES';
+const MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_ = 'MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_HOLDER';
+const MANTUL_AUDIT_RT4A2ABM_SHEET_ = 'AUDIT_EVENTS';
+const MANTUL_AUDIT_RT4A2ABM_HEADERS_ = ['EVENT_ID','EVENT','ACTOR_EMAIL','ACTION','REASON_JSON','AT_EPOCH_MS','OUTCOME'];
+const MANTUL_AUDIT_RT4A2ABM_SIZES_ = [0,100,500,1000,5000];
+const MANTUL_AUDIT_RT4A2ABM_TRIALS_ = 20;
+const MANTUL_AUDIT_RT4A2ABM_SEED_BATCH_ = 500;
+const MANTUL_AUDIT_RT4A2ABM_LOCK_P95_MAX_ = 1000;
+const MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_ = 2000;
+const MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_ = 500;
+const MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_ = 20;
+const MANTUL_AUDIT_RT4A2ABM_DENY_IDS_ = [
+  '1I8gESqZUkgpn-9yvQpWOmTFGWkW-3E06SG94a7UiZjI',
+  '1BApcfvhtXTbnkzi_FYvx-bO5GUz4c_EDoHBrx4DQiKc',
+  '1gMcbmBN69U7LgDugOU5h8qNtYC1t6gmk54YV3rrAA',
+  '1XJCOcDlpaQIYP8OWldGhRK86wR3PqZ6w09Lm_bD82Mw',
+  '1DWTnK9_PI5DRewWdYOHNJpLEGDAsrW61yq1O7FubH5w',
+  '1ywlljeW8knLnAK0bd-SAJZ0WZjDdBDufun6VeMKyB2k'
+];
+
+function mantulAuditRT4A2aBMFail_(code) {
+  throw new Error('MANTUL_AUDIT_RT4A2ABM_' + code);
+}
+function mantulAuditRT4A2aBMGuard_() {
+  if (ScriptApp.getScriptId() !== MANTUL_AUDIT_RT4A2ABM_SCRIPT_ID_)
+    mantulAuditRT4A2aBMFail_('WRONG_SCRIPT_PROJECT');
+}
+function mantulAuditRT4A2aBMPercentile_(values,p) {
+  if (!values || !values.length) return 0;
+  const sorted=values.slice().sort((a,b)=>a-b);
+  return sorted[Math.max(0,Math.ceil(p*sorted.length)-1)];
+}
+function mantulAuditRT4A2aBMStats_(values) {
+  return {count:values.length,p50:mantulAuditRT4A2aBMPercentile_(values,0.50),
+    p95:mantulAuditRT4A2aBMPercentile_(values,0.95),
+    max:values.length?Math.max.apply(null,values):0};
+}
+function mantulAuditRT4A2aBMTrialDecision_(outcome) {
+  if (!outcome || outcome.status!=='ACKNOWLEDGED' || outcome.appendAttempted!==true ||
+      outcome.apiResponseVerified!==true || outcome.lockReleaseSucceeded!==true)
+    return {continue:false,reason:'TRIAL_OUTCOME_NOT_FULLY_ACKNOWLEDGED'};
+  const required=['lockWaitMs','protectedBodyMs','lockReleaseMs','lockHoldMs','lookupMs','rowsScanned'];
+  for (let i=0;i<required.length;i++) {
+    if (!Number.isFinite(Number(outcome[required[i]])) || Number(outcome[required[i]])<0)
+      return {continue:false,reason:'INVALID_METRIC_'+required[i]};
+  }
+  if (Number(outcome.lockHoldMs)!==Number(outcome.protectedBodyMs)+Number(outcome.lockReleaseMs))
+    return {continue:false,reason:'LOCK_TIMING_IDENTITY_MISMATCH'};
+  return {continue:true,reason:null};
+}
+function mantulAuditRT4A2aBMRawTuple_(baseline,trial,outcome,wallMs) {
+  return {
+    baseline:baseline,trial:trial,status:outcome.status,
+    lockWaitMs:Number(outcome.lockWaitMs),protectedBodyMs:Number(outcome.protectedBodyMs),
+    lockReleaseMs:Number(outcome.lockReleaseMs),lockHoldMs:Number(outcome.lockHoldMs),
+    lookupMs:Number(outcome.lookupMs),rowsScanned:Number(outcome.rowsScanned),
+    wrapperWallMs:wallMs,row:outcome.row||null,updatedRange:outcome.updatedRange||null,
+    tableRange:outcome.tableRange||null,apiResponseVerified:outcome.apiResponseVerified===true,
+    lockReleaseSucceeded:outcome.lockReleaseSucceeded===true,
+    appendAttempted:outcome.appendAttempted===true
+  };
+}
+function mantulAuditRT4A2aBMRawKey_(baseline,trial) {
+  const index=MANTUL_AUDIT_RT4A2ABM_SIZES_.indexOf(baseline)*MANTUL_AUDIT_RT4A2ABM_TRIALS_+trial;
+  return MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_+String(index+1).padStart(3,'0');
+}
+function mantulAuditRT4A2aBMEvent_(label,trial) {
+  return mantulAuditRT2Build_({operationId:'A2ABM_'+label+'_'+trial+'_'+Utilities.getUuid().replace(/-/g,''),
+    sequence:1,eventType:'STAGE4_CANDIDATE_A2A_BENCHMARK',actor:'candidate-a2a-benchmark@invalid.local',
+    occurredAt:Date.now(),payload:{synthetic:true,stage:4,candidate:'A2a',ledger:label,trial:trial}});
+}
+function mantulAuditRT4A2aBMSeedRow_(ordinal,targetRows) {
+  const event=mantulAuditRT2Build_({operationId:'A2ABM_SEED_'+String(targetRows).padStart(5,'0')+'_'+
+      String(ordinal).padStart(6,'0'),sequence:1,eventType:'STAGE4_CANDIDATE_A2A_SEED',
+    actor:'candidate-a2a-benchmark@invalid.local',occurredAt:1700000000000+ordinal,
+    payload:{synthetic:true,stage:4,candidate:'A2a',seed:true,baseline:targetRows,ordinal:ordinal}});
+  return mantulAuditRT2Row_(event)[0];
+}
+function mantulAuditRT4A2aBMSinkId_() {
+  const id=PropertiesService.getScriptProperties().getProperty(MANTUL_AUDIT_RT4A2ABM_SINK_PROP_);
+  if (!id || !/^[-A-Za-z0-9_]{20,}$/.test(id) || MANTUL_AUDIT_RT4A2ABM_DENY_IDS_.indexOf(id)>=0)
+    mantulAuditRT4A2aBMFail_('A2A_SINK_NOT_CONFIGURED_OR_DENIED');
+  return id;
+}
+function mantulAuditRT4A2aBMSheet_(id) {
+  const ss=SpreadsheetApp.openById(id);
+  if (String(ss.getId())!==String(id)) mantulAuditRT4A2aBMFail_('SPREADSHEET_ID_MISMATCH');
+  const tabs=ss.getSheets();
+  if (tabs.length!==1 || tabs[0].getName()!==MANTUL_AUDIT_RT4A2ABM_SHEET_)
+    mantulAuditRT4A2aBMFail_('SHEET_LAYOUT_MISMATCH');
+  const sh=tabs[0],headers=sh.getRange(1,1,1,7).getDisplayValues()[0];
+  if (JSON.stringify(headers)!==JSON.stringify(MANTUL_AUDIT_RT4A2ABM_HEADERS_))
+    mantulAuditRT4A2aBMFail_('HEADER_MISMATCH');
+  if (sh.getLastColumn()>7) mantulAuditRT4A2aBMFail_('SIDE_COLUMN_CONTENT');
+  return sh;
+}
+
+/**
+ * One-time runtime bootstrap. This is deliberately not invoked by tests.
+ * It creates a fresh workbook only when the dedicated A2a property is absent.
+ */
+function createMantulRestoreAuditCandidateA2aSinkStage4() {
+  mantulAuditRT4A2aBMGuard_();
+  const props=PropertiesService.getScriptProperties();
+  const existing=props.getProperty(MANTUL_AUDIT_RT4A2ABM_SINK_PROP_);
+  if (existing) return {ok:false,testOnly:true,status:'A2A_SINK_ALREADY_CONFIGURED',
+    spreadsheetId:existing,message:'No new workbook created; never clear or reuse this sink.'};
+  const ss=SpreadsheetApp.create('DISPOSABLE — Mantul Restore Audit Stage 4 Candidate A2a');
+  const tabs=ss.getSheets();
+  if (tabs.length!==1) mantulAuditRT4A2aBMFail_('NEW_WORKBOOK_LAYOUT_UNEXPECTED');
+  const sh=tabs[0];sh.setName(MANTUL_AUDIT_RT4A2ABM_SHEET_);
+  sh.getRange(1,1,1,7).setValues([MANTUL_AUDIT_RT4A2ABM_HEADERS_]);
+  SpreadsheetApp.flush();
+  if (sh.getLastRow()!==1 || sh.getLastColumn()!==7)
+    mantulAuditRT4A2aBMFail_('NEW_SINK_NOT_HEADER_ONLY_A_G');
+  const id=ss.getId();
+  if (MANTUL_AUDIT_RT4A2ABM_DENY_IDS_.indexOf(id)>=0)
+    mantulAuditRT4A2aBMFail_('NEW_SINK_ID_DENIED');
+  props.setProperty(MANTUL_AUDIT_RT4A2ABM_SINK_PROP_,id);
+  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_SINK_PROP_)!==id)
+    mantulAuditRT4A2aBMFail_('SINK_PROPERTY_READBACK_MISMATCH');
+  const result={ok:true,testOnly:true,status:'A2A_SINK_READY',spreadsheetId:id,
+    spreadsheetUrl:ss.getUrl(),tabs:[MANTUL_AUDIT_RT4A2ABM_SHEET_],headers:MANTUL_AUDIT_RT4A2ABM_HEADERS_,
+    initialDataRows:0,onlyColumns:'A:G',productionAccess:false,backupAccess:false,
+    stage2SinkAccess:false,stage3SinkAccess:false,candidateASinkAccess:false,
+    gateAccess:false,factAccess:false,restoreWriterAccess:false,triggerAccess:false,
+    deployment:false,productionMutation:false,exactlyOnceClaimed:false};
+  Logger.log('MANTUL RESTORE AUDIT STAGE 4 CANDIDATE A2a SINK: '+JSON.stringify(result));
+  return result;
+}
+function mantulAuditRT4A2aBMSeedTo_(sh,targetRows) {
+  const current=sh.getLastRow()-1;
+  if (current>targetRows) mantulAuditRT4A2aBMFail_('LEDGER_ALREADY_PAST_TARGET_'+targetRows);
+  let seeded=0;
+  while (seeded<targetRows-current) {
+    const count=Math.min(MANTUL_AUDIT_RT4A2ABM_SEED_BATCH_,targetRows-current-seeded);
+    const rows=new Array(count);
+    for (let i=0;i<count;i++) rows[i]=mantulAuditRT4A2aBMSeedRow_(current+seeded+i+1,targetRows);
+    sh.getRange(current+seeded+2,1,count,7).setValues(rows);
+    SpreadsheetApp.flush();
+    seeded+=count;
+  }
+  if (sh.getLastRow()!==targetRows+1 || sh.getLastColumn()>7)
+    mantulAuditRT4A2aBMFail_('SEEDED_BASELINE_MISMATCH_'+targetRows);
+  return {baseline:targetRows,seededRows:seeded};
+}
+function mantulAuditRT4A2aBMSetState_(props,state) {
+  props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,state);
+  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!==state)
+    mantulAuditRT4A2aBMFail_('STATE_READBACK_MISMATCH');
+}
+
+/**
+ * One irreversible performance-first run. A state marker is persisted before
+ * opening the sink; every raw trial is persisted immediately after the call.
+ * Any anomaly stops the run. No retry, clear, reseed, or rerun is permitted.
+ */
+function runMantulRestoreAuditCandidateA2aPerformanceStage4() {
+  mantulAuditRT4A2aBMGuard_();
+  const props=PropertiesService.getScriptProperties(),id=mantulAuditRT4A2aBMSinkId_();
+  const prior=props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_);
+  if (prior) return {ok:false,testOnly:true,status:'A2A_BENCHMARK_ALREADY_STARTED',state:prior,
+    message:'Do not rerun, clear, reseed, or reuse the sink.'};
+  if (typeof Sheets==='undefined' || !Sheets.Spreadsheets || !Sheets.Spreadsheets.Values ||
+      typeof Sheets.Spreadsheets.Values.append!=='function')
+    return {ok:false,testOnly:true,status:'ADVANCED_SHEETS_SERVICE_UNAVAILABLE',appendAttempted:false};
+  mantulAuditRT4A2aBMSetState_(props,'RUNNING');
+  const reports=[];let stopReason=null;
+  try {
+    const sh=mantulAuditRT4A2aBMSheet_(id);
+    if (sh.getLastRow()!==1 || sh.getLastColumn()!==7)
+      mantulAuditRT4A2aBMFail_('SINK_NOT_EMPTY_HEADER_ONLY_AT_START');
+    let rawIndex=0;
+    for (let si=0;si<MANTUL_AUDIT_RT4A2ABM_SIZES_.length;si++) {
+      const baseline=MANTUL_AUDIT_RT4A2ABM_SIZES_[si];
+      const seed=mantulAuditRT4A2aBMSeedTo_(sh,baseline);
+      if (sh.getLastRow()!==baseline+1 || sh.getLastColumn()>7)
+        mantulAuditRT4A2aBMFail_('BASELINE_BOUNDARY_MISMATCH_'+baseline);
+      const samples=[];let baselineStop=null;
+      for (let trial=1;trial<=MANTUL_AUDIT_RT4A2ABM_TRIALS_;trial++) {
+        const event=mantulAuditRT4A2aBMEvent_('L'+baseline,trial),started=Date.now();
+        const outcome=appendMantulRestoreAuditCandidateA2aStage4(event);
+        const wallMs=Date.now()-started;
+        const tuple=mantulAuditRT4A2aBMRawTuple_(baseline,trial,outcome,wallMs);
+        rawIndex++;
+        const rawKey=mantulAuditRT4A2aBMRawKey_(baseline,trial),rawValue=JSON.stringify(tuple);
+        if (rawValue.length>2048) mantulAuditRT4A2aBMFail_('RAW_TUPLE_TOO_LARGE');
+        props.setProperty(rawKey,rawValue);
+        if (props.getProperty(rawKey)!==rawValue) mantulAuditRT4A2aBMFail_('RAW_TUPLE_READBACK_MISMATCH_'+rawIndex);
+        samples.push(tuple);
+        const decision=mantulAuditRT4A2aBMTrialDecision_(outcome);
+        if (!decision.continue) { baselineStop='TRIAL_'+trial+'_'+decision.reason;break; }
+        if (sh.getLastRow()!==baseline+trial+1 || sh.getLastColumn()>7) {
+          baselineStop='ROW_OR_SIDE_COLUMN_MISMATCH_TRIAL_'+trial;break;
+        }
+      }
+      const stats=mantulAuditRT4A2aBMStats_(samples.map(x=>x.lockHoldMs));
+      const report={ledgerBaseline:baseline,seedRowsAdded:seed.seededRows,trialsCompleted:samples.length,
+        lockWaitMs:mantulAuditRT4A2aBMStats_(samples.map(x=>x.lockWaitMs)),
+        protectedBodyMs:mantulAuditRT4A2aBMStats_(samples.map(x=>x.protectedBodyMs)),
+        lockReleaseMs:mantulAuditRT4A2aBMStats_(samples.map(x=>x.lockReleaseMs)),
+        lockHoldMs:stats,lookupMs:mantulAuditRT4A2aBMStats_(samples.map(x=>x.lookupMs)),
+        rowsScanned:mantulAuditRT4A2aBMStats_(samples.map(x=>x.rowsScanned)),
+        wrapperWallMs:mantulAuditRT4A2aBMStats_(samples.map(x=>x.wrapperWallMs)),
+        finalDataRows:sh.getLastRow()-1,rawRecords:samples.length,stopReason:baselineStop};
+      reports.push(report);
+      if (baselineStop) { stopReason='STOP_'+baseline+'_'+baselineStop;break; }
+      if (samples.length!==MANTUL_AUDIT_RT4A2ABM_TRIALS_) {
+        stopReason='INCOMPLETE_TRIAL_SET_L'+baseline;break;
+      }
+      if (stats.p95>MANTUL_AUDIT_RT4A2ABM_LOCK_P95_MAX_ ||
+          stats.max>MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_) {
+        stopReason='LOCK_HOLD_THRESHOLD_FAIL_L'+baseline;break;
+      }
+      if (report.finalDataRows!==baseline+MANTUL_AUDIT_RT4A2ABM_TRIALS_)
+        mantulAuditRT4A2aBMFail_('FINAL_ROW_COUNT_MISMATCH_L'+baseline);
+    }
+    const passed=!stopReason && reports.length===MANTUL_AUDIT_RT4A2ABM_SIZES_.length;
+    const state=passed?'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES':'STOPPED';
+    mantulAuditRT4A2aBMSetState_(props,state);
+    const result={ok:passed,testOnly:true,phase:'STAGE4_CANDIDATE_A2A_LEDGER_PERFORMANCE',
+      performanceGate:passed?'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES':'FAIL_STOP',
+      completedBaselines:reports.map(x=>x.ledgerBaseline),reports:reports,stopReason:stopReason,
+      rawTupleCount:rawIndex,rawTuplePropertyPrefix:MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_,
+      thresholds:{lockHoldP95Ms:MANTUL_AUDIT_RT4A2ABM_LOCK_P95_MAX_,
+        lockHoldMaxMs:MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_},
+      spreadsheetId:id,finalDataRows:sh.getLastRow()-1,
+      productionAccess:false,backupAccess:false,stage2SinkAccess:false,stage3SinkAccess:false,
+      candidateASinkAccess:false,gateAccess:false,factAccess:false,restoreWriterAccess:false,
+      triggerAccess:false,deployment:false,productionMutation:false,exactlyOnceClaimed:false,
+      note:'Real isolated Sheets API + same-project ScriptLock performance only; not global exactly-once proof.'};
+    Logger.log('MANTUL RESTORE AUDIT STAGE 4 CANDIDATE A2a PERFORMANCE: '+JSON.stringify(result));
+    return result;
+  } catch(err) {
+    try { mantulAuditRT4A2aBMSetState_(props,'STOPPED'); } catch(ignore) {}
+    const result={ok:false,testOnly:true,phase:'STAGE4_CANDIDATE_A2A_LEDGER_PERFORMANCE',
+      performanceGate:'FAIL_STOP',stopReason:String(err&&err.message||err),reports:reports,
+      productionAccess:false,backupAccess:false,stage2SinkAccess:false,stage3SinkAccess:false,
+      candidateASinkAccess:false,gateAccess:false,factAccess:false,restoreWriterAccess:false,
+      triggerAccess:false,deployment:false,productionMutation:false,exactlyOnceClaimed:false};
+    Logger.log('MANTUL RESTORE AUDIT STAGE 4 CANDIDATE A2a PERFORMANCE: '+JSON.stringify(result));
+    return result;
+  }
+}
+
+/** Prepare the probe property only after every ledger baseline passed. */
+function prepareMantulRestoreAuditCandidateA2aShortLockProbesStage4() {
+  mantulAuditRT4A2aBMGuard_();
+  const props=PropertiesService.getScriptProperties();
+  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES')
+    return {ok:false,testOnly:true,status:'LEDGER_PERFORMANCE_NOT_PASSED'};
+  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)!==null)
+    return {ok:false,testOnly:true,status:'PROBES_ALREADY_PREPARED'};
+  props.setProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_,JSON.stringify([]));
+  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)!=='[]')
+    mantulAuditRT4A2aBMFail_('PROBE_PROPERTY_READBACK_MISMATCH');
+  const result={ok:true,testOnly:true,status:'A2A_SHORT_LOCK_PROBES_READY',
+    requiredSamples:MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_,holderDurationMs:1000,
+    probeTimeoutMs:1500,launchWindow:'Start probe about 500 ms after LOCK_HELD_1000MS.',
+    spreadsheetIo:false,appendAttempted:false};
+  Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK PREPARE: '+JSON.stringify(result));
+  return result;
+}
+function holdMantulRestoreAuditCandidateA2aShortLockStage4() {
+  mantulAuditRT4A2aBMGuard_();
+  const props=PropertiesService.getScriptProperties();
+  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES' ||
+      props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)===null)
+    return {ok:false,testOnly:true,status:'A2A_SHORT_LOCK_PROBES_NOT_READY'};
+  const lock=LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return {ok:false,testOnly:true,status:'HOLDER_LOCK_UNAVAILABLE',
+    spreadsheetIo:false,appendAttempted:false};
+  try {
+    props.setProperty(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_,'ACTIVE:'+Date.now());
+    Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK HOLDER: LOCK_HELD_1000MS');
+    Utilities.sleep(1000);
+    return {ok:true,testOnly:true,status:'LOCK_HELD_1000MS',spreadsheetIo:false,appendAttempted:false};
+  } finally {
+    props.setProperty(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_,'DONE:'+Date.now());
+    lock.releaseLock();
+  }
+}
+function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
+  mantulAuditRT4A2aBMGuard_();
+  const props=PropertiesService.getScriptProperties(),raw=props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_);
+  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES' ||
+      raw===null) return {ok:false,testOnly:true,status:'A2A_SHORT_LOCK_PROBES_NOT_READY_OR_STOPPED'};
+  const samples=JSON.parse(raw);
+  if (samples.length>=MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_)
+    return {ok:false,testOnly:true,status:'ALL_A2A_PROBE_SAMPLES_COLLECTED',samples:samples.length};
+  const holder=props.getProperty(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_)||'';
+  const startedAt=Number(holder.indexOf('ACTIVE:')===0?holder.slice(7):0);
+  if (!startedAt || Date.now()-startedAt>2000)
+    return {ok:false,testOnly:true,status:'PROBE_NOT_OVERLAPPED_WITH_HOLDER',
+      samplesRecorded:samples.length,instruction:'Start holder, then launch probe while ACTIVE marker is fresh.'};
+  const started=Date.now(),lock=LockService.getScriptLock();
+  let waitMs,timeout=false;
+  if (!lock.tryLock(1500)) { waitMs=Date.now()-started;timeout=true; }
+  else { waitMs=Date.now()-started;lock.releaseLock(); }
+  if (!timeout && waitMs<25)
+    return {ok:false,testOnly:true,status:'PROBE_NOT_OVERLAPPED_WITH_HOLDER',
+      samplesRecorded:samples.length,instruction:'Lock was free when acquired; repeat holder/probe pair.'};
+  const sample={index:samples.length+1,lockWaitMs:waitMs,timeout:timeout,overlapped:true};
+  samples.push(sample);
+  props.setProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_,JSON.stringify(samples));
+  if (timeout) mantulAuditRT4A2aBMSetState_(props,'PROBE_FAIL_STOPPED');
+  const result={ok:!timeout,testOnly:true,status:timeout?'LOCK_TIMEOUT':'LOCK_ACQUIRED',
+    sample:sample,samplesCollected:samples.length,spreadsheetIo:false,appendAttempted:false};
+  Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK PROBE: '+JSON.stringify(result));
+  return result;
+}
+function summarizeMantulRestoreAuditCandidateA2aShortLockProbesStage4() {
+  mantulAuditRT4A2aBMGuard_();
+  const props=PropertiesService.getScriptProperties(),state=props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_);
+  const raw=props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_);
+  if ((state!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES' && state!=='PROBE_FAIL_STOPPED') || raw===null)
+    return {ok:false,testOnly:true,status:'A2A_PROBE_SET_NOT_READY'};
+  const samples=JSON.parse(raw),waits=samples.map(x=>x.lockWaitMs);
+  const timeouts=samples.filter(x=>x.timeout).length,p95=mantulAuditRT4A2aBMPercentile_(waits,0.95);
+  const passed=state!=='PROBE_FAIL_STOPPED' && samples.length===MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_ &&
+    timeouts===0 && p95<=MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_;
+  if (passed) mantulAuditRT4A2aBMSetState_(props,'PERFORMANCE_PASS');
+  else if (state==='PROBE_FAIL_STOPPED' || samples.length===MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_)
+    mantulAuditRT4A2aBMSetState_(props,'STOPPED');
+  const result={ok:passed,testOnly:true,phase:'STAGE4_CANDIDATE_A2A_PERFORMANCE_GATE',
+    performanceGate:passed?'PASS':(state==='PROBE_FAIL_STOPPED' ||
+      (samples.length===MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_ && (timeouts>0 || p95>MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_))
+        ?'FAIL_STOP':'PENDING'),probeSamples:samples.length,
+    lockWaitMs:mantulAuditRT4A2aBMStats_(waits),timeouts:timeouts,
+    thresholds:{lockHoldP95Ms:MANTUL_AUDIT_RT4A2ABM_LOCK_P95_MAX_,
+      lockHoldMaxMs:MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_,
+      shortLockProbeP95WaitMs:MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_,shortLockProbeTimeouts:0},
+    ledgerBenchmarkState:state,exactlyOnceClaimed:false,spreadsheetIo:false};
+  Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a PERFORMANCE GATE: '+JSON.stringify(result));
+  return result;
+}
+
+/** Fake-only harness contract suite. No Apps Script services are accessed. */
+function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
+  mantulAuditRT4A2aBMGuard_();
+  let tests=0,failures=[];
+  function check(name,condition,detail) { tests++;if(!condition)failures.push({name:name,detail:detail||null}); }
+  check('baseline_sizes_are_predeclared',JSON.stringify(MANTUL_AUDIT_RT4A2ABM_SIZES_)==='[0,100,500,1000,5000]');
+  check('twenty_trials_per_baseline',MANTUL_AUDIT_RT4A2ABM_TRIALS_===20);
+  check('nearest_rank_p50',mantulAuditRT4A2aBMPercentile_([9,1,5,3],0.50)===3);
+  check('nearest_rank_p95',mantulAuditRT4A2aBMPercentile_([1,2,3,4,5,6,7,8,9,10],0.95)===10);
+  check('empty_percentile_is_zero',mantulAuditRT4A2aBMPercentile_([],0.95)===0);
+  const good={status:'ACKNOWLEDGED',appendAttempted:true,apiResponseVerified:true,lockReleaseSucceeded:true,
+    lockWaitMs:10,protectedBodyMs:40,lockReleaseMs:2,lockHoldMs:42,lookupMs:5,rowsScanned:3};
+  check('fully_verified_trial_continues',mantulAuditRT4A2aBMTrialDecision_(good).continue===true);
+  check('release_failure_stops',mantulAuditRT4A2aBMTrialDecision_(Object.assign({},good,{lockReleaseSucceeded:false})).continue===false);
+  check('ambiguous_outcome_stops',mantulAuditRT4A2aBMTrialDecision_(Object.assign({},good,{status:'OUTCOME_UNKNOWN'})).continue===false);
+  check('missing_api_verification_stops',mantulAuditRT4A2aBMTrialDecision_(Object.assign({},good,{apiResponseVerified:false})).continue===false);
+  check('timing_identity_mismatch_stops',mantulAuditRT4A2aBMTrialDecision_(Object.assign({},good,{lockHoldMs:41})).continue===false);
+  check('negative_metric_stops',mantulAuditRT4A2aBMTrialDecision_(Object.assign({},good,{rowsScanned:-1})).continue===false);
+  const tuple=mantulAuditRT4A2aBMRawTuple_(100,2,good,77);
+  check('raw_tuple_retains_required_timing_and_response_fields',tuple.baseline===100&&tuple.trial===2&&
+    tuple.lockWaitMs===10&&tuple.protectedBodyMs===40&&tuple.lockReleaseMs===2&&tuple.lockHoldMs===42&&
+    tuple.lookupMs===5&&tuple.rowsScanned===3&&tuple.wrapperWallMs===77&&tuple.apiResponseVerified&&
+    tuple.lockReleaseSucceeded&&tuple.appendAttempted);
+  check('raw_tuple_has_no_event_payload',!Object.prototype.hasOwnProperty.call(tuple,'payload')&&
+    !Object.prototype.hasOwnProperty.call(tuple,'event'));
+  check('raw_key_is_deterministic',mantulAuditRT4A2aBMRawKey_(0,1)===MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_+'001');
+  check('raw_key_is_distinct_per_trial',mantulAuditRT4A2aBMRawKey_(100,1)!==mantulAuditRT4A2aBMRawKey_(100,2));
+  const stats=mantulAuditRT4A2aBMStats_([100,200,300,400,500]);
+  check('stats_include_count_p50_p95_max',stats.count===5&&stats.p50===300&&stats.p95===500&&stats.max===500);
+  check('threshold_constants_unchanged',MANTUL_AUDIT_RT4A2ABM_LOCK_P95_MAX_===1000&&
+    MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_===2000&&MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_===500);
+  const result={ok:failures.length===0,testOnly:true,phase:'CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS',
+    tests:tests,failures:failures,realSheetsApiAccess:false,realSpreadsheetAccess:false,
+    realLockAccess:false,scriptPropertiesAccess:false,sinkCreated:false,productionAccess:false,
+    backupAccess:false,stage2SinkAccess:false,stage3SinkAccess:false,candidateASinkAccess:false,
+    candidateA2aSinkAccess:false,gateAccess:false,factAccess:false,restoreWriterAccess:false,
+    triggerAccess:false,advancedSheetsServiceEnabled:false,deployment:false,productionMutation:false,
+    exactlyOnceClaimed:false,note:'Pure fake harness contracts only; no Apps Script service is accessed.'};
+  Logger.log('MANTUL RESTORE AUDIT STAGE 4 CANDIDATE A2a BENCHMARK CONTRACTS: '+JSON.stringify(result));
+  return result;
+}
