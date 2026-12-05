@@ -314,3 +314,16 @@ The independent verifier must re-read Operation Evidence and backup-only evidenc
 5. Separate production proposal and explicit production approval.
 
 Status remains **DESIGN ONLY / NO PRODUCTION WRITER**. No production resource or Apps Script service was accessed by this review; no gate transition or deployment occurred. Never use Manage deployments.
+
+## 8. Audit runtime dependency gate — isolated Stage 2 evidence (5 December 2026)
+
+The isolated audit adapter has now passed five real Apps Script runtime cases, a two-invocation same-project concurrency probe, and a lock-timeout probe. The concurrency result is limited to cooperative executions in one script project; it is not a Sheets-native unique constraint or a global exactly-once guarantee.
+
+Post-test source review found that the candidate adapter scans the full EVENT_ID column under the shared project ScriptLock. Its observed lock holds were approximately 2.9–3.9 seconds on the small test sink. The existing Maintenance Gate operational audit writer uses the same project lock while performing Spreadsheet I/O and does not deduplicate event IDs. This creates an unresolved contention and idempotency dependency for any future restore audit lifecycle.
+
+Consequently:
+- The Stage 2 adapter must not be integrated unchanged into the production restore writer.
+- The existing operational audit writer must not be assumed restore-idempotent.
+- Any Sheets-based candidate must preserve serialized event precheck → append → flush → exact read-back for cooperating writers; it must also bound lookup work and pass an isolated growing-ledger/short-lock contention benchmark with thresholds declared in advance.
+- If out-of-project/manual writers cannot be excluded, use a datastore with an enforced unique event key / transactional create-if-absent or retain the explicit no-global-uniqueness limitation.
+- These are design gates only. No production restore writer, audit migration, Gate transition, FACT write, backup access, trigger, or deployment is authorized. Production restore remains **NOT READY**.
