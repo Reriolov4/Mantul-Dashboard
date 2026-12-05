@@ -182,3 +182,51 @@ User approval received to create exactly one new disposable Stage 4 sink and run
 - Runtime source now emits granular timing for precheck getLastRow, EVENT_ID read, matching-row read, setValues, flush, and direct-row readback. Benchmark harness aggregates these fields in future approved benchmark runs.
 - Fake contract suite now has 24 assertions. Operator next action: run only `testMantulRestoreAuditCandidateAContractsStage4()` and send the complete log. This test is fake-only; it does not access real SpreadsheetApp, LockService, Script Properties, or any sink. Do not run append or benchmark functions.
 - Stage 4 benchmark sink `1ywlljeW8knLnAK0bd-SAJZ0WZjDdBDufun6VeMKyB2k` remains immutable evidence with 20 synthetic rows. No new sink is authorized or created. Production restore remains NOT READY.
+
+
+## 10. Candidate A2 — correctness-preserving diagnostic design (5 December 2026)
+
+### Decision
+Candidate A2 begins as an offline design and measurement plan, not a runtime implementation. The Candidate A performance failure at L0 proves that the current lock-hold target is not met even with an empty ledger. Therefore, ledger sharding or lookup optimization alone cannot be assumed to solve the observed failure.
+
+**Do not move direct-row readback outside ScriptLock in Candidate A2.** After flush, a second cooperating writer could acquire the project lock and perform its authoritative precheck before the first writer has completed readback. Unless Apps Script/Sheets visibility semantics are independently established for this exact sequence, a stale or incomplete precheck could permit a duplicate append. The current correctness boundary therefore remains:
+1. acquire the same-project ScriptLock;
+2. perform authoritative EVENT_ID precheck;
+3. append the seven-column envelope;
+4. flush;
+5. direct-read the exact appended row;
+6. acknowledge only an exact envelope match;
+7. release lock in finally.
+
+No step may be moved outside this lock merely to improve the benchmark. No blind retry is permitted after an ambiguous append.
+
+### Evidence and limits
+- Candidate A L0: 20/20 append operations returned ACKNOWLEDGED, but the performance gate failed: lock-hold p95 1,476 ms against <= 1,000 ms; max 1,631 ms against <= 2,000 ms.
+- Lookup p95 was 315 ms and append/flush/direct-readback combined p95 was 1,157 ms. These are independently calculated percentiles and must not be subtracted to infer a component duration.
+- Granular instrumentation now exists in source for getLastRow, EVENT_ID range read, matching-row read, setValues, flush, and direct-row readback. Those granular runtime values have not yet been collected.
+- Candidate A sink `1ywlljeW8knLnAK0bd-SAJZ0WZjDdBDufun6VeMKyB2k` contains 20 synthetic rows and remains immutable. Do not clear, append, reuse, or rerun it.
+- Stage 3 and Stage 2 sinks remain immutable and are not candidates for reuse.
+
+### Candidate A2 investigation sequence
+1. **Offline source audit:** map each measured timer to the exact Spreadsheet service call and confirm timing boundaries do not overlap or omit lock-release time.
+2. **Measurement plan review:** define per-trial records so component timings are retained for every individual append, not only separate percentile summaries. Preserve raw samples and calculate nearest-rank percentiles from those samples.
+3. **Fresh disposable measurement approval:** before any new real Spreadsheet measurement, obtain separate explicit approval for exactly one new sink and one isolated performance-only run. Do not create it as part of this offline design step.
+4. **Performance-first measurement:** use the existing predeclared thresholds (lock-hold p95 <= 1,000 ms; max <= 2,000 ms). Stop on first threshold failure or ambiguous append. No semantic/race/fault tests follow a failed performance gate.
+5. **Select optimization only from evidence:**
+   - If precheck dominates at larger ledgers, evaluate deterministic partitioning as a separate candidate; it cannot solve L0 write-path latency.
+   - If setValues/flush dominates, evaluate a different write primitive or request shape in an isolated prototype while retaining the same lock and exact acknowledgement semantics.
+   - If direct readback dominates, retain it inside the lock unless a separately reviewed protocol proves that moving it cannot expose a duplicate window.
+   - Do not use Script Properties/cache as an authoritative uniqueness index.
+6. **Review and approval:** publish a protocol diff, threat/race analysis, and fake contracts before any runtime implementation. Any real sink, benchmark, semantic/race test, integration, or production action remains separately gated.
+
+### Candidate A2 acceptance invariants
+- Same-project cooperating writers remain serialized across precheck, append, flush, and exact readback.
+- Exact replay returns `ALREADY_RECORDED_EXACT`; same ID/different envelope returns `EVENT_ID_PAYLOAD_CONFLICT`; duplicate IDs fail closed.
+- `ACKNOWLEDGED` requires complete seven-field exact readback.
+- Any post-append uncertainty returns `OUTCOME_UNKNOWN`; no blind retry.
+- Lock release is guaranteed in finally.
+- No global or cross-project exactly-once claim.
+- No production, backup, Maintenance Gate, FACT, restore-writer, trigger, deployment, or production mutation access.
+
+### Current disposition
+Candidate A remains **PERFORMANCE FAIL / STOP**. Candidate A2 is **DESIGN / OFFLINE REVIEW ONLY**. Production restore remains **NOT READY**. No source runtime, sink, Script Property, lock, spreadsheet, trigger, or deployment was changed by this design update.
