@@ -6408,3 +6408,13 @@ The fake-contract gate is closed. Next is a separate design/safety review of the
 - Workflow commit jurnal `6424f042dc0d49fc037dec500305ac7e179c9fd6`: run `47536228621` = **SUCCESS**.
 - Static source check setelah push: 955 lines, 37 function declarations, 0 duplicate declarations, 69 fake assertions (70 kemunculan `check(` termasuk deklarasi helper), zero-wait guard/test ada. Pemeriksaan ini bukan parser Apps Script penuh.
 - Operator berikutnya hanya menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`, target `tests:69`, `failures:[]`, seluruh safety flags false.
+
+
+## 5 Desember 2026 — Audit probe overlap holder timing (source-only; retest pending)
+- Operator mengonfirmasi pukul 22:28:53 fake-only contracts **69/69 PASS** untuk source sebelum patch overlap timing ini. Semua safety flags false. Hasil tersebut bukan bukti runtime/performance dan tidak mengesahkan patch yang dibuat setelahnya.
+- Audit lanjutan menemukan `lockWaitMs > 0` belum cukup membuktikan probe benar-benar overlap dengan holder: marker `ACTIVE` dapat tertinggal jika penulisan `DONE` gagal dan ScriptLock kemudian dilepas.
+- Source ditambah helper murni `mantulAuditRT4A2aBMProbeOverlapValid_()`. Sampel kini harus membawa timestamp holder/probe, holder age konsisten, age maksimal 800 ms, dan wait aktual minimal `1000 - holderAge - 100` ms. Audit marker memanggil helper yang sama; mismatch membuat probe fail-stop.
+- Probe menghitung waktu tunggu dari timestamp tepat sebelum `tryLock`; seluruh referensi timer pada jalur probe telah diperiksa agar tidak memakai variabel lama.
+- Fake suite kini **72 assertions** (69 sebelumnya + 3 tes helper: valid overlap, stale ACTIVE ditolak, wait terlalu singkat ditolak). Static source check: 979 lines, 38 fungsi, 0 deklarasi duplikat, helper dipakai audit, 0 undefined `started` pada fungsi probe.
+- Latest source commit: `69935dbb981aeeffb3965b17df61828ceb00dc1f`; blob: `3a7c27903cb7f5d77d245bcec01f0531d68897b7`. Menunggu workflow push isolated project SUCCESS dan operator menjalankan ulang hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` dengan target 72/72.
+- Tidak ada runtime entrypoint, sink, Script Properties runtime, Advanced Sheets Service, spreadsheet, production/backup/Gate/FACT/restore writer/trigger/deployment yang dijalankan atau diakses. Production restore tetap NOT READY.
