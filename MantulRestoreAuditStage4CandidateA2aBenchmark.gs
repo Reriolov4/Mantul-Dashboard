@@ -722,9 +722,11 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('interrupted_armed_probe_fails_audit',mantulAuditRT4A2aBMAuditProbeAttempts_(probeProps,1).ok===false&&
     mantulAuditRT4A2aBMAuditProbeAttempts_(probeProps,1).incomplete===1);
   const measuredScriptLock={held:true,released:false};
-  const startedProbe=mantulAuditRT4A2aBMStartProbeAttempt_(probeProps,1,probeLockFactory);
-  check('probe_claim_uses_separate_user_lock_without_releasing_holder_script_lock',
-    startedProbe.ok&&measuredScriptLock.held===true&&
+  let userLockFactoryCalls=0,measuredScriptLockFactoryCalls=0;
+  const userLockFactory=function(){userLockFactoryCalls++;return fakeLockFactory({held:false,released:false},true)();};
+  const startedProbe=mantulAuditRT4A2aBMStartProbeAttempt_(probeProps,1,userLockFactory);
+  check('probe_claim_uses_user_lock_and_leaves_measured_script_lock_untouched',
+    startedProbe.ok&&userLockFactoryCalls===1&&measuredScriptLockFactoryCalls===0&&measuredScriptLock.held===true&&
     JSON.parse(probeProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='MEASURING');
   check('probe_attempt_cannot_be_started_twice',
     mantulAuditRT4A2aBMStartProbeAttempt_(probeProps,1,probeLockFactory).status==='PROBE_ATTEMPT_NOT_ARMED');
