@@ -5877,7 +5877,7 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Request flags: RAW, INSERT_ROWS, includeValuesInResponse=true, UNFORMATTED_VALUE, SERIAL_NUMBER.
 - Response validation: tableRange; updatedRange immediately after precheck lastRow; one updated row, seven columns/cells; one-row/seven-value updatedData; exact envelope.
 - Any exception after dispatch or malformed response => OUTCOME_UNKNOWN; no blind retry. Later call may only reconcile through the authoritative precheck and return ALREADY_RECORDED_EXACT.
-- Sheets API response does not contain spreadsheetId. Wrapper pins a distinct A2a Script Property and checks sink ID against denylist; do not claim response identity validation.
+- AppendValuesResponse does contain spreadsheetId. Candidate A2a requires a string response ID exactly matching the pinned sink ID; wrapper also uses a distinct A2a Script Property and deny-lists all known production/backup/legacy sinks.
 - A2a sink property: `MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_SINK_ID`. It is currently not configured. Denylist includes production, backup, old test, Stage 2, Stage 3, and Candidate A sink IDs.
 - Advanced Sheets Service is NOT enabled. `appsscript.json` unchanged. No new sink created.
 
@@ -5921,3 +5921,42 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Static caveat: API append mencari logical table dalam A:G, sedangkan `getLastRow()` dapat dipengaruhi isi di kolom lain. Ketidaksesuaian akan fail closed sebagai OUTCOME_UNKNOWN, tetapi append bisa saja sudah terjadi. Karena itu eksperimen nanti wajib memakai sink disposable baru yang hanya berisi header A:G dan append terkontrol wrapper, tanpa gap/data samping/penulis eksternal.
 - Belum ada sink, Script Property, aktivasi Advanced Sheets Service, runtime append, benchmark, atau akses production. Candidate A2a masih fake-only; production restore NOT READY.
 - Next operator action setelah workflow source sync SUCCESS: jalankan hanya `testMantulRestoreAuditCandidateA2aContractsStage4()` dan kirim log lengkap. Jangan jalankan runtime append wrapper atau benchmark.
+
+
+## HANDOFF — 5 Desember 2026 — Candidate A2a fake contracts 52/52 + static review complete
+
+### Latest operator result
+- User ran only testMantulRestoreAuditCandidateA2aContractsStage4() at 15:48:15.
+- Result: ok:true, testOnly:true, tests:52, failures:[] .
+- The 52 assertion count includes dynamic context-before-lock checks; this supersedes the previous expected count of 50.
+- All safety flags in the log are false: no real Sheets API, SpreadsheetApp, ScriptLock, Script Properties, sink creation, production/backup, Stage 2/3/Candidate A sink, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, or exactly-once claim.
+
+### Source sync
+- Source commit: aff4bb320f191e7ea2a3c67ea54d76e13c7675e3.
+- GitHub Actions #120 / run 47500805401: SUCCESS. Isolated Apps Script push step completed successfully.
+- Branch: restore-runtime-stage1-isolated.
+- appsscript.json remains unchanged; Advanced Sheets service is still disabled.
+
+### Final static review
+- Candidate A2a request uses RAW + INSERT_ROWS + includeValuesInResponse + UNFORMATTED_VALUE + SERIAL_NUMBER.
+- Wrapper is pinned to the isolated Apps Script project and a distinct Script Property; it rejects known production, backup, old test, Stage 2, Stage 3, and Candidate A sink IDs. It checks exactly one AUDIT_EVENTS tab and exact seven-column header.
+- Response validation requires string spreadsheetId exact match, expected tableRange and updatedRange, one updated row, seven columns/cells, one-row/seven-value updatedData, and exact canonical envelope.
+- Precheck, API append, and response validation stay under the same project ScriptLock. Context/schema setup happens before lock. ScriptLock only serializes cooperating executions in this Apps Script project; no global exactly-once guarantee.
+- Any exception after dispatch or malformed/mismatched response remains OUTCOME_UNKNOWN; never blind retry.
+- Important table boundary risk: values.append finds a logical table within A:G, while getLastRow() may include content in other columns. A mismatch can be discovered after a write. A future sink must be new, contain only the exact A:G header, have no gaps/side data, and have no external/manual writers.
+
+### Current disposition
+- Stage 3: PERFORMANCE FAIL / STOP.
+- Candidate A: PERFORMANCE FAIL / STOP.
+- Candidate A2a: fake contracts PASS 52/52; real API/runtime/performance NOT TESTED.
+- Production restore: NOT READY.
+- No A2a sink created/configured, no Script Property set, no Advanced Sheets service enabled, no runtime append, no benchmark, no semantic/race test, and no production/backup/Gate/FACT/restore-writer/trigger/deployment action.
+
+### Next approval gate — not yet authorized
+A separate explicit approval is required before:
+1. Creating one brand-new disposable synthetic spreadsheet with a single AUDIT_EVENTS tab and exact A:G header only.
+2. Configuring MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_SINK_ID in the isolated project only.
+3. Enabling Advanced Sheets service in the isolated project only.
+4. Running a single predeclared performance-first benchmark with immutable evidence and stop-on-first-threshold-failure behavior.
+
+That approval would not include semantic/race tests, reuse or modification of any existing sink, or any production/backup/Gate/FACT/restore-writer/trigger/deployment access. Until approved, do not run appendMantulRestoreAuditCandidateA2aStage4(event).
