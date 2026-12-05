@@ -6359,3 +6359,36 @@ The fake-contract gate is closed. Next is a separate design/safety review of the
 - Source commit 7434cdade7092742e646cfb2b015d5a83115dbe4 (blob 4da85f11c96b767cde41cc8ff4d62b358e3383e3) adds console.log(JSON.stringify(result)) to the fake-only test entrypoint so the operator can see the returned 64-assertion report in the execution log.
 - console is the V8 runtime logging interface; the fake-test function still makes zero direct calls to Apps Script services (ScriptApp, Logger, PropertiesService, LockService, SpreadsheetApp, Sheets, Utilities).
 - This follow-up supersedes the prior latest-source SHA in this handoff. Reverify the source-push workflow before asking for the 64-test rerun.
+
+
+## HANDOFF UPDATE — 5 Desember 2026 — 64/64 operator pass + malformed aggregate fail-stop (source-only)
+
+### Operator checkpoint
+- Operator ran the prior service-free Candidate A2a fake contract suite at 22:20:10.
+- Result: ok:true, testOnly:true, tests:64, failures:[]; all real Sheets/Spreadsheet/Lock/Properties, sink, production, backup, Stage2/Stage3/Candidate A/Candidate A2a sink, Gate, FACT, restore-writer, trigger, Advanced Sheets, deployment, production-mutation, and exactly-once flags were false.
+- This validates the 64-assertion revision only. It is not runtime/API/performance evidence.
+
+### Further source-only review finding
+- Summary previously called JSON.parse on the aggregate probe property without a guarded shape check. Malformed JSON or a non-array could throw before the run state was changed to STOPPED. This could leave a corrupt evidence set labeled pending.
+- Added pure helper mantulAuditRT4A2aBMParseProbeAggregate_() to reject invalid JSON, non-array roots, and null/array/non-object sample entries.
+- Summary now converts these aggregate parse/shape failures into a durable STOPPED state with readback verification and returns FAIL_STOP plus a diagnostic reason. It also now reports aggregateSampleMismatches in its ordinary summary result.
+- Added four fake assertions: valid aggregate acceptance, malformed JSON rejection, non-array rejection, and invalid sample-shape rejection.
+- The new fake suite target is **68 assertions**.
+
+### Latest source checkpoint
+- Branch: restore-runtime-stage1-isolated.
+- Source commit: 392c7edab8a0c3855f55d3e9de23f26288ab0240.
+- Source blob: c4efa7f7c2f9f8710ab743582ab5284fbd7ffdf7.
+- Static checks: 37 function declarations, no duplicate declarations, 68 fake assertions, zero direct Apps Script service calls in the fake-test entrypoint, and summary output includes aggregate mismatch count.
+- This is source inspection, not a full Apps Script parser or runtime proof.
+- Source push workflow run 47535765835 was IN_PROGRESS when this handoff was written. Do not ask operator to run the 68-test function until its isolated Apps Script push step is SUCCESS.
+
+### Next
+1. Verify workflow 47535765835, specifically the isolated Apps Script source-push step.
+2. Operator then runs only testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4(); expected ok:true, tests:68, failures:[], all safety flags false.
+3. If 68/68 passes, continue source-only design review. No runtime bootstrap, sink creation, benchmark, prepare, arm, holder, probe, summary, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, or deployment without separate explicit approval.
+
+### Status
+- Candidate A2a real Apps Script runtime/API/performance: NOT TESTED.
+- Stage 3 and Candidate A: PERFORMANCE FAIL / STOP.
+- Production restore: NOT READY.
