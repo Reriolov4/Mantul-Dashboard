@@ -129,14 +129,9 @@ function mantulAuditRT4A2aBMSheet_(id) {
 function createMantulRestoreAuditCandidateA2aSinkStage4() {
   mantulAuditRT4A2aBMGuard_();
   const props=PropertiesService.getScriptProperties();
-  const existing=props.getProperty(MANTUL_AUDIT_RT4A2ABM_SINK_PROP_);
-  const bootstrap=props.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_);
-  if (existing || bootstrap) return {ok:false,testOnly:true,status:'A2A_SINK_ALREADY_CONFIGURED_OR_BOOTSTRAP_STARTED',
-    spreadsheetId:existing||null,bootstrapState:bootstrap||null,
-    message:'No new workbook created; never clear or reuse this sink.'};
-  props.setProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_,'CREATING');
-  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_)!=='CREATING')
-    mantulAuditRT4A2aBMFail_('BOOTSTRAP_STATE_READBACK_MISMATCH');
+  const claim=mantulAuditRT4A2aBMClaimBootstrap_(props,function(){return LockService.getScriptLock();});
+  if (!claim.ok) return Object.assign(claim,{
+    message:'No new workbook created; never clear or reuse this sink.'});
   const ss=SpreadsheetApp.create('DISPOSABLE — Mantul Restore Audit Stage 4 Candidate A2a');
   const tabs=ss.getSheets();
   if (tabs.length!==1) mantulAuditRT4A2aBMFail_('NEW_WORKBOOK_LAYOUT_UNEXPECTED');
@@ -179,10 +174,58 @@ function mantulAuditRT4A2aBMSeedTo_(sh,targetRows) {
     mantulAuditRT4A2aBMFail_('SEEDED_BASELINE_MISMATCH_'+targetRows);
   return {baseline:targetRows,seededRows:seeded};
 }
+function mantulAuditRT4A2aBMWithLock_(lockFactory,callback) {
+  if (typeof lockFactory!=='function' || typeof callback!=='function')
+    mantulAuditRT4A2aBMFail_('LOCK_CALLBACK_INVALID');
+  const lock=lockFactory();
+  if (!lock || typeof lock.tryLock!=='function' || typeof lock.releaseLock!=='function')
+    mantulAuditRT4A2aBMFail_('LOCK_UNAVAILABLE');
+  if (!lock.tryLock(15000)) mantulAuditRT4A2aBMFail_('LOCK_UNAVAILABLE');
+  try { return callback(); }
+  finally { lock.releaseLock(); }
+}
+function mantulAuditRT4A2aBMWithScriptLock_(callback) {
+  return mantulAuditRT4A2aBMWithLock_(function(){return LockService.getScriptLock();},callback);
+}
+function mantulAuditRT4A2aBMClaimBootstrap_(props,lockFactory) {
+  return mantulAuditRT4A2aBMWithLock_(lockFactory,function() {
+    const existing=props.getProperty(MANTUL_AUDIT_RT4A2ABM_SINK_PROP_);
+    const bootstrap=props.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_);
+    if (existing || bootstrap) return {ok:false,testOnly:true,
+      status:'A2A_SINK_ALREADY_CONFIGURED_OR_BOOTSTRAP_STARTED',
+      spreadsheetId:existing||null,bootstrapState:bootstrap||null};
+    props.setProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_,'CREATING');
+    if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_)!=='CREATING')
+      mantulAuditRT4A2aBMFail_('BOOTSTRAP_STATE_READBACK_MISMATCH');
+    return {ok:true,testOnly:true,status:'A2A_BOOTSTRAP_CLAIMED'};
+  });
+}
+function mantulAuditRT4A2aBMClaimRunner_(props,id,lockFactory) {
+  return mantulAuditRT4A2aBMWithLock_(lockFactory,function() {
+    if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_)!=='READY')
+      return {ok:false,testOnly:true,status:'A2A_SINK_BOOTSTRAP_NOT_READY'};
+    if (!id || props.getProperty(MANTUL_AUDIT_RT4A2ABM_SINK_PROP_)!==id)
+      return {ok:false,testOnly:true,status:'A2A_SINK_ID_NOT_PINNED'};
+    const prior=props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_);
+    if (prior) return {ok:false,testOnly:true,status:'A2A_BENCHMARK_ALREADY_STARTED',state:prior};
+    for (let bi=0;bi<MANTUL_AUDIT_RT4A2ABM_SIZES_.length;bi++) {
+      for (let ti=1;ti<=MANTUL_AUDIT_RT4A2ABM_TRIALS_;ti++) {
+        if (props.getProperty(mantulAuditRT4A2aBMRawKey_(MANTUL_AUDIT_RT4A2ABM_SIZES_[bi],ti))!==null)
+          return {ok:false,testOnly:true,status:'A2A_RAW_RECORDS_ALREADY_EXIST'};
+      }
+    }
+    props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'RUNNING');
+    if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='RUNNING')
+      mantulAuditRT4A2aBMFail_('RUNNING_CLAIM_READBACK_MISMATCH');
+    return {ok:true,testOnly:true,status:'A2A_BENCHMARK_CLAIMED'};
+  });
+}
 function mantulAuditRT4A2aBMSetState_(props,state) {
-  props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,state);
-  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!==state)
-    mantulAuditRT4A2aBMFail_('STATE_READBACK_MISMATCH');
+  return mantulAuditRT4A2aBMWithScriptLock_(function() {
+    props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,state);
+    if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!==state)
+      mantulAuditRT4A2aBMFail_('STATE_READBACK_MISMATCH');
+  });
 }
 
 /**
@@ -193,19 +236,13 @@ function mantulAuditRT4A2aBMSetState_(props,state) {
 function runMantulRestoreAuditCandidateA2aPerformanceStage4() {
   mantulAuditRT4A2aBMGuard_();
   const props=PropertiesService.getScriptProperties(),id=mantulAuditRT4A2aBMSinkId_();
-  const prior=props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_);
-  if (prior) return {ok:false,testOnly:true,status:'A2A_BENCHMARK_ALREADY_STARTED',state:prior,
-    message:'Do not rerun, clear, reseed, or reuse the sink.'};
+  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_)!=='READY')
+    return {ok:false,testOnly:true,status:'A2A_SINK_BOOTSTRAP_NOT_READY',appendAttempted:false};
   if (typeof Sheets==='undefined' || !Sheets.Spreadsheets || !Sheets.Spreadsheets.Values ||
       typeof Sheets.Spreadsheets.Values.append!=='function')
     return {ok:false,testOnly:true,status:'ADVANCED_SHEETS_SERVICE_UNAVAILABLE',appendAttempted:false};
-  for (let bi=0;bi<MANTUL_AUDIT_RT4A2ABM_SIZES_.length;bi++) {
-    for (let ti=1;ti<=MANTUL_AUDIT_RT4A2ABM_TRIALS_;ti++) {
-      if (props.getProperty(mantulAuditRT4A2aBMRawKey_(MANTUL_AUDIT_RT4A2ABM_SIZES_[bi],ti))!==null)
-        return {ok:false,testOnly:true,status:'A2A_RAW_RECORDS_ALREADY_EXIST',appendAttempted:false};
-    }
-  }
-  mantulAuditRT4A2aBMSetState_(props,'RUNNING');
+  const claim=mantulAuditRT4A2aBMClaimRunner_(props,id,function(){return LockService.getScriptLock();});
+  if (!claim.ok) return Object.assign(claim,{message:'Do not rerun, clear, reseed, or reuse the sink.'});
   const reports=[];let stopReason=null;
   try {
     const sh=mantulAuditRT4A2aBMSheet_(id);
@@ -296,13 +333,16 @@ function runMantulRestoreAuditCandidateA2aPerformanceStage4() {
 function prepareMantulRestoreAuditCandidateA2aShortLockProbesStage4() {
   mantulAuditRT4A2aBMGuard_();
   const props=PropertiesService.getScriptProperties();
-  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES')
-    return {ok:false,testOnly:true,status:'LEDGER_PERFORMANCE_NOT_PASSED'};
-  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)!==null)
-    return {ok:false,testOnly:true,status:'PROBES_ALREADY_PREPARED'};
-  props.setProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_,JSON.stringify([]));
-  if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)!=='[]')
-    mantulAuditRT4A2aBMFail_('PROBE_PROPERTY_READBACK_MISMATCH');
+  const prepared=mantulAuditRT4A2aBMWithScriptLock_(function() {
+    if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES')
+      return false;
+    if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)!==null) return false;
+    props.setProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_,'[]');
+    if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)!=='[]')
+      mantulAuditRT4A2aBMFail_('PROBE_PROPERTY_READBACK_MISMATCH');
+    return true;
+  });
+  if (!prepared) return {ok:false,testOnly:true,status:'PROBES_ALREADY_PREPARED_OR_LEDGER_NOT_READY'};
   const result={ok:true,testOnly:true,status:'A2A_SHORT_LOCK_PROBES_READY',
     requiredSamples:MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_,holderDurationMs:1000,
     probeTimeoutMs:1500,launchWindow:'Start probe about 500 ms after LOCK_HELD_1000MS.',
@@ -325,8 +365,9 @@ function holdMantulRestoreAuditCandidateA2aShortLockStage4() {
     Utilities.sleep(1000);
     return {ok:true,testOnly:true,status:'LOCK_HELD_1000MS',spreadsheetIo:false,appendAttempted:false};
   } finally {
-    props.setProperty(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_,'DONE:'+Date.now());
-    lock.releaseLock();
+    // Always attempt ScriptLock release even if writing the DONE marker fails.
+    try { props.setProperty(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_,'DONE:'+Date.now()); }
+    finally { lock.releaseLock(); }
   }
 }
 function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
@@ -349,37 +390,66 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
   if (!timeout && waitMs<25)
     return {ok:false,testOnly:true,status:'PROBE_NOT_OVERLAPPED_WITH_HOLDER',
       samplesRecorded:samples.length,instruction:'Lock was free when acquired; repeat holder/probe pair.'};
-  const sample={index:samples.length+1,lockWaitMs:waitMs,timeout:timeout,overlapped:true};
-  samples.push(sample);
-  props.setProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_,JSON.stringify(samples));
-  if (timeout) mantulAuditRT4A2aBMSetState_(props,'PROBE_FAIL_STOPPED');
+  const sample={index:null,lockWaitMs:waitMs,timeout:timeout,overlapped:true};
+  const saved=mantulAuditRT4A2aBMWithScriptLock_(function() {
+    if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES')
+      return {ok:false,status:'PROBE_STATE_CHANGED'};
+    const currentRaw=props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_);
+    if (currentRaw===null) return {ok:false,status:'PROBE_SET_MISSING'};
+    const currentSamples=JSON.parse(currentRaw);
+    if (currentSamples.length>=MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_)
+      return {ok:false,status:'ALL_A2A_PROBE_SAMPLES_COLLECTED',samples:currentSamples.length};
+    sample.index=currentSamples.length+1;
+    currentSamples.push(sample);
+    const nextRaw=JSON.stringify(currentSamples);
+    props.setProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_,nextRaw);
+    if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)!==nextRaw)
+      mantulAuditRT4A2aBMFail_('PROBE_PROPERTY_READBACK_MISMATCH');
+    if (timeout) {
+      props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'PROBE_FAIL_STOPPED');
+      if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='PROBE_FAIL_STOPPED')
+        mantulAuditRT4A2aBMFail_('PROBE_FAIL_STATE_READBACK_MISMATCH');
+    }
+    return {ok:true,samples:currentSamples.length};
+  });
+  if (!saved.ok) return {ok:false,testOnly:true,status:saved.status,
+    samplesRecorded:saved.samples||null,spreadsheetIo:false,appendAttempted:false};
   const result={ok:!timeout,testOnly:true,status:timeout?'LOCK_TIMEOUT':'LOCK_ACQUIRED',
-    sample:sample,samplesCollected:samples.length,spreadsheetIo:false,appendAttempted:false};
+    sample:sample,samplesCollected:saved.samples,spreadsheetIo:false,appendAttempted:false};
   Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK PROBE: '+JSON.stringify(result));
   return result;
 }
 function summarizeMantulRestoreAuditCandidateA2aShortLockProbesStage4() {
   mantulAuditRT4A2aBMGuard_();
-  const props=PropertiesService.getScriptProperties(),state=props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_);
-  const raw=props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_);
-  if ((state!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES' && state!=='PROBE_FAIL_STOPPED') || raw===null)
-    return {ok:false,testOnly:true,status:'A2A_PROBE_SET_NOT_READY'};
-  const samples=JSON.parse(raw),waits=samples.map(x=>x.lockWaitMs);
-  const timeouts=samples.filter(x=>x.timeout).length,p95=mantulAuditRT4A2aBMPercentile_(waits,0.95);
-  const passed=state!=='PROBE_FAIL_STOPPED' && samples.length===MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_ &&
-    timeouts===0 && p95<=MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_;
-  if (passed) mantulAuditRT4A2aBMSetState_(props,'PERFORMANCE_PASS');
-  else if (state==='PROBE_FAIL_STOPPED' || samples.length===MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_)
-    mantulAuditRT4A2aBMSetState_(props,'STOPPED');
-  const result={ok:passed,testOnly:true,phase:'STAGE4_CANDIDATE_A2A_PERFORMANCE_GATE',
-    performanceGate:passed?'PASS':(state==='PROBE_FAIL_STOPPED' ||
-      (samples.length===MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_ && (timeouts>0 || p95>MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_))
-        ?'FAIL_STOP':'PENDING'),probeSamples:samples.length,
-    lockWaitMs:mantulAuditRT4A2aBMStats_(waits),timeouts:timeouts,
-    thresholds:{lockHoldP95Ms:MANTUL_AUDIT_RT4A2ABM_LOCK_P95_MAX_,
-      lockHoldMaxMs:MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_,
-      shortLockProbeP95WaitMs:MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_,shortLockProbeTimeouts:0},
-    ledgerBenchmarkState:state,exactlyOnceClaimed:false,spreadsheetIo:false};
+  const props=PropertiesService.getScriptProperties();
+  const result=mantulAuditRT4A2aBMWithScriptLock_(function() {
+    const state=props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_);
+    const raw=props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_);
+    if ((state!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES' && state!=='PROBE_FAIL_STOPPED') || raw===null)
+      return {ok:false,testOnly:true,status:'A2A_PROBE_SET_NOT_READY'};
+    const samples=JSON.parse(raw),waits=samples.map(x=>x.lockWaitMs);
+    const timeouts=samples.filter(x=>x.timeout).length,p95=mantulAuditRT4A2aBMPercentile_(waits,0.95);
+    const passed=state!=='PROBE_FAIL_STOPPED' && samples.length===MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_ &&
+      timeouts===0 && p95<=MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_;
+    if (passed) {
+      props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'PERFORMANCE_PASS');
+      if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='PERFORMANCE_PASS')
+        mantulAuditRT4A2aBMFail_('PERFORMANCE_PASS_STATE_READBACK_MISMATCH');
+    } else if (state==='PROBE_FAIL_STOPPED' || samples.length===MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_) {
+      props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'STOPPED');
+      if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='STOPPED')
+        mantulAuditRT4A2aBMFail_('STOPPED_STATE_READBACK_MISMATCH');
+    }
+    return {ok:passed,testOnly:true,phase:'STAGE4_CANDIDATE_A2A_PERFORMANCE_GATE',
+      performanceGate:passed?'PASS':(state==='PROBE_FAIL_STOPPED' ||
+        (samples.length===MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_ && (timeouts>0 || p95>MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_))
+          ?'FAIL_STOP':'PENDING'),probeSamples:samples.length,
+      lockWaitMs:mantulAuditRT4A2aBMStats_(waits),timeouts:timeouts,
+      thresholds:{lockHoldP95Ms:MANTUL_AUDIT_RT4A2ABM_LOCK_P95_MAX_,
+        lockHoldMaxMs:MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_,
+        shortLockProbeP95WaitMs:MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_,shortLockProbeTimeouts:0},
+      ledgerBenchmarkState:state,exactlyOnceClaimed:false,spreadsheetIo:false};
+  });
   Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a PERFORMANCE GATE: '+JSON.stringify(result));
   return result;
 }
