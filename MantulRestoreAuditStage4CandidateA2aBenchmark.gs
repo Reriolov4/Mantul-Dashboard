@@ -307,7 +307,8 @@ function mantulAuditRT4A2aBMAuditProbeAttempts_(props,attemptCount,aggregateSamp
     const sample=marker&&marker.sample;
     const sampleValid=!!sample && sample.index===i && sample.overlapped===true &&
       sample.timeout===false && sample.lockReleaseSucceeded===true &&
-      typeof sample.lockWaitMs==='number' && Number.isFinite(sample.lockWaitMs) && sample.lockWaitMs>0;
+      typeof sample.lockWaitMs==='number' && Number.isFinite(sample.lockWaitMs) &&
+      mantulAuditRT4A2aBMProbeOverlapValid_(sample);
     if (!marker || marker.index!==i || marker.status!=='COMPLETE' || !sampleValid) incomplete++;
     if (Array.isArray(aggregateSamples) && aggregateSamples.length>=i &&
         (!sample || JSON.stringify(aggregateSamples[i-1])!==JSON.stringify(sample))) aggregateMismatch++;
@@ -326,6 +327,15 @@ function mantulAuditRT4A2aBMParseProbeAggregate_(raw) {
       return {ok:false,samples:null,reason:'PROBE_AGGREGATE_SAMPLE_SHAPE_INVALID_'+(i+1)};
   }
   return {ok:true,samples:parsed,reason:null};
+}
+function mantulAuditRT4A2aBMProbeOverlapValid_(sample) {
+  if (!sample || typeof sample!=='object') return false;
+  const holderAt=sample.holderStartedAtMs,probeAt=sample.probeStartedAtMs;
+  const age=sample.holderAgeMs,minWait=sample.minimumExpectedWaitMs,wait=sample.lockWaitMs;
+  if (![holderAt,probeAt,age,minWait,wait].every(function(v){return typeof v==='number'&&Number.isFinite(v);})) return false;
+  if (holderAt<=0 || probeAt<holderAt || age!==probeAt-holderAt || age>800 || age<0) return false;
+  const expectedMinimum=Math.max(1,1000-age-100);
+  return minWait===expectedMinimum && wait>=minWait;
 }
 function mantulAuditRT4A2aBMUtf8Bytes_(value) {
   const s=String(value);let bytes=0;
@@ -636,7 +646,9 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
     return {ok:false,testOnly:true,status:'PROBE_NOT_OVERLAPPED_WITH_HOLDER',
       samplesRecorded:index,instruction:'Attempt is durably recorded as non-overlapped; run is fail-stopped and must not be retried.'};
   }
-  const started=Date.now(),lock=LockService.getScriptLock();
+  const probeStartedAtMs=Date.now(),holderAgeMs=probeStartedAtMs-startedAt;
+  const minimumExpectedWaitMs=Math.max(1,1000-holderAgeMs-100);
+  const lock=LockService.getScriptLock();
   let waitMs,timeout=false,probeLockReleaseSucceeded=null,probeLockReleaseError=null;
   try {
     if (!lock.tryLock(1500)) { waitMs=Date.now()-started;timeout=true; }
@@ -650,12 +662,17 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
     probeLockReleaseError=String(err&&err.message||err);
   }
   const probeFailure=timeout || probeLockReleaseSucceeded===false;
-  const sample={index:index,lockWaitMs:waitMs,timeout:timeout,overlapped:true,
+  const overlapValid=mantulAuditRT4A2aBMProbeOverlapValid_({holderStartedAtMs:startedAt,
+    probeStartedAtMs:probeStartedAtMs,holderAgeMs:holderAgeMs,minimumExpectedWaitMs:minimumExpectedWaitMs,
+    lockWaitMs:waitMs});
+  const sample={index:index,lockWaitMs:waitMs,timeout:timeout,overlapped:overlapValid,
+    holderStartedAtMs:startedAt,probeStartedAtMs:probeStartedAtMs,holderAgeMs:holderAgeMs,
+    minimumExpectedWaitMs:minimumExpectedWaitMs,
     lockReleaseSucceeded:probeLockReleaseSucceeded,lockReleaseError:probeLockReleaseError};
   const saved=mantulAuditRT4A2aBMCompleteProbeAttempt_(props,attempt,sample);
-  if (probeFailure) mantulAuditRT4A2aBMSetState_(props,'PROBE_FAIL_STOPPED');
+  if (probeFailure || !overlapValid) mantulAuditRT4A2aBMSetState_(props,'PROBE_FAIL_STOPPED');
   const result={ok:!probeFailure,testOnly:true,
-    status:timeout?'LOCK_TIMEOUT':(probeLockReleaseSucceeded===false?'LOCK_RELEASE_FAILURE':'LOCK_ACQUIRED'),
+    status:!overlapValid?'PROBE_OVERLAP_NOT_CONFIRMED':(timeout?'LOCK_TIMEOUT':(probeLockReleaseSucceeded===false?'LOCK_RELEASE_FAILURE':'LOCK_ACQUIRED')),
     sample:sample,samplesCollected:saved.samples,spreadsheetIo:false,appendAttempted:false};
   Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK PROBE: '+JSON.stringify(result));
   return result;
@@ -819,7 +836,8 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   });
   check('complete_marker_with_release_failure_is_rejected_by_audit',
     mantulAuditRT4A2aBMAuditProbeAttempts_(invalidReleaseProps,1).ok===false);
-  const probeSample={index:1,lockWaitMs:600,timeout:false,overlapped:true,lockReleaseSucceeded:true};
+  const probeSample={index:1,lockWaitMs:600,timeout:false,overlapped:true,holderStartedAtMs:1000,
+    probeStartedAtMs:1500,holderAgeMs:500,minimumExpectedWaitMs:400,lockReleaseSucceeded:true};
   const probeCompleted=mantulAuditRT4A2aBMCompleteProbeAttempt_(probeProps,startedProbe,probeSample,probeLockFactory);
   check('probe_completion_persists_marker_and_sample',probeCompleted.ok&&probeCompleted.samples===1&&
     JSON.parse(probeProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='COMPLETE');
@@ -851,6 +869,12 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('complete_marker_without_observed_lock_contention_is_rejected',
     mantulAuditRT4A2aBMAuditProbeAttempts_(zeroWaitProps,1,[{index:1,lockWaitMs:0,
       overlapped:true,timeout:false,lockReleaseSucceeded:true}]).incomplete===1);
+  check('fresh_holder_overlap_with_expected_wait_is_accepted',mantulAuditRT4A2aBMProbeOverlapValid_({
+    holderStartedAtMs:1000,probeStartedAtMs:1500,holderAgeMs:500,minimumExpectedWaitMs:400,lockWaitMs:450}));
+  check('stale_active_holder_marker_is_rejected',!mantulAuditRT4A2aBMProbeOverlapValid_({
+    holderStartedAtMs:1000,probeStartedAtMs:2200,holderAgeMs:1200,minimumExpectedWaitMs:1,lockWaitMs:10}));
+  check('insufficient_wait_for_remaining_holder_lock_is_rejected',!mantulAuditRT4A2aBMProbeOverlapValid_({
+    holderStartedAtMs:1000,probeStartedAtMs:1500,holderAgeMs:500,minimumExpectedWaitMs:400,lockWaitMs:20}));
   const orphanProps=fakeProps({[MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:'{broken'});
   check('corrupt_probe_attempt_marker_fails_audit',mantulAuditRT4A2aBMAuditProbeAttempts_(orphanProps,1).ok===false);
   const counterProps=fakeProps({
