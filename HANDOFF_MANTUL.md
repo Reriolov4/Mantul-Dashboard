@@ -6353,3 +6353,9 @@ The fake-contract gate is closed. Next is a separate design/safety review of the
 - Candidate A2a real Apps Script runtime/API/performance: **NOT TESTED**.
 - Stage 3 and Candidate A: **PERFORMANCE FAIL / STOP**.
 - Production restore: **NOT READY**.
+
+
+### Small follow-up — preserve visible fake-test result without Apps Script services
+- Source commit 7434cdade7092742e646cfb2b015d5a83115dbe4 (blob 4da85f11c96b767cde41cc8ff4d62b358e3383e3) adds console.log(JSON.stringify(result)) to the fake-only test entrypoint so the operator can see the returned 64-assertion report in the execution log.
+- console is the V8 runtime logging interface; the fake-test function still makes zero direct calls to Apps Script services (ScriptApp, Logger, PropertiesService, LockService, SpreadsheetApp, Sheets, Utilities).
+- This follow-up supersedes the prior latest-source SHA in this handoff. Reverify the source-push workflow before asking for the 64-test rerun.
