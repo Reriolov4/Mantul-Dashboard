@@ -3613,3 +3613,24 @@ Review setelah benchmark fake contracts 33/33 PASS menemukan bahwa kegagalan pel
 4. Do NOT run bootstrap, budget runtime preflight entrypoints, benchmark, prepare, holder, probe, summary, or enable Advanced Sheets Service. A runtime experiment still requires separate explicit approval.
 5. If 52/52 passes, continue source-only review and refine the operator manual orphan-search checklist. Production restore remains NOT READY.
 
+
+
+
+## 5 Desember 2026 — Candidate A2a short-lock probe contention correction (source-only)
+
+- Setelah pengguna mengonfirmasi fake contracts revisi sebelumnya 53/53 PASS, dilakukan source-only review pada `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`.
+- Temuan: probe lama mengklaim attempt menggunakan ScriptLock yang sama dengan holder. Saat holder menahan ScriptLock, klaim probe menunggu hingga holder selesai; akibatnya pemeriksaan holder ACTIVE melihat DONE dan contention yang dimaksud tidak terukur. Ini menunjukkan 53/53 fake tests sebelumnya tidak menguji urutan concurrency ini.
+- Koreksi source:
+  - Tambah `armMantulRestoreAuditCandidateA2aShortLockProbeStage4()` untuk mengklaim attempt dan menulis marker ARMED sebelum holder berjalan.
+  - Holder mensyaratkan marker ARMED.
+  - Probe melakukan transisi ARMED → MEASURING melalui UserLock terpisah, melepaskan UserLock, lalu baru meminta ScriptLock terukur yang sama dengan holder.
+  - Completion mensyaratkan MEASURING; attempt yang tidak overlap dicatat dan fail-stop. Tidak ada retry atau reset.
+  - Urutan operator: arm → holder → sekitar 500 ms setelah log LOCK_HELD_1000MS, probe; ulangi per sampel.
+- Fake suite ditingkatkan dari 53 menjadi 55 assertions, termasuk validasi marker dan lock separation. Hasil 55/55 belum tersedia.
+- Source commit pertama `b5989e85c1903229dcdcdbcfcff6ab103f3a013d`, disusul penguatan assertion commit `e519e9e2315a8073bc71a4b6300391923a5702e6`; blob terakhir `5c7f3d9c9e1e8b53132cf98260c4ea3e4dc31804`.
+- Workflow source push #175 run `47530423722` dan #176 run `47530474383` completed SUCCESS; masing-masing push step ke isolated Apps Script project SUCCESS. Ini source sync, bukan runtime test/deployment.
+- Static check: 35 function declarations, tanpa duplikat; 55 assertions; lexical delimiter/string/comment scan bersih. Bukan parser Apps Script penuh.
+- Tidak ada sink dibuat, Script Properties runtime ditulis, Advanced Sheets Service diaktifkan, append/benchmark/probe runtime dijalankan, atau production/backup/Gate/FACT/restore writer/trigger/deployment diakses.
+- Status: A2a real runtime/API/performance NOT TESTED; Stage3 dan Candidate A PERFORMANCE FAIL/STOP; production restore NOT READY.
+- Next: operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`, target 55/55 PASS dan seluruh safety flags false. Setelah itu source-only review dilanjutkan. Approval runtime tetap terpisah.
+- Estimasi progres keseluruhan sampai production-safe restore: 40–45%; production readiness tetap 0% / NOT READY.
