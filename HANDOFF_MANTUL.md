@@ -5723,3 +5723,12 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - Stage 4 design updated with implementation checkpoint. No real sink, spreadsheet runtime write, or runtime latency benchmark has been performed. Stage 3 failed sink remains untouched.
 - Next: finish static review, verify workflow, then run fake-only contract suite in isolated Apps Script project. A new Stage 4 disposable sink and real performance-first spreadsheet tests require separate approval. Keep p95 <= 1,000 ms / max <= 2,000 ms thresholds predeclared; any failure stops.
 - Production restore remains **NOT READY**. No production/backup/Gate/FACT/restore writer/trigger/deployment/production mutation occurred. No global exactly-once claim.
+
+
+### Final source-sync verification — 5 Desember 2026
+- Candidate A source commit `c20de2f581b2bba5cc8c4bb283b18b2be1eae480`: workflow `47495931300` SUCCESS; `push-test-project` and `Push source to isolated test Apps Script project` SUCCESS.
+- Stage 4 design commit `a7825e23dcca4519f725e282292cfec1ff5a06f5`: workflow `47495967642` SUCCESS; push step SUCCESS.
+- Handoff commit `e27370ba8c3feb36ca4277edafc7fe150e0b19d8`: workflow `47495997335` SUCCESS; push step SUCCESS.
+- Journal commit `d5db48a90c247ecd1b6931c2b61f282daf250e5a`: workflow `47496002163` SUCCESS; push step SUCCESS.
+- All four runs are source synchronization into the pinned isolated Apps Script project only. No deployment occurred.
+- Candidate A fake contract suite has **not** been executed yet. Next operator action: run `testMantulRestoreAuditCandidateAContractsStage4()` in the isolated Apps Script editor and return the complete log. Do not run `appendMantulRestoreAuditCandidateAStage4()`; no Stage 4 sink is configured.
