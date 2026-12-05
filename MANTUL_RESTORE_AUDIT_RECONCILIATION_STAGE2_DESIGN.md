@@ -234,3 +234,44 @@ The lock holder held the project ScriptLock for 10,000 ms with no spreadsheet I/
 - The single-project writer boundary must be operationally enforceable. If manual/out-of-project writers cannot be excluded, use a datastore with an enforced unique key/transactional create-if-absent or preserve the explicit no-global-exactly-once limitation.
 - No production integration, restore writer, Maintenance Gate integration, production audit append, trigger, deployment, FACT access, backup access, or production operation is approved by these results. Production restore remains NOT READY.
 - No further test-sink writes are required for this Stage 2 validation. Next step is design review only: quantify project-wide lock contention and decide whether the cooperative writer boundary is acceptable or a transactional datastore is necessary.
+
+## 7G. Post-validation contention and lookup-complexity review (5 December 2026)
+
+### Source-level findings
+
+A follow-up source review was completed after the operator PASS in §7F.
+
+1. In the Stage 2 adapter, mantulAuditRT2Find_() reads the entire EVENT_ID column from row 2 through getLastRow() while the project ScriptLock is held. It then reads each matching seven-column row individually. Lookup work therefore grows with total ledger row count (O(N) ID scan), and duplicate/match read-back adds additional range calls.
+2. appendMantulRestoreAuditEventStage2() acquires ScriptLock before sink open/layout/header validation and retains it across lookup, append, flush, and exact read-back. This is the correct atomic ordering for cooperating same-project writers, but it makes the full spreadsheet latency part of project-wide lock hold time.
+3. The observed 2.864–3.877 second lock holds occurred on the small dedicated test sink. They are a measured baseline, not a production latency forecast or an acceptable threshold. As the ledger grows, the full-column scan may increase lock hold time.
+4. MaintenanceGateAdapter.gs uses the same LockService.getScriptLock() project lock. mantulGateAppendOperationalAuditWithDeps_() also holds it while opening the audit spreadsheet, validating the seven-column header, appending, flushing, and reading the appended row back. That existing writer does not precheck/deduplicate EVENT_ID. Gate metadata helpers use the same project lock for short property/lease/state transactions.
+5. The authorized gate mutation wrapper is designed so STARTED audit is written before the gate mutator acquires its metadata lock, and terminal audit is written after the mutator releases it. Do not nest these lock-taking helpers. Nevertheless, audit lock holds can delay other project functions that need the shared ScriptLock, including gate admission/lease/status paths.
+
+These are static source findings plus the operator's isolated timing logs. No production timing, real gate contention, or growing-ledger benchmark was performed.
+
+### Decision
+
+**Do not carry the Stage 2 adapter unchanged into production.** It is a successful correctness experiment for a small isolated sink, but production suitability is not established.
+
+- Keep the critical serialization invariant: same-event precheck → append once → flush → exact read-back must remain protected from competing cooperative writers. Do not "fix" contention by releasing ScriptLock between precheck and append; that reopens the duplicate race.
+- Reduce avoidable work inside the lock in a future isolated design: resolve pinned sink configuration, open the spreadsheet, and validate immutable layout/header outside the critical section where safe; revalidate any mutable binding required by the protocol before writing.
+- Replace the unbounded full-ledger scan with a bounded operation-scoped partition/index strategy only if its consistency and recovery semantics are specified. An index is an acceleration hint, not a uniqueness constraint; the append-only ledger remains authoritative and index/ledger writes are not atomic.
+- If production requires duplicate rejection across manual, external, or other-project writers, use a datastore that enforces a unique event key / transactional create-if-absent. ScriptLock cannot supply that boundary.
+- The existing Maintenance Gate audit writer must not be assumed to be idempotent: it appends and reads back a known row but has no event-ID deduplication. A separate migration/reconciliation design is required before any restore event is routed through it.
+
+### Required evidence before reconsideration
+
+A separate isolated performance/concurrency stage must use a disposable non-production benchmark sink (not the completed append-only validation sink) and measure at increasing ledger sizes, for example 0, 100, 500, 1,000, and 5,000 rows. Capture:
+- lock wait p50/p95/max;
+- lock hold p50/p95/max;
+- event lookup duration and rows scanned;
+- append + flush + exact read-back duration;
+- timeout/failure rate under concurrent gate-like short-lock probes;
+- same-ID/same-payload and same-ID/different-payload race outcomes;
+- behavior after injected append/flush/read-back ambiguity.
+
+Do not create a new sink or run additional writes until separately approved. No safe row-count ceiling or latency threshold is established by current evidence. A proposed acceptance threshold must be defined before the benchmark, not selected after seeing the results.
+
+### Production boundary remains closed
+
+No production restore writer, gate integration, audit-ledger migration, datastore connection, trigger, deployment, FACT access, backup access, or production operation is authorized. Production restore remains **NOT READY**. Stage 2 remains an isolated adapter validation PASS only.
