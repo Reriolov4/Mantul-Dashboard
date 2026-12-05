@@ -3098,3 +3098,15 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Uji lock timeout memakai lock holder 10 detik dan probe tryLock 500ms; probe diharapkan LOCK_UNAVAILABLE tanpa Spreadsheet I/O.
 - Status saat jurnal: source sudah tersinkron, operator belum menjalankan fungsi runtime. Belum ada bukti runtime PASS, belum ada bukti concurrency nyata, tidak ada klaim exactly-once. Test sink bisa tetap kosong.
 - Semua aktivitas tetap isolated. Production/backup, Maintenance Gate, FACT, restore writer, audit production, trigger, deployment, refresh/build/import tidak disentuh. Production restore tetap NOT READY.
+
+## 5 Desember 2026 — Validasi runtime Stage 2 selesai: adapter, concurrency, lock timeout PASS
+
+- Operator menjalankan testMantulRestoreAuditRuntimeAdapterStage2(): ok:true, 5 tests, failures:[].
+- Lima skenario: append pertama ACKNOWLEDGED; replay persis ALREADY_RECORDED_EXACT; event ID sama/payload berbeda EVENT_ID_PAYLOAD_CONFLICT; injected exception setelah flush sebelum read-back OUTCOME_UNKNOWN; rekonsiliasi read-only berikutnya ALREADY_RECORDED_EXACT. Tidak ada blind retry.
+- Safety flags membatasi test ke isolated scope: production/backup/Maintenance Gate/restore writer/FACT/trigger/deployment/production mutation false. exactlyOnceClaimed:false.
+- Concurrency test: dua eksekusi independen mulai pukul 13:47:50 dan 13:47:53 dengan event ID yang sama. Hasil pertama ACKNOWLEDGED + append; hasil kedua ALREADY_RECORDED_EXACT tanpa append. Verifier ok:true, matchCount:1, expectedRows:1, concurrencyProven:true, exactlyOnceClaimed:false.
+- Latensi concurrency: lockWait 92 ms dan 1.934 ms; lockHold 3.877 ms dan 2.864 ms. Ini membuktikan serialisasi cooperative same-project untuk kasus yang diuji, sekaligus menunjukkan lock project-wide dapat menahan eksekusi lain selama beberapa detik.
+- Lock timeout test: holder berhasil memegang lock 10.000 ms tanpa Spreadsheet I/O. Probe kedua mendapat LOCK_UNAVAILABLE setelah 628 ms, spreadsheetIo:false, appendAttempted:false.
+- Kesimpulan: Stage 2 isolated runtime adapter PASS 5/5; concurrency probe PASS; lock-timeout probe PASS. Bukan bukti Sheets-native uniqueness, bukan perlindungan terhadap edit manual/klien eksternal/project lain, dan bukan klaim exactly-once global.
+- Tidak ada akses/mutasi production, backup, gate, FACT, restore writer, audit production, trigger, deployment, refresh/build/import. Production restore tetap NOT READY.
+- Tindak lanjut: review writer-boundary enforcement dan contention ScriptLock project-wide; ukur dampak terhadap jalur lain sebelum desain integrasi. Jangan menulis lagi ke test sink atau mengintegrasikan ke production tanpa review desain dan approval terpisah.
