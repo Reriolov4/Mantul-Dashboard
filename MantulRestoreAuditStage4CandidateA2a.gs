@@ -40,9 +40,9 @@ function mantulAuditRT4A2aParseRange_(range) {
 }
 
 /**
- * The API does not return spreadsheetId in AppendValuesResponse. The wrapper
- * pins the request to a separately configured sink ID; the response validator
- * verifies tableRange, updatedRange, dimensions, and exact returned values.
+ * AppendValuesResponse includes spreadsheetId. The validator compares it
+ * with the wrapper-pinned context ID, then verifies tableRange, updatedRange,
+ * dimensions, and the exact returned seven-field envelope.
  */
 function mantulAuditRT4A2aValidateResponse_(response, expected, priorLastRow, expectedSpreadsheetId) {
   if (!response || typeof response !== 'object') return {ok:false,reason:'RESPONSE_MISSING'};
