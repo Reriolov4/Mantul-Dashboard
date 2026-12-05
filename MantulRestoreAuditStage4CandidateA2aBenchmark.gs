@@ -913,5 +913,6 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
     candidateA2aSinkAccess:false,gateAccess:false,factAccess:false,restoreWriterAccess:false,
     triggerAccess:false,advancedSheetsServiceEnabled:false,deployment:false,productionMutation:false,
     exactlyOnceClaimed:false,note:'Pure fake harness contracts only; no Apps Script service is accessed.'};
+  console.log('MANTUL RESTORE AUDIT STAGE 4 CANDIDATE A2a BENCHMARK CONTRACTS: '+JSON.stringify(result));
   return result;
 }
