@@ -116,3 +116,8 @@ Runtime implementation requires separate explicit user approval after the pure c
 ## 8. Explicit non-goals
 
 No production audit append, gate transition, restore writer, SpreadsheetApp range adapter, FACT access, backup inspection, deployment, trigger, or maintenance operation. Stage 2 design completion does not mean restore is ready.
+
+
+## 7A. Pure/fake contract implementation checkpoint
+
+Source: `MantulRestoreAuditReconciliationContractStage2.gs`; entrypoint: `testMantulRestoreAuditReconciliationContractStage2()`. The module is pure/in-memory and deliberately does not access Apps Script services or the dedicated audit test sink. It contains 26 cases covering deterministic identity, canonical payload equality, schema rejection, append-once, precheck/readback, definite and ambiguous outcomes, read-only later reconciliation, duplicate/conflict detection, read failures, ACK gating, and concurrent precheck race behavior. The race test intentionally demonstrates that a sink without atomic uniqueness can accept duplicate concurrent appends; later reconciliation detects the duplicate and fails closed. No exactly-once claim is made. Source was pushed to the isolated test Apps Script project successfully in workflow [47486640587](https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47486640587), commit `27f7aaca568fc155f7cf94640b96624a6665f08a`. Operator execution of the 26-case function is still pending. Runtime adapter remains unauthorized.
