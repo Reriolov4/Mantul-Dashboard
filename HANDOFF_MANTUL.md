@@ -5891,3 +5891,23 @@ Ambang yang disetujui sebelum tes tetap: lock hold p95 <= 1.000 ms dan maksimum 
 - No production, backup, Maintenance Gate, FACT, restore writer, trigger, deployment, or production mutation.
 - ScriptLock coordinates only cooperating executions in the same Apps Script project; no global exactly-once claim.
 - Candidate A remains PERFORMANCE FAIL / STOP. Candidate A2a is IMPLEMENTED / FAKE-ONLY VALIDATION. Production restore remains NOT READY.
+
+
+## HANDOFF — 5 Desember 2026 — Candidate A2a Apps Script fake contracts PASS
+
+### Runtime operator result
+- Pengguna menjalankan hanya `testMantulRestoreAuditCandidateA2aContractsStage4()` pada project Apps Script isolasi.
+- Log pukul 15:42:15: `ok:true`, `testOnly:true`, `tests:46`, `failures:[]`.
+- Safety flags seluruhnya false: real Sheets API, real Spreadsheet, real Lock, Script Properties, sink creation, production, backup, Stage 2/3/Candidate A sinks, Gate, FACT, restore writer, trigger, Advanced Sheets service enabled, deployment, production mutation, dan exactly-once claim.
+- Ini adalah eksekusi Apps Script atas fake dependency contracts. Fungsi test secara eksplisit tidak mengakses Advanced Sheets Service, SpreadsheetApp, Script Properties, atau real ScriptLock. Bukan validasi API nyata, bukan benchmark, dan bukan concurrency test.
+
+### Current disposition
+- Candidate A tetap PERFORMANCE FAIL / STOP.
+- Candidate A2a fake contracts: **PASS 46/46**.
+- Candidate A2a runtime integration/performance: **NOT TESTED**; Advanced Sheets Service belum diaktifkan dan sink A2a belum dibuat/dikonfigurasi.
+- Production restore tetap **NOT READY**.
+
+### Next
+1. Lakukan static review terakhir atas bentuk request/response Sheets API, table detection, exact envelope, dan penanganan ambiguity.
+2. Setelah review, ajukan keputusan terpisah sebelum tindakan runtime apa pun. Pengukuran nyata memerlukan sink disposable baru, konfigurasi property A2a, aktivasi Advanced Sheets Service, dan satu performance-only run yang dibatasi.
+3. Sampai ada persetujuan eksplisit, jangan membuat sink, mengatur Script Property, mengaktifkan Advanced Sheets Service, menjalankan `appendMantulRestoreAuditCandidateA2aStage4()`, benchmark, semantic/race test, atau menyentuh production/backup/Gate/FACT/restore writer/trigger/deployment.
