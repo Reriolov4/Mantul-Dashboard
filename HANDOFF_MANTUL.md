@@ -1,3 +1,51 @@
+## 5 Desember 2026 — Candidate A2a short-lock probe contention correction (source-only)
+
+### Checkpoint yang dikunci
+- Branch: `restore-runtime-stage1-isolated`.
+- Source: `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`.
+- Source commit terakhir: `e519e9e2315a8073bc71a4b6300391923a5702e6`.
+- Source blob SHA: `5c7f3d9c9e1e8b53132cf98260c4ea3e4dc31804`.
+- Source push workflows: run `47530423722` (#175) dan `47530474383` (#176), keduanya completed SUCCESS; job `push-test-project` dan step `Push source to isolated test Apps Script project` SUCCESS.
+- Hasil operator `53/53` PASS berlaku untuk revisi sebelumnya, bukan untuk source baru ini. Revisi sekarang memiliki **55 fake assertions** dan menunggu retest.
+
+### Temuan source review dan koreksi
+- Review statis menemukan deadlock urutan logis pada short-lock probe lama: fungsi probe mengklaim attempt menggunakan ScriptLock yang sama dengan holder. Ketika holder aktif, probe baru dapat mengklaim setelah holder melepaskan lock; pemeriksaan ACTIVE kemudian melihat DONE. Dengan demikian, probe lama berisiko tidak mengukur contention yang dimaksud.
+- Koreksi source-only:
+  1. Tambahkan entrypoint `armMantulRestoreAuditCandidateA2aShortLockProbeStage4()` untuk mengklaim dan menyimpan marker `ARMED` sebelum holder berjalan.
+  2. Holder hanya berjalan jika attempt terakhir benar-benar ARMED.
+  3. Probe mengubah marker satu arah dari ARMED menjadi MEASURING menggunakan UserLock terpisah.
+  4. UserLock dilepas sebelum probe meminta ScriptLock terukur; tidak ada nested lock.
+  5. Probe kemudian meminta ScriptLock yang sama dengan holder, sehingga wait dapat benar-benar mengukur overlap. Completion hanya menerima marker MEASURING dan menyimpan COMPLETE.
+  6. Jika holder tidak overlap, attempt tetap dicatat dan state fail-stop; tidak ada retry atau penggantian attempt.
+- Urutan operator setelah ledger pass dan prepare: **arm attempt → jalankan holder → sekitar 500 ms setelah log LOCK_HELD_1000MS jalankan probe → ulangi arm/holder/probe untuk setiap sampel**.
+- Penambahan dua kontrak fake memverifikasi marker ARMED/MEASURING, klaim terpisah dari ScriptLock terukur, dan penolakan start kedua. Suite sekarang 55 assertion.
+- Ini perbaikan urutan desain yang belum membuktikan concurrency Apps Script nyata. Fake lock tetap bukan real concurrency.
+
+### Pemeriksaan statis setelah koreksi
+- 35 function declarations; tidak ada nama fungsi duplikat.
+- 55 assertion terdeteksi.
+- Pemeriksaan leksikal delimiter/string/comment seimbang; ini bukan parser Apps Script penuh.
+- Tidak ada pemanggilan runtime oleh assistant.
+
+### Batas keselamatan dan status
+- Source sync ke isolated Apps Script project terkonfirmasi oleh dua workflow di atas; bukan web-app deployment.
+- Tidak ada sink A2a dibuat, Script Properties runtime ditulis, Advanced Sheets Service diaktifkan, append/benchmark/probe dijalankan, atau production/backup/Gate/FACT/restore writer/trigger diakses.
+- Candidate A2a runtime/API/performance: NOT TESTED.
+- Stage 3 dan Candidate A: PERFORMANCE FAIL / STOP.
+- Production restore: NOT READY.
+- Jangan menjalankan bootstrap, ledger benchmark, prepare/arm/holder/probe/summary runtime, atau mengaktifkan Advanced Sheets sebelum ada approval eksplisit terpisah.
+
+### Next action tunggal
+Tunggu source push SUCCESS (sudah terkonfirmasi), lalu operator jalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`. Target source revision ini: `ok:true`, `tests:55`, `failures:[]`, seluruh safety flags false. Setelah hasil diterima, lanjutkan source-only review; jangan lompat ke runtime.
+
+### Estimasi progres keseluruhan
+- Estimasi engineering keseluruhan sampai restore production-safe: sekitar **40–45%**.
+- Desain/prosedur, isolasi, backup/restore rehearsal evidence, adapter contracts dan fake harness: mayoritas telah dibangun, tetapi beberapa komponen masih perlu integrasi/verifikasi.
+- Real runtime/performance Candidate A2a, end-to-end restore integration, rehearsal final, operational runbook sign-off, dan production authorization masih belum selesai.
+- Angka ini estimasi milestone berbobot, bukan persentase file atau jumlah test. Production readiness tetap **0% / NOT READY** sampai seluruh gate runtime, performance, recovery, dan rehearsal lulus.
+
+---
+
 ## 5 Desember 2026 — Koreksi dua assertion bootstrap Candidate A2a
 
 - Retest pengguna: 53 assertions, 2 failures; semua safety flags false dan fake-only.
