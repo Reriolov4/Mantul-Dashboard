@@ -249,3 +249,19 @@ After separate approval, implement only in a separate non-production Apps Script
 - This deliberate audit exception does not change the rule that restore FACT range I/O occurs outside metadata locks. The project-wide audit ScriptLock may still block other project executions using ScriptLock; this must be measured in isolation and reviewed separately before production adoption.
 - The candidate Google Sheets protocol only serializes cooperating writers in the same Apps Script project. It does not constrain manual edits, external clients, or other script projects. If exclusive single-project routing cannot be enforced, use a datastore with an enforced unique key or keep exactly-once unclaimed and fail closed.
 - Design detail and test matrix are in MANTUL_RESTORE_AUDIT_RECONCILIATION_STAGE2_DESIGN.md §7D. No runtime adapter, test-sink append, trigger, deployment, or production operation is authorized by this review.
+
+## 7. Stage 2 audit runtime evidence and remaining production blockers (5 December 2026)
+
+The isolated Stage 2 audit adapter now has operator evidence: 5/5 runtime cases PASS, same-project concurrency PASS (one ACKNOWLEDGED append and one ALREADY_RECORDED_EXACT replay; verifier matchCount=1), and lock-timeout PASS (LOCK_UNAVAILABLE with no Spreadsheet I/O or append). This is additional isolated audit-adapter evidence only; it does not complete the restore runtime adapter.
+
+A follow-up source review identifies production blockers:
+- Stage 2 scans the full EVENT_ID column while holding the project ScriptLock; lookup cost grows with ledger row count.
+- Observed ScriptLock holds were 2.864–3.877 seconds on the small test sink. No growing-ledger or production contention benchmark exists.
+- MaintenanceGateAdapter.gs uses the same project ScriptLock for gate state/lease/admission and also holds it during operational audit Spreadsheet I/O. Its existing audit writer does not deduplicate event IDs.
+- The cooperative lock does not exclude manual edits, external clients, or writers in other Apps Script projects. It is not a datastore-enforced unique key.
+
+Readiness decision:
+- Do not integrate the Stage 2 adapter unchanged into production or treat the existing Gate audit writer as restore-idempotent.
+- Preserve the atomic cooperative writer critical section if Sheets remains the sink; do not split precheck and append across lock boundaries.
+- Before any production consideration, complete a separately approved isolated performance stage using a disposable sink, predeclared thresholds, growing-ledger measurements, and concurrent short-lock probes. Alternatively, select a datastore with enforced unique event keys if the writer boundary cannot be guaranteed.
+- No production writer, Gate integration, audit migration, FACT access, backup access, trigger, deployment, or restore operation is authorized. **Production restore remains NOT READY.**
