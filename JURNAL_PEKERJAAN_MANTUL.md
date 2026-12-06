@@ -3923,3 +3923,33 @@ Operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContracts
 
 ---
 
+
+## 6 Desember 2026 — Candidate A2a 82 assertion retry-contract correction
+
+### Operator result
+- Operator ran only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`.
+- Result at 07:18:53 WIB: `ok:false`, `testOnly:true`, `tests:82`, one failure: `failed_claim_cannot_be_retried`.
+- All safety flags remained false. No real Sheets/Spreadsheet/Lock/Properties access, sink creation, production/backup/Gate/FACT/restore writer/trigger access, Advanced Sheets enablement, deployment, mutation, or exactly-once claim.
+
+### Root cause
+- The test expectation still asserted the legacy response `PROBE_ATTEMPT_NOT_ARMED`.
+- After hardening, the retry path saw an already-persisted `FAILED` marker and called the generic fail helper again. This rejected measurement retry, but rewrote the failure marker/reason/timestamp, which is unnecessary and weakens evidence stability.
+- Therefore the failing assertion exposed a real contract gap: FAILED must be terminal and immutable under retry.
+
+### Source correction
+- Source commit: `a7978ddcef317a937e374ba0a68990465bbfcc4a`.
+- `mantulAuditRT4A2aBMStartProbeAttempt_()` now returns `PROBE_ATTEMPT_ALREADY_FAILED` immediately when it sees a FAILED marker.
+- It does not rewrite the existing FAILED marker, reason, or timestamp.
+- The fake assertion now verifies both terminal retry rejection and byte-for-byte preservation of the prior marker.
+- Assertion count remains 82; 1,119 lines; 44 function declarations including nested helpers; no duplicate declarations.
+- Static scan: fake-test entrypoint has no Apps Script service calls.
+- This is source/static validation only. It is not an Apps Script runtime or concurrency proof.
+
+### Next action
+Run only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` in the isolated Apps Script project. Expected `ok:true`, `tests:82`, `failures:[]`, with all safety flags false. Do not run runtime benchmark/probe/summary.
+
+### Safety boundary
+No runtime approval, sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, deployment, or main dashboard branch change. Production restore remains NOT READY; no exactly-once guarantee.
+
+---
+
