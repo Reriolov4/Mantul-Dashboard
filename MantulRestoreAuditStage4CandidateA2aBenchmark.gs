@@ -305,6 +305,9 @@ function mantulAuditRT4A2aBMStartProbeAttempt_(props,index,lockFactory) {
       // A duplicate invocation after a durable COMPLETE marker is harmless;
       // do not rewrite completed evidence or claim a second measurement.
       if (marker.status==='COMPLETE') return {ok:false,status:'PROBE_ATTEMPT_ALREADY_COMPLETE'};
+      // A FAILED marker is terminal. Reject retries without rewriting the
+      // original failure reason/timestamp or attempting another measurement.
+      if (marker.status==='FAILED') return {ok:false,status:'PROBE_ATTEMPT_ALREADY_FAILED'};
       if (marker.status!=='ARMED')
         return mantulAuditRT4A2aBMFailProbeAttempt_(props,index,'PROBE_ATTEMPT_NOT_ARMED:'+String(marker.status||'MISSING_STATUS'));
       const started=JSON.stringify({index:index,status:'MEASURING',armedAtMs:marker.armedAtMs,
@@ -926,7 +929,10 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   const holderBusyFailure=mantulAuditRT4A2aBMFailProbeAttempt_(holderBusyProps,1,'HOLDER_SCRIPT_LOCK_UNAVAILABLE');
   check('holder_lock_unavailable_poison_marks_attempt',holderBusyFailure.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
     JSON.parse(holderBusyProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='FAILED');
-  check('failed_claim_cannot_be_retried',mantulAuditRT4A2aBMStartProbeAttempt_(releaseFailProps,1,userLockFactory).status==='PROBE_ATTEMPT_NOT_ARMED');
+  const failedMarkerBeforeRetry=releaseFailProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1));
+  const failedClaimRetry=mantulAuditRT4A2aBMStartProbeAttempt_(releaseFailProps,1,userLockFactory);
+  check('failed_claim_cannot_be_retried',failedClaimRetry.status==='PROBE_ATTEMPT_ALREADY_FAILED'&&
+    releaseFailProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))===failedMarkerBeforeRetry);
   const invalidCompleteProps=fakeProps({
     [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'COMPLETE',
       sample:{index:1,lockWaitMs:10,overlapped:false,timeout:false,lockReleaseSucceeded:true}})
