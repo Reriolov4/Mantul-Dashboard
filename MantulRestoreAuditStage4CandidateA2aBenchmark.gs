@@ -253,8 +253,13 @@ function mantulAuditRT4A2aBMArmProbeAttempt_(props,lockFactory) {
       if (!Number.isInteger(next) || next<0 || next>=MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_)
         return {ok:false,status:'ALL_A2A_PROBE_ATTEMPTS_CLAIMED'};
       const index=next+1,key=mantulAuditRT4A2aBMProbeAttemptKey_(index);
-      if (props.getProperty(key)!==null) mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_MARKER_ALREADY_EXISTS');
-      // Only poison after confirming this index is not pre-existing evidence.
+      if (props.getProperty(key)!==null) {
+        // Preserve the pre-existing marker but fail-stop the inconsistent run.
+        props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'STOPPED');
+        if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='STOPPED')
+          mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_COLLISION_STOP_READBACK_MISMATCH');
+        return {ok:false,status:'PROBE_ATTEMPT_MARKER_ALREADY_EXISTS_STOPPED'};
+      }
       claimedIndex=index;
       const marker=JSON.stringify({index:index,status:'ARMED',armedAtMs:Date.now()});
       props.setProperty(key,marker);
@@ -851,13 +856,11 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
     [MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_]:'0',
     [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'COMPLETE',sample:{index:1}})
   });
-  let armCollisionRejected=false;
-  try { mantulAuditRT4A2aBMArmProbeAttempt_(armCollisionProps,probeLockFactory); }
-  catch(err) { armCollisionRejected=String(err&&err.message||err).indexOf('PROBE_ATTEMPT_MARKER_ALREADY_EXISTS')>=0; }
-  check('arm_collision_preserves_existing_complete_evidence',
-    armCollisionRejected&&
+  const armCollision=mantulAuditRT4A2aBMArmProbeAttempt_(armCollisionProps,probeLockFactory);
+  check('arm_collision_preserves_existing_complete_evidence_and_stops_run',
+    armCollision.status==='PROBE_ATTEMPT_MARKER_ALREADY_EXISTS_STOPPED'&&
     JSON.parse(armCollisionProps.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01')).status==='COMPLETE'&&
-    armCollisionProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES'&&
+    armCollisionProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='STOPPED'&&
     armCollisionProps.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_)==='0');
   const armReleaseProps=fakeProps({
     [MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES',
