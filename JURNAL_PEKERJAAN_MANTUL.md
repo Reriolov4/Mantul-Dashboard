@@ -3953,3 +3953,25 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 
 ---
 
+## 6 Desember 2026 — Candidate A2a 82/82 PASS; fake contracts complete for this revision
+
+### Operator confirmation
+- At 07:21:00 WIB, operator ran only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`.
+- Result: `ok:true`, `testOnly:true`, `tests:82`, `failures:[]`.
+- All safety flags remained false: real Sheets API, Spreadsheet, Lock, Script Properties, sink creation, production, backup, Stage2/Stage3/Candidate A/Candidate A2a sinks, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, and exactly-once claim.
+- The test note confirms a pure fake harness; no Apps Script service was accessed.
+
+### Source synchronization
+- Source commit: `a7978ddcef317a937e374ba0a68990465bbfcc4a`.
+- Source push workflow #223 / run `47587118808`: job `push-test-project` SUCCESS; step `Push source to isolated test Apps Script project` SUCCESS.
+- Handoff workflow #224 / run `47587140944`: job `push-test-project` SUCCESS; isolated source push step SUCCESS.
+- Both workflows completed; this is synchronization to the isolated Apps Script test project, not a web-app deployment.
+
+### Interpretation and next boundary
+- The 82 fake contracts pass for the corrected source revision, including terminal/immutable FAILED retry behavior.
+- This validates fake adapter contracts only. It does not validate real Apps Script services, real lock concurrency, Advanced Sheets append semantics, runtime timing, or restore integration.
+- Continue source-only review of Candidate A2a state/evidence and adapter integration. Do not start runtime benchmark/probe/summary, create a sink, enable Advanced Sheets, or access production/backup/Gate/FACT/restore writer/triggers without separate explicit approval.
+- Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP. Candidate A2a real runtime/API/performance remains NOT TESTED. Production restore remains NOT READY. No exactly-once guarantee.
+
+---
+
