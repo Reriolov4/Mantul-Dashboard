@@ -3879,3 +3879,47 @@ Review setelah benchmark fake contracts 33/33 PASS menemukan bahwa kegagalan pel
 
 ### Instruksi sesi berikutnya
 Mulai dari hasil 76/76 yang sudah dikonfirmasi operator, tetapi source saat ini sudah berkembang menjadi 79 assertions. Minta operator menjalankan hanya fake-only testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() untuk target 79/79. Lanjutkan source-only review setelah hasilnya. Tidak ada approval runtime, sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/trigger access, atau deployment.
+
+## 6 Desember 2026 — Candidate A2a 79/79 PASS; probe-state fail-stop hardening (source-only)
+
+### Konfirmasi operator untuk revisi sebelumnya
+- Pukul 07:13:24 WIB operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`.
+- Hasil: `ok:true`, `testOnly:true`, `tests:79`, `failures:[]`.
+- Seluruh safety flags false: real Sheets API/Spreadsheet/Lock/Script Properties, seluruh sink, production, backup, Gate, FACT, restore writer, trigger, Advanced Sheets, deployment, production mutation, dan exactly-once claim.
+- Hasil 79/79 ini mengesahkan source commit `6e257cc76c2aa92a4d5ffbebc938a805b7bce1a6` (bukan perubahan source setelahnya).
+
+### Audit source-only setelah 79/79
+1. `mantulAuditRT4A2aBMStartProbeAttempt_()` sebelumnya hanya mengembalikan status jika marker attempt hilang atau statusnya bukan ARMED. Jika marker menunjukkan `MEASURING`, berarti eksekusi sebelumnya mungkin terputus; jika marker hilang sementara counter sudah menunjuk index itu, ledger tidak konsisten. Keduanya sekarang memanggil fail-stop helper, menulis marker FAILED, dan mengubah state menjadi `PROBE_FAIL_STOPPED`.
+2. Pemanggilan ulang pada marker `COMPLETE` kini ditolak dengan `PROBE_ATTEMPT_ALREADY_COMPLETE` tanpa menimpa bukti COMPLETE.
+3. Audit ARM menemukan collision ordering: `claimedIndex` sebelumnya ditetapkan sebelum memeriksa apakah marker untuk index tersebut sudah ada. Jika marker COMPLETE lama ditemukan saat counter tidak sinkron, catch path dapat menimpa bukti tersebut menjadi FAILED. Kini marker lama dipertahankan, state diubah ke `STOPPED` dan diverifikasi, lalu helper mengembalikan `PROBE_ATTEMPT_MARKER_ALREADY_EXISTS_STOPPED`. `claimedIndex` baru ditetapkan setelah dipastikan belum ada marker.
+4. Fake contracts baru mencakup interrupted MEASURING, missing marker, duplicate COMPLETE, dan ARM collision yang wajib mempertahankan bukti COMPLETE serta fail-stop state.
+
+### Source terbaru dan sinkronisasi
+- Branch: `restore-runtime-stage1-isolated` (branch dashboard utama `perf/page2-single-pass` tidak disentuh).
+- Source commit terbaru: `789eaadee21789307b0afb37e9eee5fa4d84171f`.
+- Source blob: `867406abd61d0b4dc0049d9cc83a74ff298d4d8a`.
+- File: `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`.
+- Source push workflow #220 / run `47586888555`: completed SUCCESS; job `push-test-project` dan step `Push source to isolated test Apps Script project` SUCCESS. Ini source sync ke project Apps Script terisolasi, bukan deployment.
+- Workflow perantara #218 dan #219 juga SUCCESS; revisi final yang harus diuji adalah commit #220 di atas.
+
+### Validasi statis source final
+- 1.113 baris.
+- 40 top-level function declarations (44 termasuk 4 nested helper), tanpa duplikasi.
+- 82 fake assertions.
+- Pemeriksaan leksikal string/comment/delimiter seimbang.
+- Fake-test entrypoint tidak memiliki pemanggilan Apps Script service.
+- Pemeriksaan ini bukan parser Apps Script penuh dan bukan bukti runtime/API/concurrency nyata.
+
+### Next action tunggal
+Operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` pada isolated Apps Script project. Target revisi final: `ok:true`, `tests:82`, `failures:[]`, dan semua safety flags tetap false. Setelah hasil diterima, lanjutkan source-only audit; jangan menjalankan runtime benchmark/probe/summary.
+
+### Batas keselamatan
+- Tidak ada sink Candidate A2a dibuat; tidak ada Script Properties runtime ditulis; Advanced Sheets tidak diaktifkan.
+- Tidak ada production/backup/Maintenance Gate/FACT/restore writer/trigger yang diakses atau diubah.
+- Tidak ada deployment atau perubahan pada branch dashboard utama.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED.
+- Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP.
+- Production restore tetap NOT READY. Tidak ada exactly-once guarantee.
+
+---
+
