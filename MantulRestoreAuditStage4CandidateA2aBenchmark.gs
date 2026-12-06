@@ -276,21 +276,27 @@ function mantulAuditRT4A2aBMArmProbeAttempt_(props,lockFactory) {
   }
 }
 function mantulAuditRT4A2aBMFailProbeAttempt_(props,index,reason) {
-  // Best-effort durable poison marker. If this write/readback fails, the
-  // pre-existing ARMED/MEASURING marker remains incomplete and audit rejects it.
+  // Terminal evidence is immutable. A secondary failure must never rewrite a
+  // prior COMPLETE sample or the original FAILED reason/timestamp.
   const key=mantulAuditRT4A2aBMProbeAttemptKey_(index),raw=props.getProperty(key);
   let prior=null;
   try { prior=raw?JSON.parse(raw):null; } catch(ignore) {}
-  const failed=JSON.stringify({index:index,status:'FAILED',reason:String(reason||'UNKNOWN'),
-    priorStatus:prior&&prior.status||'UNREADABLE',failedAtMs:Date.now()});
-  props.setProperty(key,failed);
-  if (props.getProperty(key)!==failed) mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_FAILURE_MARKER_READBACK_MISMATCH');
+  const terminal=!!prior && (prior.status==='COMPLETE' || prior.status==='FAILED');
+  if (!terminal) {
+    // If this write/readback fails, an ARMED/MEASURING marker remains
+    // incomplete and the independent audit rejects it.
+    const failed=JSON.stringify({index:index,status:'FAILED',reason:String(reason||'UNKNOWN'),
+      priorStatus:prior&&prior.status||'UNREADABLE',failedAtMs:Date.now()});
+    props.setProperty(key,failed);
+    if (props.getProperty(key)!==failed) mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_FAILURE_MARKER_READBACK_MISMATCH');
+  }
   // Poison the run without waiting for ScriptLock: this path may be executing
   // precisely because the measured ScriptLock could not be acquired.
   props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'PROBE_FAIL_STOPPED');
   if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='PROBE_FAIL_STOPPED')
     mantulAuditRT4A2aBMFail_('PROBE_ATTEMPT_FAILURE_STATE_READBACK_MISMATCH');
-  return {ok:false,status:'PROBE_ATTEMPT_FAILED_STOPPED',reason:String(reason||'UNKNOWN')};
+  return {ok:false,status:terminal?'PROBE_ATTEMPT_TERMINAL_MARKER_PRESERVED_STOPPED':
+    'PROBE_ATTEMPT_FAILED_STOPPED',reason:String(reason||'UNKNOWN')};
 }
 function mantulAuditRT4A2aBMStartProbeAttempt_(props,index,lockFactory) {
   // UserLock serializes the one-way claim. Any acquisition, callback, or
@@ -929,6 +935,26 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   const holderBusyFailure=mantulAuditRT4A2aBMFailProbeAttempt_(holderBusyProps,1,'HOLDER_SCRIPT_LOCK_UNAVAILABLE');
   check('holder_lock_unavailable_poison_marks_attempt',holderBusyFailure.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
     JSON.parse(holderBusyProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='FAILED');
+  const terminalCompleteProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'COMPLETE',
+      completedAtMs:123,sample:{index:1,lockWaitMs:450,overlapped:true}})
+  });
+  const terminalCompleteBefore=terminalCompleteProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1));
+  const terminalCompleteFailure=mantulAuditRT4A2aBMFailProbeAttempt_(terminalCompleteProps,1,'LATE_SECONDARY_FAILURE');
+  check('secondary_failure_preserves_complete_evidence_and_stops_run',
+    terminalCompleteFailure.status==='PROBE_ATTEMPT_TERMINAL_MARKER_PRESERVED_STOPPED'&&
+    terminalCompleteProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))===terminalCompleteBefore&&
+    terminalCompleteProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='PROBE_FAIL_STOPPED');
+  const terminalFailedProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'FAILED',
+      reason:'ORIGINAL_FAILURE',failedAtMs:123})
+  });
+  const terminalFailedBefore=terminalFailedProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1));
+  const terminalFailedFailure=mantulAuditRT4A2aBMFailProbeAttempt_(terminalFailedProps,1,'LATER_FAILURE');
+  check('secondary_failure_preserves_original_failed_marker',
+    terminalFailedFailure.status==='PROBE_ATTEMPT_TERMINAL_MARKER_PRESERVED_STOPPED'&&
+    terminalFailedProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))===terminalFailedBefore&&
+    terminalFailedProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='PROBE_FAIL_STOPPED');
   const failedMarkerBeforeRetry=releaseFailProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1));
   const failedClaimRetry=mantulAuditRT4A2aBMStartProbeAttempt_(releaseFailProps,1,userLockFactory);
   check('failed_claim_cannot_be_retried',failedClaimRetry.status==='PROBE_ATTEMPT_ALREADY_FAILED'&&
