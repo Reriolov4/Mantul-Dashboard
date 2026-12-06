@@ -292,10 +292,15 @@ function mantulAuditRT4A2aBMStartProbeAttempt_(props,index,lockFactory) {
   try {
     return mantulAuditRT4A2aBMWithLock_(lockFactory||function(){return LockService.getUserLock();},function() {
       const key=mantulAuditRT4A2aBMProbeAttemptKey_(index),raw=props.getProperty(key);
-      if (!raw) return {ok:false,status:'PROBE_ATTEMPT_MARKER_MISSING'};
+      if (!raw) return mantulAuditRT4A2aBMFailProbeAttempt_(props,index,'PROBE_ATTEMPT_MARKER_MISSING');
       const marker=JSON.parse(raw);
-      if (marker.index!==index || marker.status!=='ARMED')
-        return {ok:false,status:'PROBE_ATTEMPT_NOT_ARMED'};
+      if (marker.index!==index)
+        return mantulAuditRT4A2aBMFailProbeAttempt_(props,index,'PROBE_ATTEMPT_MARKER_INDEX_MISMATCH');
+      // A duplicate invocation after a durable COMPLETE marker is harmless;
+      // do not rewrite completed evidence or claim a second measurement.
+      if (marker.status==='COMPLETE') return {ok:false,status:'PROBE_ATTEMPT_ALREADY_COMPLETE'};
+      if (marker.status!=='ARMED')
+        return mantulAuditRT4A2aBMFailProbeAttempt_(props,index,'PROBE_ATTEMPT_NOT_ARMED:'+String(marker.status||'MISSING_STATUS'));
       const started=JSON.stringify({index:index,status:'MEASURING',armedAtMs:marker.armedAtMs,
         startedAtMs:Date.now()});
       props.setProperty(key,started);
@@ -859,8 +864,29 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('probe_claim_uses_user_lock_and_leaves_measured_script_lock_untouched',
     startedProbe.ok&&userLockFactoryCalls===1&&measuredScriptLockFactoryCalls===0&&measuredScriptLock.held===true&&
     JSON.parse(probeProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='MEASURING');
-  check('probe_attempt_cannot_be_started_twice',
-    mantulAuditRT4A2aBMStartProbeAttempt_(probeProps,1,probeLockFactory).status==='PROBE_ATTEMPT_NOT_ARMED');
+  const duplicateMeasuringProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'MEASURING',startedAtMs:1000}),
+    [MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES'
+  });
+  const duplicateMeasuring=mantulAuditRT4A2aBMStartProbeAttempt_(duplicateMeasuringProps,1,probeLockFactory);
+  check('interrupted_measuring_attempt_is_poisoned_without_retry',
+    duplicateMeasuring.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
+    JSON.parse(duplicateMeasuringProps.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01')).status==='FAILED'&&
+    duplicateMeasuringProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='PROBE_FAIL_STOPPED');
+  const missingMarkerProps=fakeProps({[MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES'});
+  const missingMarkerStart=mantulAuditRT4A2aBMStartProbeAttempt_(missingMarkerProps,1,probeLockFactory);
+  check('missing_claimed_attempt_marker_poison_stops_run',
+    missingMarkerStart.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
+    JSON.parse(missingMarkerProps.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01')).status==='FAILED'&&
+    missingMarkerProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='PROBE_FAIL_STOPPED');
+  const completedDuplicateProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'COMPLETE',sample:{index:1}})
+  });
+  const completedDuplicate=mantulAuditRT4A2aBMStartProbeAttempt_(completedDuplicateProps,1,probeLockFactory);
+  check('duplicate_start_preserves_completed_attempt',
+    completedDuplicate.status==='PROBE_ATTEMPT_ALREADY_COMPLETE'&&
+    JSON.parse(completedDuplicateProps.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01')).status==='COMPLETE'&&
+    completedDuplicateProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)===null);
   const busyClaimProps=fakeProps({
     [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'ARMED',armedAtMs:1})
   });
