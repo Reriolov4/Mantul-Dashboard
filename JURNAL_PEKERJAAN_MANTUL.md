@@ -3975,3 +3975,35 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 
 ---
 
+## 6 Desember 2026 — Candidate A2a terminal probe evidence preservation (source-only; 84 fake assertions pending)
+
+### Audit finding
+- Source-only review of ARM → holder → probe → completion → summary found that `mantulAuditRT4A2aBMFailProbeAttempt_()` unconditionally replaced the attempt marker with FAILED.
+- A secondary failure after a COMPLETE marker had been persisted (for example, a later aggregate reconciliation failure) could overwrite the completed sample evidence. Repeated failure handling could also rewrite the original FAILED reason/timestamp.
+- Although the run was fail-stopped, this weakened forensic immutability of terminal attempt evidence.
+
+### Source correction
+- The fail helper now treats COMPLETE and FAILED markers as terminal and immutable.
+- It preserves the exact marker bytes and still writes/verifies run state `PROBE_FAIL_STOPPED`.
+- Non-terminal ARMED/MEASURING/missing/corrupt markers retain the existing fail-marker behavior.
+- It returns `PROBE_ATTEMPT_TERMINAL_MARKER_PRESERVED_STOPPED` when preserving terminal evidence.
+- Two fake assertions added: secondary failure preserves COMPLETE evidence and stops the run; secondary failure preserves the original FAILED marker and stops the run.
+- Assertion suite increased from 82 to **84**.
+
+### Source checkpoint and static checks
+- Branch: `restore-runtime-stage1-isolated`.
+- File: `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`.
+- Source commit: `cc4f33934928077ca0bc6dd54694b5cf0a537ef4`.
+- Blob SHA: `c73b81b7c3fedbb13e96cb80adc7174b47932bde`.
+- 1,145 lines; 40 function declarations; no duplicate declarations; 84 fake assertions.
+- Lightweight lexical delimiter/string/comment scan passed.
+- Fake-test entrypoint scan found no Apps Script service-call tokens.
+- These are static checks, not a full Apps Script parser or real-service proof.
+
+### Next action and safety boundary
+- Wait for source-push workflow SUCCESS, then operator runs only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`; expected `ok:true`, `tests:84`, `failures:[]`, all safety flags false.
+- No runtime benchmark/probe/summary, sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, or deployment is authorized by this source patch.
+- Candidate A2a real runtime/API/performance remains NOT TESTED. Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP. Production restore remains NOT READY. No exactly-once guarantee.
+
+---
+
