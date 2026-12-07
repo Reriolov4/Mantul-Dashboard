@@ -5479,3 +5479,34 @@ Pada baseline 5.000, protected-body p95 1.199 ms dan lookup p95 1.022 ms juga me
 - Menetapkan dua blocker: estimasi volume maksimum N/planning horizon dan status ledger existing (empty vs migration/backfill). Tanpa dua input ini, capacity/grid tidak boleh dipilih dan tab index tidak boleh dibuat.
 - Kesimpulan: design siap masuk implementation-planning gate, belum siap runtime implementation atau sink provisioning.
 - Tidak ada runtime code, spreadsheet, sink, trigger, Gate, restore writer, atau production/backup access pada review ini.
+
+
+## 7 Desember 2026 — EVENT_ID index sizing berdasarkan jurnal Phase 4
+
+### Dasar keputusan
+- User meminta agar angka kapasitas ditelusuri dari jurnal/handoff terdahulu, bukan diminta menebak angka teknis.
+- Bukti Phase 4 menguji baseline ledger 0, 100, 500, 1.000, dan 5.000. Baseline 5.000 menghasilkan lock-hold p95 1.255 ms dan FAIL_STOP.
+- 5.020 data rows pada Candidate A2a adalah data sintetis benchmark, bukan volume audit produksi.
+- Untuk melanjutkan perencanaan, N=5.000 dicatat sebagai provisional planning envelope, bukan angka produksi yang telah terukur atau lifetime guarantee.
+
+### Ukuran provisional
+| Parameter | Nilai |
+|---|---:|
+| N | 5.000 event |
+| L | 5.000 ledger data rows |
+| C | 16.384 index slots |
+| Max probe | 64 |
+| Ledger grid termasuk header | 35.007 cells |
+| Index grid termasuk header | 81.925 cells |
+| Total minimum termasuk header | 116.932 cells |
+
+- C mengikuti nextPowerOfTwo(2*N). Estimasi 116.920 sebelumnya tidak menghitung header; perencanaan grid memakai 116.932 sebelum reserve/tab lain.
+- Load factor pada 5.000 event sekitar 30,5%; ini bukan jaminan bahwa probe 64 tidak akan habis.
+- Perlu pemeriksaan read-only grid properties dan workbook-wide remaining cell budget sebelum provisioning.
+
+### Status target ledger
+- Candidate A2a Phase 4 sink berisi 5.020 baris sintetis, merupakan bukti immutable, dan tidak boleh dipakai ulang.
+- Sink baru untuk pengujian runtime kelak harus baru, kosong, dan memerlukan approval terpisah.
+- Status ledger audit jangka panjang yang sebenarnya UNKNOWN / NOT VERIFIED. Jika non-empty, wajib ada migrasi/backfill terpisah dengan backup, external write freeze, duplicate/conflict scan, one-to-one verification, dan rollback.
+- Update ini hanya dokumentasi source-only. Tidak ada runtime implementation, spreadsheet/sink/property/lock/trigger/Gate/restore writer/production/backup/FACT access atau deployment.
+- Runtime implementation dan sink provisioning tetap NOT AUTHORIZED; production restore NOT READY.
