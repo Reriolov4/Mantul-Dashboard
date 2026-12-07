@@ -7696,3 +7696,36 @@ Audit source-only `probeMantulRestoreAuditCandidateA2aShortLockStage4()` beserta
 
 ### Satu langkah berikutnya
 Setelah operator fake-only 123/123 PASS, lanjutkan source-only audit pada `summarizeMantulRestoreAuditCandidateA2aShortLockProbesStage4()` dan `mantulAuditRT4A2aBMSummaryWithLock_()`. Jangan menjalankan summary atau fungsi runtime/service lain.
+
+
+## 7 Desember 2026 — Operator fake-only 123/123 PASS dan audit summary Candidate A2a
+
+### Hasil operator yang diterima
+- Operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` pada 14:54:07 WIB.
+- Hasil: `ok:true`, `testOnly:true`, phase `CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS`, `tests:123`, `failures:[]`.
+- Seluruh safety flags false: real Sheets API/Spreadsheet/Lock/Script Properties access, sink creation, production/backup/stage2/stage3/Candidate A/Candidate A2a sink, Gate, FACT, restore writer, trigger, Advanced Sheets, deployment, production mutation, exactly-once claim.
+- Catatan test sendiri: pure fake harness; tidak ada Apps Script service yang diakses. Ini bukan runtime, API, concurrency, atau performance proof.
+
+### Audit source-only summary
+- Source tetap `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`, branch `restore-runtime-stage1-isolated`, blob `bdec99c90fa7cda8274e953a6c7aaf5223c36360` (1.605 baris, 48 fungsi, 123 assertions).
+- Ditinjau `summarizeMantulRestoreAuditCandidateA2aShortLockProbesStage4()` (sekitar baris 985), `mantulAuditRT4A2aBMSummaryWithLock_()` (baris 282), `mantulAuditRT4A2aBMWithLock_()`, aggregate parser, per-attempt audit, stats/percentile, dan fail-stop helpers.
+- Summary entrypoint mensyaratkan state pending atau PROBE_FAIL_STOPPED dan aggregate property tersedia; mengurai sample; mengaudit setiap marker COMPLETE dan kesesuaian aggregate; menghitung sample/attempt count, timeout, release failure, non-overlap, dan p95.
+- PASS hanya mungkin bila state masih pending, tepat 20 sample dan 20 attempt, audit marker/aggregate valid tanpa incomplete/mismatch, tanpa timeout/release failure/non-overlap, dan p95 lock wait <= 500 ms.
+- State PROBE_FAIL_STOPPED tidak bisa PASS. Kegagalan final/incomplete/mismatch/20 sample yang tidak memenuhi gate diarahkan ke STOPPED dan readback. Lock/callback/release exception di wrapper diarahkan fail-stop tanpa menyatakan PASS.
+
+### Hasil audit / keputusan patch
+- Tidak ditemukan defect source yang cukup kuat untuk patch tambahan pada summary. Tidak ada source edit.
+- Helper menilai callback saat ScriptLock dipegang, melepas lock via finally, lalu membaca ulang state sebelum commit PERFORMANCE_PASS. Ini mencegah overwrite terhadap fail-stop yang sudah terlihat saat release.
+- **Batas concurrency tetap ada:** pembacaan state pasca-release dan penulisan PERFORMANCE_PASS bukan atomic compare-and-set. Ada jendela teoretis antara re-read dan write. Jangan mengklaim race-proof/atomicity; ini sudah menjadi batas desain yang terdokumentasi. Tidak ada bukti fake contract yang membuktikan interleaving lintas user atau hard runtime termination.
+- Jika penulisan/readback fail-stop sendiri gagal atau eksekusi dihentikan keras, state terminal tidak dapat dijamin. Helper tidak dapat menjamin fail-stop persisten ketika PropertiesService tidak tersedia.
+- Fake contract summary saat ini mencakup release failure, poison yang sudah terlihat pada release, dan callback failure. Belum ada fake positive-path summary PASS end-to-end khusus; coverage gap ini dicatat, bukan alasan menjalankan summary runtime atau menambah test tanpa perubahan source.
+- Tidak ada source patch dan tidak perlu meminta operator mengulang 123/123.
+
+### Safety boundary dan status program
+- Summary tidak dijalankan. Tidak ada ARM/holder/probe/benchmark/bootstrap/runtime function dijalankan oleh assistant.
+- Tidak ada sink, runtime Script Properties, Spreadsheet, Advanced Sheets, production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, atau deployment yang diakses/dimutasi.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED; Stage 3 dan Candidate A PERFORMANCE FAIL / STOP; production restore NOT READY.
+- 123/123 PASS hanya menyatakan fake contracts. Tidak membuktikan real ScriptLock concurrency, UserLock lintas user, Sheets API response behavior, hard-timeout recovery, atau performance.
+
+### Satu langkah berikutnya
+Lakukan final source-only consistency review Candidate A2a: cocokkan benchmark runner, append adapter, threshold/summary gate, serta status docs agar semua klaim readiness konsisten. Jangan jalankan runtime entrypoint dan jangan menyentuh production/backup. Setelah review, laporkan gap yang tersisa dan minta approval terpisah sebelum langkah runtime apa pun.
