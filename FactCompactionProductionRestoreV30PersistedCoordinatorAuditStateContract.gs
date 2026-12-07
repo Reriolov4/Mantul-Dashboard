@@ -72,7 +72,8 @@ function mantulRestoreV30Store_(initial){
 }
 function mantulRestoreV30Prepare_(loaded,descriptor){
  const s=mantulRestoreV30Clone_(loaded.snapshot),a=s.coordinatorAudit;
- if(a.pendingDescriptor!==null||a.auditAmbiguous||a.appendState!=='NONE')
+ if(a.pendingDescriptor!==null||a.auditAmbiguous||
+    !['NONE','ACK_PERSISTED'].includes(a.appendState))
   mantulRestoreV30Fail_('AUDIT_PENDING_BLOCKS_PREPARE');
  if(!s.session.activeBatch||!descriptor||
     descriptor.operationId!==s.operationId||
