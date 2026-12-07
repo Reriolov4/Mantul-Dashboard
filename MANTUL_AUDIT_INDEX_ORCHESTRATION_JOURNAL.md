@@ -1397,3 +1397,60 @@ completed successfully in workflow #697:
 https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47945512861
 Final workflow conclusion: **SUCCESS**. Source synchronization did not execute
 an Apps Script function or deploy the project.
+
+
+## 8 December 2026 — V29 source-to-contract mapping
+
+### Scope
+Static review only on `restore-runtime-stage1-isolated`. Mapped V28
+proposed boundary invariants to the actual session core, independent verifier
+core, cross-layer coordinator, persistence envelope helpers, Stage 2 event
+descriptor primitives, and V25 fake bridge. No operational coordinator
+source changed.
+
+### Findings
+1. Writer lease release checks only `activeBatch`; it has no coordinator
+   pending-descriptor or audit-ambiguity input.
+2. Writer and verifier batch preparation are session-core functions and do
+   not know coordinator audit state.
+3. Verifier compare clears `activeBatch` on terminal success and mismatch.
+   Durable terminal receipt is added by V25's injected test bridge, not the
+   native verifier core.
+4. The actual cross-layer coordinator calls legacy
+   `mantulProdRestoreCrossLayerAudit_`, which increments an in-memory
+   `auditSequence` and appends to its fake audit store. It does not invoke
+   Stage 2 descriptor prepare/ack.
+5. The coordinator persistence helper stores session and worker lease in a
+   revisioned envelope, but derives the expected revision from a fresh
+   store read at save time. It does not bind the worker's originally loaded
+   revision to its state transition; stale-state overwrite remains a design
+   concern.
+6. The fake metadata store serializes operations under one in-memory lock;
+   this is not real Apps Script concurrency/CAS proof.
+7. No native cross-layer read-only resume/reconciliation entrypoint was found.
+8. Stage 2 descriptor primitives exist, but native coordinator ownership
+   and invocation are absent. V25 is a fake-only injected bridge.
+
+### V29 artifacts
+- Added `scripts/test-mantul-restore-v29-source-to-contract-mapping.js`
+  with 11 static source assertions.
+- Wired it into `scripts/test-mantul-audit-event-id-index-contract.js`.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V29_HANDOFF.md`.
+
+### Decision
+No runtime integration. The minimum future design must define persisted
+coordinator audit state, writer/verifier interlocks, durable verifier terminal
+receipt, Stage 2 prepare/ack/read-only reconcile, and caller-observed revision
+token semantics. Keep the operational coordinator unchanged until that
+contract is reviewed.
+
+### Verification
+V29 CI status pending at journal preparation; update this entry only after
+the Node runner and CI hook workflow have completed.
+
+### Boundaries
+No adapter runtime invocation, Apps Script service/function execution,
+spreadsheet/range I/O, Script Properties, real locks/sink, production/backup/
+FACT/Gate/restore writer, trigger, deployment, or permission changes.
+Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
+production restore `NOT READY`; no exactly-once claim.
