@@ -1557,3 +1557,42 @@ real sink, spreadsheet/range I/O, Script Properties, real locks, production/
 backup/FACT/Gate/restore writer, trigger, deployment, or permission changes.
 Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
 production restore `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V32 Stage2 descriptor and envelope composition
+
+### Scope
+Composed the actual pure Stage 2 event/descriptor builder and rebuilder with
+the actual persistence envelope builder/parser in a single Node VM fake-only
+contract. No operational coordinator was modified.
+
+### Artifacts
+- Added `FactCompactionProductionRestoreV32Stage2EnvelopeCompositionContract.gs`.
+- Added `scripts/test-mantul-restore-v32-stage2-envelope-composition.js`.
+- Wired V32 into the audit index CI runner.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V32_HANDOFF.md`.
+
+### Checks
+Descriptor creation/rebuild after reload, EVENT_ID and payload digest,
+sequence/event-type/batch binding, envelope digest tampering, coordinator /
+Stage2 pending identity and sequence alignment, ACK clearing, next sequence,
+terminal receipt coexistence, and actual serialized envelope length against
+the existing 8,000-character cap.
+
+### Findings
+An omitted empty `pendingEventId` is not equivalent to explicit null under
+the fail-closed validator; V32 schema now makes it explicit. V30's proposed
+transition model also has a lifecycle issue: after `ACK_PERSISTED`, its
+prepare guard only accepts `appendState === NONE`, potentially preventing
+the next event after a successful ACK. This must be fixed in a follow-up
+design contract before operational integration.
+
+### Verification
+Pending final V32 CI runner and isolated source-sync conclusion.
+
+### Boundaries
+Pure/fake-only. No operational coordinator, adapter invocation, Apps Script
+function/service execution, real sink, spreadsheet/range I/O, Script Properties,
+real locks, production/backup/FACT/Gate/restore writer, trigger, deployment,
+or permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
+unauthorized; production restore `NOT READY`; no exactly-once claim.
