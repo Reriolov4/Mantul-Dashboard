@@ -52,14 +52,27 @@ function mantulAuditRT4A2aBMGuard_() {
     mantulAuditRT4A2aBMFail_('WRONG_SCRIPT_PROJECT');
 }
 function mantulAuditRT4A2aBMPercentile_(values,p) {
-  if (!values || !values.length) return 0;
+  if (!Array.isArray(values) || typeof p!=='number' || !Number.isFinite(p) || p<0 || p>1)
+    return null;
+  if (!values.length) return 0;
+  for (let i=0;i<values.length;i++)
+    if (typeof values[i]!=='number' || !Number.isFinite(values[i]) || values[i]<0) return null;
   const sorted=values.slice().sort((a,b)=>a-b);
   return sorted[Math.max(0,Math.ceil(p*sorted.length)-1)];
 }
 function mantulAuditRT4A2aBMStats_(values) {
-  return {count:values.length,p50:mantulAuditRT4A2aBMPercentile_(values,0.50),
+  if (!Array.isArray(values))
+    return {count:0,valid:false,reason:'STATS_VALUES_NOT_ARRAY',p50:null,p95:null,max:null};
+  if (!values.length) return {count:0,valid:true,reason:null,p50:0,p95:0,max:0};
+  for (let i=0;i<values.length;i++) {
+    if (typeof values[i]!=='number' || !Number.isFinite(values[i]) || values[i]<0)
+      return {count:values.length,valid:false,invalidIndex:i,reason:'STATS_INVALID_METRIC',
+        p50:null,p95:null,max:null};
+  }
+  return {count:values.length,valid:true,reason:null,
+    p50:mantulAuditRT4A2aBMPercentile_(values,0.50),
     p95:mantulAuditRT4A2aBMPercentile_(values,0.95),
-    max:values.length?Math.max.apply(null,values):0};
+    max:Math.max.apply(null,values)};
 }
 function mantulAuditRT4A2aBMTrialDecision_(outcome) {
   if (!outcome || outcome.status!=='ACKNOWLEDGED' || outcome.appendAttempted!==true ||
@@ -1395,6 +1408,19 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('nearest_rank_p50',mantulAuditRT4A2aBMPercentile_([9,1,5,3],0.50)===3);
   check('nearest_rank_p95',mantulAuditRT4A2aBMPercentile_([1,2,3,4,5,6,7,8,9,10],0.95)===10);
   check('empty_percentile_is_zero',mantulAuditRT4A2aBMPercentile_([],0.95)===0);
+  check('percentile_rejects_numeric_string_metric',mantulAuditRT4A2aBMPercentile_([1,'2',3],0.5)===null);
+  check('percentile_rejects_null_metric',mantulAuditRT4A2aBMPercentile_([1,null,3],0.5)===null);
+  check('percentile_rejects_non_finite_metric',mantulAuditRT4A2aBMPercentile_([1,NaN,3],0.5)===null);
+  check('percentile_rejects_invalid_quantile',mantulAuditRT4A2aBMPercentile_([1,2,3],1.1)===null);
+  const invalidStats=mantulAuditRT4A2aBMStats_([10,'20',30]);
+  check('stats_rejects_malformed_metric_without_coercion',invalidStats.valid===false&&
+    invalidStats.reason==='STATS_INVALID_METRIC'&&invalidStats.invalidIndex===1&&
+    invalidStats.p50===null&&invalidStats.p95===null&&invalidStats.max===null);
+  check('stats_rejects_non_array_input',mantulAuditRT4A2aBMStats_(null).valid===false);
+  check('valid_stats_report_nearest_rank_and_max',mantulAuditRT4A2aBMStats_([9,1,5,3]).valid===true&&
+    mantulAuditRT4A2aBMStats_([9,1,5,3]).p50===3&&
+    mantulAuditRT4A2aBMStats_([9,1,5,3]).p95===9&&
+    mantulAuditRT4A2aBMStats_([9,1,5,3]).max===9);
   const good={status:'ACKNOWLEDGED',appendAttempted:true,apiResponseVerified:true,lockReleaseSucceeded:true,
     lockWaitMs:10,protectedBodyMs:40,lockReleaseMs:2,lockHoldMs:42,lookupMs:5,rowsScanned:3};
   check('fully_verified_trial_continues',mantulAuditRT4A2aBMTrialDecision_(good).continue===true);
