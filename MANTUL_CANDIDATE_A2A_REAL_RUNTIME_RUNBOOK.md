@@ -410,3 +410,16 @@ Result:
 
 ### Next source-only checkpoint
 Complete an implementation acceptance review before proposing any runtime implementation. Resolve canonical Stage2 envelope mapping, capacity/probe sizing, fixed grid provisioning, existing-ledger migration/backfill, exact batch/readback behavior, ambiguous-outcome recovery, and external-writer controls. No new sink or runtime test is authorized by this result.
+
+
+## Implementation acceptance review — source-only
+
+Stage 2 source inspection confirms the event contract is `event.envelope` + `payloadCanonical` + `envelopeCanonical`. Any future index adapter must reuse the existing Stage 2 event validator and preserve the exact seven-column audit ledger mapping. The index stores only a locator/check; canonical ledger envelope remains authoritative.
+
+Capacity is not guessed. Initial sizing candidate for review: `C >= nextPowerOfTwo(2*N)`, `L >= N`, fixed maximum probe 64; minimum allocated cells approximately `5*C + 7*L`, subject to the workbook-wide remaining cell budget and reserve.
+
+Two blockers remain before implementation:
+1. Owner-approved maximum expected event count `N` and planning horizon, then approved `C`, `L`, probe bound, and cell budget.
+2. Confirm target ledger is empty or define a separately verified backfill/migration and rollback plan.
+
+Until both are resolved, do not provision an index tab, create a sink, or implement runtime writes. Design is ready for implementation-planning review only; runtime implementation remains unauthorized.
