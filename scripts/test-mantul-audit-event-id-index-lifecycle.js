@@ -45,7 +45,11 @@ function makeHarness(o) {
   let lockAcquired=false;
   const ledger = {
     getLastRow() { if(o.failGetLastRow) throw new Error('fake getLastRow failure'); if(Object.prototype.hasOwnProperty.call(o,'lastRowValue')) return o.lastRowValue; for(let i=ledgerRows.length-1;i>=0;i--) if(!isBlank(ledgerRows[i])) return i+1; return 0; },
-    getRange(row,col,nr,nc) { return { getValues() {
+    getRange(row,col,nr,nc) {
+      if(o.nullLedgerRange && (!o.nullLedgerRangeAfterDispatch || batchCalls>0)) return null;
+      if(o.missingLedgerGetValues && (!o.missingLedgerGetValuesAfterDispatch || batchCalls>0)) return {};
+      return { getValues() {
+      if(o.nonArrayLedgerValues && (!o.nonArrayLedgerValuesAfterDispatch || batchCalls>0)) return null;
       if (o.failLedgerTargetRead && batchCalls===0 && row===2) throw new Error('fake ledger target read failure');
       if (o.failLedgerReadback && batchCalls>0) throw new Error('fake ledger readback failure');
       const values=ledgerRows.slice(row-1,row-1+nr).map(r=>r.slice(col-1,col-1+nc));
@@ -53,7 +57,11 @@ function makeHarness(o) {
     }}; }
   };
   const index = {
-    getRange(row,col,nr,nc) { return { getValues() {
+    getRange(row,col,nr,nc) {
+      if(o.nullIndexRange && (!o.nullIndexRangeAfterDispatch || batchCalls>0)) return null;
+      if(o.missingIndexGetValues && (!o.missingIndexGetValuesAfterDispatch || batchCalls>0)) return {};
+      return { getValues() {
+      if(o.nonArrayIndexValues && (!o.nonArrayIndexValuesAfterDispatch || batchCalls>0)) return null;
       if(nr>1) {
         probeReads++;
         const vals=indexRows.slice(row-1,row-1+nr).map(r=>r.slice(col-1,col-1+nc));
@@ -85,6 +93,8 @@ function makeHarness(o) {
       hasLock() {
         hasLockCalls++;
         if(o.hasLockThrowsAcquire && hasLockCalls===1) throw new Error('fake hasLock acquisition failure');
+        if(o.hasLockMalformedAcquire && hasLockCalls===1) return 'true';
+        if(o.hasLockMalformedRelease && hasLockCalls>1) return 'false';
         if(o.hasLockThrowsRelease && hasLockCalls>1) throw new Error('fake hasLock release verification failure');
         if(o.hasLockAcquireFalse && hasLockCalls===1) { lockAcquired=false; return false; }
         if(o.silentRelease && releaseCalls>0) return true;
@@ -92,6 +102,7 @@ function makeHarness(o) {
       },
       releaseLock() {
         releaseCalls++;
+        if(o.missingReleaseLock) return;
         if(o.releaseThrowsAfterRelease) { lockAcquired=false; throw new Error('fake release failure after release'); }
         if(o.releaseThrows) throw new Error('fake release failure');
         if(!o.silentRelease) lockAcquired=false;
@@ -158,6 +169,42 @@ if(typeof sandbox.appendMantulRestoreAuditEventIndexedV1!=='function' ||
   h=makeHarness({occupyTargetAfterProbe:true}); r=h.invoke(); s=h.stats();
   check('occupied_target_early_return_releases_lock',
     r.status==='TARGET_NOT_BLANK'&&s.releaseCalls===1&&s.batchCalls===0);
+
+  h=makeHarness({nullIndexRange:true}); r=h.invoke(); s=h.stats();
+  check('null_index_range_object_releases_lock_without_dispatch',
+    r.status==='RUNTIME_OPERATION_FAILED'&&r.acknowledged===false&&r.lockRelease==='RELEASED'&&s.releaseCalls===1&&s.batchCalls===0);
+
+  h=makeHarness({missingLedgerGetValues:true}); r=h.invoke(); s=h.stats();
+  check('ledger_range_without_getvalues_releases_lock_without_dispatch',
+    r.status==='RUNTIME_OPERATION_FAILED'&&r.acknowledged===false&&r.lockRelease==='RELEASED'&&s.releaseCalls===1&&s.batchCalls===0);
+
+  h=makeHarness({nonArrayLedgerValues:true}); r=h.invoke(); s=h.stats();
+  check('non_array_ledger_target_values_releases_lock_without_dispatch',
+    r.status==='RUNTIME_OPERATION_FAILED'&&r.acknowledged===false&&r.lockRelease==='RELEASED'&&s.releaseCalls===1&&s.batchCalls===0);
+
+  h=makeHarness({nonArrayIndexValues:true}); r=h.invoke(); s=h.stats();
+  check('non_array_index_probe_values_releases_lock_without_dispatch',
+    r.status==='RUNTIME_OPERATION_FAILED'&&r.acknowledged===false&&r.lockRelease==='RELEASED'&&s.releaseCalls===1&&s.batchCalls===0);
+
+  h=makeHarness({nullLedgerRange:true,nullLedgerRangeAfterDispatch:true}); r=h.invoke(); s=h.stats();
+  check('null_ledger_readback_range_after_dispatch_never_acks',
+    r.status==='COMMITTED_UNVERIFIED'&&r.acknowledged===false&&r.lockRelease==='RELEASED'&&s.releaseCalls===1&&s.batchCalls===1);
+
+  h=makeHarness({nonArrayIndexValues:true,nonArrayIndexValuesAfterDispatch:true}); r=h.invoke(); s=h.stats();
+  check('non_array_index_readback_after_dispatch_never_acks',
+    r.status==='COMMITTED_UNVERIFIED'&&r.acknowledged===false&&r.lockRelease==='RELEASED'&&s.releaseCalls===1&&s.batchCalls===1);
+
+  h=makeHarness({hasLockMalformedAcquire:true}); r=h.invoke(); s=h.stats();
+  check('non_boolean_haslock_acquisition_is_unknown_and_owned_lock_released',
+    r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===1&&!s.lockAcquired&&s.batchCalls===0);
+
+  h=makeHarness({hasLockMalformedRelease:true}); r=h.invoke(); s=h.stats();
+  check('non_boolean_haslock_release_verification_withholds_ack',
+    r.status==='COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===1);
+
+  h=makeHarness({missingReleaseLock:true}); r=h.invoke(); s=h.stats();
+  check('missing_release_method_never_acks_while_lock_remains_held',
+    r.status==='COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===1&&s.lockAcquired);
 
   h=makeHarness({failLedgerTargetRead:true}); r=h.invoke(); s=h.stats();
   check('ledger_target_read_exception_releases_acquired_lock',
