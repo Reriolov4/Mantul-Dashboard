@@ -481,3 +481,48 @@ No adapter runtime invocation, sink creation, production/backup/FACT/Gate/
 restore-writer/trigger/deployment access or mutation. No runtime permission
 request. Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized;
 production restore remains **NOT READY**.
+
+
+## 7 December 2026 — Exact typed ledger/index pair verification V16
+
+V16 reviewed the existing-pair read path and found a concrete type-coercion
+risk. `mantulAuditIdxRT1ReadLedger_` converted ledger cells to strings before
+pair verification, while the design pair verifier also used `String()` and
+`Number()` coercion. Consequently, a malformed numeric cell could compare as
+the same text as an expected string value instead of being rejected as a
+storage-integrity fault.
+
+Corrections:
+- The runtime adapter now preserves raw Spreadsheet values in the ledger
+  object. It parses the canonical envelope only when the stored envelope cell
+  is actually a string; it does not stringify other types first.
+- The design pair verifier now requires exact types for event ID, digest,
+  ledger row pointer, and canonical envelope. The event ID/digest/envelope
+  comparisons are strict string comparisons; the row pointer must be a safe
+  integer number and exactly equal to the index pointer.
+- Existing event metadata checks remain strict and the index slot validator
+  continues to require a string state/event ID/digest and numeric safe row
+  pointer/schema version.
+
+Fake regression coverage added:
+- Append exact replay rejects a numeric ledger EVENT_ID instead of ACKing it.
+- Read-only reconciliation rejects a numeric ledger EVENT_ID.
+- Read-only reconciliation rejects a numeric envelope cell instead of
+  coercing it to canonical JSON text.
+
+V16 consolidated workflow #610 / run `47835266813`: **SUCCESS**, including
+all Node fake suites and isolated Apps Script source synchronization. Counts:
+design 79/79; orchestration 13/13; locked-body 19/19; append lifecycle **47/47**;
+read-only reconciliation **24/24**; fake SpreadsheetApp preflight 16/16;
+config 9/9; adapter static checks 8/8.
+V16 source checkpoint: `62e13b40e9e814e8fa506a05744c2d72000e4d7b`.
+
+Workflow #608 was an intermediate red run because the reconciliation runner
+still expected the pre-V16 count (22) while the suite already executed 24
+cases with zero assertion failures. Consolidated #610 used the updated count
+and passed all tests plus source synchronization.
+
+No adapter runtime invocation, sink creation, production/backup/FACT/Gate/
+restore-writer/trigger/deployment access or mutation. No runtime permission
+request. Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized;
+production restore remains **NOT READY**.
