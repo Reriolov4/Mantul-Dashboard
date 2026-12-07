@@ -4825,3 +4825,18 @@ Setelah handoff dan jurnal diperbarui serta kedua isolated push workflows SUCCES
 
 ### Next action tunggal
 Teruskan source-only audit pada helper benchmark Candidate A2a berikutnya secara berurutan; tidak menjalankan ARM, holder, probe, summary, real benchmark, bootstrap, atau runtime entrypoint.
+
+
+## 7 Desember 2026 — Candidate A2a bootstrap recovery ID fail-closed
+
+- Source review menemukan `mantulAuditRT4A2aBMClassifyBootstrapRecovery_()` mempercayai flag `denied` dari caller dan hanya mensyaratkan ID non-empty. Ini memungkinkan input diagnostic yang keliru menampilkan ID denylist sebagai orphan candidate untuk konfirmasi manual.
+- Commit `cd9fb205a9922a894a93f4ea644d3012c89cddf5` mengharuskan ID berupa string dengan bentuk ID spreadsheet yang valid dan mengecek denylist internal secara langsung, terlepas dari flag caller. Auto-pin tetap tidak ada.
+- Fixture synthetic ID diperbarui; dua fake contracts ditambahkan untuk denylist meski `denied:false` dan malformed ID. Total target suite menjadi **122 assertions**.
+- Static validation: blob `48e50110a7f6b746db8dab31c341aaf9a37be00a`, 1.572 baris, 47 function declarations, tanpa duplicate declarations, 122 assertion calls.
+- Source workflow #315/run `47769298708` SUCCESS, termasuk isolated Apps Script push. Tidak ada runtime service atau spreadsheet yang diakses.
+- Target 122 fake contracts belum dijalankan operator. Fake harness bukan bukti real Apps Script runtime/API, concurrency, performance, atau restore.
+- Status tetap: Candidate A2a real runtime/API/performance **NOT TESTED**; Stage 3 dan Candidate A **PERFORMANCE FAIL / STOP**; production restore **NOT READY**.
+- Tidak ada akses/mutasi production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, sink, Advanced Sheets, deployment, atau production mutation. Tidak ada exactly-once guarantee; UserLock tetap same-user only.
+
+### Next action tunggal
+Setelah handoff dan jurnal terbaru serta kedua isolated push workflows SUCCESS, operator hanya menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` dengan target 122 assertions dan seluruh safety flags false. Tidak ada ARM/holder/probe/summary/real benchmark/bootstrap/runtime entrypoint.
