@@ -289,3 +289,23 @@ Before implementation planning can be called complete, document and statically v
 No runtime service calls, spreadsheet reads/writes, sink creation, benchmark, trigger, Gate, restore writer, production/backup/FACT access, or deployment is authorized by this addendum.
 
 **Status:** provisional sizing recorded for planning; actual target ledger state and workbook cell budget remain unverified; runtime implementation and sink provisioning remain NOT AUTHORIZED.
+
+
+## 16. Additional static contract review — bounded-read completeness (7 December 2026)
+
+A further source inspection compared the fake lookup helper with the intended runtime I/O contract.
+
+- The design requires the adapter to fetch only the at-most-64-slot probe window (one contiguous range, or two ranges when the window wraps).
+- The current fake lookup helper accepts an array whose length must equal the entire configured capacity, then indexes the probe positions. It does not itself prove that each probed position was actually read from Sheets; an omitted/unread position represented as undefined is interpreted as empty by the fake slot validator.
+- The current 24 assertions validate collision/probing semantics against in-memory full-capacity arrays. They do not enforce bounded Sheets reads or completeness/ordering of a runtime probe snapshot.
+
+This is not evidence of a production defect because no runtime adapter exists yet. It is an implementation-contract gap that must be closed before the adapter is written.
+
+Required source-only follow-up:
+1. Define an explicit bounded probe snapshot shape containing the exact expected probe indices and exactly one verified slot value per index.
+2. Reject missing, duplicate, reordered, out-of-window, or malformed snapshot entries; never interpret a missing read as an empty slot.
+3. Keep wraparound represented as two exact ranges while preserving logical probe order.
+4. Extend the fake contract to test snapshot completeness, ordering, wraparound, and rejection of incomplete reads without adding any real service access.
+5. Only after those source-only changes and local fake-contract verification may an implementation plan be reconsidered. Any Apps Script runtime test still requires a new disposable sink and separate explicit approval.
+
+**Acceptance status:** bounded-read semantics are conceptually specified, but fake contract does not yet enforce read completeness. Runtime adapter remains NOT AUTHORIZED / NOT IMPLEMENTED.
