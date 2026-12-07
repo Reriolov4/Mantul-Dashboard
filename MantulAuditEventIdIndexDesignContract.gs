@@ -69,7 +69,7 @@ function mantulAuditIdxDesignHome_(eventId, capacity) {
 }
 
 function mantulAuditIdxDesignValidateSlot_(slot) {
-  if (slot === null || slot === undefined) return {empty:true};
+  if (slot === null) return {empty:true};
   if (!slot || slot.state !== MANTUL_AUDIT_IDX_DESIGN_OCCUPIED_V1_ ||
       typeof slot.eventId !== 'string' || !/^MRA1_[A-Fa-f0-9]{64}$/.test(slot.eventId) ||
       typeof slot.payloadDigest !== 'string' || !/^[A-Fa-f0-9]{64}$/.test(slot.payloadDigest) ||
@@ -233,9 +233,11 @@ function mantulAuditIdxDesignBuildBatch_(args) {
 function mantulAuditIdxDesignReconcileAmbiguous_(slot, ledgerRow, event) {
   // Recovery is deliberately read-only. Malformed persisted values are data
   // integrity outcomes, not uncaught exceptions or permission to retry.
-  if (slot==null && ledgerRow==null)
+  if (slot===undefined || ledgerRow===undefined)
+    return {status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,reason:'READBACK_INCOMPLETE'};
+  if (slot===null && ledgerRow===null)
     return {status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false};
-  if (slot==null || ledgerRow==null)
+  if (slot===null || ledgerRow===null)
     return {status:'INDEX_LEDGER_INTEGRITY_FAILURE',acknowledged:false,automaticRetry:false};
   try {
     const pair=mantulAuditIdxDesignVerifyPair_(slot,ledgerRow,event);
@@ -351,7 +353,7 @@ function mantulAuditIdxDesignCheckTargets_(args,state) {
 
 /** ACK only when dispatch, two-sided readback, and lock release are all confirmed. */
 function mantulAuditIdxDesignFinalizeAttempt_(dispatch,readback,lockRelease) {
-  if(dispatch!=='APPLIED') return {status:dispatch==='AMBIGUOUS'?'OUTCOME_UNKNOWN':'WRITE_NOT_CONFIRMED',acknowledged:false,automaticRetry:false};
+  if(dispatch!=='APPLIED') return {status:dispatch==='REJECTED'?'WRITE_NOT_CONFIRMED':'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false};
   if(readback!=='EXACT') return {status:'COMMITTED_UNVERIFIED',acknowledged:false,automaticRetry:false};
   if(lockRelease!=='RELEASED') return {status:'COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN',acknowledged:false,automaticRetry:false};
   return {status:'ACKNOWLEDGED',acknowledged:true,automaticRetry:false};
@@ -518,6 +520,10 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
   })());
   check('explicit_null_is_a_verified_empty_slot',
     mantulAuditIdxDesignInspect_(wrapSnapshot,wrapB,cap,max).status==='INDEX_INSERT_SLOT');
+  check('undefined_slot_is_not_a_verified_empty_slot',(()=>{
+    try { mantulAuditIdxDesignValidateSlot_(undefined); return false; }
+    catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SLOT_CORRUPT'; }
+  })());
 
 
   const exactSlots=new Array(cap).fill(null);exactSlots[0]=slot(e1,2);
@@ -724,6 +730,10 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
       .status==='COMMITTED_UNACKNOWLEDGED');
   check('ambiguous_neither_side_remains_unknown',
     mantulAuditIdxDesignReconcileAmbiguous_(null,null,e1).status==='OUTCOME_UNKNOWN');
+  check('missing_readback_is_unknown_not_empty',
+    mantulAuditIdxDesignReconcileAmbiguous_(undefined,undefined,e1).reason==='READBACK_INCOMPLETE');
+  check('one_missing_readback_side_is_unknown_not_integrity_claim',
+    mantulAuditIdxDesignReconcileAmbiguous_(undefined,null,e1).status==='OUTCOME_UNKNOWN');
   check('ambiguous_one_side_fails_closed',
     mantulAuditIdxDesignReconcileAmbiguous_(ambiguousState.index[3],null,e1)
       .status==='INDEX_LEDGER_INTEGRITY_FAILURE');
@@ -765,6 +775,9 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
   check('definite_batch_rejection_is_not_confirmed_and_not_retried',
     mantulAuditIdxDesignFinalizeAttempt_('REJECTED','NOT_RUN','RELEASED').status==='WRITE_NOT_CONFIRMED'&&
     mantulAuditIdxDesignFinalizeAttempt_('REJECTED','NOT_RUN','RELEASED').automaticRetry===false);
+  check('unrecognized_dispatch_state_is_unknown_not_definite_rejection',
+    mantulAuditIdxDesignFinalizeAttempt_('MALFORMED','NOT_RUN','RELEASED').status==='OUTCOME_UNKNOWN'&&
+    mantulAuditIdxDesignFinalizeAttempt_('MALFORMED','NOT_RUN','RELEASED').automaticRetry===false);
   check('readback_exact_but_lock_release_unknown_withholds_ack',
     mantulAuditIdxDesignFinalizeAttempt_('APPLIED','EXACT','UNKNOWN').status==='COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN'&&
     mantulAuditIdxDesignFinalizeAttempt_('APPLIED','EXACT','UNKNOWN').acknowledged===false);
