@@ -215,10 +215,9 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
   }
   let release='NOT_REQUIRED';
   if(acquired) {
-    try {
-      lock.releaseLock();
-      release=lock.hasLock()===false?'RELEASED':'UNKNOWN';
-    } catch(err) { release='UNKNOWN'; }
+    try { lock.releaseLock(); } catch(releaseErr) { /* Verify the postcondition below even after an exception. */ }
+    try { release=lock.hasLock()===false?'RELEASED':'UNKNOWN'; }
+    catch(verifyErr) { release='UNKNOWN'; }
   }
   if(result&&result.status==='PENDING_LOCK_RELEASE') {
     const final=mantulAuditIdxDesignFinalizeAttempt_('APPLIED',readback,release);
@@ -280,12 +279,12 @@ function reconcileMantulRestoreAuditEventIndexedV1(event,config) {
       error:String(err&&err.message||err)};
   }
   if(acquired) {
+    try { lock.releaseLock(); } catch(releaseErr) { /* Verify actual ownership state below. */ }
     try {
-      lock.releaseLock();
       if(lock.hasLock()!==false)
         return {status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,
           reason:'RECONCILIATION_LOCK_RELEASE_UNKNOWN'};
-    } catch(err) {
+    } catch(verifyErr) {
       return {status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,
         reason:'RECONCILIATION_LOCK_RELEASE_UNKNOWN'};
     }
