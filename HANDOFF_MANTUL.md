@@ -6911,3 +6911,27 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
 - Tidak ada otorisasi membuat sink, mengaktifkan Advanced Sheets, mengakses production/backup/Gate/FACT/restore writer/trigger, deployment, atau mutasi production.
 - Candidate A2a real runtime/API/performance tetap NOT TESTED. Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP. Production restore tetap NOT READY. Tidak ada exactly-once guarantee.
+
+## 7 Desember 2026 — Candidate A2a holder ambiguous tryLock release hardening (source-only; 90 fake assertions pending)
+
+### Audit finding
+- Setelah operator mengonfirmasi 89/89 fake contracts, audit jalur holder menemukan pola serupa pada `holdMantulRestoreAuditCandidateA2aShortLockStage4()`: jika `lock.tryLock(1000)` melempar setelah status akuisisi mungkin berhasil, catch lama langsung mem-fail-stop attempt tetapi tidak mencoba `releaseLock()`.
+- Ini static source finding; bukan runtime reproduction dan bukan bukti lock benar-benar tertahan.
+
+### Source correction
+- Commit `4b600404dea9123caad639c47bd4854ebfe5d9f6`; file `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`.
+- Tambah `mantulAuditRT4A2aBMAcquireHolderLockOrFail_()`. Pada exception `tryLock`, helper mencoba release best-effort, mencatat hasilnya, dan tetap menandai attempt FAILED / run PROBE_FAIL_STOPPED. Return false dari `tryLock` tetap gagal tanpa menganggap lock telah diambil.
+- Tambah fake contract `holder_trylock_exception_attempts_best_effort_release_and_stops`; target suite **90 assertions**.
+
+### Static validation
+- 1,348 source lines; 50 function declarations; tidak ada nama fungsi duplikat.
+- Lightweight lexical delimiter/string/comment scan passed.
+- Fake test entrypoint tidak memuat pemanggilan langsung ke service Apps Script berdasarkan pola pemanggilan yang diperiksa.
+- Ini pemeriksaan statis, bukan parser penuh atau runtime proof.
+
+### Next action and safety boundary
+- Tunggu source push workflow dan isolated Apps Script push step SUCCESS, serta handoff/jurnal tersinkron.
+- Setelah seluruh sync terkonfirmasi, operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`; target `ok:true`, `tests:90`, `failures:[]`, seluruh safety flags false.
+- Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
+- Tidak membuat sink, mengaktifkan Advanced Sheets, mengakses production/backup/Gate/FACT/restore writer/trigger, deployment, atau mutasi production.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED. Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP. Production restore tetap NOT READY. Tidak ada exactly-once guarantee.
