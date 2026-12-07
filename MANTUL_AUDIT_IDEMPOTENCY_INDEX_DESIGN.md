@@ -524,3 +524,52 @@ No function has been executed. No sink, index tab, Script Property, lock, produc
 - The orchestration suite is an outer-entrypoint test using stubs for the locked operation body. It does not yet exercise every internal `mantulAuditIdxRT1RunLocked_` branch with fake sheet/range/API dependencies. In particular, bounded range truncation, duplicate/corrupt index slot, occupied targets, capacity exhaustion, batch rejection vs ambiguous response, readback mismatch/exception, and guaranteed lock release for every internal branch still need deeper injected-dependency coverage.
 - Follow-up hardening now asserts reconciliation's `batchUpdate` call count remains zero. Test commit `581898a44ac74dfdf635a3f1cfb631bcaa184510`, workflow #485 / run `47825506592`, completed SUCCESS; logs confirm orchestration `13/13` and isolated Apps Script source push SUCCESS.
 - No adapter entry point was invoked in Apps Script; no runtime sink was created; no spreadsheet, Script Properties, real lock, production, backup, FACT, Gate, restore writer, trigger, or deployment was accessed or changed. Candidate A2a Phase 4 evidence remains immutable and FAIL_STOP; Phase 5/6 remain unauthorized; production restore remains NOT READY.
+
+
+## 10. Fake orchestration V2 — locked operation body (7 Dec 2026)
+
+The separate suite `scripts/test-mantul-audit-event-id-index-locked.js` now
+executes the actual `mantulAuditIdxRT1RunLocked_()` implementation in a Node
+VM with fake sheet/range objects and a fake Advanced Sheets batch API. The
+harness does not connect to Google.
+
+Verified workflow #499 / run `47826732934`: SUCCESS. Results:
+- Pure design contract: 79/79.
+- Public entry-point orchestration V1: 13/13.
+- Internal locked-body orchestration V2: 15/15.
+- Adapter syntax/static checks: 8/8.
+- Source push to the isolated Apps Script test project: SUCCESS.
+
+V2 cases cover truncated probe reads, corrupt and duplicate index entries,
+broken probe chains, full probe windows, ledger capacity exhaustion, occupied
+targets discovered during recheck, pre-dispatch plan rejection, ambiguous
+dispatch exceptions, malformed batch responses, readback exceptions and
+mismatches, exact replay, and ledger-envelope tampering. Successful internal
+write returns only a pending-lock-release state; it does not itself ACK.
+
+The first V2 CI attempts found a fake-harness defect: the test double initially
+read cell values at the wrong object level and therefore wrote blank values.
+The fake API was corrected to decode the nested
+`UpdateCells.userEnteredValue` property. This was a harness-only correction;
+no adapter behavior was changed to make the test pass.
+
+### Remaining gaps
+
+- V2 invokes the locked body directly. It does not yet exercise the actual
+  public append entry point, actual locked body, and fake lock together for
+  every internal failure branch. The next source-only gate is an integrated
+  fake test proving lock release for each early return/exception and proving
+  ACK only after exact two-sided readback and successful release.
+- The definitive rejection case currently means pre-dispatch batch-plan
+  rejection. A post-dispatch service rejection with a reliable authoritative
+  no-write signal is not classified separately. Generic dispatch exceptions
+  remain `OUTCOME_UNKNOWN` and non-retryable; do not infer rejection from a
+  generic thrown exception.
+- No real ScriptLock concurrency, Sheets API atomicity, Apps Script runtime
+  readback semantics, quotas, or timing have been tested.
+
+No adapter entry point was invoked in Apps Script runtime. No sink, spreadsheet,
+Script Properties, real lock, production, backup, FACT, Gate, restore writer,
+trigger, or deployment was accessed or mutated. Candidate A2a Phase 4 remains
+`FAIL_STOP`; Phase 5/6 remain unauthorized; production restore remains
+**NOT READY**.
