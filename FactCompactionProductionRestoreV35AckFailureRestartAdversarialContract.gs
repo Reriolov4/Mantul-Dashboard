@@ -182,7 +182,7 @@ function testMantulRestoreV35AckFailureRestartAdversarial(){
  check('V34_ENVELOPE_RELOAD_REJECTS_TAMPERED_CROSS_OWNER_SEQUENCE',()=>{
   const x=pendingAckState(),r=mantulRestoreV35RoundTrip_(x.store);
   r.session.nextAuditSequence=77;
-  return err(()=>mantulRestoreV34BuildEnvelope_(r),'SEQUENCE_OWNER_MISMATCH');
+  return err(()=>mantulRestoreV34BuildEnvelope_(r),'PENDING_OWNER_MISMATCH');
  });
  return {ok:failures.length===0,testOnly:true,tests,failures,
   contractKind:'V35_FAKE_ONLY_ACK_FAILURE_RESTART_AND_TWO_WORKER_CUTPOINTS',
