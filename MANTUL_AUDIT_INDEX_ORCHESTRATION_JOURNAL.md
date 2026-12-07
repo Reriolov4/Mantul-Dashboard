@@ -1494,8 +1494,11 @@ never silently rebase stale in-memory state.
 - Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V30_HANDOFF.md`.
 
 ### Verification
-15 fake-only assertions. CI pending at journal preparation; update after
-Node test and workflow result are verified.
+15/15 fake-only assertions passed. Workflow #711 / run `47946234842`:
+**SUCCESS**, including isolated source synchronization. The workflow ran Node
+tests and pushed source to the isolated Apps Script test project only; no Apps
+Script function was executed and no deployment occurred.
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47946234842
 
 ### Limitations
 The CAS store is a single-process fake, not proof of Apps Script Script
