@@ -13,7 +13,7 @@ const root=path.join(__dirname,'..'),sandbox={console};vm.createContext(sandbox)
 'FactCompactionProductionRestoreV23ActualCoordinatorDescriptorContract.gs'
 ].forEach(file=>vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),sandbox,{timeout:10000,filename:file}));
 const result=vm.runInContext('testMantulRestoreV23ActualCoordinatorDescriptorComposition()',sandbox,{timeout:15000});
-if(!result||result.ok!==true||result.tests!==5||result.failures.length!==0||
+if(!result||result.ok!==true||result.tests!==6||result.failures.length!==0||
  result.actualCrossLayerCoordinatorInvoked!==true||result.runtimeAdapterInvoked!==false||
  result.appsScriptServicesAccessed!==false||result.productionAccessed!==false||
  result.backupAccessed!==false||result.deployment!==false||
