@@ -43,7 +43,7 @@ function harness(o){
   sandbox.LockService={getScriptLock(){
     if(o.getLockThrows)throw new Error('fake getScriptLock failure');
     return{tryLock(){if(o.tryLockThrows)throw new Error('fake tryLock failure');lockAcquired=!o.lockUnavailable;return lockAcquired;},
-      hasLock(){hasLockCalls++;if(o.hasLockThrowsRelease&&hasLockCalls>1)throw new Error('fake release hasLock failure');if(o.hasLockAcquireFalse&&hasLockCalls===1)return false;if(o.silentRelease&&releaseCalls>0)return true;return lockAcquired;},
+      hasLock(){hasLockCalls++;if(o.hasLockThrowsRelease&&hasLockCalls>1)throw new Error('fake release hasLock failure');if(o.hasLockAcquireFalse&&hasLockCalls===1){lockAcquired=false;return false;}if(o.silentRelease&&releaseCalls>0)return true;return lockAcquired;},
       releaseLock(){releaseCalls++;if(o.releaseThrows)throw new Error('fake release failure');if(!o.silentRelease)lockAcquired=false;}};
   }};
   sandbox.Sheets={Spreadsheets:{batchUpdate(){batchCalls++;throw new Error('reconciliation must never write');}}};
