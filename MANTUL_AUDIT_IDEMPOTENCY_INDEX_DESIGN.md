@@ -1,6 +1,6 @@
 # Mantul Audit EVENT_ID Index Design — Static Review v2
 
-**Status:** SOURCE-ONLY DESIGN REVIEW — NOT RUNTIME IMPLEMENTATION — NOT APPROVED FOR RUNTIME  
+**Status:** SOURCE-ONLY RUNTIME ADAPTER IMPLEMENTED — NOT EXECUTED — NOT APPROVED FOR RUNTIME  
 **Date:** 7 December 2026  
 **Branch:** `restore-runtime-stage1-isolated`  
 **Trigger:** Candidate A2a Phase 4 benchmark returned `FAIL_STOP` at ledger baseline 5,000.
@@ -226,19 +226,19 @@ If `N` or remaining workbook cell budget is unknown, implementation is not ready
 
 | Area | Acceptance condition | Current state |
 |---|---|---|
-| Event identity | Reuse Stage 2 validator and canonical envelope; no duplicate identity logic | Reviewed; implementation pending |
+| Event identity | Reuse Stage 2 validator and canonical envelope; no duplicate identity logic | Implemented in source; runtime pending |
 | Ledger mapping | Preserve exact seven-column Stage 2 row semantics | Reviewed |
-| Index lookup | Fixed-size bounded probe; full EVENT_ID comparison; exact pointer verification | Fake contract 24/24; runtime pending |
+| Index lookup | Fixed-size bounded probe; full EVENT_ID comparison; exact pointer verification | Fake contract 79/79; adapter source implemented; runtime pending |
 | Concurrency | Same-project ScriptLock covers check/allocate/write/readback; external write freeze documented | Design only |
-| Write boundary | One same-spreadsheet batchUpdate with two UpdateCells requests | API docs reviewed; runtime pending |
-| Readback | Exact two-range verification before acknowledgement | Design only |
+| Write boundary | One same-spreadsheet batchUpdate with two UpdateCells requests | Adapter source implemented; API/runtime behavior pending |
+| Readback | Exact two-range verification before acknowledgement | Adapter source implemented; runtime pending |
 | Ambiguity | No blind retry; explicit OUTCOME_UNKNOWN/reconciliation states | Fake contract 24/24 |
 | Capacity | N, C, L, probe bound, workbook cell budget approved | **Open — do not provision** |
 | Migration | Existing ledger state known; verified backfill or explicit empty sink | **Open — do not provision** |
 | Recovery | Terminal fail-closed states and operator runbook | Design only |
 | Runtime proof | New disposable sink + separate approval + test plan | Not authorized |
 
-**Decision:** The design is coherent enough to enter an implementation-planning gate, but not ready for runtime implementation or sink provisioning. The two unresolved sizing/migration inputs are explicit blockers, not details to guess.
+**Historical decision (superseded 7 Dec 2026):** The design was coherent enough to enter source implementation planning, but not ready for runtime execution or sink provisioning. The unresolved sizing/migration inputs remain blockers, not details to guess.
 
 
 ## 15. Provisional planning envelope — 5,000 audit events (7 December 2026)
@@ -497,3 +497,19 @@ CI run `47823134269` (workflow #473) passed the 79/79 pure contract suite, parse
 
 **Remaining before runtime approval:** independent detailed code review; pure adapter-orchestration fake tests for lock acquire/release, exact replay, target occupancy, API response/readback ambiguity and no ACK; a sink-specific immutable config after separately approved sink creation; approved capacity/grid budget and migration state. Do not call either entry point yet. Phase 5/6 remain unauthorized; Candidate A2a Phase 4 remains FAIL_STOP; production restore remains NOT READY.
 
+## 17. Current source-review boundary and known limitations
+
+The V1 source adapter is intentionally generic and has no embedded target ID or capacity. It must not be called until a separately approved disposable sink exists and a sink-specific reviewed config is supplied. The source push alone does not prove that Advanced Sheets is authorized in the executing project or that response/readback behavior matches the adapter's assumptions.
+
+The current CI adds syntax parsing and eight static guard checks around the 79-assertion fake design contract. It does **not** yet simulate the adapter's service orchestration. Before any runtime approval, add pure injected-dependency/fake orchestration tests for:
+- lock acquisition false/throw and release throw after exact write;
+- exact replay and payload conflict through the adapter's bounded read path;
+- incomplete range read, corrupt slot, occupied target, capacity exhaustion;
+- definitive batch rejection versus malformed/transport-ambiguous response;
+- exact two-sided readback, mismatched readback, readback exception;
+- proof that every post-acquisition branch releases the lock and no branch ACKs before release;
+- read-only reconciliation never invokes write dependencies.
+
+The reconciliation path cannot discover a ledger-only orphan by scanning the entire ledger; if no index entry is observed it returns OUTCOME_UNKNOWN. A separate maintenance integrity scan is required to discover index/ledger orphan states. This is deliberate: no O(N) scan is reintroduced into the append hot path.
+
+No function has been executed. No sink, index tab, Script Property, lock, production spreadsheet, backup, FACT sheet, Maintenance Gate, restore writer, trigger, cache, or deployment has been touched. Capacity remains provisional; production restore remains NOT READY.
