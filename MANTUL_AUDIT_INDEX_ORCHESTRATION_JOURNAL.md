@@ -567,3 +567,12 @@ No adapter runtime invocation, sink creation, production/backup/FACT/Gate/
 restore-writer/trigger/deployment access or mutation. No runtime permission
 request. Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized;
 production restore remains **NOT READY**.
+
+
+V17 verification addendum: workflows #614 / run `47836007293` and #615 /
+run `47836028079` both completed **SUCCESS**. Both runs passed design
+79/79, orchestration 13/13, locked-body 19/19, append lifecycle 47/47,
+read-only reconciliation lifecycle 24/24, fake SpreadsheetApp preflight
+16/16, config 9/9, and adapter static checks 8/8. The workflow also completed
+the isolated Apps Script source push step. This is source synchronization
+only; no adapter runtime invocation occurred.
