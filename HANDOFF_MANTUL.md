@@ -6648,3 +6648,29 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 
 ---
 
+
+
+## 7 Desember 2026 — Candidate A2a completion-release contract alignment (source-only; 84 fake assertions pending)
+
+### Operator result and diagnosis
+- Operator ran only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` at 08:48:59 WIB.
+- Result: `ok:false`, `testOnly:true`, `tests:84`; one failure: `probe_completion_lock_release_failure_poison_marks_attempt`.
+- All safety flags remained false. No real Sheets API, Spreadsheet, Lock, Script Properties, sink, production, backup, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, or exactly-once claim.
+- Root cause was a stale fake assertion, not a new runtime-service failure. The completion callback durably writes and verifies the COMPLETE marker and aggregate before the wrapper's `finally` releases the measured ScriptLock. The fake release then throws. The outer catch invokes the fail helper, which now correctly preserves terminal COMPLETE evidence byte-for-byte while setting/verifying run state `PROBE_FAIL_STOPPED`.
+- The old assertion expected the marker to be overwritten as FAILED, contradicting the terminal-evidence immutability correction recorded immediately above.
+
+### Source correction
+- Source commit: `bbb4b870b9e1fc88b2446b41d262c7b69cd617a0`.
+- File: `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`; branch: `restore-runtime-stage1-isolated`.
+- Replaced the stale expectation with a contract that checks: returned status `PROBE_ATTEMPT_TERMINAL_MARKER_PRESERVED_STOPPED`; marker remains COMPLETE; the completed sample retains `lockReleaseSucceeded:true`; the aggregate contains the matching sample; run state is `PROBE_FAIL_STOPPED`.
+- Assertion count remains 84. No production/runtime implementation was changed; this is a fake-contract correction only.
+
+### Static checks and synchronization
+- Source blob: `dcf1f2d7c562fd63a16bdeb050d97678080a4be9`; 1,149 lines; 40 function declarations; no duplicate declarations; 84 assertions.
+- Lightweight lexical delimiter/string/comment scan passed; fake test entrypoint has no Apps Script service-call tokens. This is not a full Apps Script parser or runtime proof.
+- Isolated source push workflow #231 / run `47731739120` was IN_PROGRESS when this note was written. Do not claim source sync until its job and `Push source to isolated test Apps Script project` step report SUCCESS.
+
+### Next action
+- After workflow #231 succeeds, operator runs only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` in the isolated Apps Script project. Target: `ok:true`, `tests:84`, `failures:[]`, all safety flags false.
+- Do not run ARM, holder, probe, summary, benchmark, bootstrap, or any runtime/service entrypoint. No sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, or deployment is authorized.
+- Candidate A2a real runtime/API/performance remains NOT TESTED. Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP. Production restore remains NOT READY. No exactly-once guarantee.
