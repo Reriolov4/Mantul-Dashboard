@@ -7439,3 +7439,30 @@ Lanjutkan source-only audit berurutan pada helper benchmark Candidate A2a yang m
 
 ### Next action tunggal
 Lanjutkan source-only audit berurutan pada helper benchmark Candidate A2a berikutnya dalam file yang sama; patch hanya jika ditemukan gap konkret dan dapat ditutup dengan fake contract. Jangan jalankan ARM, holder, probe, summary, real benchmark, bootstrap, atau entrypoint real-service tanpa approval eksplisit terpisah.
+
+
+## 7 Desember 2026 — Candidate A2a statistik benchmark fail-closed (source-only; target 119 fake assertions)
+
+### Temuan audit
+- Audit berurutan setelah operator 112/112 PASS menemukan `mantulAuditRT4A2aBMPercentile_()` dan `mantulAuditRT4A2aBMStats_()` belum memvalidasi tipe/finite metric secara mandiri.
+- Runner utama memang menghentikan trial dengan metrik invalid melalui TrialDecision, tetapi helper statistik dapat dipanggil langsung dengan nilai string/null/boolean/NaN dan berpotensi menghasilkan statistik yang ter-coerce atau menyesatkan pada laporan diagnostik.
+
+### Patch terarah
+- Source commit `4e969ea3ce9878ceb0f9964f29bd12a7de3d5bc8`:
+  - Percentile mewajibkan array, kuantil finite dalam rentang 0..1, serta setiap sampel berupa finite non-negative number. Input invalid menghasilkan `null`; array kosong tetap menghasilkan 0.
+  - Stats memvalidasi array dan setiap metrik sebelum agregasi. Input invalid menghasilkan `valid:false`, alasan eksplisit, dan nilai p50/p95/max null; array kosong dan statistik valid tetap memiliki hasil eksplisit.
+  - Tujuh fake contracts baru mencakup numeric string, null, NaN, kuantil invalid, malformed stats, non-array, dan statistik valid.
+- Tidak mengubah runner order, adapter append, lock, sink, thresholds, atau runtime side effects.
+
+### Static validation dan isolated push
+- Source aktual: blob `086beedacbb4973e9072e8f5961f0b1172d4eebf`, 1.559 baris, 52 deklarasi fungsi, tidak ada duplicate declaration, **119 assertion calls** (112 sebelumnya + 7 baru).
+- Guard array/quantile/finite metric dan ketujuh kontrak baru terdeteksi pada source aktual. Ini static/source validation, bukan parser Apps Script penuh atau runtime proof.
+- Source workflow #310 / run `47768066902`: SUCCESS; job `push-test-project` dan step `Push source to isolated test Apps Script project` completed SUCCESS.
+
+### Status dan batas keselamatan
+- Target fake-only suite revisi ini: **119 assertions**, belum dijalankan operator.
+- Candidate A2a real runtime/API/performance tetap **NOT TESTED**; Stage 3 dan Candidate A tetap **PERFORMANCE FAIL / STOP**; production restore tetap **NOT READY**.
+- Tidak ada akses/mutasi production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, sink, Advanced Sheets, deployment, atau production mutation. Tidak ada exactly-once guarantee; UserLock tetap same-user only.
+
+### Next action tunggal
+Setelah kedua workflow dokumentasi dan isolated push SUCCESS, operator hanya menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` dengan target `ok:true`, `tests:119`, `failures:[]`, dan seluruh safety flags false. Jangan jalankan ARM, holder, probe, summary, real benchmark, bootstrap, atau entrypoint real-service.
