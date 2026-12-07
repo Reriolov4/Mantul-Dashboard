@@ -614,3 +614,11 @@ This change is pure source logic only. It does not implement a runtime adapter, 
 
 - Added Node VM runner `scripts/test-mantul-audit-event-id-index-contract.js`; the isolated push workflow now executes it before `clasp push --force` and requires exactly 79 assertions with zero failures and all side-effect flags false.
 - This is an automated pure fake-contract test only. It does not access Apps Script services or prove real Sheets API/ScriptLock behavior or performance. Inspect the CI test step separately from the source-push step.
+
+
+## Fake contract CI result — 7 December 2026
+
+- Workflow run `47821724113`: SUCCESS.
+- Node VM step `Run pure audit index design contract tests`: SUCCESS, log `ok:true`, `tests:79`, `failures:[]`.
+- All external-service and side-effect flags were false; isolated source push step also SUCCESS.
+- This validates only the pure in-memory design contract. It does not test real Apps Script services, Sheets batch atomicity, ScriptLock concurrency, or performance. Phase 5/6 remain unauthorized; Phase 4 remains FAIL_STOP; production restore remains NOT READY.
