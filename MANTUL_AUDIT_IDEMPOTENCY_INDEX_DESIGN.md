@@ -821,3 +821,43 @@ No Apps Script adapter runtime invocation, sink creation, production/backup/
 FACT/Gate/restore-writer/trigger/deployment access or mutation. No runtime
 permission request. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
 unauthorized; production restore **NOT READY**.
+
+
+## 7 December 2026 — Strict public API result contracts V12
+
+Hardened the runtime adapter against malformed-but-nonthrowing dependency
+results. The output of the authoritative event validator is now independently
+shape-checked before config or spreadsheet access: event identity/digest/
+canonical envelope must be usable, actor and event type must be nonblank
+strings, and occurredAt must be a finite number. Both append and read-only
+reconciliation apply this guard.
+
+Preflight metadata verdicts must be objects with a boolean `valid` and a
+nonempty string `status`. A legitimate `valid:false` verdict preserves its
+specific `PREFLIGHT_<status>` failure code; malformed verdict shapes fail
+with `PREFLIGHT_VERDICT_INVALID`. Batch-plan verdicts likewise require
+`valid === true` and a nonempty status before dispatch. BatchUpdate responses
+must contain exactly two non-null, non-array object replies; malformed reply
+entries are treated as ambiguous dispatch, with readback/ACK withheld and
+lock release still verified.
+
+Fake-only coverage added: locked-body 16/16 (nonboolean batch-plan verdict),
+append lifecycle 35/35 (null validator result and malformed reply with lock
+release/no ACK), reconciliation lifecycle 18/18 (null validator result before
+I/O), preflight 16/16 (truthy nonboolean and missing-status metadata verdicts).
+Other suites remain design 79/79, orchestration 13/13, config 9/9, static
+checks 8/8. Workflow #580 / run `47832853554` completed **SUCCESS**, including
+source push to the isolated Apps Script test project. Checkpoint commit:
+`b839306fd997ba3430fe2e25c97807d630a81334`.
+
+Two intermediate workflows (#578 and #579) were red while the strict preflight
+contract was being introduced: first, legacy preflight tests expected specific
+validator rejection codes; then the public preflight fixture lacked the
+canonical envelope required by the newly enforced event shape. Both test
+fixtures/status mapping were corrected; final consolidated #580 passed all
+suites.
+
+No Apps Script adapter runtime invocation, sink creation, production/backup/
+FACT/Gate/restore-writer/trigger/deployment access or mutation. No runtime
+permission request. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
+unauthorized; production restore **NOT READY**.
