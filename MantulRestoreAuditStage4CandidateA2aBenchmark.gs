@@ -1467,6 +1467,34 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
     adapterReleaseFailOutcome.lockReleaseError==='FAKE_BEST_EFFORT_RELEASE_FAILURE'&&
     adapterReleaseFailOutcome.appendAttempted===false&&adapterReleaseFailState.appendCalled===false);
 
+  function typedResponseOutcome_(mutate) {
+    const row=mantulAuditRT2Row_(adapterTryLockEvent)[0];
+    const response={spreadsheetId:'FAKE_A2A_SPREADSHEET_ID_1234567890',
+      tableRange:'AUDIT_EVENTS!A1:G1',
+      updates:{updatedRange:'AUDIT_EVENTS!A2:G2',updatedRows:1,updatedColumns:7,updatedCells:7,
+        updatedData:{range:'AUDIT_EVENTS!A2:G2',majorDimension:'ROWS',values:[row.slice()]}}};
+    mutate(response);
+    let released=false;
+    return {result:mantulAuditRT4A2aAppendWithDeps_({
+      getContext:function(){return {spreadsheetId:'FAKE_A2A_SPREADSHEET_ID_1234567890',
+        sheet:{getLastRow:function(){return 1;},getRange:function(){throw new Error('SHOULD_NOT_READ');}}};},
+      lockFactory:function(){return {tryLock:function(){return true;},releaseLock:function(){released=true;}};},
+      appendValues:function(){return response;}
+    },adapterTryLockEvent),released:released};
+  }
+  const stringDimensions=typedResponseOutcome_(function(response){response.updates.updatedRows='1';});
+  check('append_response_numeric_string_dimensions_are_rejected',
+    stringDimensions.result.status==='OUTCOME_UNKNOWN'&&
+    stringDimensions.result.reason==='UPDATED_DIMENSIONS_MISMATCH'&&
+    stringDimensions.result.appendAttempted===true&&stringDimensions.released===true);
+  const stringTimestamp=typedResponseOutcome_(function(response){
+    response.updates.updatedData.values[0][5]=String(response.updates.updatedData.values[0][5]);
+  });
+  check('append_response_numeric_string_timestamp_is_rejected',
+    stringTimestamp.result.status==='OUTCOME_UNKNOWN'&&
+    stringTimestamp.result.reason==='UPDATED_DATA_ENVELOPE_MISMATCH'&&
+    stringTimestamp.result.appendAttempted===true&&stringTimestamp.released===true);
+
   const result={ok:failures.length===0,testOnly:true,phase:'CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS',
     tests:tests,failures:failures,realSheetsApiAccess:false,realSpreadsheetAccess:false,
     realLockAccess:false,scriptPropertiesAccess:false,sinkCreated:false,productionAccess:false,
