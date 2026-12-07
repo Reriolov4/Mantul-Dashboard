@@ -19,6 +19,17 @@ function mantulAuditIdxRT1Fail_(code) {
   throw new Error('MANTUL_AUDIT_IDX_RT1_' + code);
 }
 
+/** Reject a validator that returns malformed data without throwing. */
+function mantulAuditIdxRT1ValidateExpected_(event) {
+  const envelope=mantulAuditIdxDesignEnvelope_(event);
+  mantulAuditIdxDesignEventId_(event);
+  if(!envelope||typeof envelope.actor!=='string'||!envelope.actor.trim()||
+     typeof envelope.eventType!=='string'||!envelope.eventType.trim()||
+     typeof envelope.occurredAt!=='number'||!Number.isFinite(envelope.occurredAt))
+    mantulAuditIdxRT1Fail_('VALIDATED_EVENT_SHAPE_INVALID');
+  return event;
+}
+
 /** Validate and copy caller-supplied immutable deployment parameters. */
 function mantulAuditIdxRT1Config_(input) {
   const c=input||{};
@@ -81,7 +92,8 @@ function mantulAuditIdxRT1Preflight_(cfg) {
     ledgerCapacity:cfg.ledgerCapacity,indexCapacity:cfg.indexCapacity,
     reserveCells:cfg.reserveCells,workbookCellLimit:cfg.workbookCellLimit
   });
-  if(!verdict.valid) mantulAuditIdxRT1Fail_('PREFLIGHT_'+verdict.status);
+  if(!verdict||verdict.valid!==true||typeof verdict.status!=='string'||!verdict.status||!ledger||!index)
+    mantulAuditIdxRT1Fail_('PREFLIGHT_VERDICT_INVALID');
   return {spreadsheet:ss,ledger:ledger,index:index,metadata:verdict};
 }
 
@@ -159,6 +171,7 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
   let expected,cfg;
   try {
     expected=mantulAuditRT2Validate_(event);
+    mantulAuditIdxRT1ValidateExpected_(expected);
     cfg=mantulAuditIdxRT1Config_(config);
   } catch(err) {
     return {status:'INPUT_OR_CONFIG_INVALID',acknowledged:false,automaticRetry:false,
@@ -234,7 +247,7 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
 /** Read-only reconciliation; never writes, retries, repairs, or resizes. */
 function reconcileMantulRestoreAuditEventIndexedV1(event,config) {
   let expected,cfg;
-  try { expected=mantulAuditRT2Validate_(event);cfg=mantulAuditIdxRT1Config_(config); }
+  try { expected=mantulAuditRT2Validate_(event);mantulAuditIdxRT1ValidateExpected_(expected);cfg=mantulAuditIdxRT1Config_(config); }
   catch(err) { return {status:'INPUT_OR_CONFIG_INVALID',acknowledged:false,error:String(err&&err.message||err)}; }
   let context;
   try { context=mantulAuditIdxRT1Preflight_(cfg); }
@@ -326,7 +339,7 @@ function mantulAuditIdxRT1RunLocked_(context,event,cfg,onState) {
     ledgerGridRows:cfg.ledgerCapacity+1,indexGridRows:cfg.indexCapacity+1,
     ledgerRow:ledgerRow,slotIndex:slotIndex
   });
-  if(!validPlan.valid)
+  if(!validPlan||validPlan.valid!==true||typeof validPlan.status!=='string'||!validPlan.status)
     return {status:'BATCH_PLAN_REJECTED',acknowledged:false,automaticRetry:false,
       appendAttempted:false,reason:validPlan.status};
   onState({dispatch:'MAY_HAVE_STARTED',readback:'NOT_RUN'});
@@ -337,7 +350,8 @@ function mantulAuditIdxRT1RunLocked_(context,event,cfg,onState) {
     return {status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,appendAttempted:true,
       error:String(err&&err.message||err),_dispatch:'MAY_HAVE_STARTED'};
   }
-  if(!response||typeof response!=='object'||!Array.isArray(response.replies)||response.replies.length!==2)
+  if(!response||typeof response!=='object'||!Array.isArray(response.replies)||response.replies.length!==2||
+     response.replies.some(reply=>!reply||typeof reply!=='object'||Array.isArray(reply)))
     return {status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,appendAttempted:true,
       reason:'BATCH_RESPONSE_MALFORMED',_dispatch:'MAY_HAVE_STARTED'};
   let ledgerRaw,indexRaw,exact;
