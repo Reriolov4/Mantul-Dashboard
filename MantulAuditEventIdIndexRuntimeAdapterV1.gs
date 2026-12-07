@@ -277,10 +277,10 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
 function reconcileMantulRestoreAuditEventIndexedV1(event,config) {
   let expected,cfg;
   try { expected=mantulAuditRT2Validate_(event);mantulAuditIdxRT1ValidateExpected_(expected);cfg=mantulAuditIdxRT1Config_(config); }
-  catch(err) { return {status:'INPUT_OR_CONFIG_INVALID',acknowledged:false,error:String(err&&err.message||err)}; }
+  catch(err) { return {status:'INPUT_OR_CONFIG_INVALID',acknowledged:false,automaticRetry:false,error:String(err&&err.message||err)}; }
   let context;
   try { context=mantulAuditIdxRT1Preflight_(cfg); }
-  catch(err) { return {status:'PREFLIGHT_FAILED',acknowledged:false,error:String(err&&err.message||err)}; }
+  catch(err) { return {status:'PREFLIGHT_FAILED',acknowledged:false,automaticRetry:false,error:String(err&&err.message||err)}; }
   let lock,acquired=false,acquisitionVerified=false,result=null;
   try {
     lock=LockService.getScriptLock();
