@@ -202,8 +202,8 @@ function preflightMantulRestoreAuditCandidateA2aStage4() {
   const unexpectedState=stateValue!==null;
   const unexpectedBootstrap=bootstrapValue!==null;
   const unexpectedSink=sinkPresent;
-  const safeToProceed=budget.ok && serviceAvailable &&
-    !unexpectedState && !unexpectedBootstrap && !unexpectedSink &&
+  const anyKnownMarker=Object.keys(markers).some(function(k){return markers[k];});
+  const safeToProceed=budget.ok && serviceAvailable && !anyKnownMarker &&
     rawKeys.length===0 && probeAttemptKeys.length===0;
   return {
     ok:safeToProceed,testOnly:true,phase:'PHASE2_READ_ONLY_PREFLIGHT',
@@ -212,7 +212,8 @@ function preflightMantulRestoreAuditCandidateA2aStage4() {
     propertyBudget:budget,knownMarkerPresence:markers,
     rawTuplePropertyCount:rawKeys.length,probeAttemptPropertyCount:probeAttemptKeys.length,
     benchmarkStatePresent:unexpectedState,bootstrapStatePresent:unexpectedBootstrap,
-    sinkPropertyPresent:unexpectedSink,advancedSheetsAppendMethodAvailable:serviceAvailable,
+    sinkPropertyPresent:unexpectedSink,anyKnownMarkerPresent:anyKnownMarker,
+    advancedSheetsAppendMethodAvailable:serviceAvailable,
     appendInvoked:false,spreadsheetAccess:false,spreadsheetCreated:false,
     propertiesWritten:false,propertiesDeleted:false,lockAccess:false,
     productionAccess:false,backupAccess:false,readOnly:true,
