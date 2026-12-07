@@ -21,7 +21,7 @@ const result = vm.runInContext(
   sandbox,
   { timeout: 5000 }
 );
-if (!result || result.ok !== true || result.tests !== 18 ||
+if (!result || result.ok !== true || result.tests !== 19 ||
     !Array.isArray(result.failures) || result.failures.length !== 0 ||
     result.runtimeIntegrated !== false || result.adapterInvoked !== false ||
     result.spreadsheetAccessed !== false || result.scriptPropertiesAccessed !== false ||
