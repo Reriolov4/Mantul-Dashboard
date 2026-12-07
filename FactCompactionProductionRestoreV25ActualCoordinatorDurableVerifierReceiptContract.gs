@@ -293,7 +293,7 @@ function testMantulRestoreV25ActualCoordinatorDurableVerifierReceipt(){
  const report={ok:failures.length===0,testOnly:true,tests,failures,
   actualCrossLayerVerifierCoordinatorInvoked:true,
   actualPureVerifierPrepareAndCompareInvoked:true,
-  v24ReceiptContractComposed:true,stage2DescriptorContractComposed:true,
+  v24ReceiptSemanticsApplied:true,v25CompactReceiptProjection:true,stage2DescriptorContractComposed:true,
   fakePersistenceAndSinkOnly:true,runtimeAdapterInvoked:false,
   appsScriptServicesAccessed:false,spreadsheetAccessed:false,
   rangeIOOnlyInMemory:true,productionAccessed:false,backupAccessed:false,
