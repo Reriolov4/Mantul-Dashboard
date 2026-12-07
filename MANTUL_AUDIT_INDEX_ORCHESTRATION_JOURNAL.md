@@ -689,3 +689,145 @@ spreadsheet/sink access, production or backup mutation, Maintenance Gate,
 restore-writer, trigger, cache, deployment, or runtime permission request.
 Candidate A2a Phase 4 remains FAIL_STOP; Phase 5/6 remain unauthorized;
 production restore remains NOT READY.
+
+## 7 December 2026 — EVENT_ID / restore lifecycle compatibility audit V20
+
+V20 compared the EVENT_ID index adapter and Stage 2 canonical event identity
+with the restore session, persistence/audit, writer/verifier coordinator,
+and recovery contracts. This is a source/design-only audit. No application
+source, adapter source, or tests were changed.
+
+### 1. What is compatible
+
+The EVENT_ID adapter is designed for the Stage 2 canonical event envelope.
+It calls mantulAuditRT2Validate_ before its own spreadsheet/lock work and
+stores the canonical envelope in the seven-column MANTUL_RESTORE_AUDIT
+ledger. It offers exact replay verification, payload conflict detection,
+bounded index lookup, explicit append acknowledgement, and read-only
+reconciliation. These capabilities match the restore runtime design's
+requirement for deterministic event identity, idempotent audit delivery,
+and reconciliation after ambiguous delivery.
+
+The restore persistence/audit fake already models the right high-level
+ordering: metadata lock is not held while audit append runs; an uncertain
+STARTED audit blocks range I/O; an uncertain terminal audit preserves an
+unresolved operation; and an existing event with identical payload can be
+recognized as a duplicate. The cross-layer fake coordinator applies the
+same fail-closed policy to writer and verifier batches.
+
+### 2. Concrete compatibility gap — event identity and sequence
+
+The canonical Stage 2 event builder derives EVENT_ID from the tuple
+(domain, operationId, sequence, eventType). It does not derive identity
+from batchKey. The payload digest separately binds the canonical payload.
+
+The cross-layer test coordinator currently derives its fake event ID from
+(operationId, phase, batchKey) using the fake digest. It increments
+auditSequence, but that counter is not part of stableKey and is not passed
+to a Stage 2 event builder. Consequently the current coordinator fake proves
+its own idempotency model, but does NOT prove compatibility with the real
+Stage 2 EVENT_ID identity contract.
+
+This is the main V20 finding. Simply replacing f.store.appendAudit() with
+appendMantulRestoreAuditEventIndexedV1() would be unsafe: the caller must
+first provide a stable Stage 2 event descriptor with a persisted sequence,
+event type, actor, occurredAt, and canonical payload. An in-memory increment
+or a newly generated timestamp on replay could produce a different event
+envelope/payload and defeat exact reconciliation.
+
+### 3. Required event lifecycle boundary
+
+Operation-level operator authorization remains governed by the existing
+Maintenance Gate / audited operator authorization path. The restore runtime
+design explicitly requires this and does not authorize replacing it with
+the EVENT_ID index adapter.
+
+The restore-specific EVENT_ID stream should be limited to restore execution
+events, with a stable descriptor per logical transition:
+
+- Writer batch start: persist the active batch and immutable audit descriptor
+  before calling the audit adapter; require explicit append ACK before any
+  target range read/write for that batch.
+- Writer batch completion: after exact range read-back and pure session
+  confirmation are persisted, append the corresponding terminal event;
+  do not prepare another batch, release the lease, or begin verification
+  while its audit outcome remains ambiguous.
+- Verifier batch start: persist the active verifier batch and immutable
+  descriptor; require append ACK before backup/target compare I/O.
+- Verifier batch result: persist the compare result, then append the exact
+  success or mismatch event. A mismatch remains RECOVERY_REQUIRED even if
+  its audit event is acknowledged; audit success never converts a mismatch
+  into verification success.
+
+Event types and payload schemas must be fixed by a future reviewed contract.
+Do not silently reuse fake phase labels as production eventType values.
+
+### 4. Sequence and descriptor persistence requirement
+
+Before the audit adapter is called, the restore persistence envelope must
+contain an immutable pending audit descriptor, including at least operation
+ID, monotonically allocated sequence, eventType, actor identity from a
+server-owned authorization context, occurredAt, canonical payload, and the
+associated batch/verify key. The descriptor must survive worker restart and
+be replayed byte-for-byte for read-only reconciliation.
+
+The next sequence must not be advanced or reassigned while a prior event is
+unresolved. The caller must distinguish an explicit pre-dispatch failure
+from any result with appendAttempted=true, OUTCOME_UNKNOWN, or
+COMMITTED_UNACKNOWLEDGED. For the latter states, stop; reconcile the same
+descriptor only. Reconciliation is read-only, never an ACK, append, repair,
+or permission to start a new event. automaticRetry=false is not an external
+retry policy.
+
+The current fake persistence envelope has session + workerLease and digest,
+but does not yet define a pending Stage 2 audit descriptor/sequence field.
+The current fake coordinator has an auditSequence counter, but it is not
+persisted as a canonical Stage 2 event descriptor. This is an explicit
+contract gap, not an adapter defect.
+
+### 5. V20 decision
+
+**Result: COMPATIBLE_CAPABILITY / CALLER_IDENTITY_CONTRACT_GAP.**
+
+The EVENT_ID adapter is a suitable future transport/index for restore
+execution events, but it cannot yet be safely substituted for the fake
+appendAudit() abstraction. The missing bridge is a persistent immutable
+Stage 2 event descriptor and sequence-allocation contract, plus explicit
+mapping of writer/verifier lifecycle transitions to canonical event types.
+
+Operation-level authorization remains separate. No existing operational
+restore caller exists. The coordinator remains test-only. Runtime integration
+remains absent and unauthorized.
+
+### 6. V21 fake-only scope proposed
+
+Before any runtime wiring, add a source-only/fake-only contract that:
+1. Persists a pending audit descriptor before any adapter dispatch or range
+   I/O, and reloads the exact descriptor after simulated worker restart.
+2. Proves replay uses the identical operationId/sequence/eventType/actor/
+   occurredAt/payload and therefore the same Stage 2 EVENT_ID and digest.
+3. Proves a changed payload under the same identity is a conflict, not a
+   second logical event.
+4. Proves sequence allocation is monotonic, persisted, and blocked while a
+   prior descriptor is unresolved.
+5. Proves STARTED append ACK gates writer/verifier range I/O.
+6. Proves ambiguous append never dispatches range I/O, never creates a new
+   sequence, never releases the lease, and only invokes read-only
+   reconciliation with the exact persisted descriptor.
+7. Proves terminal audit ambiguity blocks next batch, lease release,
+   verifier start, and any READY/VERIFIED disposition as applicable.
+8. Proves acknowledged mismatch audit still leaves verifier state in
+   RECOVERY_REQUIRED.
+9. Proves operator AUTHORIZED/STARTED lifecycle remains outside this adapter
+   and is not bypassed by a restore execution event.
+
+No runtime caller or synthetic Apps Script caller should be created. Keep
+the next stage in-memory/fake-only and preserve all existing test suites.
+
+### Boundaries
+
+No adapter runtime invocation, sink creation, spreadsheet read/write,
+production/backup/FACT/Gate/restore-writer/trigger/cache/deployment access or
+mutation, or runtime permission request. Candidate A2a Phase 4 remains
+FAIL_STOP; Phase 5/6 remain unauthorized; production restore remains
+NOT READY. No exactly-once or production-readiness claim.
