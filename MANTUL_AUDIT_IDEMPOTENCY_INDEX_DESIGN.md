@@ -309,3 +309,14 @@ Required source-only follow-up:
 5. Only after those source-only changes and local fake-contract verification may an implementation plan be reconsidered. Any Apps Script runtime test still requires a new disposable sink and separate explicit approval.
 
 **Acceptance status:** bounded-read semantics are conceptually specified, but fake contract does not yet enforce read completeness. Runtime adapter remains NOT AUTHORIZED / NOT IMPLEMENTED.
+
+
+## 7 Desember 2026 — Bounded probe snapshot contract hardened (source-only)
+
+- Implemented an explicit snapshot shape: `{capacity, homeIndex, maxProbe, probes:[{index, slot}]}`, with probes in logical order from the event's home index.
+- Snapshot construction rejects a missing source index or undefined value. Only explicit `null` represents a successfully read empty cell.
+- Inspection verifies capacity, home index, probe bound, exact probe count, ordered expected indices, and presence of each slot property. Duplicate, reordered, out-of-window, missing, or undefined entries fail closed; wraparound remains in logical probe order.
+- Fake contract now passes 32 assertions, including incomplete source reads, missing/undefined values, duplicate/reordered/out-of-window indices, wraparound, and explicit-null empty semantics.
+- Isolated JavaScript validation result: `ok:true`, `tests:32`, `failures:[]`. This is a pure in-memory source test only; it does not prove real Sheets range reads, API atomicity, Apps Script ScriptLock concurrency, or performance.
+- No Apps Script fake test was run. No spreadsheet/sink, Script Properties, real lock, trigger, Gate, restore writer, production/backup/FACT, or deployment was accessed or changed.
+- The bounded-read fake-contract gap is CLOSED for the current design contract. Runtime adapter remains NOT IMPLEMENTED / NOT AUTHORIZED; new sink provisioning remains NOT AUTHORIZED; production restore remains NOT READY.
