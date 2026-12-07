@@ -7238,3 +7238,35 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 
 ### Next action tunggal
 Lanjutkan source-only audit Candidate A2a pada segmen berikutnya yang langsung berdekatan dalam file yang sama; patch hanya bila ditemukan gap konkret, dan jangan meminta operator menjalankan fungsi lain sebelum source/docs workflow serta isolated push untuk revisi berikutnya SUCCESS.
+
+
+## 7 Desember 2026 — Candidate A2a adapter ambiguous ScriptLock acquisition fail-safe
+
+### Temuan source audit
+- Audit dependensi langsung benchmark menemukan `mantulAuditRT4A2aAppendWithDeps_()` memanggil `lock.tryLock(15000)` sebelum blok `try/finally`.
+- Jika `tryLock()` melempar exception setelah lock sempat terambil, jalur lama tidak mencoba `releaseLock()`. Ini adalah celah source-level pada penanganan acquisition outcome yang ambigu; bukan bukti pernah terjadi pada real Apps Script.
+
+### Patch terarah
+- File `MantulRestoreAuditStage4CandidateA2a.gs`:
+  - `lockFactory()` failure sekarang dikembalikan sebagai `LOCK_UNAVAILABLE` tanpa append.
+  - Exception dari `tryLock()` sekarang diklasifikasikan `LOCK_ACQUIRE_UNKNOWN`; jalur melakukan best-effort `releaseLock()`, mencatat waktu wait/release, status release, dan error release bila ada.
+  - Tidak ada precheck maupun append setelah exception; tidak ada retry.
+  - Bila best-effort release gagal, hasil secara eksplisit menyatakan `lockReleaseSucceeded:false`; ini bukan klaim bahwa lock pasti sudah dilepas.
+- Ditambahkan tiga kontrak fake pada suite adapter: exception setelah simulated acquisition memicu release, metrik yang tersedia finite, dan release failure dilaporkan tanpa append.
+- File `MantulRestoreAuditStage4CandidateA2aBenchmark.gs` menambahkan dua kontrak fake pada entrypoint service-free yang menjadi satu-satunya suite operator berikutnya. Suite ini memanggil adapter dengan dependency fakes, bukan Apps Script service.
+- Target fake-only benchmark suite berubah dari **101 menjadi 103 assertions**.
+
+### Static validation
+- Adapter source: 445 baris, 10 deklarasi fungsi, tanpa duplicate declaration, 28 assertion pada suite adapter.
+- Benchmark source: 1.480 baris, 51 deklarasi fungsi terdeteksi secara tekstual (termasuk helper bersarang), tanpa duplicate declaration, 103 assertion pada suite benchmark.
+- Guard `LOCK_ACQUIRE_UNKNOWN`, best-effort release, dua fake contracts pada benchmark suite, dan tiga fake contracts pada adapter suite ditemukan pada source aktual.
+- Ini static/source validation; bukan parser Apps Script penuh, runtime, real ScriptLock, Sheets API, atau performance proof.
+
+### Validasi dan status
+- Source commit: `d11efbf5235eb9a86f7d96397123a4c93011e9dd` (adapter) dan `781e302f59c4bf16a3476cff9b42169ec4c1a583` (benchmark fake contracts).
+- Source workflow #288 / run `47759421622` sedang berjalan saat catatan ini dibuat; tunggu job dan isolated push step SUCCESS sebelum meminta operator.
+- Candidate A2a real runtime/API/performance tetap **NOT TESTED**. Stage 3 dan Candidate A tetap **PERFORMANCE FAIL / STOP**. Production restore tetap **NOT READY**.
+- Tidak ada sink dibuat, Advanced Sheets diaktifkan, real Apps Script service dijalankan, production/backup/Gate/FACT/restore writer/trigger/cache diakses, deployment, atau production mutation. Tidak ada exactly-once guarantee.
+
+### Next action tunggal
+Setelah source workflow dan kedua workflow dokumentasi SUCCESS termasuk isolated Apps Script push, minta operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` dengan target `ok:true`, `tests:103`, `failures:[]`, dan seluruh safety flags false. Jangan jalankan adapter contract entrypoint, ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
