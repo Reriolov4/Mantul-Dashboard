@@ -1338,3 +1338,50 @@ V27 is an **audit with findings**, not a lifecycle safety pass. Native coordinat
 
 ### Boundaries and status
 No runtime adapter invocation, Apps Script function execution, real sink, spreadsheet/range I/O, Script Properties, real locks, production/backup/FACT/Gate/restore writer, trigger, deployment, or permission changes. Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized; production restore **NOT READY**. No exactly-once claim.
+
+
+## 8 December 2026 — V28 proposed native coordinator boundary design
+
+### Purpose
+Translate V27's five native-integration gaps into an executable, isolated
+boundary model before proposing any operational coordinator change.
+
+### Files
+- Added `FactCompactionProductionRestoreV28NativeCoordinatorBoundaryDesignContract.gs`.
+- Added `scripts/test-mantul-restore-v28-native-coordinator-boundary-design.js`.
+- Wired the V28 runner into `scripts/test-mantul-audit-event-id-index-contract.js`.
+
+### Proposed invariants under test
+1. Pending descriptor blocks range I/O, compare I/O, next-batch progression,
+   and lease release.
+2. Audit ambiguity independently blocks those same transitions.
+3. The immutable descriptor is persisted before any protected I/O.
+4. ACK must match the exact pending descriptor.
+5. Sequence advances only after exact ACK state transition.
+6. Read-only reconciliation never appends and never acknowledges.
+7. Exact reconciliation preserves the pending descriptor pending a separate
+   persisted ACK transition.
+8. If sink ACK is followed by metadata persistence ambiguity, persisted
+   pending state continues to block progression.
+9. A compare-and-swap revision store rejects the second stale writer.
+10. Lease release requires no active batch.
+11. Next batch requires the previous batch to be terminal.
+
+### Interpretation
+This is a proposed pure model, not an implementation in the actual
+cross-layer coordinator. The CAS fake is an abstract single-process
+compare-and-swap model; it does not prove Apps Script Script Properties,
+ScriptLock, or distributed concurrency semantics. The descriptor fields
+in this model are illustrative and do not replace Stage 2 canonical event
+construction.
+
+### Verification
+V28 CI status is pending until the runner commit workflow succeeds. Do not
+treat the model passing as native integration or production readiness.
+
+### Boundaries
+No operational coordinator source changed. No EVENT_ID adapter invocation,
+Apps Script service, real sink, spreadsheet, Script Properties, real lock,
+production/backup/FACT/Gate/restore writer, trigger, deployment, or permission
+change. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
+production restore `NOT READY`. No exactly-once claim.
