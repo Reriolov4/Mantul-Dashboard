@@ -41,7 +41,7 @@ function makeHarness(o) {
   const indexRows = [['STATE','EVENT_ID','PAYLOAD_DIGEST','LEDGER_ROW','SCHEMA_VERSION']];
   for (let i=0;i<config.ledgerCapacity;i++) ledgerRows.push(blank(7));
   for (let i=0;i<config.indexCapacity;i++) indexRows.push(blank(5));
-  let batchCalls=0, probeReads=0, indexSingleReads=0, releaseCalls=0, lockCalls=0;
+  let batchCalls=0, probeReads=0, indexSingleReads=0, releaseCalls=0, lockCalls=0, hasLockCalls=0;
   let lockAcquired=false;
   const ledger = {
     getLastRow() { for(let i=ledgerRows.length-1;i>=0;i--) if(!isBlank(ledgerRows[i])) return i+1; return 0; },
@@ -81,10 +81,18 @@ function makeHarness(o) {
         lockAcquired=!o.lockUnavailable;
         return lockAcquired;
       },
+      hasLock() {
+        hasLockCalls++;
+        if(o.hasLockThrowsAcquire && hasLockCalls===1) throw new Error('fake hasLock acquisition failure');
+        if(o.hasLockThrowsRelease && hasLockCalls>1) throw new Error('fake hasLock release verification failure');
+        if(o.hasLockAcquireFalse && hasLockCalls===1) return false;
+        if(o.silentRelease && releaseCalls>0) return true;
+        return lockAcquired;
+      },
       releaseLock() {
         releaseCalls++;
         if(o.releaseThrows) throw new Error('fake release failure');
-        lockAcquired=false;
+        if(!o.silentRelease) lockAcquired=false;
       }
     };
   }};
@@ -200,6 +208,22 @@ if(typeof sandbox.appendMantulRestoreAuditEventIndexedV1!=='function' ||
   h=makeHarness({tryLockThrows:true}); r=h.invoke(); s=h.stats();
   check('trylock_exception_fails_closed_without_false_release',
     r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===0);
+
+  h=makeHarness({hasLockAcquireFalse:true}); r=h.invoke(); s=h.stats();
+  check('trylock_true_but_haslock_false_prevents_operation',
+    r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.batchCalls===0&&s.releaseCalls===0);
+
+  h=makeHarness({hasLockThrowsAcquire:true}); r=h.invoke(); s=h.stats();
+  check('haslock_acquisition_exception_fails_closed_and_attempts_safe_release',
+    r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.batchCalls===0&&s.releaseCalls===1&&!s.lockAcquired);
+
+  h=makeHarness({silentRelease:true}); r=h.invoke(); s=h.stats();
+  check('silent_release_without_haslock_false_withholds_ack',
+    r.status==='COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===1&&s.lockAcquired);
+
+  h=makeHarness({hasLockThrowsRelease:true}); r=h.invoke(); s=h.stats();
+  check('haslock_release_verification_exception_withholds_ack',
+    r.status==='COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===1);
 
   h=makeHarness(); h.seedExactPair(); r=h.invoke(); s=h.stats();
   check('exact_replay_acks_only_after_lock_release',
