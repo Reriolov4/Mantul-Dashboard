@@ -77,6 +77,7 @@ function makeHarness(o) {
     if(o.getLockThrows) throw new Error('fake getScriptLock failure');
     return {
       tryLock() {
+        if(o.tryLockThrowsAfterAcquire) { lockAcquired=true; throw new Error('fake tryLock failure after acquisition'); }
         if(o.tryLockThrows) throw new Error('fake tryLock failure');
         lockAcquired=!o.lockUnavailable;
         return lockAcquired;
@@ -218,6 +219,11 @@ if(typeof sandbox.appendMantulRestoreAuditEventIndexedV1!=='function' ||
   h=makeHarness({tryLockThrows:true}); r=h.invoke(); s=h.stats();
   check('trylock_exception_fails_closed_without_false_release',
     r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===0);
+
+  h=makeHarness({tryLockThrowsAfterAcquire:true}); r=h.invoke(); s=h.stats();
+  check('trylock_exception_after_acquisition_rechecks_and_releases_owned_lock',
+    r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&r.lockRelease==='RELEASED'&&
+    s.releaseCalls===1&&!s.lockAcquired&&s.batchCalls===0);
 
   h=makeHarness({hasLockAcquireFalse:true}); r=h.invoke(); s=h.stats();
   check('trylock_true_but_haslock_false_prevents_operation',
