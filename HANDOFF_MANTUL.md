@@ -7787,3 +7787,18 @@ Minta approval eksplisit terpisah untuk rencana real-runtime Candidate A2a yang 
 
 ### Satu langkah berikutnya
 Minta persetujuan eksplisit untuk Phase 1 saja: menambahkan Google Sheets Advanced Service v4 ke manifest isolated dan enable API Cloud terkait bila diperlukan, lalu validasi serta isolated source push. Tidak ada runtime execution/sink creation pada Phase 1.
+
+
+## 7 Desember 2026 — Phase 1 Candidate A2a (manifest service config)
+
+- Operator explicitly approved Phase 1 only: configure Google Sheets Advanced Service v4 in the isolated Apps Script project, validate, and push source. This approval does not authorize Phase 2 runtime Script Properties preflight, sink creation, benchmark, probes, summary, or production/backup access.
+- Updated `appsscript.json` to add `dependencies.enabledAdvancedServices`: `{ userSymbol: "Sheets", serviceId: "sheets", version: "v4" }`. Existing timezone (`Asia/Jakarta`), exception logging (`STACKDRIVER`), and runtime (`V8`) preserved.
+- Manifest JSON parsed successfully; service identifier/version/userSymbol checked before commit.
+- Manifest commit `0d1dc9f8066e1ff812927dcb4419830217f26adb`.
+- Isolated source push workflow #342 / run `47776792154` triggered by manifest commit; verify terminal status before treating push as successful.
+- Important limitation: available integrations do not provide Google Cloud project service administration. Matching Google Sheets API enablement in the Cloud project associated with isolated Apps Script project is NOT VERIFIED and was NOT performed here. Do not infer API is enabled just because manifest lists Advanced Service.
+- Runbook updated with Phase 1 record: commit `357699d60a3d7ef54ec606df783af4596f44a44c`.
+- No Apps Script runtime function executed; no Script Properties read; no spreadsheet/sink created; no API append; no benchmark/probe/summary; no production/backup/FACT/RAW/INDEX/Gate/restore writer/trigger/cache/deployment access.
+
+### One next step
+After isolated push workflow #342 succeeds, have an authorized operator confirm Google Sheets API is enabled for the isolated project's associated Cloud project (enable only that API if required). Phase 2 remains separately approval-gated.
