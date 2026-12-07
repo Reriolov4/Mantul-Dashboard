@@ -939,3 +939,85 @@ V22 is a coordinator-boundary contract using coordinator-shaped in-memory state;
 
 ### Boundaries and status
 No EVENT_ID runtime adapter invocation, Apps Script service execution, sink creation, spreadsheet/range I/O, Script Properties, real locks, production/backup/FACT/Gate/restore writer, trigger, deployment, or runtime permission changes. No exactly-once claim. Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized; production restore **NOT READY**.
+
+
+## 7 December 2026 — V23 actual cross-layer coordinator / Stage 2 descriptor composition
+
+### Scope
+V23 invokes the existing pure functions in
+`FactCompactionProductionRestoreCrossLayerCoordinatorContract.gs` for writer
+and verifier orchestration. Its audit callback is replaced only inside the
+Node VM by a fake bridge that uses the V21 persisted Stage 2 descriptor
+builder, fake persistence envelope, and in-memory read-only reconciliation
+sink. No Apps Script service or operational adapter is called.
+
+Added:
+- `FactCompactionProductionRestoreV23ActualCoordinatorDescriptorContract.gs`
+- `scripts/test-mantul-restore-v23-actual-coordinator-descriptor.js`
+- CI wiring in `scripts/test-mantul-audit-event-id-index-contract.js`.
+
+### Final verification
+V23: **6/6 PASS**. Existing consolidated test chain also passed.
+Workflow #655 / run `47845067534`: **SUCCESS**:
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47845067534
+
+The workflow's final step synchronized source to the isolated Apps Script test
+project only. No Apps Script function or adapter was executed.
+
+Final V23 contract commit: `769442b490b9d011ad295e78693097555d330f98`.
+Final V23 runner/count commit: `528c3ab597e1035300aad6ba3d2b9d767364643d`.
+
+### What V23 actually proved
+1. The actual writer coordinator can use persisted Stage 2 descriptors for
+   STARTED and terminal events. Its terminal writer receipt remains available
+   after the active batch is cleared, so the bridge binds the terminal event
+   to `lastBatchReceipt`.
+2. A writer STARTED append ambiguity persists the exact descriptor before
+   range I/O; range I/O remains zero. After simulated restart, read-only
+   reconciliation finds the same event and does not append again.
+3. A definite no-write result leaves the pending descriptor and active batch
+   intact, with no writer range I/O.
+4. A verifier STARTED append ambiguity persists the descriptor and stops
+   before compare I/O. The exact event can be reconstructed and reconciled
+   read-only after simulated restart.
+5. The actual verifier mismatch state remains `RECOVERY_REQUIRED`; the
+   coordinator does not promote it to ready.
+
+### V23 integration gap — explicit finding, not hidden
+The actual verifier coordinator clears `verifierSession.activeBatch` inside
+`mantulProdRestoreVerifyCompareBatch_()` before it calls the terminal audit
+callback for `VERIFY_SUCCEEDED` or `VERIFY_MISMATCH`. Unlike the writer
+session, the verifier session does not retain a durable `lastBatchReceipt`
+or equivalent immutable completed-batch descriptor. The callback receives
+only `phase` and `batchKey`, so the bridge cannot reconstruct and bind the
+terminal descriptor from persisted state.
+
+The V23 fake bridge therefore fails closed for verifier terminal events:
+- successful compare stops at `VERIFY_TERMINAL_AUDIT`;
+- mismatch remains `RECOVERY_REQUIRED` and stops at `MISMATCH_AUDIT`;
+- no verifier terminal descriptor is appended;
+- coordinator marks `auditAmbiguous=true`, a conservative blocker, even
+  though the missing batch descriptor is detected before an audit dispatch.
+
+This is a real state-contract gap in the existing pure coordinator, not a
+failure of the EVENT_ID index adapter. Do not patch around it with an
+in-memory-only cache: that would not survive worker restart and would not
+prove persisted identity binding.
+
+### Next stage — V24
+Design and test a durable immutable verifier batch receipt/descriptor that is
+stored in the verifier session before compare I/O and remains available after
+the compare transition clears `activeBatch`. Bind terminal success/mismatch
+events to that exact persisted descriptor, including mismatch evidence.
+Test restart, persistence ambiguity, append ambiguity, and exact replay.
+Only after the state contract is explicitly reviewed should the verifier core
+or coordinator be changed. Keep V24 fake-only and do not wire the real
+EVENT_ID runtime adapter.
+
+### Boundaries and status
+No EVENT_ID adapter invocation, Apps Script service execution, sink creation,
+real spreadsheet/range I/O, Script Properties, real locks, production/backup/
+FACT/Gate/restore writer, trigger, deployment, or runtime permission changes.
+All range I/O in V23 is in-memory fake data. No exactly-once claim.
+Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized;
+production restore **NOT READY**.
