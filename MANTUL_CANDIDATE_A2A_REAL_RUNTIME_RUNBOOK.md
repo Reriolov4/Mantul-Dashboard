@@ -149,3 +149,16 @@ The entrypoint is read-only. It checks the pinned Script ID, reads Script Proper
 Expected safe result: `ok: true`, `status: PREFLIGHT_READ_ONLY_PASS`, `readOnly: true`, `appendInvoked: false`. If any known marker already exists, the budget fails, the service method is absent, or the project ID differs, the function returns a STOP/manual-review result. Do not clear markers or rerun after ambiguous execution; send the complete execution log for review.
 
 This result verifies method availability only, not API authorization/append success, concurrency, or performance. Phase 2 is not PASS until the operator runs the function and the returned log is reviewed. Phase 3–6 require separate approval.
+
+
+## 10. Phase 2 preflight log visibility correction — 7 December 2026
+
+The first operator invocation of `preflightMantulRestoreAuditCandidateA2aStage4()` displayed only “Execution completed” and no result object. Apps Script does not automatically print a function's returned object; this is **not** evidence of a passing or failing preflight.
+
+A read-only logging wrapper is now available:
+
+`runMantulRestoreAuditCandidateA2aReadOnlyPreflightAndLogStage4()`
+
+It calls the existing preflight and prints the returned summary with `console.log(JSON.stringify(result))`. It does not add any property mutation, spreadsheet operation, API append, lock, trigger, or production/backup access. Source commit: `8f0f949bcf8b42cc601470140414d6c187fa74ef`; isolated source push workflow #357 / run `47780777978` SUCCESS.
+
+**Operator action:** run only the wrapper above in the pinned isolated Apps Script project, then provide the execution log line beginning `MANTUL RESTORE AUDIT CANDIDATE A2a PHASE 2 PREFLIGHT:`. Review the complete JSON before declaring Phase 2 PASS or STOP. Do not run bootstrap, benchmark runner, ARM/holder/probe, or summary. Phase 3–6 remain separately approval-gated; production restore remains NOT READY.
