@@ -7903,3 +7903,17 @@ Siapkan **satu entrypoint read-only preflight khusus Phase 2** pada branch yang 
 - Jika throw/timeout/hasil ambigu atau tidak lengkap: STOP. Jangan rerun, clear/reset properties, delete workbook, search-and-pin orphan, atau melanjutkan benchmark.
 - Phase 4 benchmark, Phase 5 ARM/holder/probes, Phase 6 summary, production/backup/FACT/RAW/INDEX, Gate, restore writer, trigger, cache, dan deployment **tetap tidak disetujui**. Production restore tetap NOT READY.
 - Belum ada sink yang dibuat pada checkpoint ini; menunggu operator menjalankan satu fungsi yang disetujui.
+
+
+## 7 Desember 2026 — Phase 3 disposable sink runtime PASS
+
+- Operator mengirim log pukul **15:55:21 WIB** dari `createMantulRestoreAuditCandidateA2aSinkStage4()`.
+- Hasil: `ok:true`, `testOnly:true`, `status:A2A_SINK_READY`.
+- Sink ID: `1B9BV_t0zkY5jjbxCURE_E2el0OMvDVdfcUjv1wJbgZc`.
+- URL: https://docs.google.com/spreadsheets/d/1B9BV_t0zkY5jjbxCURE_E2el0OMvDVdfcUjv1wJbgZc/edit
+- Tab: satu `AUDIT_EVENTS`; tujuh header A:G persis sesuai kontrak; `initialDataRows:0`; `onlyColumns:"A:G"`.
+- Flag output untuk production, backup, Gate, FACT, restore writer, trigger, deployment, production mutation semuanya `false`.
+- Source entrypoint memverifikasi satu tab, lastRow 1 / lastColumn 7, ID tidak masuk denylist, sink ID Script Property readback, dan bootstrap state `READY` readback sebelum mengembalikan `A2A_SINK_READY`. Nilai readback internal tersebut tidak dicetak terpisah pada JSON, tetapi merupakan guard yang wajib dilewati sebelum status sukses.
+- **Phase 3 PASS.** Sink header-only sudah ada; jangan rerun bootstrap, menghapus/clear sink, atau mengubah propertinya.
+- Phase 4 benchmark/seed/append belum dijalankan dan belum disetujui. Phase 5/6 dan semua akses production/backup/FACT/RAW/INDEX, Gate, restore writer, trigger, cache, deployment tetap dilarang. Production restore tetap **NOT READY**.
+- Langkah berikutnya hanya setelah persetujuan eksplisit terpisah: review dan otorisasi Phase 4 benchmark pada sink ID di atas. Belum ada tindakan Phase 4.
