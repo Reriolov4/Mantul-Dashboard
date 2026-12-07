@@ -218,3 +218,6 @@ require('./test-mantul-restore-v32-stage2-envelope-composition.js');
 
 // V33 ACK_PERSISTED -> next event lifecycle composition.
 require('./test-mantul-restore-v33-ack-persisted-next-event.js');
+
+// V34 fake-only coordinator audit state + actual persistence envelope bridge.
+require('./test-mantul-restore-v34-coordinator-audit-envelope-bridge.js');
