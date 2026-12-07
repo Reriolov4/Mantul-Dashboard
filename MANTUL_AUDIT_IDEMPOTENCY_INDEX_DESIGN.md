@@ -474,3 +474,8 @@ A final static edge-case review found two classifications that must remain conse
 - Finalization recognizes only `APPLIED` as a confirmed dispatch and `REJECTED` as a definitive rejection. Any other dispatch value—including malformed or unrecognized status—is `OUTCOME_UNKNOWN`, not `WRITE_NOT_CONFIRMED`.
 
 Four fake-contract assertions were added for these cases. This is source-only hardening; the expanded suite has not yet been executed. It does not change the runtime-authorization boundary.
+
+
+## Automated fake-contract execution
+
+A Node.js VM runner now executes the pure in-memory contract in CI: `scripts/test-mantul-audit-event-id-index-contract.js`. The isolated source-push workflow runs it before `clasp push --force`, requires exactly 79 passing assertions, and checks that all external-service/side-effect flags remain false. This is not real Apps Script runtime validation and does not prove Sheets API atomicity, ScriptLock concurrency, or performance. Record PASS only after inspecting the workflow run and test step.
