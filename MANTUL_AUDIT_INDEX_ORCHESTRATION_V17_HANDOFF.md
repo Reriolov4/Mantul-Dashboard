@@ -43,12 +43,25 @@ made the public response contract incomplete.
 
 ## Verification state
 
-The source and fake-test changes are committed to the isolated branch.
-No consolidated V17 test workflow has yet been observed for the code/test
-commits. Do not describe V17 as CI-passed until a workflow run confirms all
-suites. Prior V16 baseline remains workflow #610 / run `47835266813`
-SUCCESS. V16 documentation source-sync runs #612 and #613 completed SUCCESS;
-these are source synchronization, not V17 test execution.
+V17 consolidated workflows #614 / run `47836007293` and #615 /
+run `47836028079` both completed **SUCCESS**. Both runs passed:
+
+| Suite | Result |
+|---|---:|
+| Design contract | 79/79 |
+| Outer orchestration | 13/13 |
+| Locked-body | 19/19 |
+| Append lifecycle | 47/47 |
+| Read-only reconciliation lifecycle | 24/24 |
+| Fake SpreadsheetApp preflight | 16/16 |
+| Config validation | 9/9 |
+| Adapter static checks | 8/8 |
+
+Both workflows also completed the isolated Apps Script source push step.
+This is source synchronization only; the adapter was not invoked in Apps
+Script runtime. No production, backup, FACT, Gate, restore-writer, trigger,
+cache, or deployment access/mutation occurred. This verification does not
+establish exactly-once delivery or production restore readiness.
 
 ## Next bounded step
 
