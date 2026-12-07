@@ -5532,3 +5532,47 @@ Pada baseline 5.000, protected-body p95 1.199 ms dan lookup p95 1.022 ms juga me
 - Isolated JavaScript validation result: `ok:true`, `tests:32`, `failures:[]`. This is a pure in-memory source test only; it does not prove real Sheets range reads, API atomicity, Apps Script ScriptLock concurrency, or performance.
 - No Apps Script fake test was run. No spreadsheet/sink, Script Properties, real lock, trigger, Gate, restore writer, production/backup/FACT, or deployment was accessed or changed.
 - The bounded-read fake-contract gap is CLOSED for the current design contract. Runtime adapter remains NOT IMPLEMENTED / NOT AUTHORIZED; new sink provisioning remains NOT AUTHORIZED; production restore remains NOT READY.
+
+
+## 7 Desember 2026 — Static adapter contract review (source-only; no runtime implementation)
+
+### Canonical event and ledger mapping
+
+- The future adapter must call the existing `mantulAuditRT2Validate_(event)` before any spreadsheet I/O. Its returned rebuilt event is authoritative. Do not introduce a second event-ID, payload digest, or canonical-envelope implementation.
+- Construct the ledger row using the Stage 2 seven-column contract: EVENT_ID, MANTUL_RESTORE_AUDIT, actor, eventType, envelopeCanonical, occurredAt, RECORDED. Preserve typed numeric value for AT_EPOCH_MS.
+- Construct the index row using exactly five typed cells: OCCUPIED, full EVENT_ID, payloadDigest, one-based ledger row number, schema version.
+
+### Exact runtime call boundary
+
+- The pure batch builder's current output is a local plan object containing both `spreadsheetId` and `requests`. Do not pass that whole object as the Advanced Sheets request body. The runtime adapter must call `Sheets.Spreadsheets.batchUpdate({requests: plan.requests}, plan.spreadsheetId)` (or the equivalent documented signature) and keep spreadsheet identity outside the request resource.
+- Validate before dispatch that the two UpdateCells ranges target distinct validated sheet IDs, exactly one ledger row of seven columns, exactly one index row of five columns, and remain within the already allocated grid. No append/insert/row expansion request is allowed.
+- Validate target ledger row and selected index slot are blank while holding the cooperative ScriptLock. A target row outside the configured ledger capacity, a nonblank target, or a full/probe-exhausted index fails closed.
+
+### Bounded read implementation requirements
+
+- Compute the deterministic home index from the validated full EVENT_ID and pinned index/hash schema. Validate capacity is the approved power of two and the probe limit is within the configured bound.
+- Read exactly the bounded probe window, never the whole index grid. Use one contiguous range when it does not wrap; otherwise use exactly two contiguous ranges and concatenate values in logical probe order. Validate returned row counts and column counts before constructing the explicit snapshot. Every returned blank cell must be represented explicitly as null; missing/short responses must fail closed, never be padded as empty.
+- Snapshot validation remains mandatory after range-shape validation. Full EVENT_ID comparison is required; hash prefix alone is never identity. Inspect the entire bounded window to detect duplicate IDs or a matching ID after an earlier empty slot.
+- For a matching slot, read the pointed ledger row and verify all seven canonical columns plus the slot's full EVENT_ID, digest, row pointer and schema. A matching digest alone is insufficient.
+
+### Lock, dispatch, readback and acknowledgement state
+
+1. Validate/canonicalize the event and validate immutable configuration before I/O.
+2. Resolve the pinned spreadsheet and both tabs; verify spreadsheet ID, sheet IDs, names, headers and allocated grid dimensions. Do not perform writes.
+3. Acquire the same-project ScriptLock. If acquisition is false, stop without any lookup or write. If acquisition throws, treat acquisition as ambiguous, make only a best-effort release if appropriate, and never proceed.
+4. Under the lock, read the bounded index probe window. If an exact existing pair is found, return ALREADY_RECORDED_EXACT only after complete ledger verification. Conflict, duplicate, malformed, gap, pointer mismatch or incomplete read fails closed.
+5. For a new event, choose the next sequential ledger row within the approved preallocated ledger capacity, verify that exact seven-cell target is blank, and verify the selected five-cell index slot is blank. No insert rows, sheet resize, rehash or automatic repair.
+6. Mark dispatch as potentially started immediately before calling Advanced Sheets batchUpdate. A thrown transport error, timeout, malformed response or uncertain dispatch is OUTCOME_UNKNOWN; do not retry.
+7. After a successful response, read back both exact ranges and verify every cell, including full canonical envelope and row pointer. Response payload alone is not acknowledgement.
+8. Release the lock in an explicit controlled path and record release outcome. ACKNOWLEDGED is allowed only if batch response, exact two-sided readback, and lock release all succeed. If writes are verified but release fails/throws, withhold ACK and report a committed-but-unacknowledged/lock-release-unknown state for reconciliation. Never return ACK from a finally block or allow a release exception to masquerade as a clean success.
+
+### API request shape and current fake coverage gap
+
+- The fake batch builder verifies typed UpdateCells shapes, but it does not prove the Apps Script Advanced Sheets invocation signature, OAuth availability, actual range reads, actual cell typing, or readback behavior.
+- The existing fake pair verifier uses a normalized ledger-row representation; the runtime acceptance suite must additionally test the raw seven-cell ledger row mapping and five-cell index row mapping, including numeric AT_EPOCH_MS and row pointer.
+- The runtime fake contract must explicitly model lock release failure after a successful two-sided write and assert that the result is not ACKNOWLEDGED. It must also cover incomplete/short range responses, both wraparound ranges, out-of-grid row allocation, occupied ledger target, occupied selected index slot, and API dispatch ambiguity.
+- Stage 2's existing adapter is a reference for canonical event validation only; do not copy its full-column scan, append/insert behavior, or release semantics into the new adapter.
+
+### Review decision
+
+The architecture is sufficiently specified for a later source-implementation proposal, subject to the remaining fake-contract additions above. This review does not authorize writing the runtime adapter, invoking Apps Script services, provisioning an index tab/sink, running a new runtime test, or accessing production/backup/FACT/Gate/restore writer. Capacity remains provisional (N=5,000, L=5,000, C=16,384, max probe=64); actual workbook grid budget and target-ledger state remain unverified. Production restore remains NOT READY.
