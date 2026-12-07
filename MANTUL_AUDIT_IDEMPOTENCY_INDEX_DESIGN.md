@@ -861,3 +861,39 @@ No Apps Script adapter runtime invocation, sink creation, production/backup/
 FACT/Gate/restore-writer/trigger/deployment access or mutation. No runtime
 permission request. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
 unauthorized; production restore **NOT READY**.
+
+
+## 7 December 2026 — Readback and lock service failure matrix V13
+
+Introduced `mantulAuditIdxRT1ReadValues_` as the single strict boundary for
+Spreadsheet Range reads used by the adapter. It verifies that the sheet has
+`getRange`, the returned range has `getValues`, and the returned data is an
+array with exactly the requested row count and column width. Distinct failure
+codes identify invalid range services, missing read methods, incomplete rows,
+and malformed row widths. Probe reads, ledger reads, index slot reads, target
+blank checks, and both post-dispatch raw readbacks now use this boundary.
+
+Fake tests now cover null Range objects, absent getValues methods, non-array
+read results, malformed probe/readback results, non-boolean hasLock acquisition
+and release verification, and missing releaseLock behavior. Every malformed
+pre-dispatch read fails without batch dispatch and releases an acquired lock.
+Malformed post-dispatch reads produce COMMITTED_UNVERIFIED, withhold ACK, and
+still require verified lock release. Reconciliation remains strictly
+read-only and releases its lock for malformed read services.
+
+Workflow #588 / run `47833410970` completed **SUCCESS**, including isolated
+Apps Script source push. Verified suites: design 79/79, orchestration 13/13,
+locked body 19/19, append lifecycle 44/44, read-only reconciliation 20/20,
+fake SpreadsheetApp preflight 16/16, config 9/9, static checks 8/8. Test
+checkpoint: `bf424a46c230e88ebab6b77c4310bd5157f52646`.
+
+An earlier workflow #584 was red because several per-file pushes triggered
+concurrent CI runs while the branch was advancing; its runner/test-count
+snapshot was not aligned. The final consolidated latest-branch workflow #588
+ran all suites against the completed V13 source and passed. This was test/CI
+sequencing, not a failing assertion in the final V13 test set.
+
+No Apps Script adapter runtime invocation, sink creation, production/backup/
+FACT/Gate/restore-writer/trigger/deployment access or mutation. No runtime
+permission request. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
+unauthorized; production restore **NOT READY**.
