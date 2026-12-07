@@ -5588,3 +5588,16 @@ The architecture is sufficiently specified for a later source-implementation pro
 - Scope remains pure in-memory. This does not test actual Advanced Sheets method invocation, OAuth, actual range reads/writes, Google Sheets batch atomicity, ScriptLock acquire/release, concurrency, or performance.
 - No Apps Script test function was run; no spreadsheet/sink, Script Properties, real lock, trigger, Gate, restore writer, production/backup/FACT, or deployment was accessed or changed.
 - Source fake contract is stronger, but runtime adapter remains NOT IMPLEMENTED / NOT AUTHORIZED. No new sink or runtime test is authorized. Provisional sizing and unknown target-ledger/workbook-grid state remain open. Production restore remains NOT READY.
+
+
+## 7 Desember 2026 — Workbook identity and grid metadata contract (source-only)
+
+- Added a pure metadata validator to the fake design contract. It requires the exact pinned spreadsheet ID; distinct, valid sheet IDs and tab names; exact expected ledger/index sheet IDs; exact header order; and exact preallocated grid dimensions before any adapter write path can proceed.
+- Explicit proposed v1 header labels are now recorded for review:
+  - Ledger: `EVENT_ID, EVENT, ACTOR_EMAIL, ACTION, REASON_JSON, AT_EPOCH_MS, OUTCOME`.
+  - Index: `STATE, EVENT_ID, PAYLOAD_DIGEST, LEDGER_ROW, SCHEMA_VERSION`.
+  These are design-contract labels; the index tab does not yet exist and no sheet was provisioned.
+- The workbook budget check sums allocated rows × columns for every tab in the supplied metadata snapshot, adds an explicit reserve, and compares the result with a supplied workbook cell limit. The limit and metadata must be established from a future approved read-only preflight; this fake test does not inspect any real workbook.
+- Added eight assertions covering pinned spreadsheet identity, sheet-ID mismatch, header mismatch, grid mismatch, duplicate sheet IDs, all-tab cell accounting, and budget overrun. Exact local harness result: `ok:true`, `tests:55`, `failures:[]`.
+- The expected ledger/index grid sizes in the fake test are synthetic planning inputs (5,001×7 and 16,385×5), not approved production dimensions. N=5,000, L=5,000, C=16,384 remain provisional only. Actual workbook metadata, total allocated cells, reserve and target ledger state remain UNKNOWN / NOT VERIFIED.
+- This remains pure in-memory source validation. No Apps Script runtime, spreadsheet metadata, Advanced Sheets, Properties, lock, sink, production/backup/FACT/Gate/restore writer, trigger or deployment was accessed. Runtime adapter remains NOT IMPLEMENTED / NOT AUTHORIZED; production restore remains NOT READY.
