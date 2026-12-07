@@ -5457,3 +5457,16 @@ Pada baseline 5.000, protected-body p95 1.199 ms dan lookup p95 1.022 ms juga me
 - Hasil: `ok:true`, `tests:24`, `failures:[]`; seluruh safety flags false.
 - Eksekusi ini hanya menjalankan fungsi pure in-memory; bukan Apps Script runtime, tidak mengakses Google service, dan bukan bukti real Sheets batch atomicity, ScriptLock concurrency, atau performa.
 - Satu bug pada klasifikasi slot korup ditemukan oleh run awal, diperbaiki agar menghasilkan status `INDEX_SLOT_CORRUPT` fail-closed, lalu suite dijalankan ulang dan lulus 24/24.
+
+
+### Hasil validasi Apps Script V8 — 7 Desember 2026, 16:33 WIB
+- Operator menjalankan fungsi fake-only `testMantulAuditEventIdIndexDesignContractStage1()` pada project Apps Script terisolasi.
+- Hasil log: `ok:true`, `testOnly:true`, phase `EVENT_ID_INDEX_DESIGN_FAKE_CONTRACT`, `tests:24`, `failures:[]`.
+- Semua safety flags bernilai false: spreadsheetAccess, advancedSheetsAccess, scriptPropertiesAccess, realLockAccess, sinkCreated, productionAccess, backupAccess, gateAccess, factAccess, restoreWriterAccess, triggerAccess, deployment, productionMutation, exactlyOnceClaimed.
+- Kesimpulan: pure fake contract lulus **24/24 pada isolated JavaScript harness dan Apps Script V8**. Tidak membuktikan real Sheets API atomic batch, ScriptLock concurrency, atau performance.
+- Tidak ada spreadsheet/sink/Properties/lock/trigger/Gate/restore writer/production yang disentuh oleh eksekusi ini.
+
+### Keputusan tahapan berikutnya
+- Static design review dan validasi fake contract selesai.
+- Lanjutkan source-only acceptance review sebelum runtime implementation: pastikan bentuk canonical event Stage2, kapasitas dan batas probe, ukuran grid tetap, migrasi ledger existing, API batch/readback, ambiguous outcome/reconciliation, serta external writer freeze memiliki spesifikasi implementable dan tidak saling bertentangan.
+- Belum ada izin implementasi runtime atau sink baru. Phase 5/6 tetap NOT AUTHORIZED; Phase 5 blocked by Phase 4 FAIL_STOP; production restore NOT READY.
