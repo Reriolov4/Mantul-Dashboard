@@ -777,6 +777,42 @@ function mantulAuditRT4A2aBMGetProbeLockOrFail_(props,index,lockFactory) {
   }
 }
 
+function mantulAuditRT4A2aBMMeasureProbeLock_(lock,timeoutMs,nowFn) {
+  const now=nowFn||function(){return Date.now();};
+  const startedAt=now();
+  let waitMs=0,timeout=false,lockReleaseSucceeded=null,lockReleaseError=null;
+  try {
+    if (!lock.tryLock(timeoutMs)) {
+      waitMs=now()-startedAt;
+      timeout=true;
+    } else {
+      waitMs=now()-startedAt;
+      try { lock.releaseLock();lockReleaseSucceeded=true; }
+      catch(err) {
+        lockReleaseSucceeded=false;
+        lockReleaseError='PROBE_LOCK_RELEASE_FAILED:'+String(err&&err.message||err);
+      }
+    }
+  } catch(err) {
+    waitMs=now()-startedAt;
+    timeout=true;
+    // A thrown tryLock has an ambiguous acquisition outcome. Best-effort
+    // release before the completion path requests ScriptLock again.
+    try {
+      lock.releaseLock();
+      lockReleaseSucceeded=true;
+    } catch(releaseErr) {
+      lockReleaseSucceeded=false;
+      lockReleaseError='PROBE_TRYLOCK_FAILED:'+String(err&&err.message||err)+
+        '; PROBE_LOCK_RELEASE_FAILED:'+String(releaseErr&&releaseErr.message||releaseErr);
+    }
+    if (lockReleaseError===null)
+      lockReleaseError='PROBE_TRYLOCK_FAILED:'+String(err&&err.message||err);
+  }
+  return {lockWaitMs:waitMs,timeout:timeout,lockReleaseSucceeded:lockReleaseSucceeded,
+    lockReleaseError:lockReleaseError};
+}
+
 function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
   mantulAuditRT4A2aBMGuard_();
   const props=PropertiesService.getScriptProperties(),raw=props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_);
@@ -805,18 +841,10 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
   const lock=probeLock.lock;
   const probeStartedAtMs=Date.now(),holderAgeMs=probeStartedAtMs-startedAt;
   const minimumExpectedWaitMs=Math.max(1,1000-holderAgeMs-100);
-  let waitMs,timeout=false,probeLockReleaseSucceeded=null,probeLockReleaseError=null;
-  try {
-    if (!lock.tryLock(1500)) { waitMs=Date.now()-probeStartedAtMs;timeout=true; }
-    else {
-      waitMs=Date.now()-probeStartedAtMs;
-      try { lock.releaseLock();probeLockReleaseSucceeded=true; }
-      catch(err) { probeLockReleaseSucceeded=false;probeLockReleaseError=String(err&&err.message||err); }
-    }
-  } catch(err) {
-    waitMs=Date.now()-probeStartedAtMs;timeout=true;
-    probeLockReleaseError=String(err&&err.message||err);
-  }
+  const measured=mantulAuditRT4A2aBMMeasureProbeLock_(lock,1500,function(){return Date.now();});
+  const waitMs=measured.lockWaitMs,timeout=measured.timeout;
+  const probeLockReleaseSucceeded=measured.lockReleaseSucceeded;
+  const probeLockReleaseError=measured.lockReleaseError;
   const probeFailure=timeout || probeLockReleaseSucceeded===false;
   const overlapValid=mantulAuditRT4A2aBMProbeOverlapValid_({holderStartedAtMs:startedAt,
     probeStartedAtMs:probeStartedAtMs,holderAgeMs:holderAgeMs,minimumExpectedWaitMs:minimumExpectedWaitMs,
@@ -1104,6 +1132,14 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   const probeCompleted=mantulAuditRT4A2aBMCompleteProbeAttempt_(probeProps,startedProbe,probeSample,probeLockFactory);
   check('probe_completion_persists_marker_and_sample',probeCompleted.ok&&probeCompleted.samples===1&&
     JSON.parse(probeProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='COMPLETE');
+  const ambiguousTryLock={held:false,released:false,tryLock:function(){this.held=true;throw new Error('FAKE_TRYLOCK_AFTER_ACQUIRE');},
+    releaseLock:function(){this.released=true;this.held=false;}};
+  const ambiguousTryLockResult=mantulAuditRT4A2aBMMeasureProbeLock_(ambiguousTryLock,1500,
+    (function(){const t=[1000,1045];return function(){return t.shift();};})());
+  check('probe_trylock_exception_attempts_best_effort_release',
+    ambiguousTryLockResult.timeout===true&&ambiguousTryLockResult.lockReleaseSucceeded===true&&
+    ambiguousTryLock.released===true&&ambiguousTryLock.held===false&&
+    ambiguousTryLockResult.lockReleaseError.indexOf('FAKE_TRYLOCK_AFTER_ACQUIRE')>=0);
   const completionReleaseProps=fakeProps({
     [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'MEASURING',startedAtMs:1000}),
     [MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_]:'[]'
