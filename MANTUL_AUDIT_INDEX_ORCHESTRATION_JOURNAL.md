@@ -1099,3 +1099,112 @@ FACT/Gate/restore writer, trigger, deployment, or runtime permission changes.
 All V24 persistence is fake in-memory serialization; all compare matrices are
 in-memory. No exactly-once claim. Candidate A2a Phase 4 remains **FAIL_STOP**;
 Phase 5/6 unauthorized; production restore **NOT READY**.
+
+
+## 7 December 2026 — V25 actual verifier coordinator + durable receipt composition
+
+### Scope
+V25 adds a fake-only composition around the actual pure cross-layer verifier
+coordinator:
+- `FactCompactionProductionRestoreV25ActualCoordinatorDurableVerifierReceiptContract.gs`
+- `scripts/test-mantul-restore-v25-actual-coordinator-durable-verifier-receipt.js`
+- CI wiring in `scripts/test-mantul-audit-event-id-index-contract.js`.
+
+The runner invokes the actual
+`mantulProdRestoreCrossLayerRunVerifier_()`, which in turn invokes the
+existing pure verifier prepare/compare transitions. Only the audit callback
+is replaced by a fake bridge. Persistence is the existing in-memory fake
+envelope/store and audit is the in-memory fake reconciliation sink.
+
+### Persistence-size finding and design refinement
+The first V25 composition attempt exceeded the existing
+`MANTUL_RESTORE_PERSISTENCE_MAX_CHARS_` limit of **8,000 characters**.
+This exposed a practical constraint: persisting a full batch snapshot,
+canonical copy, terminal copy, and Stage 2 payload copy in the combined
+writer/verifier envelope duplicates the same identity too many times.
+
+V25 therefore uses a compact durable receipt projection, aligned with V24
+receipt semantics:
+- operationId and verifySessionId;
+- batchKey, binding fingerprint, sheet name;
+- backup/target sheet IDs, columns, exact start/end rows;
+- canonical digest of the complete identity projection;
+- terminal outcome and mismatch evidence/digest;
+- terminal receipt digest.
+
+The full batch is checked against the active batch before the compact
+projection is persisted. The terminal event carries compact identity and
+receipt/mismatch digests rather than another full nested copy. The 8,000
+character envelope limit is unchanged. This V25 projection does not call
+V24's standalone receipt builder; it reuses V24 canonical/digest primitives
+and applies the same pending/terminal binding rules in a compact form.
+
+### V25 final verification
+**10/10 fake-only tests passed.**
+
+Workflow #675 / run `47848519218`: **SUCCESS**:
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47848519218
+
+The V25 test report confirms:
+- actual cross-layer verifier coordinator invoked;
+- actual pure verifier prepare/compare invoked;
+- compact V24-aligned receipt semantics and Stage 2 descriptor lifecycle;
+- fake persistence and fake sink only;
+- no runtime adapter, Apps Script services, spreadsheet access, production/
+  backup/Gate access, deployment, Phase 5/6, or exactly-once claim.
+
+V25 test coverage:
+1. Actual verifier coordinator success emits STARTED and terminal success
+   events from durable receipts, with monotonic acknowledged sequence.
+2. Actual verifier mismatch emits a terminal mismatch event bound to
+   mismatch evidence/digest and remains `RECOVERY_REQUIRED`.
+3. STARTED append ambiguity leaves the pending receipt and Stage 2 descriptor
+   persisted; compare I/O is blocked; read-only reconciliation does not append.
+4. Terminal append ambiguity leaves the terminal receipt and pending event
+   descriptor persisted; read-only reconciliation reuses the same event.
+5. Absent terminal event reconciliation returns unknown without append/ACK.
+6. Pending receipt persistence failure before apply blocks compare.
+7. Pending receipt persistence ambiguity after apply blocks compare.
+8. Terminal receipt persistence failure prevents terminal event dispatch;
+   coordinator remains conservatively audit-ambiguous.
+9. No next batch or sequence advancement while terminal descriptor unresolved.
+10. ACK of a mismatch event does not promote verifier or recovery readiness.
+
+Final V25 composition contract commit:
+`d2a206749cf8c8cf3cafd29ad3ca579722899a8e`.
+Compact projection refinement:
+`6f604da7a40e49085e141e5aaac124f69e262121`.
+Final metadata accuracy and runner commits:
+`86720ed38ab62c269e5b03d6663d5789eaa999ef`,
+`7d9910be308b0459240a1336d5b40b5a56b652b4`.
+
+### Limitations / remaining boundary
+V25 proves a fake-only composition of the actual pure coordinator with a
+compact durable receipt projection and Stage 2 descriptors. It does not
+prove real Apps Script property atomicity, ScriptLock concurrency, Sheets
+read/write behavior, actual EVENT_ID adapter integration, or production
+runtime safety. The bridge is a test harness, not an operational caller.
+Read-only reconciliation is exercised against the fake sink; no automatic
+append retry is introduced.
+
+### Next stage — V26
+Before any real runtime adapter integration, perform an adversarial
+persistence/restart audit of V25's compact projection:
+- validate compact receipt fields and digest after reload, including type
+  mutations, identity swaps, cross-operation/session binding and replay;
+- simulate worker restart by rebuilding from the serialized envelope only;
+- verify event descriptor payload binds the same receipt digest after reload;
+- exercise before/after-apply persistence ambiguity at each boundary;
+- prove no next batch, lease release, or sequence advance while either
+  pending receipt or pending audit descriptor is unresolved;
+- verify receipt/envelope size headroom at the 8,000-character cap with
+  explicit measured lengths, without increasing the cap.
+Do not wire the real EVENT_ID adapter or modify operational caller source.
+
+### Boundaries and status
+No EVENT_ID adapter runtime invocation, Apps Script service execution,
+real sink, real spreadsheet/range I/O, Script Properties, real locks,
+production/backup/FACT/Gate/restore writer, trigger, deployment, or permission
+changes. All data and range operations were fake/in-memory. No exactly-once
+claim. Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized;
+production restore **NOT READY**.
