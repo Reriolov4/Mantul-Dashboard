@@ -1,0 +1,196 @@
+'use strict';
+
+// Integrated fake lifecycle: real public append entry point + real locked body.
+// All Google services are replaced with deterministic in-memory doubles.
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const root = path.join(__dirname, '..');
+const sandbox = { console, Date, JSON, Math, Number, String, Object, Array, RegExp, Error, Set };
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(path.join(root, 'MantulAuditEventIdIndexDesignContract.gs'), 'utf8'), sandbox, { timeout: 5000 });
+vm.runInContext(fs.readFileSync(path.join(root, 'MantulAuditEventIdIndexRuntimeAdapterV1.gs'), 'utf8'), sandbox, { timeout: 5000 });
+
+const eventId = 'MRA1_' + '0'.repeat(64);
+const digest = 'b'.repeat(64);
+const event = {
+  envelope: { eventId, payloadDigest: digest, actor: 'fake-operator', eventType: 'RESTORE_TEST', occurredAt: 1700000000000 },
+  envelopeCanonical: JSON.stringify({ eventId, payloadDigest: digest, actor: 'fake-operator', eventType: 'RESTORE_TEST', occurredAt: 1700000000000 })
+};
+const config = {
+  spreadsheetId: 'fake-spreadsheet', ledgerTitle: 'FAKE_LEDGER', indexTitle: 'FAKE_INDEX',
+  ledgerSheetId: 11, indexSheetId: 22, ledgerCapacity: 10, indexCapacity: 16,
+  maxProbe: 4, reserveCells: 0, workbookCellLimit: 10000,
+  hashVersion: 'MRA1_SHA256_PREFIX32_V1'
+};
+let tests = 0;
+const failures = [];
+function check(name, ok, detail) { tests++; if (!ok) failures.push({ name, detail: detail || null }); }
+function blank(n) { return new Array(n).fill(''); }
+function isBlank(r) { return r.every(v => v === '' || v === null || typeof v === 'undefined'); }
+function decode(cell) {
+  const v = cell && cell.userEnteredValue ? cell.userEnteredValue : cell;
+  if (Object.prototype.hasOwnProperty.call(v, 'stringValue')) return v.stringValue;
+  if (Object.prototype.hasOwnProperty.call(v, 'numberValue')) return v.numberValue;
+  if (Object.prototype.hasOwnProperty.call(v, 'boolValue')) return v.boolValue;
+  return '';
+}
+function makeHarness(o) {
+  o = o || {};
+  const ledgerRows = [['EVENT_ID','EVENT','ACTOR_EMAIL','ACTION','REASON_JSON','AT_EPOCH_MS','OUTCOME']];
+  const indexRows = [['STATE','EVENT_ID','PAYLOAD_DIGEST','LEDGER_ROW','SCHEMA_VERSION']];
+  for (let i=0;i<config.ledgerCapacity;i++) ledgerRows.push(blank(7));
+  for (let i=0;i<config.indexCapacity;i++) indexRows.push(blank(5));
+  let batchCalls=0, probeReads=0, indexSingleReads=0, releaseCalls=0, lockCalls=0;
+  let lockAcquired=false;
+  const ledger = {
+    getLastRow() { for(let i=ledgerRows.length-1;i>=0;i--) if(!isBlank(ledgerRows[i])) return i+1; return 0; },
+    getRange(row,col,nr,nc) { return { getValues() {
+      if (o.failLedgerReadback && batchCalls>0) throw new Error('fake ledger readback failure');
+      return ledgerRows.slice(row-1,row-1+nr).map(r=>r.slice(col-1,col-1+nc));
+    }}; }
+  };
+  const index = {
+    getRange(row,col,nr,nc) { return { getValues() {
+      if(nr>1) {
+        probeReads++;
+        const vals=indexRows.slice(row-1,row-1+nr).map(r=>r.slice(col-1,col-1+nc));
+        return o.incompleteProbe ? vals.slice(0,Math.max(0,vals.length-1)) : vals;
+      }
+      indexSingleReads++;
+      if(o.occupyTargetAfterProbe && probeReads>0 && batchCalls===0) indexRows[row-1]=['OCCUPIED','MRA1_'+'f'.repeat(64),'f'.repeat(64),2,1];
+      return indexRows.slice(row-1,row-1+nr).map(r=>r.slice(col-1,col-1+nc));
+    }}; }
+  };
+  sandbox.mantulAuditRT2Validate_ = () => event;
+  sandbox.SpreadsheetApp = {};
+  sandbox.mantulAuditIdxRT1Preflight_ = () => {
+    if(o.preflightFailure) throw new Error('fake preflight failure');
+    return { spreadsheet:{}, ledger, index, metadata:{} };
+  };
+  sandbox.LockService = { getScriptLock() {
+    lockCalls++;
+    if(o.getLockThrows) throw new Error('fake getScriptLock failure');
+    return {
+      tryLock() {
+        if(o.tryLockThrows) throw new Error('fake tryLock failure');
+        lockAcquired=!o.lockUnavailable;
+        return lockAcquired;
+      },
+      releaseLock() {
+        releaseCalls++;
+        if(o.releaseThrows) throw new Error('fake release failure');
+        lockAcquired=false;
+      }
+    };
+  }};
+  sandbox.Sheets = { Spreadsheets: { batchUpdate(req,id) {
+    batchCalls++;
+    if(id!==config.spreadsheetId) throw new Error('wrong spreadsheet');
+    if(o.dispatchThrows) throw new Error('fake ambiguous dispatch');
+    if(o.malformedResponse) return { replies:[] };
+    if(!o.skipApply) {
+      req.requests.forEach(r=>{
+        const u=r.updateCells, target=u.range.sheetId===config.ledgerSheetId?ledgerRows:indexRows;
+        const vals=u.rows[0].values.map(decode);
+        vals.forEach((v,i)=>target[u.range.startRowIndex][u.range.startColumnIndex+i]=v);
+      });
+      if(o.mismatchReadback) indexRows[1][1]='MRA1_'+'f'.repeat(64);
+    }
+    return { replies:[{},{}] };
+  }}};
+  function seedExactPair() {
+    const home=sandbox.mantulAuditIdxDesignHome_(eventId,config.indexCapacity);
+    const plan=sandbox.mantulAuditIdxDesignBuildBatch_({
+      spreadsheetId:config.spreadsheetId,ledgerSheetId:config.ledgerSheetId,indexSheetId:config.indexSheetId,
+      ledgerRow:2,slotIndex:home,capacity:config.indexCapacity,ledgerTargetBlank:true,indexSlotEmpty:true,event
+    });
+    plan.requests.forEach(r=>{
+      const u=r.updateCells,target=u.range.sheetId===config.ledgerSheetId?ledgerRows:indexRows;
+      u.rows[0].values.map(decode).forEach((v,i)=>target[u.range.startRowIndex][u.range.startColumnIndex+i]=v);
+    });
+  }
+  if(o.corruptIndex) { const home=sandbox.mantulAuditIdxDesignHome_(eventId,config.indexCapacity); indexRows[home+1]=['BROKEN','bad','bad',2,1]; }
+  if(o.ledgerFull) for(let i=1;i<=config.ledgerCapacity;i++) ledgerRows[i]=['occupied','','','','','', ''];
+  return {
+    invoke() { return sandbox.appendMantulRestoreAuditEventIndexedV1(event,config); },
+    seedExactPair, ledgerRows,indexRows,
+    stats:()=>({batchCalls,probeReads,indexSingleReads,releaseCalls,lockCalls,lockAcquired})
+  };
+}
+if(typeof sandbox.appendMantulRestoreAuditEventIndexedV1!=='function' ||
+   typeof sandbox.mantulAuditIdxRT1RunLocked_!=='function') {
+  check('real_public_and_locked_functions_available',false);
+} else {
+  let h=makeHarness(), r=h.invoke(), s=h.stats();
+  check('success_ack_only_after_batch_readback_and_release',
+    r.status==='ACKNOWLEDGED'&&r.acknowledged===true&&s.batchCalls===1&&s.releaseCalls===1&&!s.lockAcquired);
+
+  h=makeHarness({incompleteProbe:true}); r=h.invoke(); s=h.stats();
+  check('probe_exception_releases_acquired_lock_without_ack',
+    r.acknowledged===false&&s.releaseCalls===1&&!s.lockAcquired&&s.batchCalls===0);
+
+  h=makeHarness({corruptIndex:true}); r=h.invoke(); s=h.stats();
+  check('corrupt_index_early_return_releases_lock',
+    r.status==='INDEX_SLOT_CORRUPT'&&r.acknowledged===false&&s.releaseCalls===1);
+
+  h=makeHarness({ledgerFull:true}); r=h.invoke(); s=h.stats();
+  check('ledger_capacity_early_return_releases_lock',
+    r.status==='LEDGER_CAPACITY_EXHAUSTED'&&s.releaseCalls===1&&s.batchCalls===0);
+
+  h=makeHarness({occupyTargetAfterProbe:true}); r=h.invoke(); s=h.stats();
+  check('occupied_target_early_return_releases_lock',
+    r.status==='TARGET_NOT_BLANK'&&s.releaseCalls===1&&s.batchCalls===0);
+
+  const validate=sandbox.mantulAuditIdxDesignValidateBatchPlan_;
+  sandbox.mantulAuditIdxDesignValidateBatchPlan_=()=>({valid:false,status:'FAKE_REJECT'});
+  h=makeHarness(); r=h.invoke(); s=h.stats();
+  sandbox.mantulAuditIdxDesignValidateBatchPlan_=validate;
+  check('pre_dispatch_rejection_releases_lock_without_dispatch',
+    r.status==='BATCH_PLAN_REJECTED'&&s.releaseCalls===1&&s.batchCalls===0&&r.acknowledged===false);
+
+  h=makeHarness({dispatchThrows:true}); r=h.invoke(); s=h.stats();
+  check('ambiguous_dispatch_releases_lock_but_never_acks_or_retries',
+    r.status==='OUTCOME_UNKNOWN'&&r.acknowledged===false&&r.automaticRetry===false&&s.batchCalls===1&&s.releaseCalls===1);
+
+  h=makeHarness({malformedResponse:true}); r=h.invoke(); s=h.stats();
+  check('malformed_dispatch_response_releases_lock_without_ack',
+    r.status==='OUTCOME_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===1);
+
+  h=makeHarness({failLedgerReadback:true}); r=h.invoke(); s=h.stats();
+  check('readback_exception_releases_lock_without_ack',
+    r.status==='COMMITTED_UNVERIFIED'&&r.acknowledged===false&&s.releaseCalls===1);
+
+  h=makeHarness({mismatchReadback:true}); r=h.invoke(); s=h.stats();
+  check('readback_mismatch_releases_lock_without_ack',
+    r.status==='COMMITTED_UNVERIFIED'&&r.acknowledged===false&&s.releaseCalls===1);
+
+  h=makeHarness({releaseThrows:true}); r=h.invoke(); s=h.stats();
+  check('release_exception_after_exact_readback_withholds_ack',
+    r.status==='COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN'&&r.acknowledged===false&&s.batchCalls===1&&s.releaseCalls===1);
+
+  h=makeHarness({lockUnavailable:true}); r=h.invoke(); s=h.stats();
+  check('lock_timeout_does_not_release_unacquired_lock',
+    r.status==='LOCK_UNAVAILABLE'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0);
+
+  h=makeHarness({getLockThrows:true}); r=h.invoke(); s=h.stats();
+  check('lock_service_exception_fails_closed',
+    r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===0);
+
+  h=makeHarness({tryLockThrows:true}); r=h.invoke(); s=h.stats();
+  check('trylock_exception_fails_closed_without_false_release',
+    r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===0);
+
+  h=makeHarness(); h.seedExactPair(); r=h.invoke(); s=h.stats();
+  check('exact_replay_acks_only_after_lock_release',
+    r.status==='ALREADY_RECORDED_EXACT'&&r.acknowledged===true&&s.batchCalls===0&&s.releaseCalls===1);
+
+  h=makeHarness({releaseThrows:true}); h.seedExactPair(); r=h.invoke(); s=h.stats();
+  check('exact_replay_release_failure_withholds_ack',
+    r.status==='COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===1&&s.batchCalls===0);
+}
+module.exports={ok:failures.length===0,tests,failures,testOnly:true,
+  realSpreadsheetAccess:false,realAdvancedSheetsAccess:false,realLockAccess:false,
+  sinkCreated:false,productionAccess:false,backupAccess:false,gateAccess:false,
+  factAccess:false,restoreWriterAccess:false,triggerAccess:false,deployment:false,
+  productionMutation:false};
