@@ -5190,3 +5190,24 @@ After workflow #342 succeeds, ask an authorized operator to confirm (and if nece
 
 ### Langkah berikutnya
 Implementasikan satu fungsi preflight Phase 2 yang benar-benar read-only, direview statis, dipush ke project isolated melalui workflow source-push (bukan deployment), lalu minta operator menjalankan hanya fungsi tersebut. Jika ada marker A2a yang sudah ada, property budget gagal, project ID tidak cocok, atau method Sheets tidak tersedia, STOP dan jangan menghapus/reset apa pun. Phase 3–6 tetap memerlukan approval masing-masing.
+
+
+## 7 Desember 2026 — Implementasi entrypoint Phase 2 read-only preflight
+
+### Pekerjaan
+- Documentation workflows #349, #350, #351 telah selesai SUCCESS untuk handoff, jurnal, dan runbook sebelumnya.
+- Menambahkan `preflightMantulRestoreAuditCandidateA2aStage4()` pada source Candidate A2a.
+- Entry point memeriksa kecocokan Script ID, membaca snapshot Script Properties dan menghitung property budget, mendeteksi marker A2a yang sudah ada, serta memeriksa ketersediaan fungsi `Sheets.Spreadsheets.Values.append` tanpa memanggilnya.
+- Hardening: setiap marker A2a yang sudah ada menyebabkan hasil manual review/STOP; tidak ada reset, cleanup, atau retry otomatis.
+
+### Review batas operasi
+- Fungsi tidak memakai set/delete Script Properties, SpreadsheetApp, Sheets API invocation, LockService, ScriptLock/UserLock, trigger API, Gate, cache, FACT, RAW, INDEX, production, atau backup.
+- Tidak mencetak nilai marker/property maupun Script ID aktual.
+- Output menyertakan flag `appendInvoked:false`, `spreadsheetAccess:false`, `propertiesWritten:false`, `propertiesDeleted:false`, `lockAccess:false`, `productionAccess:false`, `backupAccess:false`.
+- Source commit: `8b2610d79ad19d9270d2dafe623634951702e244`; fail-closed hardening commit: `1ff18848f5e89054dde52d16538cc3ddd0612d00`.
+
+### Status
+- Source implementation added; isolated push workflow for these commits must be checked before operator execution.
+- Phase 2 approval remains valid, but runtime preflight has NOT yet been executed.
+- Operator must run only `preflightMantulRestoreAuditCandidateA2aStage4()` after source-push SUCCESS is confirmed. Return log for review.
+- Phase 3–6 remain blocked pending separate approval. No sink, benchmark, probe, summary, production or backup action authorized.
