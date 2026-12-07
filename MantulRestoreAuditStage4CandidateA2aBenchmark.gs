@@ -668,6 +668,33 @@ function armMantulRestoreAuditCandidateA2aShortLockProbeStage4() {
   Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK ARM: '+JSON.stringify(result));
   return result;
 }
+function mantulAuditRT4A2aBMRunHolderAttempt_(props,index,lock,sleepFn,nowFn) {
+  let failure=null;
+  try {
+    props.setProperty(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_,'ACTIVE:'+nowFn());
+    sleepFn(1000);
+  } catch(err) {
+    failure='HOLDER_EXECUTION_FAILED:'+String(err&&err.message||err);
+  } finally {
+    try {
+      props.setProperty(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_,'DONE:'+nowFn());
+    } catch(err) {
+      failure=failure||'HOLDER_DONE_WRITE_FAILED:'+String(err&&err.message||err);
+    }
+    try {
+      lock.releaseLock();
+    } catch(err) {
+      failure=failure||'HOLDER_LOCK_RELEASE_FAILED:'+String(err&&err.message||err);
+    }
+  }
+  if (failure) {
+    const failed=mantulAuditRT4A2aBMFailProbeAttempt_(props,index,failure);
+    return {ok:false,testOnly:true,status:failed.status,reason:failed.reason,
+      spreadsheetIo:false,appendAttempted:false};
+  }
+  return {ok:true,testOnly:true,status:'LOCK_HELD_1000MS',spreadsheetIo:false,appendAttempted:false};
+}
+
 function holdMantulRestoreAuditCandidateA2aShortLockStage4() {
   mantulAuditRT4A2aBMGuard_();
   const props=PropertiesService.getScriptProperties();
@@ -677,24 +704,20 @@ function holdMantulRestoreAuditCandidateA2aShortLockStage4() {
   if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES' ||
       props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_)===null || !armed || armed.status!=='ARMED')
     return {ok:false,testOnly:true,status:'A2A_SHORT_LOCK_PROBES_NOT_READY_OR_ATTEMPT_NOT_ARMED'};
-  const lock=LockService.getScriptLock();
-  if (!lock.tryLock(1000)) {
-    const failed=mantulAuditRT4A2aBMFailProbeAttempt_(props,next,'HOLDER_SCRIPT_LOCK_UNAVAILABLE');
-    // The poison helper already persists and verifies PROBE_FAIL_STOPPED
-    // without waiting for the ScriptLock that could not be acquired.
+  let lock;
+  try {
+    lock=LockService.getScriptLock();
+    if (!lock.tryLock(1000)) throw new Error('HOLDER_SCRIPT_LOCK_UNAVAILABLE');
+  } catch(err) {
+    const failed=mantulAuditRT4A2aBMFailProbeAttempt_(props,next,
+      'HOLDER_SCRIPT_LOCK_ACQUIRE_FAILED:'+String(err&&err.message||err));
     return {ok:false,testOnly:true,status:failed.status,reason:failed.reason,
       spreadsheetIo:false,appendAttempted:false};
   }
-  try {
-    props.setProperty(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_,'ACTIVE:'+Date.now());
-    Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK HOLDER: LOCK_HELD_1000MS');
-    Utilities.sleep(1000);
-    return {ok:true,testOnly:true,status:'LOCK_HELD_1000MS',spreadsheetIo:false,appendAttempted:false};
-  } finally {
-    // Always attempt ScriptLock release even if writing the DONE marker fails.
-    try { props.setProperty(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_,'DONE:'+Date.now()); }
-    finally { lock.releaseLock(); }
-  }
+  const result=mantulAuditRT4A2aBMRunHolderAttempt_(props,next,lock,
+    function(ms){Utilities.sleep(ms);},function(){return Date.now();});
+  if (result.ok) Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK HOLDER: LOCK_HELD_1000MS');
+  return result;
 }
 function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
   mantulAuditRT4A2aBMGuard_();
@@ -935,6 +958,19 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   const holderBusyFailure=mantulAuditRT4A2aBMFailProbeAttempt_(holderBusyProps,1,'HOLDER_SCRIPT_LOCK_UNAVAILABLE');
   check('holder_lock_unavailable_poison_marks_attempt',holderBusyFailure.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
     JSON.parse(holderBusyProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='FAILED');
+  const holderReleaseProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'ARMED',armedAtMs:1}),
+    [MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES'
+  });
+  const holderReleaseFailure=mantulAuditRT4A2aBMRunHolderAttempt_(holderReleaseProps,1,
+    {releaseLock:function(){throw new Error('FAKE_HOLDER_RELEASE_FAILURE');}},
+    function(){},function(){return 1234;});
+  const holderReleaseMarker=JSON.parse(holderReleaseProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1)));
+  check('holder_release_failure_poison_marks_attempt_and_stops_run',
+    holderReleaseFailure.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&holderReleaseMarker.status==='FAILED'&&
+    holderReleaseMarker.reason.indexOf('HOLDER_LOCK_RELEASE_FAILED:')===0&&
+    holderReleaseProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='PROBE_FAIL_STOPPED'&&
+    holderReleaseProps.getProperty(MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_)==='DONE:1234');
   const terminalCompleteProps=fakeProps({
     [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'COMPLETE',
       completedAtMs:123,sample:{index:1,lockWaitMs:450,overlapped:true}})
