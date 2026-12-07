@@ -8264,3 +8264,9 @@ This change is pure source logic only. It does not implement a runtime adapter, 
 - Finalization treats only `REJECTED` as definitive no-write. Unknown/malformed dispatch states remain `OUTCOME_UNKNOWN`.
 - Four additional fake assertions were added (intended total 79). They have not been executed. No Apps Script runtime, sink, spreadsheet, properties, locks, production, backup, Gate, FACT, restore writer, trigger, or deployment was accessed.
 - Phase 4 remains FAIL_STOP; Phase 5/6 remain unauthorized; production restore remains NOT READY.
+
+
+### CI fake-contract runner added — 7 Dec 2026
+- Added `scripts/test-mantul-audit-event-id-index-contract.js`, a Node.js VM runner for the pure in-memory contract. It executes only `MantulAuditEventIdIndexDesignContract.gs` and asserts 79 tests plus all service/side-effect flags remain false.
+- Updated `.github/workflows/deploy-restore-stage1-test.yml` to run this contract test before `clasp push --force`. A failed contract test now blocks the isolated Apps Script source push.
+- This runner is not an Apps Script runtime test and cannot validate real Sheets API atomicity, ScriptLock concurrency, or latency. Await the workflow triggered by the runner/workflow commits before recording 79/79 PASS.
