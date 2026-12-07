@@ -152,7 +152,7 @@ Added `MantulAuditEventIdIndexDesignContract.gs`, a pure in-memory design contra
 - fake all-or-none apply/rejection behavior;
 - ambiguous dispatch reconciliation and no automatic retry.
 
-The suite contains **22 fake assertions**. It has not yet been executed in Apps Script. Even when it passes, it proves only the pure contract model—not real Sheets API atomicity, Apps Script ScriptLock concurrency, or performance.
+The suite contains **24 fake assertions**. The exact committed source was executed in an isolated JavaScript harness and returned **24/24 PASS**. It has not yet been executed inside Apps Script V8. Even when it passes there, it proves only the pure contract model—not real Sheets API atomicity, Apps Script ScriptLock concurrency, or performance.
 
 ## 10. Approval and safety boundaries
 
