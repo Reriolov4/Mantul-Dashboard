@@ -78,3 +78,11 @@ console.log('MANTUL AUDIT EVENT_ID INDEX CONTRACT PASS:', JSON.stringify({
   adapterSyntax: 'PASS',
   adapterStaticChecks: staticChecks.length
 }));
+
+const orchestration = require('./test-mantul-audit-event-id-index-orchestration.js');
+if (!orchestration || orchestration.ok !== true || orchestration.tests !== 13 ||
+    !Array.isArray(orchestration.failures) || orchestration.failures.length !== 0) {
+  console.error('MANTUL AUDIT EVENT_ID INDEX ORCHESTRATION FAILED:', JSON.stringify(orchestration));
+  process.exit(1);
+}
+console.log('MANTUL AUDIT EVENT_ID INDEX ORCHESTRATION PASS:', JSON.stringify(orchestration));
