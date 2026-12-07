@@ -1305,3 +1305,34 @@ operational fix was made because the native coordinator lacks a safe
 read-only resume boundary and descriptor ownership contract. Candidate A2a
 Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
 `NOT READY`. No exactly-once claim.
+
+
+## 8 December 2026 — V27 lifecycle interlock audit
+
+### Scope
+Added an audit-only source-contract review and Node VM runner:
+- `FactCompactionProductionRestoreV27LifecycleInterlockAuditContract.gs`
+- `scripts/test-mantul-restore-v27-lifecycle-interlock-audit.js`
+- Wired V27 into `scripts/test-mantul-audit-event-id-index-contract.js`.
+
+V27 does not modify the operational coordinator, legacy audit callback, or EVENT_ID adapter. It detects and reports known lifecycle gaps rather than converting them into a false pass.
+
+### Audit findings
+1. Worker lease release validates only the writer session's active batch; it is not directly bound to coordinator-level pending audit descriptor / audit ambiguity.
+2. The actual verifier loop still uses the legacy audit callback. Stage 2 descriptor preparation and ACK are supplied by the V25 test bridge only.
+3. There is no native coordinator-level read-only resume/reconciliation entrypoint for a persisted pending descriptor.
+4. The legacy audit callback uses fixture-local sequence/key behavior and does not persist the Stage 2 descriptor or next sequence.
+5. ACK persistence ambiguity is not proven by native coordinator integration; the V25 bridge remains a fake-only composition.
+6. Revision helper rejects stale expected revisions, but fake store serialization does not model a concurrent stale-writer CAS race.
+
+### Verification
+- V27 audit contract: 6 source-contract checks.
+- Workflow #683 / run `47945002908`: pure Node audit test step SUCCESS.
+- Workflow #684 / run `47945008500`: pure Node audit test step SUCCESS.
+- The full workflow may still be completing the isolated source synchronization step. That step is not Apps Script execution or deployment.
+
+### Decision
+V27 is an **audit with findings**, not a lifecycle safety pass. Native coordinator integration remains absent. Do not patch operational source merely to hide these findings. A separate coordinator-owned descriptor/reconciliation/ACK state-machine design review is required before another fake-only implementation stage.
+
+### Boundaries and status
+No runtime adapter invocation, Apps Script function execution, real sink, spreadsheet/range I/O, Script Properties, real locks, production/backup/FACT/Gate/restore writer, trigger, deployment, or permission changes. Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized; production restore **NOT READY**. No exactly-once claim.
