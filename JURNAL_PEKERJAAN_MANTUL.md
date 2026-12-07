@@ -4355,3 +4355,26 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Handoff workflow #263 / run `47756256830`: SUCCESS; isolated Apps Script push step completed successfully.
 - Journal workflow #264 / run `47756265361`: SUCCESS; isolated Apps Script push step completed successfully.
 - Source revision `07f7998428e9e1c28d7f94ec498158e6817baf3b` and both documentation updates are synchronized to the isolated Apps Script project. Operator may now run only the fake-only contract entrypoint specified above.
+
+
+---
+
+## 7 Desember 2026 — Candidate A2a 92/92 PASS; generic lock acquisition exception contracts verified (fake-only)
+
+### Konfirmasi operator
+- Pada **12:28:09 WIB**, operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`.
+- Output: `ok:true`, `testOnly:true`, phase `CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS`, `tests:92`, `failures:[]`.
+- Semua safety flags bernilai `false`: tidak ada akses real Sheets API, Spreadsheet, Lock, Script Properties, pembuatan sink, production, backup, Stage2/Stage3/Candidate A/Candidate A2a sink, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, atau exactly-once claim.
+- Harness note: pure fake harness contracts only; no Apps Script service is accessed.
+- Hasil ini memverifikasi dua kontrak generic `tryLock()` exception: best-effort `releaseLock()` dicoba; bila release ikut gagal, detail kegagalannya dilaporkan. Ini fake-only dan tidak membuktikan perilaku real ScriptLock, concurrency, Sheets API integration, runtime, atau performance.
+
+### Sinkronisasi
+- Source commit `07f7998428e9e1c28d7f94ec498158e6817baf3b`; source workflow #262 / run `47756202370`: SUCCESS, termasuk isolated Apps Script push.
+- Handoff workflow #263 / run `47756256830` dan journal workflow #264 / run `47756265361`: SUCCESS, termasuk isolated Apps Script push step.
+- Hasil 92/92 menguji fake-only suite pada source revision `07f7998` yang telah tersinkron ke isolated Apps Script project.
+
+### Status dan batas keselamatan
+- Checkpoint 92 fake assertions ditutup PASS. Lanjutkan source-only audit Candidate A2a secara linear; tambahkan fake contract hanya jika ditemukan gap konkret.
+- Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
+- Tidak membuat sink, mengaktifkan Advanced Sheets, mengakses production/backup/Gate/FACT/restore writer/trigger, melakukan deployment, atau mutasi production.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED. Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP. Production restore tetap NOT READY. Tidak ada exactly-once guarantee.
