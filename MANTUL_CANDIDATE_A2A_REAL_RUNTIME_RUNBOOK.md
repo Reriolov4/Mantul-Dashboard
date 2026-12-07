@@ -387,7 +387,7 @@ Do not enable an empty index against a non-empty ledger. Existing ledger backfil
 Source file `MantulAuditEventIdIndexDesignContract.gs` exposes only:
 `testMantulAuditEventIdIndexDesignContractStage1()`
 
-It contains 22 in-memory assertions and accesses no Apps Script services or spreadsheets. It is not a runtime adapter and cannot prove real API atomicity, lock concurrency, or performance.
+It contains 24 in-memory assertions and accesses no Apps Script services or spreadsheets. It returned 24/24 PASS when the exact committed source was executed in an isolated JavaScript harness. This is not an Apps Script runtime test. It is not a runtime adapter and cannot prove real API atomicity, lock concurrency, or performance.
 
 **Operator instruction for this checkpoint:** wait until source/docs workflows and the isolated Apps Script source-push step are SUCCESS. Then run only the fake-only function above and send the complete log prefix `MANTUL AUDIT EVENT_ID INDEX DESIGN CONTRACT:`. Do not run bootstrap, append, benchmark, probe, restore, or any other runtime entrypoint.
 
