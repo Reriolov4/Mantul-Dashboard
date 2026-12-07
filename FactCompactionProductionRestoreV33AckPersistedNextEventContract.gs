@@ -23,6 +23,10 @@ function mantulRestoreV33PrepareDescriptor_(loaded,type){
  d.batchKey=s.activeBatch.batchKey;
  return {stage2Session:p.session,descriptor:d,event:p.event};
 }
+function mantulRestoreV33CoordinatorPrepare_(loaded,p){
+ loaded.snapshot.session=p.stage2Session;
+ return mantulRestoreV30Prepare_(loaded,p.descriptor);
+}
 function mantulRestoreV33CompleteAck_(store,loaded,d){
  let next=mantulRestoreV30MarkDispatch_(loaded);
  mantulRestoreV30Commit_(store,loaded,next);
@@ -65,8 +69,7 @@ function testMantulRestoreV33AckPersistedNextEventLifecycle(){
  });
  check('SECOND_EVENT_BLOCKED_WHILE_FIRST_PENDING',()=>{
   const b=boot(),p=prepareFirst(b);
-  const second=mantulRestoreV33PrepareDescriptor_(p.loaded,'WRITER_BATCH_SUCCEEDED');
-  return err(()=>mantulRestoreV30Prepare_(p.loaded,second.descriptor),'AUDIT_PENDING_BLOCKS_PREPARE');
+  return err(()=>mantulRestoreV33PrepareDescriptor_(p.loaded,'WRITER_BATCH_SUCCEEDED'),'SEQUENCE_OR_PENDING_STATE_INVALID');
  });
  check('ACK_PERSISTED_CLEARS_BOTH_PENDING_OWNERS',()=>{
   const b=boot(),p=prepareFirst(b),after=mantulRestoreV33CompleteAck_(b.store,p.loaded,p.descriptor);
@@ -84,7 +87,7 @@ function testMantulRestoreV33AckPersistedNextEventLifecycle(){
  check('SECOND_EVENT_PREPARES_AFTER_DURABLE_ACK_PERSISTED',()=>{
   const b=boot(),p=prepareFirst(b),after=mantulRestoreV33CompleteAck_(b.store,p.loaded,p.descriptor);
   const second=mantulRestoreV33PrepareDescriptor_(after,'WRITER_BATCH_STARTED');
-  const next=mantulRestoreV30Prepare_(after,second.descriptor);
+  const next=mantulRestoreV33CoordinatorPrepare_(after,second);
   return next.coordinatorAudit.appendState==='PREPARED'&&
    next.coordinatorAudit.pendingDescriptor.eventId===second.descriptor.eventId&&
    second.descriptor.sequence===2;
@@ -143,9 +146,9 @@ function testMantulRestoreV33AckPersistedNextEventLifecycle(){
   const b=boot(),p=prepareFirst(b),after=mantulRestoreV33CompleteAck_(b.store,p.loaded,p.descriptor);
   const tampered=mantulRestoreV30Clone_(after.snapshot);
   tampered.coordinatorAudit.auditAmbiguous=true;
-  const invalid=mantulRestoreV30Prepare_;
-  return err(()=>invalid({snapshot:tampered,observedRevision:tampered.revision},
-   mantulRestoreV33PrepareDescriptor_(after,'WRITER_BATCH_STARTED').descriptor),'AUDIT_PENDING_BLOCKS_PREPARE');
+  const second=mantulRestoreV33PrepareDescriptor_(after,'WRITER_BATCH_STARTED');
+  return err(()=>mantulRestoreV33CoordinatorPrepare_({snapshot:tampered,observedRevision:tampered.revision},second),
+   'AUDIT_PENDING_BLOCKS_PREPARE');
  });
  return {ok:failures.length===0,testOnly:true,tests,failures,
   contractKind:'V33_ACK_PERSISTED_NEXT_EVENT_FAKE_COMPOSITION',
