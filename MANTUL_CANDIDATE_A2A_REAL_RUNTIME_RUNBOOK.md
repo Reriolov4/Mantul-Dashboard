@@ -213,3 +213,23 @@ If the function throws, times out, returns incomplete/ambiguous output, or does 
 
 ### Still prohibited
 This approval does not authorize Phase 4 benchmark/seed/append, Phase 5 ARM/holder/probes, Phase 6 summary, production/backup/FACT/RAW/INDEX, Maintenance Gate, restore writer, triggers, cache, or deployment. Candidate A2a performance remains NOT TESTED until a separately approved later phase. Production restore remains NOT READY.
+
+
+## 13. Phase 3 runtime result — PASS (7 December 2026)
+
+Operator executed only `createMantulRestoreAuditCandidateA2aSinkStage4()` and supplied the complete log at 15:55:21 WIB.
+
+Observed result:
+- `ok:true`, `testOnly:true`, `status:A2A_SINK_READY`
+- New disposable sink ID: `1B9BV_t0zkY5jjbxCURE_E2el0OMvDVdfcUjv1wJbgZc`
+- URL: https://docs.google.com/spreadsheets/d/1B9BV_t0zkY5jjbxCURE_E2el0OMvDVdfcUjv1wJbgZc/edit
+- Exactly one reported tab: `AUDIT_EVENTS`
+- Seven reported headers, in order: `EVENT_ID, EVENT, ACTOR_EMAIL, ACTION, REASON_JSON, AT_EPOCH_MS, OUTCOME`
+- `initialDataRows:0`; `onlyColumns:"A:G"`
+- All reported restricted-access/mutation flags are false, including production, backup, Gate, FACT, restore writer, triggers, deployment, and production mutation.
+
+The function source confirms that it returns `A2A_SINK_READY` only after checking one-tab layout, row 1 / column 7, denylist exclusion, Script Property sink-ID readback, and bootstrap-state `READY` readback. Thus the success result plus source-verified postconditions satisfies Phase 3 acceptance. The returned JSON does not separately print the two property readback values or lastRow/lastColumn; those checks are enforced internally before the success log.
+
+**Phase 3 = PASS.** Sink is created and remains header-only. Do not rerun bootstrap, delete/clear the sink, or modify its properties.
+
+Phase 4 benchmark remains NOT AUTHORIZED and NOT RUN. No seed rows or append trials have been executed. Phase 5/6 and all production/backup/FACT/RAW/INDEX/Gate/restore-writer/trigger/cache/deployment actions remain prohibited. Production restore remains NOT READY. A separate explicit approval is required before Phase 4.
