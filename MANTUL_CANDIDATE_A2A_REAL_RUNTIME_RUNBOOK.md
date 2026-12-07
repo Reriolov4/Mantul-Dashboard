@@ -299,3 +299,47 @@ Pada baseline 5.000, protected-body p95 1.199 ms dan lookup p95 1.022 ms juga me
 - **Phase 5 short-lock probes dan Phase 6 summary tetap NOT AUTHORIZED.** Phase 5 tidak boleh dilanjutkan karena prasyarat ledger PASS tidak terpenuhi.
 - Candidate A2a ledger performance: FAIL pada baseline 5.000. Production restore tetap **NOT READY**.
 - Next action: source-only review/diagnosis terhadap komponen lookup dan critical section untuk ledger besar; setiap eksperimen runtime baru memerlukan rancangan serta persetujuan eksplisit yang terpisah. Tidak ada deployment.
+
+
+
+## 7 Desember 2026 — Source-only diagnosis Phase 4 FAIL_STOP
+
+### Ruang lingkup audit
+- Audit dilakukan hanya dengan membaca source pada branch `restore-runtime-stage1-isolated`; tidak ada Apps Script function yang dijalankan.
+- File yang diperiksa: `MantulRestoreAuditStage4CandidateA2a.gs`, `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`, `MantulRestoreAuditStage4CandidateA.gs`, dan `MantulRestoreAuditRuntimeAdapterStage2.gs` untuk memahami helper/kontrak terkait.
+- Tidak ada perubahan source runtime, sink, Script Properties, spreadsheet, trigger, Gate, production, backup, atau deployment.
+
+### Temuan utama — lookup EVENT_ID O(N) berada di dalam ScriptLock
+- A2a adapter `mantulAuditRT4A2aAppendWithDeps_()` memperoleh ScriptLock, lalu menjalankan `mantulAuditRT4Find_(context.sheet, eventId)` sebelum append.
+- Helper `mantulAuditRT4Find_()` didefinisikan pada `MantulRestoreAuditStage4CandidateA.gs`. Helper membaca `getLastRow()`, mengambil seluruh rentang kolom A dari row 2 sampai lastRow dengan satu `getRange(...).getValues()`, kemudian melakukan loop JavaScript membandingkan setiap EVENT_ID. Jika ditemukan, helper membaca tujuh kolom untuk row yang cocok.
+- Dengan demikian biaya lookup bertumbuh linear terhadap jumlah baris ledger (O(N)); yang lebih penting, seluruh pembacaan dan loop tersebut berada di dalam critical section ScriptLock. Pada ledger 5.000 baris, tiap trial memeriksa sekitar 5.000 ID sebelum append.
+- Context/open spreadsheet dan validasi header pada `getContext()` berlangsung sebelum lock; itu bukan sumber utama durasi `lockHoldMs` yang dilaporkan.
+- Setelah lookup, A2a masih melakukan Sheets API append dan validasi penuh response `updatedData` sebelum melepas lock. Ini menjaga urutan precheck→append→acknowledgement dalam satu critical section, tetapi menambah durasi yang tetap harus diperhitungkan.
+
+### Korelasi dengan bukti benchmark
+| Baseline | rowsScanned p95 | lookup p95 | protectedBody p95 | lockHold p95 |
+|---:|---:|---:|---:|---:|
+| 0 | 0 | 203 ms | 412 ms | 469 ms |
+| 100 | 118 | 258 ms | 415 ms | 492 ms |
+| 500 | 518 | 377 ms | 536 ms | 587 ms |
+| 1.000 | 1.018 | 652 ms | 828 ms | 879 ms |
+| 5.000 | 5.018 | 1.022 ms | 1.199 ms | 1.255 ms |
+
+- `rowsScanned` naik hampir satu banding satu dengan jumlah data ledger ditambah 18 row pada p95; ini konsisten dengan full-column scan pada setiap append.
+- Dari baseline 1.000 ke 5.000, lookup p95 meningkat 370 ms dan protected-body p95 meningkat 371 ms; lock-hold p95 meningkat 376 ms. Kedekatan tren ini memperkuat diagnosis bahwa full scan adalah kontributor dominan.
+- Persentil dari metrik berbeda tidak boleh dikurangkan untuk mengklaim kontribusi waktu yang presisi. Data ini menunjukkan korelasi kuat, bukan pemisahan biaya kausal yang eksak.
+- Di baseline 5.000, lock-hold p95 1.255 ms melewati gate 1.000 ms; max 1.478 ms masih di bawah batas 2.000 ms. Status tetap FAIL_STOP.
+
+### Rekomendasi desain — belum diimplementasikan
+1. Pertahankan semantik fail-closed: jangan menghilangkan pemeriksaan idempotensi/duplikasi hanya demi kecepatan.
+2. Evaluasi strategi lookup yang tidak memindai seluruh ledger di dalam lock, misalnya partisi/shard berdasarkan hash EVENT_ID atau indeks durable dengan mekanisme konsistensi dan rekonsiliasi yang eksplisit.
+3. Jangan menganggap Script Properties sebagai indeks transaksional otomatis: penulisan indeks dan append Sheets adalah dua resource berbeda dan tidak memiliki satu transaksi atomik bersama. Desain harus menjelaskan crash window, recovery, duplicate prevention, serta kondisi OUTCOME_UNKNOWN.
+4. Evaluasi pemendekan critical section hanya jika urutan correctness tetap terjaga. Memindahkan precheck ke luar lock tanpa protokol pengganti dapat membuka race duplicate append.
+5. Setelah desain dipilih, lakukan static/fake contract review dahulu. Pengujian runtime baru harus menggunakan sink disposable baru dan persetujuan eksplisit baru; sink Phase 4 yang gagal wajib dipertahankan sebagai bukti dan tidak boleh digunakan ulang.
+
+### Keputusan
+- Diagnosis source-only: **ROOT CAUSE CANDIDATE KUAT — full EVENT_ID column scan O(N) di dalam ScriptLock**.
+- Ini bukan bukti bahwa seluruh penyebab sudah terisolasi; biaya Sheets API append/response validation dan perilaku runtime juga berkontribusi pada critical section.
+- Tidak ada source runtime yang diubah pada audit ini. Tidak ada benchmark ulang.
+- Phase 5/6 tetap NOT AUTHORIZED; Phase 5 tidak boleh dilanjutkan dari hasil Phase 4 FAIL_STOP. Production restore tetap **NOT READY**.
+- Next action tunggal: susun desain pengganti lookup/idempotency yang mempertahankan fail-closed semantics, lalu review desain sebelum implementasi atau approval runtime baru.
