@@ -1385,3 +1385,14 @@ Apps Script service, real sink, spreadsheet, Script Properties, real lock,
 production/backup/FACT/Gate/restore writer, trigger, deployment, or permission
 change. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
 production restore `NOT READY`. No exactly-once claim.
+
+
+### V28 harness correction
+The initial V28 CI runs (#691–#696) were red because four override test
+cases called the state factory without its trailing underscore. The CI log
+isolated this to test harness symbol resolution; the invariant model itself
+was not changed. Corrected the call sites in commit
+`babeb04d6e1aaad8683bd5f14bb257aa7ffd347b`. The full suite's Node test step
+passed in workflow #697; the workflow was still completing isolated source
+synchronization when this note was prepared. Do not mark the overall workflow
+complete until its final conclusion is SUCCESS.
