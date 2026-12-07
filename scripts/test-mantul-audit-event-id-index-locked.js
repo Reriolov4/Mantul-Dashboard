@@ -61,8 +61,11 @@ function createHarness(options) {
         return 0;
       },
       getRange(row, column, numRows, numColumns) {
+        if(o.nullRangeKind===kind && (!o.nullRangeRow || o.nullRangeRow===row)) return null;
+        if(o.missingGetValuesKind===kind && (!o.missingGetValuesRow || o.missingGetValuesRow===row)) return {};
         return {
           getValues() {
+            if(o.nonArrayValuesKind===kind && (!o.nonArrayValuesRow || o.nonArrayValuesRow===row)) return null;
             if (kind === 'index' && numRows > 1) {
               indexProbeReads++;
               const values = rows.slice(row - 1, row - 1 + numRows).map(r => r.slice(column - 1, column - 1 + numColumns));
@@ -144,6 +147,18 @@ if (typeof runLocked !== 'function') {
 
   h = createHarness({ incompleteProbe: true }); r = invoke(h);
   check('truncated_index_probe_fails_closed_before_dispatch',
+    !!r.thrown && /INDEX_RANGE_READ_INCOMPLETE/.test(r.thrown) && h.batchCalls === 0);
+
+  h = createHarness({ nullRangeKind: 'index' }); r = invoke(h);
+  check('null_index_range_object_fails_closed_before_dispatch',
+    !!r.thrown && /RANGE_READ_METHOD_INVALID/.test(r.thrown) && h.batchCalls === 0);
+
+  h = createHarness({ missingGetValuesKind: 'index' }); r = invoke(h);
+  check('index_range_without_getvalues_fails_closed_before_dispatch',
+    !!r.thrown && /RANGE_READ_METHOD_INVALID/.test(r.thrown) && h.batchCalls === 0);
+
+  h = createHarness({ nonArrayValuesKind: 'index' }); r = invoke(h);
+  check('non_array_index_probe_values_fail_closed_before_dispatch',
     !!r.thrown && /INDEX_RANGE_READ_INCOMPLETE/.test(r.thrown) && h.batchCalls === 0);
 
   h = createHarness(); h.indexRows[1] = ['BROKEN','bad','bad',2,1]; r = invoke(h);
