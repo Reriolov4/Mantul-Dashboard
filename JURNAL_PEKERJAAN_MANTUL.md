@@ -4795,3 +4795,17 @@ Lanjutkan source-only audit berurutan pada helper benchmark Candidate A2a yang m
 
 ### Next action tunggal
 Teruskan source-only audit pada helper benchmark Candidate A2a berikutnya secara berurutan; jangan menjalankan ARM, holder, probe, summary, benchmark real-service, bootstrap, atau entrypoint real-service.
+
+
+## 7 Desember 2026 — Patch helper statistik Candidate A2a fail-closed (source-only)
+
+- Audit lanjutan menemukan helper percentile/statistik belum menolak sampel bertipe salah/non-finite secara mandiri. Runner normal sudah menghentikan trial invalid, tetapi helper dapat menghasilkan ringkasan diagnostik yang ter-coerce bila dipanggil langsung atau menerima data mentah.
+- Commit source `4e969ea3ce9878ceb0f9964f29bd12a7de3d5bc8` mengeraskan `mantulAuditRT4A2aBMPercentile_()` dan `mantulAuditRT4A2aBMStats_()`: hanya array berisi finite non-negative numbers yang diterima; quantile harus finite dalam rentang 0..1. Input invalid menghasilkan null/valid:false tanpa coercion; array kosong tetap didefinisikan sebagai nol.
+- Ditambahkan tujuh fake contracts: reject numeric string, null, NaN, invalid quantile, malformed stats, non-array input, serta mempertahankan hasil statistik valid.
+- Static validation source aktual: blob `086beedacbb4973e9072e8f5961f0b1172d4eebf`, 1.559 baris, 52 function declarations, tanpa duplicate declaration, **119 assertion calls**.
+- Source workflow #310/run `47768066902` SUCCESS; job `push-test-project` dan step isolated Apps Script push SUCCESS.
+- Target fake-only suite berikutnya: **119/119**, belum dijalankan operator. Tidak ada runtime service, sink, Advanced Sheets, production/backup/FACT/Gate/restore writer/trigger/cache, deployment, atau production mutation yang dijalankan.
+- Status: Candidate A2a real runtime/API/performance **NOT TESTED**; Stage 3 dan Candidate A **PERFORMANCE FAIL / STOP**; production restore **NOT READY**. Tidak ada exactly-once guarantee; UserLock tetap same-user only.
+
+### Next action tunggal
+Setelah handoff dan jurnal diperbarui serta kedua isolated push workflows SUCCESS, operator hanya menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` dengan target `ok:true`, `tests:119`, `failures:[]`, seluruh safety flags false. Tidak ada ARM/holder/probe/summary/real benchmark/bootstrap/runtime entrypoint.
