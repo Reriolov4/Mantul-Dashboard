@@ -440,3 +440,44 @@ No adapter runtime invocation, sink creation, production/backup/FACT/Gate/
 restore-writer/trigger/deployment access or mutation. No runtime permission
 request. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
 production restore **NOT READY**.
+
+
+## 7 December 2026 — Public ACK boundary normalization V15
+
+The V15 public-result review found that the outer append and read-only
+reconciliation functions trusted the `acknowledged` property of a returned
+internal result object on generic return paths. Normal internal paths already
+set it false, but a malformed/inconsistent helper result could otherwise leak
+`acknowledged: true` with an ambiguous status.
+
+Hardened the public boundaries:
+- Append's generic result path now forcibly normalizes
+  `acknowledged:false` and `automaticRetry:false`. Only the explicitly handled
+  `PENDING_LOCK_RELEASE` path (finalized through exact dispatch/readback/release
+  checks) and `ALREADY_RECORDED_EXACT` replay path can produce ACK.
+- Read-only reconciliation now forcibly returns
+  `acknowledged:false` and `automaticRetry:false` for every final result,
+  regardless of internal helper fields. Reconciliation never emits append ACK.
+
+Added fake lifecycle tests that deliberately inject malformed internal
+results carrying `acknowledged:true` and `automaticRetry:true`. Append
+normalizes an ambiguous `OUTCOME_UNKNOWN` result to ACK false after verified
+lock release; reconciliation similarly suppresses ACK and remains read-only.
+
+Final consolidated workflow #601 / run `47834625416`: **SUCCESS**. The full
+Node fake-only suite passed, and the isolated Apps Script source synchronization
+step also succeeded. V15 lifecycle counts: append V3 **46/46** and read-only
+reconciliation V4 **22/22**. Existing suites remain design 79/79, orchestration
+13/13, locked body 19/19, fake SpreadsheetApp preflight 16/16, config 9/9, and
+adapter static checks 8/8. V15 code checkpoint:
+`9fa696a6a106d1f00f0f267db615911bea0a685b`.
+
+Workflow #600 was an intermediate red run because it executed after the append
+case was added but before the runner's expected count had been updated. The
+consolidated #601 run used the matching final counts and passed all tests and
+source synchronization.
+
+No adapter runtime invocation, sink creation, production/backup/FACT/Gate/
+restore-writer/trigger/deployment access or mutation. No runtime permission
+request. Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized;
+production restore remains **NOT READY**.
