@@ -55,3 +55,47 @@ No Apps Script adapter execution was performed.
 ### Status
 Fake V2 passes. This is not runtime readiness. Candidate A2a Phase 4 remains
 `FAIL_STOP`; Phase 5/6 unauthorized; production restore **NOT READY**.
+
+
+## 7 December 2026 — Fake Orchestration V3 integrated lifecycle
+
+### Integrated suite
+Added `scripts/test-mantul-audit-event-id-index-lifecycle.js`. It executes
+both the actual public append entry point and actual locked operation body in
+one Node VM run, with fake spreadsheet ranges, fake Advanced Sheets API, and
+fake ScriptLock. No Google service is contacted.
+
+Workflow #504 / run `47828083020`: **SUCCESS**.
+- Design contract: 79/79.
+- Outer orchestration V1: 13/13.
+- Locked-body V2: 15/15.
+- Integrated lifecycle V3: 16/16.
+- Static checks: 8/8.
+- Source push to isolated Apps Script project: SUCCESS.
+
+### Lifecycle assertions
+The 16 cases cover ACK ordering, lock release after internal early returns and
+exceptions, corrupt index, capacity exhaustion, occupied target, pre-dispatch
+rejection, ambiguous dispatch, malformed response, readback exception and
+mismatch, release failure, lock unavailable/acquisition exceptions, and exact
+replay with successful/failed release.
+
+### Review correction discovered during V3
+A locked-body exception before dispatch was incorrectly classified as
+`LOCK_ACQUIRE_UNKNOWN` despite a successful lock acquisition. Updated the
+outer catch to return `RUNTIME_OPERATION_FAILED` when the lock is known to
+have been acquired, while retaining `OUTCOME_UNKNOWN` for possibly started
+dispatch and `LOCK_ACQUIRE_UNKNOWN` for uncertain acquisition. Added an
+assertion checking the corrected status and confirmed release.
+
+Correction commit: `fc49279d22da757fdfb924b38b5fbeab1101c437`.
+CI #505 is the verification gate; do not mark this correction complete until
+that workflow succeeds.
+
+### Boundaries and remaining gates
+All work remains source/documentation-only. No adapter runtime execution,
+sink creation, production/backup/FACT/Gate/restore-writer/trigger/deployment
+access or mutation. Next: complete #505, then review all remaining append and
+read-only reconciliation failure paths with fake dependencies. Candidate A2a
+Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
+**NOT READY**.
