@@ -191,3 +191,6 @@ require('./test-mantul-restore-v23-actual-coordinator-descriptor.js');
 
 // V24 fake-only durable verifier batch receipt contract.
 require('./test-mantul-restore-v24-durable-verifier-batch-receipt.js');
+
+// V25 fake-only actual verifier coordinator + durable receipt composition.
+require('./test-mantul-restore-v25-actual-coordinator-durable-verifier-receipt.js');
