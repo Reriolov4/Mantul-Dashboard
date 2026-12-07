@@ -182,7 +182,7 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
     acquired=lock.tryLock(15000);
     if(!acquired) {
       result={status:'LOCK_UNAVAILABLE',acknowledged:false,automaticRetry:false,
-        spreadsheetIo:false,dispatchStarted:false};
+        spreadsheetIo:true,dispatchStarted:false};
     } else {
       result=mantulAuditIdxRT1RunLocked_(context,expected,cfg,state=>{
         dispatch=state.dispatch;
