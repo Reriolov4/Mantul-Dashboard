@@ -6890,3 +6890,24 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
 - Tidak ada sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, deployment, atau production mutation.
 - Candidate A2a real runtime/API/performance tetap NOT TESTED. Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP. Production restore tetap NOT READY. Tidak ada exactly-once guarantee.
+
+
+## 7 Desember 2026 — Candidate A2a 89/89 PASS; ambiguous probe tryLock release fake contract verified
+
+### Operator confirmation
+- Pada 12:18:45 WIB, operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`.
+- Hasil: `ok:true`, `testOnly:true`, phase `CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS`, `tests:89`, `failures:[]`.
+- Semua safety flags false: tidak ada real Sheets API, Spreadsheet, Lock, Script Properties, sink creation, production, backup, Stage2/Stage3/Candidate A/Candidate A2a sink, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, atau exactly-once claim.
+- Harness menyatakan pure fake contracts only; no Apps Script service is accessed. Ini mengonfirmasi helper best-effort release pada exception `tryLock` secara fake-only, bukan real ScriptLock/runtime behavior.
+
+### Synchronization
+- Source commit `20722ee53beb666008d8e7f004396a39a2841d03`; source workflow #252 / run `47754844706`: SUCCESS, termasuk isolated Apps Script push.
+- Handoff workflow #253 / run `47754905732`: SUCCESS, termasuk isolated Apps Script push.
+- Journal workflow #254 / run `47754946378`: SUCCESS; job `push-test-project` dan step `Push source to isolated test Apps Script project` completed successfully.
+- Hasil 89/89 operator mengonfirmasi fake-only suite setelah source commit 20722ee tersinkron ke isolated Apps Script project.
+
+### Next action and safety boundary
+- Lanjutkan source-only audit Candidate A2a secara linear; periksa jalur status/error/recovery lain yang berdekatan dengan pengukuran lock dan pencatatan evidence. Tambahkan fake contract hanya untuk gap konkret.
+- Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
+- Tidak ada otorisasi membuat sink, mengaktifkan Advanced Sheets, mengakses production/backup/Gate/FACT/restore writer/trigger, deployment, atau mutasi production.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED. Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP. Production restore tetap NOT READY. Tidak ada exactly-once guarantee.
