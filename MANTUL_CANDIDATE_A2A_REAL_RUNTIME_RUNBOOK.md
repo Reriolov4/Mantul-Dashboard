@@ -423,3 +423,14 @@ Two blockers remain before implementation:
 2. Confirm target ledger is empty or define a separately verified backfill/migration and rollback plan.
 
 Until both are resolved, do not provision an index tab, create a sink, or implement runtime writes. Design is ready for implementation-planning review only; runtime implementation remains unauthorized.
+
+
+## 7 Desember 2026 — Provisional index sizing and target-state boundary
+
+Phase 4 journal evidence supports a 5,000-row benchmark baseline, not a measured production event count. For planning only, use N=5,000, L=5,000 ledger data rows, C=16,384 index slots (next power of two >= 2*N), and maximum probe=64. Estimated minimum allocated grid including one header row per tab is 116,932 cells: 35,007 ledger + 81,925 index. This corrects the earlier 116,920 shorthand that excluded headers. The resulting 30.5% planned index load factor is not a guarantee against probe exhaustion.
+
+Candidate A2a Phase 4 sink contains 5,020 synthetic rows and is immutable evidence; never reuse it. The actual long-lived audit-ledger target state is UNKNOWN / NOT VERIFIED. A future new disposable runtime sink must be newly created, verified empty, and separately approved. A non-empty long-lived target requires a separately approved migration/backfill.
+
+Before provisioning, verify workbook-wide remaining grid-cell budget from read-only grid metadata, validate exact grid dimensions/header rows, and review whether 5,000 matches the actual expected operating horizon. No spreadsheet access or runtime test is authorized by this documentation entry.
+
+Status: provisional planning dimensions only; runtime implementation, new sink provisioning, Phase 5/6, and production restore remain NOT READY / NOT AUTHORIZED.
