@@ -239,3 +239,37 @@ No Apps Script adapter runtime invocation, sink creation, production/backup/
 FACT/Gate/restore-writer/trigger/deployment access or mutation. Candidate A2a
 Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
 **NOT READY**.
+
+
+## 7 December 2026 — Ambiguous lock acquisition/release V9
+
+Closed an additional lock lifecycle edge. If `tryLock()` throws, append and
+read-only reconciliation now re-check `hasLock()`; when ownership is
+confirmed, they release and verify the lock. They do not enter the protected
+operation after a throwing acquisition call, and remain
+`LOCK_ACQUIRE_UNKNOWN` with ACK withheld.
+
+Release handling now verifies `hasLock() === false` even if
+`releaseLock()` throws. A thrown release call is not automatically treated
+as a held lock: the postcondition determines whether release is confirmed.
+A still-held lock or failed verification remains unknown and withholds ACK.
+
+Added fake tests for tryLock throwing after actually acquiring the lock in
+both append and reconciliation, plus releaseLock throwing after it has
+actually released the lock. Append lifecycle V3: 28/28; reconciliation
+lifecycle V4: 13/13.
+
+Workflow #554 / run `47830838639`: **SUCCESS**, including the complete Node
+fake suite and source push to the isolated Apps Script test project. Verified
+source/test commit: `dad1df884924617316d1202a2fa32237b5802bb9`.
+Other suites: design 79/79; outer V1 13/13; locked-body V2 15/15;
+preflight V7 9/9; config V8 9/9; static checks 8/8.
+
+Intermediate runs #548 and #551 were red only because their runner commits
+had not yet incorporated the updated suite counts; their test logs showed
+the expanded test assertions themselves passed. Consolidated run #554 passed.
+
+No Apps Script adapter runtime invocation, sink creation, production/backup/
+FACT/Gate/restore-writer/trigger/deployment access or mutation. No runtime
+permission request. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
+unauthorized; production restore **NOT READY**.
