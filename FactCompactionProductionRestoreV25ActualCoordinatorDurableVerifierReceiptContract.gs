@@ -86,6 +86,12 @@ function mantulRestoreV25InstallBridge_(f,opts){
    const pending=mantulRestoreV25BuildPendingReceipt_(v,v.activeBatch,f.v25Clock++);
    f.coordinator.verifierSession=pending.session;
    // Pending batch identity is durably saved before Stage 2 dispatch or compare.
+   if(o.failPendingReceiptPersistBeforeApplyOnce&&!o._pendingBeforeInjected){
+    o._pendingBeforeInjected=true;f.store.state.failBeforeWrite=true;
+   }
+   if(o.failPendingReceiptPersistAfterApplyOnce&&!o._pendingAfterInjected){
+    o._pendingAfterInjected=true;f.store.state.failAfterWrite=true;
+   }
    mantulProdRestoreCrossLayerPersist_(f,f.v25Clock++);
    payload={operationId:v.operationId,verifySessionId:v.verifySessionId,
     batchKey:pending.receipt.identity.batchKey,
@@ -103,6 +109,8 @@ function mantulRestoreV25InstallBridge_(f,opts){
    eventType=phase==='VERIFY_SUCCEEDED'?'VERIFY_BATCH_SUCCEEDED':'VERIFY_BATCH_MISMATCH';
    if(o.ambiguousTerminalAppendOnce&&f.v25Events.every(x=>x.eventType!=='VERIFY_BATCH_SUCCEEDED'&&x.eventType!=='VERIFY_BATCH_MISMATCH'))
     f.v25Sink.state.failAppendAfter=true;
+   if(o.absentTerminalAppendOnce&&f.v25Events.every(x=>x.eventType!=='VERIFY_BATCH_SUCCEEDED'&&x.eventType!=='VERIFY_BATCH_MISMATCH'))
+    f.v25Sink.state.failAppendBefore=true;
    if(o.failTerminalReceiptPersistBeforeApplyOnce&&!o._terminalPersistInjected){
     o._terminalPersistInjected=true;f.store.state.failBeforeWrite=true;
    }
@@ -120,6 +128,7 @@ function mantulRestoreV25InstallBridge_(f,opts){
     !o._startedAppendInjected){o._startedAppendInjected=true;f.v25Sink.state.failAppendAfter=true;}
   const result=mantulAuditReconAppendOnce_(f.v25Sink,prepared.event,mantulAuditReconFakeDigest_);
   f.v25Events.push({eventType:eventType,eventId:prepared.descriptor.eventId,
+   descriptor:mantulRestoreEventDescriptorClone_(prepared.descriptor),
    sequence:prepared.descriptor.sequence,status:result.status,
    payload:prepared.descriptor.payload});
   if(result.acknowledged!==true||
@@ -203,22 +212,22 @@ function testMantulRestoreV25ActualCoordinatorDurableVerifierReceipt(){
   }finally{mantulRestoreV25RestoreBridge_(f);}
  });
  check('ABSENT_TERMINAL_EVENT_RECONCILIATION_NEVER_APPENDS_OR_ACKS',()=>{
-  const f=mantulRestoreV25WriterReadyFixture_();mantulRestoreV25InstallBridge_(f);
+  const f=mantulRestoreV25WriterReadyFixture_();mantulRestoreV25InstallBridge_(f,{absentTerminalAppendOnce:true});
   try{
    const v=mantulProdRestoreCrossLayerRunVerifier_(f,{mismatchAfterWrite:true});
-   const d=f.coordinator.pendingAuditDescriptor;
-   if(v.ok||!d)return false;
-   // Use a fresh empty sink to model the exact event not being present.
-   const empty=mantulAuditReconFakeSink_(),event=mantulRestoreEventDescriptorRebuild_(d);
-   const before=empty.state.appendCalls,rec=mantulAuditReconReadOnly_(empty,event,mantulAuditReconFakeDigest_);
+   const p=mantulRestoreParseEnvelope_(f.store.state.raw,f.coordinator.operationId,mantulRestoreFakeDigest_);
+   const d=p.session.pendingAuditDescriptor;
+   if(v.ok||v.stoppedAt!=='MISMATCH_AUDIT'||!d)return false;
+   const event=mantulRestoreEventDescriptorRebuild_(d);
+   const before=f.v25Sink.state.appendCalls,rec=mantulAuditReconReadOnly_(f.v25Sink,event,mantulAuditReconFakeDigest_);
    return rec.status==='OUTCOME_UNKNOWN'&&rec.acknowledged===false&&
-    empty.state.appendCalls===before&&f.coordinator.nextAuditSequence===d.sequence;
+    f.v25Sink.state.appendCalls===before&&p.session.nextAuditSequence===d.sequence;
   }finally{mantulRestoreV25RestoreBridge_(f);}
  });
  check('PENDING_RECEIPT_PERSISTENCE_FAIL_BEFORE_APPLY_BLOCKS_COMPARE',()=>{
-  const f=mantulRestoreV25WriterReadyFixture_();mantulRestoreV25InstallBridge_(f);
+  const f=mantulRestoreV25WriterReadyFixture_();mantulRestoreV25InstallBridge_(f,{failPendingReceiptPersistBeforeApplyOnce:true});
   try{
-   const before=f.rangeIO;f.store.state.failBeforeWrite=true;
+   const before=f.rangeIO;
    const v=mantulProdRestoreCrossLayerRunVerifier_(f);
    const p=mantulRestoreParseEnvelope_(f.store.state.raw,f.coordinator.operationId,mantulRestoreFakeDigest_);
    return !v.ok&&v.stoppedAt==='VERIFY_STARTED_AUDIT'&&f.rangeIO===before&&
@@ -228,9 +237,9 @@ function testMantulRestoreV25ActualCoordinatorDurableVerifierReceipt(){
   }finally{mantulRestoreV25RestoreBridge_(f);}
  });
  check('PENDING_RECEIPT_PERSISTENCE_AMBIGUITY_AFTER_APPLY_BLOCKS_COMPARE',()=>{
-  const f=mantulRestoreV25WriterReadyFixture_();mantulRestoreV25InstallBridge_(f);
+  const f=mantulRestoreV25WriterReadyFixture_();mantulRestoreV25InstallBridge_(f,{failPendingReceiptPersistAfterApplyOnce:true});
   try{
-   const before=f.rangeIO;f.store.state.failAfterWrite=true;
+   const before=f.rangeIO;
    const v=mantulProdRestoreCrossLayerRunVerifier_(f);
    const p=mantulRestoreParseEnvelope_(f.store.state.raw,f.coordinator.operationId,mantulRestoreFakeDigest_);
    return !v.ok&&v.stoppedAt==='VERIFY_STARTED_AUDIT'&&f.rangeIO===before&&
