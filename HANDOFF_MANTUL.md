@@ -7573,3 +7573,17 @@ Lanjutkan source-only audit pada entrypoint berikutnya dalam urutan file, `runMa
 
 ### Satu langkah berikutnya
 Audit source-only `prepareMantulRestoreAuditCandidateA2aShortLockProbesStage4()` dan helper `mantulAuditRT4A2aBMPrepareProbesOrStop_()`. Jangan menjalankan fungsi tersebut atau ARM/holder/probe/summary/benchmark/bootstrap/runtime entrypoint. Tetap pada branch yang sama; tidak membuat kandidat/strategi baru.
+
+
+## HANDOFF TERBARU — 7 Desember 2026: Audit persiapan short-lock probes Candidate A2a
+
+- Branch tetap `restore-runtime-stage1-isolated`; source tidak berubah. Benchmark blob `48e50110a7f6b746db8dab31c341aaf9a37be00a`; adapter blob `6df0cc394ad2fcc21dfdf8b5b9953dc7daa6b7d0`.
+- Audit source-only `prepareMantulRestoreAuditCandidateA2aShortLockProbesStage4()` dan `mantulAuditRT4A2aBMPrepareProbesOrStop_()` selesai; tidak ditemukan cacat konkret/bypass, tidak ada patch.
+- Helper memerlukan ScriptLock, budget lulus, state tepat `LEDGER_PASS_PENDING_SHORT_LOCK_PROBES`, probe property belum ada; menulis `[]` dan counter `0` dengan readback. Exception callback/write/readback/release memicu STOPPED write + readback tanpa reacquire lock. ARM memerlukan state pending dan probe property tersedia.
+- Budget/state/marker precondition rejection tidak mengubah state; ini penolakan sebelum persiapan dimulai. Fake harness secara eksplisit mencakup release failure saat prepare, tetapi tidak semua kondisi dependency/Apps Script nyata.
+- Tidak ada fungsi yang dijalankan, source patch, spreadsheet/sink/Script Properties runtime/Advanced Sheets/production/backup/FACT/Gate/restore writer/trigger/cache/deployment yang disentuh.
+- Hard runtime termination tidak menjamin catch/fail-stop berjalan. Tidak ada automatic recovery claim.
+- Fake contracts terakhir tetap 121/121 PASS pada 14:28:17 WIB, fake-only. Candidate A2a real runtime/API/performance NOT TESTED; Stage 3 dan Candidate A PERFORMANCE FAIL / STOP; production restore NOT READY.
+
+### Satu langkah berikutnya
+Audit source-only `armMantulRestoreAuditCandidateA2aShortLockProbeStage4()` dan helper `mantulAuditRT4A2aBMArmProbeAttempt_()`. Jangan menjalankan ARM, holder, probe, summary, benchmark, bootstrap, atau runtime/service entrypoint. Tetap di branch yang sama.
