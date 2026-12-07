@@ -130,7 +130,9 @@ function testMantulRestoreV35AckFailureRestartAdversarial(){
   const x=pendingAckState();
   const candidate=mantulRestoreV30RecordReconciliation_(x.loaded,x.descriptor,true);
   const token={snapshot:candidate,observedRevision:candidate.revision,operationId:candidate.operationId};
-  const ack=mantulRestoreV30PersistAck_(token,x.descriptor);
+  if(!err(()=>mantulRestoreV30PersistAck_(token,x.descriptor),'ACK_PERSISTENCE_PRECONDITION'))return false;
+  const explicitAck=mantulRestoreV30ObserveSinkAck_(token,x.descriptor);
+  const ack=mantulRestoreV30PersistAck_({snapshot:explicitAck,observedRevision:explicitAck.revision,operationId:explicitAck.operationId},x.descriptor);
   ack.session=mantulRestoreEventDescriptorAcknowledge_(ack.session,x.descriptor);
   const round=mantulRestoreV34LoadEnvelope_(mantulRestoreV34BuildEnvelope_(ack).serialized,'V33-OP');
   return candidate.coordinatorAudit.auditAmbiguous===true&&
@@ -154,7 +156,7 @@ function testMantulRestoreV35AckFailureRestartAdversarial(){
    final.session.pendingAuditDescriptor.eventId===pA.descriptor.eventId&&
    final.coordinatorAudit.nextSequence===2&&final.session.nextAuditSequence===2&&
    final.coordinatorAudit.lastAcknowledged.eventId===x.descriptor.eventId&&
-   pA.descriptor.eventId!==pB.descriptor.eventId;
+   pA.descriptor.eventId===pB.descriptor.eventId&&pA.descriptor.envelopeCanonical===pB.descriptor.envelopeCanonical;
  });
  check('STALE_WORKER_CANNOT_REPLACE_PENDING_DESCRIPTOR_AFTER_WINNER_PREPARE',()=>{
   const x=pendingAckState(),ack=mantulRestoreV35AckCandidate_(x.loaded,x.descriptor);
@@ -175,7 +177,7 @@ function testMantulRestoreV35AckFailureRestartAdversarial(){
   const candidate=mantulRestoreV30RecordReconciliation_(x.loaded,x.descriptor,false);
   return candidate.coordinatorAudit.auditAmbiguous===true&&
    x.store.serialized()===before&&x.store.appendCalls()===0&&
-   x.store.commitCalls()===2;
+   x.store.commitCalls()===3;
  });
  check('V34_ENVELOPE_RELOAD_REJECTS_TAMPERED_CROSS_OWNER_SEQUENCE',()=>{
   const x=pendingAckState(),r=mantulRestoreV35RoundTrip_(x.store);
