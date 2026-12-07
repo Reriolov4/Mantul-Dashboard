@@ -262,7 +262,9 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
     return Object.assign({},result,{status:release==='RELEASED'?'ALREADY_RECORDED_EXACT':'COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN',
       acknowledged:release==='RELEASED',automaticRetry:false,appendAttempted:false});
   }
-  if(result) return Object.assign(result,{lockRelease:release});
+  // Public append boundary: only the two explicitly handled terminal-success
+  // branches above may expose acknowledged=true. Normalize every other result.
+  if(result) return Object.assign(result,{acknowledged:false,automaticRetry:false,lockRelease:release});
   return {status:'RUNTIME_OPERATION_FAILED',acknowledged:false,automaticRetry:false,lockRelease:release};
 }
 
@@ -331,7 +333,10 @@ function reconcileMantulRestoreAuditEventIndexedV1(event,config) {
         reason:'RECONCILIATION_LOCK_RELEASE_UNKNOWN'};
     }
   }
-  return result||{status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false};
+  // Reconciliation is observational only: it must never emit an append ACK,
+  // even if an internal verifier returns a malformed/inconsistent result.
+  return Object.assign({},result||{status:'OUTCOME_UNKNOWN'},
+    {acknowledged:false,automaticRetry:false});
 }
 /** Locked operation body. It never releases the caller-owned ScriptLock. */
 function mantulAuditIdxRT1RunLocked_(context,event,cfg,onState) {
