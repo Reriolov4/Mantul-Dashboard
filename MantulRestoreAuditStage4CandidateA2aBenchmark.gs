@@ -943,9 +943,10 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
       return {ok:false,testOnly:true,status:'PROBE_COMPLETION_FAILED',
         completionStatus:saved&&saved.status||'UNKNOWN',reason:saved&&saved.reason||null,
         samplesRecorded:null,spreadsheetIo:false,appendAttempted:false};
-    mantulAuditRT4A2aBMSetState_(props,'PROBE_FAIL_STOPPED');
+    const stopped=mantulAuditRT4A2aBMFailProbeAttempt_(props,index,'PROBE_NOT_OVERLAPPED_WITH_HOLDER');
     return {ok:false,testOnly:true,status:'PROBE_NOT_OVERLAPPED_WITH_HOLDER',
-      samplesRecorded:saved.samples,instruction:'Attempt is durably recorded as non-overlapped; run is fail-stopped and must not be retried.'};
+      samplesRecorded:saved.samples,failStopStatus:stopped.status,
+      instruction:'Attempt is durably recorded as non-overlapped; run is fail-stopped and must not be retried.'};
   }
   const probeLock=mantulAuditRT4A2aBMGetProbeLockOrFail_(props,index,function(){return LockService.getScriptLock();});
   if (!probeLock.ok) return {ok:false,testOnly:true,status:probeLock.status,reason:probeLock.reason,
@@ -970,8 +971,13 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
     timeout,probeLockReleaseSucceeded);
   // A failed completion already poisons the attempt without reacquiring the
   // possibly ambiguous ScriptLock. Only a durable sample reaches this transition.
-  if (saved && saved.ok===true && (probeFailure || !overlapValid))
-    mantulAuditRT4A2aBMSetState_(props,'PROBE_FAIL_STOPPED');
+  if (saved && saved.ok===true && (probeFailure || !overlapValid)) {
+    const reason=timeout?'PROBE_LOCK_TIMEOUT':
+      (probeLockReleaseSucceeded===false?'PROBE_LOCK_RELEASE_FAILURE':'PROBE_OVERLAP_NOT_CONFIRMED');
+    // The sample is already terminal COMPLETE. Poison state without reacquiring
+    // ScriptLock, preserving the durable sample and avoiding a second lock failure.
+    mantulAuditRT4A2aBMFailProbeAttempt_(props,index,reason);
+  }
   const result=Object.assign({testOnly:true,sample:sample,spreadsheetIo:false,appendAttempted:false},completion);
   Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK PROBE: '+JSON.stringify(result));
   return result;
