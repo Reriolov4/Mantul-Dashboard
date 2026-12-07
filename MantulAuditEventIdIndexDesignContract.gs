@@ -231,13 +231,22 @@ function mantulAuditIdxDesignBuildBatch_(args) {
 
 /** A timeout after dispatch is never retried automatically. */
 function mantulAuditIdxDesignReconcileAmbiguous_(slot, ledgerRow, event) {
-  if (!slot && !ledgerRow) return {status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false};
-  if (!slot || !ledgerRow) return {status:'INDEX_LEDGER_INTEGRITY_FAILURE',acknowledged:false,automaticRetry:false};
-  const pair=mantulAuditIdxDesignVerifyPair_(slot,ledgerRow,event);
-  if (pair.status==='ALREADY_RECORDED_EXACT') {
-    return {status:'COMMITTED_UNACKNOWLEDGED',acknowledged:false,automaticRetry:false,row:pair.row};
+  // Recovery is deliberately read-only. Malformed persisted values are data
+  // integrity outcomes, not uncaught exceptions or permission to retry.
+  if (slot==null && ledgerRow==null)
+    return {status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false};
+  if (slot==null || ledgerRow==null)
+    return {status:'INDEX_LEDGER_INTEGRITY_FAILURE',acknowledged:false,automaticRetry:false};
+  try {
+    const pair=mantulAuditIdxDesignVerifyPair_(slot,ledgerRow,event);
+    if (pair.status==='ALREADY_RECORDED_EXACT') {
+      return {status:'COMMITTED_UNACKNOWLEDGED',acknowledged:false,automaticRetry:false,row:pair.row};
+    }
+    return {status:pair.status,acknowledged:false,automaticRetry:false};
+  } catch (err) {
+    return {status:'INDEX_LEDGER_INTEGRITY_FAILURE',acknowledged:false,automaticRetry:false,
+      reason:'PERSISTED_PAIR_MALFORMED'};
   }
-  return {status:pair.status,acknowledged:false,automaticRetry:false};
 }
 
 function mantulAuditIdxDesignFakeAtomicApply_(state, plan, fault) {
@@ -720,6 +729,45 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
       .status==='INDEX_LEDGER_INTEGRITY_FAILURE');
   check('ambiguous_path_never_auto_retries',
     mantulAuditIdxDesignReconcileAmbiguous_(null,null,e1).automaticRetry===false);
+
+  const goodRecoverySlot=slot(e1,7);
+  const goodRecoveryLedger={eventId:e1.eventId,payloadDigest:e1.payloadDigest,
+    envelopeCanonical:e1.envelopeCanonical,row:7};
+  check('recovery_index_only_fails_closed',
+    mantulAuditIdxDesignReconcileAmbiguous_(goodRecoverySlot,null,e1).status==='INDEX_LEDGER_INTEGRITY_FAILURE');
+  check('recovery_ledger_only_fails_closed',
+    mantulAuditIdxDesignReconcileAmbiguous_(null,goodRecoveryLedger,e1).status==='INDEX_LEDGER_INTEGRITY_FAILURE');
+  check('recovery_wrong_ledger_pointer_fails_closed',
+    mantulAuditIdxDesignReconcileAmbiguous_(goodRecoverySlot,
+      Object.assign({},goodRecoveryLedger,{row:8}),e1).status==='INDEX_LEDGER_INTEGRITY_FAILURE');
+  check('recovery_ledger_digest_mismatch_fails_closed',
+    mantulAuditIdxDesignReconcileAmbiguous_(goodRecoverySlot,
+      Object.assign({},goodRecoveryLedger,{payloadDigest:digest(88)}),e1).status==='INDEX_LEDGER_INTEGRITY_FAILURE');
+  check('recovery_ledger_event_id_mismatch_fails_closed',
+    mantulAuditIdxDesignReconcileAmbiguous_(goodRecoverySlot,
+      Object.assign({},goodRecoveryLedger,{eventId:id('00000010','OTHER')}),e1).status==='INDEX_LEDGER_INTEGRITY_FAILURE');
+  check('recovery_ledger_envelope_mismatch_fails_closed',
+    mantulAuditIdxDesignReconcileAmbiguous_(goodRecoverySlot,
+      Object.assign({},goodRecoveryLedger,{envelopeCanonical:'{"tampered":true}'}),e1).status==='INDEX_LEDGER_INTEGRITY_FAILURE');
+  check('recovery_corrupt_index_slot_is_classified_not_thrown',
+    mantulAuditIdxDesignReconcileAmbiguous_({state:'OCCUPIED',eventId:'BROKEN'},
+      goodRecoveryLedger,e1).status==='INDEX_LEDGER_INTEGRITY_FAILURE');
+  check('recovery_same_id_different_payload_is_conflict',
+    mantulAuditIdxDesignReconcileAmbiguous_(slot(changed,7),
+      {eventId:changed.eventId,payloadDigest:changed.payloadDigest,
+       envelopeCanonical:changed.envelopeCanonical,row:7},e1).status==='EVENT_ID_PAYLOAD_CONFLICT');
+  check('recovery_exact_pair_is_committed_but_not_acknowledged',
+    mantulAuditIdxDesignReconcileAmbiguous_(goodRecoverySlot,goodRecoveryLedger,e1).status==='COMMITTED_UNACKNOWLEDGED'&&
+    mantulAuditIdxDesignReconcileAmbiguous_(goodRecoverySlot,goodRecoveryLedger,e1).acknowledged===false);
+  check('applied_but_readback_mismatch_is_committed_unverified',
+    mantulAuditIdxDesignFinalizeAttempt_('APPLIED','MISMATCH','RELEASED').status==='COMMITTED_UNVERIFIED'&&
+    mantulAuditIdxDesignFinalizeAttempt_('APPLIED','MISMATCH','RELEASED').acknowledged===false);
+  check('definite_batch_rejection_is_not_confirmed_and_not_retried',
+    mantulAuditIdxDesignFinalizeAttempt_('REJECTED','NOT_RUN','RELEASED').status==='WRITE_NOT_CONFIRMED'&&
+    mantulAuditIdxDesignFinalizeAttempt_('REJECTED','NOT_RUN','RELEASED').automaticRetry===false);
+  check('readback_exact_but_lock_release_unknown_withholds_ack',
+    mantulAuditIdxDesignFinalizeAttempt_('APPLIED','EXACT','UNKNOWN').status==='COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN'&&
+    mantulAuditIdxDesignFinalizeAttempt_('APPLIED','EXACT','UNKNOWN').acknowledged===false);
 
   const result={ok:failures.length===0,testOnly:true,phase:'EVENT_ID_INDEX_DESIGN_FAKE_CONTRACT',
     tests:tests,failures:failures,
