@@ -5211,3 +5211,22 @@ Implementasikan satu fungsi preflight Phase 2 yang benar-benar read-only, direvi
 - Phase 2 approval remains valid, but runtime preflight has NOT yet been executed.
 - Operator must run only `preflightMantulRestoreAuditCandidateA2aStage4()` after source-push SUCCESS is confirmed. Return log for review.
 - Phase 3–6 remain blocked pending separate approval. No sink, benchmark, probe, summary, production or backup action authorized.
+
+
+## 7 Desember 2026 — Wrapper log read-only preflight Phase 2
+
+### Temuan
+- Operator menjalankan `preflightMantulRestoreAuditCandidateA2aStage4()` dan hanya melihat “Eksekusi selesai”; tidak ada objek hasil di execution log.
+- Penyebabnya adalah nilai `return` Apps Script tidak otomatis dicetak. Karena itu eksekusi tersebut tidak dapat dinilai PASS/FAIL dan tidak membuktikan preflight telah lolos.
+
+### Perbaikan
+- Menambahkan `runMantulRestoreAuditCandidateA2aReadOnlyPreflightAndLogStage4()` di `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`.
+- Wrapper memanggil fungsi preflight yang sama, lalu mencetak ringkasan objek hasil dengan `console.log(JSON.stringify(result))`. Tidak ada penulisan/penghapusan Script Properties, spreadsheet access/create, append, lock, trigger, atau akses production/backup.
+- Source commit: `8f0f949bcf8b42cc601470140414d6c187fa74ef`.
+- Isolated source push workflow #357 / run `47780777978`: SUCCESS; langkah push source ke isolated Apps Script project SUCCESS.
+
+### Status dan langkah berikutnya
+- Phase 2 masih **MENUNGGU OUTPUT PREFLIGHT**; tidak boleh dinyatakan PASS dari pesan “Eksekusi selesai” saja.
+- Operator jalankan hanya `runMantulRestoreAuditCandidateA2aReadOnlyPreflightAndLogStage4()` pada project isolated dan kirim baris log yang diawali `MANTUL RESTORE AUDIT CANDIDATE A2a PHASE 2 PREFLIGHT:`.
+- Setelah output diperiksa, baru putuskan apakah Phase 2 lulus atau STOP/manual review. Phase 3–6 tidak termasuk approval saat ini.
+- Tidak ada production/backup, FACT/RAW/INDEX, Gate, cache, restore writer, trigger, atau deployment yang disentuh.
