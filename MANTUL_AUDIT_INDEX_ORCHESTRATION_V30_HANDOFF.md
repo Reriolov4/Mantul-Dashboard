@@ -73,8 +73,11 @@ reload-after-conflict, sink/metadata ACK ambiguity, read-only reconciliation,
 separate ACK persistence, sequence advancement, terminal receipt binding,
 and interlock release only after ACK metadata commit.
 
-CI status is pending until the test runner and workflow finish. A passing
-model validates this proposed transition contract only.
+All 15/15 fake-only tests passed in workflow #711 / run `47946234842`:
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47946234842
+The Node suite and isolated Apps Script source synchronization succeeded.
+This was source synchronization only: no Apps Script function execution and
+no deployment. A passing model validates this proposed transition contract only.
 
 ## Known limitations / unresolved design gates
 
