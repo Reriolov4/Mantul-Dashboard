@@ -5470,3 +5470,12 @@ Pada baseline 5.000, protected-body p95 1.199 ms dan lookup p95 1.022 ms juga me
 - Static design review dan validasi fake contract selesai.
 - Lanjutkan source-only acceptance review sebelum runtime implementation: pastikan bentuk canonical event Stage2, kapasitas dan batas probe, ukuran grid tetap, migrasi ledger existing, API batch/readback, ambiguous outcome/reconciliation, serta external writer freeze memiliki spesifikasi implementable dan tidak saling bertentangan.
 - Belum ada izin implementasi runtime atau sink baru. Phase 5/6 tetap NOT AUTHORIZED; Phase 5 blocked by Phase 4 FAIL_STOP; production restore NOT READY.
+
+
+### Implementation acceptance review — source-only
+- Memeriksa Stage 2 event builder/validator dan Stage 4 adapter: event canonical adalah object `envelope` + `payloadCanonical` + `envelopeCanonical`; implementasi baru wajib memakai validator Stage 2 yang ada.
+- Memetakan kolom ledger A:G dan index A:E secara eksplisit pada dokumen desain.
+- Menambahkan sizing formula: `C >= nextPowerOfTwo(2*N)`, `L >= N`, fixed max probe 64; kebutuhan sel minimum kira-kira `5*C + 7*L`. Ini hanya kandidat awal, belum angka final.
+- Menetapkan dua blocker: estimasi volume maksimum N/planning horizon dan status ledger existing (empty vs migration/backfill). Tanpa dua input ini, capacity/grid tidak boleh dipilih dan tab index tidak boleh dibuat.
+- Kesimpulan: design siap masuk implementation-planning gate, belum siap runtime implementation atau sink provisioning.
+- Tidak ada runtime code, spreadsheet, sink, trigger, Gate, restore writer, atau production/backup access pada review ini.
