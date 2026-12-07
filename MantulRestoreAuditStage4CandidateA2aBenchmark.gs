@@ -87,9 +87,11 @@ function mantulAuditRT4A2aBMStartTuple_(baseline,trial) {
 function mantulAuditRT4A2aBMRawTuple_(baseline,trial,outcome,wallMs) {
   return {
     baseline:baseline,trial:trial,status:outcome.status,
-    lockWaitMs:Number(outcome.lockWaitMs),protectedBodyMs:Number(outcome.protectedBodyMs),
-    lockReleaseMs:Number(outcome.lockReleaseMs),lockHoldMs:Number(outcome.lockHoldMs),
-    lookupMs:Number(outcome.lookupMs),rowsScanned:Number(outcome.rowsScanned),
+    // Preserve the exact adapter response in raw evidence. Validation is
+    // performed separately by TrialDecision_; never normalize malformed data.
+    lockWaitMs:outcome.lockWaitMs,protectedBodyMs:outcome.protectedBodyMs,
+    lockReleaseMs:outcome.lockReleaseMs,lockHoldMs:outcome.lockHoldMs,
+    lookupMs:outcome.lookupMs,rowsScanned:outcome.rowsScanned,
     wrapperWallMs:wallMs,row:outcome.row||null,updatedRange:outcome.updatedRange||null,
     tableRange:outcome.tableRange||null,apiResponseVerified:outcome.apiResponseVerified===true,
     lockReleaseSucceeded:outcome.lockReleaseSucceeded===true,
@@ -1343,6 +1345,12 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
     tuple.lockWaitMs===10&&tuple.protectedBodyMs===40&&tuple.lockReleaseMs===2&&tuple.lockHoldMs===42&&
     tuple.lookupMs===5&&tuple.rowsScanned===3&&tuple.wrapperWallMs===77&&tuple.apiResponseVerified&&
     tuple.lockReleaseSucceeded&&tuple.appendAttempted);
+  const rawNullTuple=mantulAuditRT4A2aBMRawTuple_(100,4,Object.assign({},good,{lockWaitMs:null}),78);
+  check('raw_tuple_preserves_null_metric_without_coercion',rawNullTuple.lockWaitMs===null);
+  const rawStringTuple=mantulAuditRT4A2aBMRawTuple_(100,5,Object.assign({},good,{lookupMs:'5'}),79);
+  check('raw_tuple_preserves_numeric_string_type',rawStringTuple.lookupMs==='5'&&typeof rawStringTuple.lookupMs==='string');
+  const rawBooleanTuple=mantulAuditRT4A2aBMRawTuple_(100,6,Object.assign({},good,{rowsScanned:false}),80);
+  check('raw_tuple_preserves_boolean_metric_without_coercion',rawBooleanTuple.rowsScanned===false);
   const startedTuple=mantulAuditRT4A2aBMStartTuple_(100,3);
   check('dispatch_start_marker_is_durable_shape',startedTuple.status==='DISPATCH_MAY_HAVE_STARTED'&&
     startedTuple.baseline===100&&startedTuple.trial===3&&startedTuple.dispatchMayHaveStarted===true);
