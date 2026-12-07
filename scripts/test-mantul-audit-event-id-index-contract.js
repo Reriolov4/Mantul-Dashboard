@@ -165,6 +165,22 @@ if (!preflight || preflight.ok !== true || preflight.tests !== 9 ||
 }
 console.log('MANTUL AUDIT EVENT_ID INDEX PREFLIGHT PASS:', JSON.stringify(preflight));
 
+const configValidation = require('./test-mantul-audit-event-id-index-config.js');
+if (!configValidation || configValidation.ok !== true || configValidation.tests !== 9 ||
+    !Array.isArray(configValidation.failures) || configValidation.failures.length !== 0 ||
+    configValidation.spreadsheetAccess !== false ||
+    configValidation.advancedSheetsAccess !== false ||
+    configValidation.realLockAccess !== false ||
+    configValidation.productionAccess !== false ||
+    configValidation.backupAccess !== false ||
+    configValidation.sinkCreated !== false ||
+    configValidation.productionMutation !== false) {
+  console.error('MANTUL AUDIT EVENT_ID INDEX CONFIG TEST FAILED:', JSON.stringify(configValidation));
+  process.exit(1);
+}
+console.log('MANTUL AUDIT EVENT_ID INDEX CONFIG PASS:', JSON.stringify(configValidation));
+
+
 
 
 
