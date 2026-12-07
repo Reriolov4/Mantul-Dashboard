@@ -392,3 +392,21 @@ It contains 24 in-memory assertions and accesses no Apps Script services or spre
 **Operator instruction for this checkpoint:** wait until source/docs workflows and the isolated Apps Script source-push step are SUCCESS. Then run only the fake-only function above and send the complete log prefix `MANTUL AUDIT EVENT_ID INDEX DESIGN CONTRACT:`. Do not run bootstrap, append, benchmark, probe, restore, or any other runtime entrypoint.
 
 No new sink is authorized. Candidate A2a Phase 4 sink/evidence must remain unchanged. Phase 5/6 remain NOT AUTHORIZED. Production restore remains NOT READY.
+
+
+## Apps Script V8 fake-contract result — 7 December 2026, 16:33 WIB
+
+Operator ran only `testMantulAuditEventIdIndexDesignContractStage1()` in the isolated Apps Script project.
+
+Result:
+- `ok: true`
+- `testOnly: true`
+- `phase: EVENT_ID_INDEX_DESIGN_FAKE_CONTRACT`
+- `tests: 24`
+- `failures: []`
+- All safety flags false: spreadsheetAccess, advancedSheetsAccess, scriptPropertiesAccess, realLockAccess, sinkCreated, productionAccess, backupAccess, gateAccess, factAccess, restoreWriterAccess, triggerAccess, deployment, productionMutation, exactlyOnceClaimed.
+
+**Conclusion:** pure fake contract passes 24/24 in both the isolated JavaScript harness and Apps Script V8. This is not a real Sheets API atomicity test, ScriptLock concurrency test, or performance benchmark.
+
+### Next source-only checkpoint
+Complete an implementation acceptance review before proposing any runtime implementation. Resolve canonical Stage2 envelope mapping, capacity/probe sizing, fixed grid provisioning, existing-ledger migration/backfill, exact batch/readback behavior, ambiguous-outcome recovery, and external-writer controls. No new sink or runtime test is authorized by this result.
