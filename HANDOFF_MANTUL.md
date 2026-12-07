@@ -8037,9 +8037,10 @@ Pada baseline 5.000, protected-body p95 1.199 ms dan lookup p95 1.022 ms juga me
 - Ambiguous dispatch: no auto retry. Pair exact setelah reconciliation = `COMMITTED_UNACKNOWLEDGED`; kedua sisi tidak terlihat tetap `OUTCOME_UNKNOWN`; hanya satu sisi/mismatch = integrity failure.
 
 ### Source-only artifact
-- Added `MantulAuditEventIdIndexDesignContract.gs`, pure in-memory fake contract, **22 assertions**.
+- Added `MantulAuditEventIdIndexDesignContract.gs`, pure in-memory fake contract, **24 assertions**.
 - Added/updated `MANTUL_AUDIT_IDEMPOTENCY_INDEX_DESIGN.md` static review v2.
-- Fake contract belum dijalankan. Setelah source/docs workflows dan isolated source push SUCCESS, operator hanya boleh menjalankan fungsi fake-only `testMantulAuditEventIdIndexDesignContractStage1()` untuk validasi kontrak; tidak ada sink/spreadsheet/runtime adapter yang disentuh oleh fungsi tersebut.
+- Exact committed fake source telah dijalankan di isolated JavaScript harness: **24/24 PASS**. Ini bukan Apps Script runtime test. Setelah source/docs workflows dan isolated source push SUCCESS, operator hanya boleh menjalankan fungsi fake-only `testMantulAuditEventIdIndexDesignContractStage1()` untuk memastikan kompatibilitas Apps Script V8; tidak ada sink/spreadsheet/runtime adapter yang disentuh oleh fungsi tersebut.
+- Final fake source commit: `a1ba5c7f71652e1fcfa58f161802b761bff5b955`.
 - Hasil fake suite, jika lulus, bukan bukti real Sheets API atomicity, real ScriptLock concurrency, atau performance.
 
 ### Batas yang tetap berlaku
