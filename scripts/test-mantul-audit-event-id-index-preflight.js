@@ -36,7 +36,8 @@ function setSpreadsheet(o){
 }
 function invokePreflight(o){
  setSpreadsheet(o);
- try{return{value:sandbox.mantulAuditIdxRT1Preflight_(cfg),error:null};}
+ const testCfg=Object.assign({},cfg,o&&o.workbookCellLimit!==undefined?{workbookCellLimit:o.workbookCellLimit}:{});
+ try{return{value:sandbox.mantulAuditIdxRT1Preflight_(testCfg),error:null};}
  catch(e){return{value:null,error:String(e&&e.message||e)};}
 }
 const valid=invokePreflight({});
