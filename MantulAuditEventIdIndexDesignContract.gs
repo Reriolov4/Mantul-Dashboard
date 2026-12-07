@@ -95,7 +95,14 @@ function mantulAuditIdxDesignInspect_(slots, event, capacity, maxProbe) {
   const visited = [], matches = [], emptySlots = [];
   for (let i=0;i<config.maxProbe;i++) {
     const index = (home+i)%capacity;
-    const checked = mantulAuditIdxDesignValidateSlot_(slots[index]);
+    let checked;
+    try { checked=mantulAuditIdxDesignValidateSlot_(slots[index]); }
+    catch(err) {
+      if (String(err && err.message || err).indexOf('MANTUL_AUDIT_IDX_DESIGN_INDEX_SLOT_CORRUPT')===0) {
+        return {status:'INDEX_SLOT_CORRUPT',index:index,visited:visited};
+      }
+      throw err;
+    }
     visited.push({probe:i,index:index,empty:checked.empty,slot:checked.slot||null});
     if (checked.empty) emptySlots.push({probe:i,index:index});
     else if (String(checked.slot.eventId)===eventId) {
