@@ -215,3 +215,6 @@ require('./test-mantul-restore-v31-adversarial-reload.js');
 
 // V32 actual Stage2 descriptor builder/rebuilder + persistence envelope composition.
 require('./test-mantul-restore-v32-stage2-envelope-composition.js');
+
+// V33 ACK_PERSISTED -> next event lifecycle composition.
+require('./test-mantul-restore-v33-ack-persisted-next-event.js');
