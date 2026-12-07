@@ -123,7 +123,7 @@ function testMantulRestoreV28NativeCoordinatorBoundaryDesign(){
    p.audit.pendingDescriptor.eventId==='ID';
  });
  check('ACK_PERSISTENCE_AMBIGUITY_RETAINS_PENDING_INTERLOCK',()=>{
-  const s=mantulRestoreV28State(),d=mantulRestoreV28Descriptor_(s,'VERIFY_BATCH_STARTED','VB-1');
+  const s=mantulRestoreV28State_(),d=mantulRestoreV28Descriptor_(s,'VERIFY_BATCH_STARTED','VB-1');
   const p=mantulRestoreV28PersistPending_(s,d);
   // Simulate sink ACK followed by failed metadata persistence: persisted state remains p.
   const persistedAfterFailure=mantulRestoreV28Clone_(p);
@@ -131,7 +131,7 @@ function testMantulRestoreV28NativeCoordinatorBoundaryDesign(){
    err(()=>mantulRestoreV28Decision_(persistedAfterFailure,'NEXT_BATCH'),'PENDING_AUDIT_INTERLOCK');
  });
  check('CAS_REJECTS_SECOND_STALE_WRITER',()=>{
-  const s=mantulRestoreV28State(),store=mantulRestoreV28CasStore_(s);
+  const s=mantulRestoreV28State_(),store=mantulRestoreV28CasStore_(s);
   const a=mantulRestoreV28Clone_(s),b=mantulRestoreV28Clone_(s);
   a.revision=2;a.session.phase='A';b.revision=2;b.session.phase='B';
   const first=store.commit(1,a);
