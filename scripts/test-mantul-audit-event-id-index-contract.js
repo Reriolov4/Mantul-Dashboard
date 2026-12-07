@@ -88,7 +88,7 @@ if (!orchestration || orchestration.ok !== true || orchestration.tests !== 13 ||
 console.log('MANTUL AUDIT EVENT_ID INDEX ORCHESTRATION PASS:', JSON.stringify(orchestration));
 
 const lockedBody = require('./test-mantul-audit-event-id-index-locked.js');
-if (!lockedBody || lockedBody.ok !== true || lockedBody.tests !== 14 ||
+if (!lockedBody || lockedBody.ok !== true || lockedBody.tests !== 15 ||
     !Array.isArray(lockedBody.failures) || lockedBody.failures.length !== 0 ||
     lockedBody.realSpreadsheetAccess !== false ||
     lockedBody.realAdvancedSheetsAccess !== false ||
