@@ -183,7 +183,7 @@ console.log('MANTUL AUDIT EVENT_ID INDEX CONFIG PASS:', JSON.stringify(configVal
 
 const persistedDescriptor = require('./test-mantul-restore-persisted-stage2-audit-descriptor.js');
 if (!persistedDescriptor || persistedDescriptor.ok !== true ||
-    persistedDescriptor.tests !== 18 ||
+    persistedDescriptor.tests !== 19 ||
     !Array.isArray(persistedDescriptor.failures) || persistedDescriptor.failures.length !== 0 ||
     persistedDescriptor.runtimeIntegrated !== false ||
     persistedDescriptor.adapterInvoked !== false ||
