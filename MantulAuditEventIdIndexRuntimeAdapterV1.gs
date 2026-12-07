@@ -194,7 +194,7 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
       delete result._readback;
     }
   } catch(err) {
-    result={status:dispatch==='MAY_HAVE_STARTED'?'OUTCOME_UNKNOWN':(lockAttempted?'LOCK_ACQUIRE_UNKNOWN':'RUNTIME_OPERATION_FAILED'),
+    result={status:dispatch==='MAY_HAVE_STARTED'?'OUTCOME_UNKNOWN':(acquired?'RUNTIME_OPERATION_FAILED':(lockAttempted?'LOCK_ACQUIRE_UNKNOWN':'RUNTIME_OPERATION_FAILED')),
       acknowledged:false,automaticRetry:false,appendAttempted:dispatch==='MAY_HAVE_STARTED',
       error:String(err&&err.message||err)};
   }
