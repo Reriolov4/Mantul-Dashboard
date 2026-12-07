@@ -981,3 +981,24 @@ V16 fake-only regression tests prove that a numeric ledger EVENT_ID cannot
 become an ACK through coercion, and that a non-string canonical-envelope cell
 cannot be treated as the canonical JSON string. These tests do not establish
 real Sheets service behavior or production readiness.
+
+
+## V17 — Public status and retry metadata consistency
+
+The public append and read-only reconciliation entrypoints were reviewed
+against their actual return paths. The review confirmed that append ACK is
+limited to the verified new-append and exact-replay terminal branches;
+uncertain dispatch never receives ACK and never enables automatic retry.
+Locked-body outcomes distinguish pre-dispatch (`appendAttempted:false`) from
+post-dispatch uncertain/unverified outcomes (`appendAttempted:true`).
+
+The review found that two early reconciliation exits
+(`INPUT_OR_CONFIG_INVALID` and `PREFLIGHT_FAILED`) omitted
+`automaticRetry`, even though all later reconciliation exits explicitly
+returned false. Both now return `automaticRetry:false`. Reconciliation
+continues to suppress ACK at its public boundary and remains read-only.
+
+Fake lifecycle assertions now require `automaticRetry:false` for invalid
+input, invalid configuration, and preflight failure. This strengthens existing
+cases without changing the suite count. These source/fake-test checks do not
+establish runtime behavior or production readiness.
