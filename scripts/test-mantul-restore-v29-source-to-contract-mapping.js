@@ -22,7 +22,6 @@ const audit=fn(coordinator,'mantulProdRestoreCrossLayerAudit_');
 const persist=fn(coordinator,'mantulProdRestoreCrossLayerPersist_');
 const runVerifier=fn(coordinator,'mantulProdRestoreCrossLayerRunVerifier_');
 const nextEnvelope=fn(persistence,'mantulRestoreNextEnvelope_');
-const saveVerified=fn(persistence,'saveVerified');
 let checks=0;const failures=[];
 const check=(name,ok,detail)=>{checks++;if(!ok)failures.push({name,detail:detail||'source mapping assertion failed'});};
 check('LEASE_RELEASE_CORE_ONLY_GUARDS_ACTIVE_BATCH',
