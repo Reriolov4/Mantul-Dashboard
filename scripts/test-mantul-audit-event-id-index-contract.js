@@ -224,3 +224,6 @@ require('./test-mantul-restore-v34-coordinator-audit-envelope-bridge.js');
 
 // V35 fake-only ACK failure, restart, reconciliation and competing-worker cut-points.
 require('./test-mantul-restore-v35-ack-failure-restart-adversarial.js');
+
+// V36 static mapping of native coordinator integration gaps.
+require('./test-mantul-restore-v36-native-integration-gap-audit.js');
