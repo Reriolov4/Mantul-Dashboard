@@ -909,3 +909,33 @@ production/backup/FACT/Gate/restore-writer/trigger/cache/deployment access or
 mutation, or runtime permission request. Candidate A2a Phase 4 remains
 FAIL_STOP; Phase 5/6 remain unauthorized; production restore remains
 NOT READY. No exactly-once or production-readiness claim.
+
+## 7 December 2026 — V22 adversarial persisted descriptor / coordinator-boundary contract
+
+### Scope and implementation
+Added a separate fake-only V22 contract and isolated Node VM runner:
+- `FactCompactionProductionRestoreV22AdversarialCoordinatorContract.gs`
+- `scripts/test-mantul-restore-v22-adversarial-coordinator.js`
+- Wired the runner into `scripts/test-mantul-audit-event-id-index-contract.js`.
+
+The contract exercises Stage 2 descriptor identity and fake persistence/sink behavior against a coordinator-shaped active-batch and lease state. It covers writer STARTED/terminal sequence progression, multiple batches, exact active-batch binding, descriptor tampering, persistence failure before/after apply, restart replay, append ambiguity followed by read-only reconciliation, absent-event reconciliation, lease/active-batch blockers, verifier STARTED/success/mismatch, recovery-required preservation, unresolved-state blocking, operator-event exclusion, and operation binding.
+
+### Final verification
+- V22 fake-only adversarial contract: **15/15 PASS**.
+- Full existing design / orchestration / append / reconciliation / preflight / config / V21 descriptor test chain: PASS.
+- Workflow #645 / run `47841865734`: **SUCCESS**.
+  https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47841865734
+- The workflow pushed source to the isolated Apps Script test project. This was source synchronization only; no Apps Script function or adapter was executed.
+- V22 contract commit: `1d71f1b248a98ca5e7b26bda0d8e138257476ec8`.
+- V22 runner commit: `01e3338a0f011fc3ee16bf7659c3fc572220818a`.
+- V22 active-batch binding hardening: `de75b779ec04c6be3d0b678fc888ea701c1a36f4`.
+- V22 final test correction: `2ea3da0530674267bd1a14a7ced01eaa5dc8fdf7`.
+
+### Adversarial correction
+The first integrated CI attempt exposed that ACK must be applied to the returned pending session, not the pre-prepare session. The test helper was corrected to acknowledge the exact session that owns the pending descriptor. A second review tightened V22 preparation so a descriptor cannot be prepared against a batch different from the current active batch. Final 15/15 suite passes.
+
+### Explicit limitation — do not overstate integration
+V22 is a coordinator-boundary contract using coordinator-shaped in-memory state; it does **not yet invoke the existing full cross-layer writer/verifier coordinator functions** as one composed lifecycle. It therefore does not close the V20 runtime-caller gap or prove end-to-end coordinator integration. The existing cross-layer coordinator still uses its fake `appendAudit()` path, not the Stage 2 descriptor contract or EVENT_ID runtime adapter. The next stage must compose the actual pure coordinator functions with this descriptor contract in a new fake-only runner, without creating an operational caller or touching runtime services.
+
+### Boundaries and status
+No EVENT_ID runtime adapter invocation, Apps Script service execution, sink creation, spreadsheet/range I/O, Script Properties, real locks, production/backup/FACT/Gate/restore writer, trigger, deployment, or runtime permission changes. No exactly-once claim. Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized; production restore **NOT READY**.
