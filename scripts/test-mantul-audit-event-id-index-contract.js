@@ -108,7 +108,7 @@ if (!lockedBody || lockedBody.ok !== true || lockedBody.tests !== 15 ||
 console.log('MANTUL AUDIT EVENT_ID INDEX LOCKED-BODY PASS:', JSON.stringify(lockedBody));
 
 const lifecycle = require('./test-mantul-audit-event-id-index-lifecycle.js');
-if (!lifecycle || lifecycle.ok !== true || lifecycle.tests !== 20 ||
+if (!lifecycle || lifecycle.ok !== true || lifecycle.tests !== 24 ||
     !Array.isArray(lifecycle.failures) || lifecycle.failures.length !== 0 ||
     lifecycle.realSpreadsheetAccess !== false ||
     lifecycle.realAdvancedSheetsAccess !== false ||
@@ -128,7 +128,7 @@ if (!lifecycle || lifecycle.ok !== true || lifecycle.tests !== 20 ||
 console.log('MANTUL AUDIT EVENT_ID INDEX LIFECYCLE PASS:', JSON.stringify(lifecycle));
 
 const reconciliationLifecycle = require('./test-mantul-audit-event-id-index-reconcile-lifecycle.js');
-if (!reconciliationLifecycle || reconciliationLifecycle.ok !== true || reconciliationLifecycle.tests !== 8 ||
+if (!reconciliationLifecycle || reconciliationLifecycle.ok !== true || reconciliationLifecycle.tests !== 11 ||
     !Array.isArray(reconciliationLifecycle.failures) || reconciliationLifecycle.failures.length !== 0 ||
     reconciliationLifecycle.realSpreadsheetAccess !== false ||
     reconciliationLifecycle.realAdvancedSheetsAccess !== false ||
