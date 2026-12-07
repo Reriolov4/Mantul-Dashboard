@@ -5230,3 +5230,24 @@ Implementasikan satu fungsi preflight Phase 2 yang benar-benar read-only, direvi
 - Operator jalankan hanya `runMantulRestoreAuditCandidateA2aReadOnlyPreflightAndLogStage4()` pada project isolated dan kirim baris log yang diawali `MANTUL RESTORE AUDIT CANDIDATE A2a PHASE 2 PREFLIGHT:`.
 - Setelah output diperiksa, baru putuskan apakah Phase 2 lulus atau STOP/manual review. Phase 3–6 tidak termasuk approval saat ini.
 - Tidak ada production/backup, FACT/RAW/INDEX, Gate, cache, restore writer, trigger, atau deployment yang disentuh.
+
+
+## 7 Desember 2026 — Hasil operator Phase 2 read-only runtime preflight: PASS
+
+### Bukti yang diterima
+- Waktu log: 15.44.34.
+- Fungsi: `runMantulRestoreAuditCandidateA2aReadOnlyPreflightAndLogStage4()` pada project isolated.
+- Hasil: `ok:true`, `testOnly:true`, `phase:PHASE2_READ_ONLY_PREFLIGHT`, `status:PREFLIGHT_READ_ONLY_PASS`, `projectMatches:true`, `scriptPropertiesReadable:true`.
+- Property budget: current 1,423 bytes; planned additional 276,575; projected 277,998; store limit 512,000; operational budget 358,400; reserve 16,384; invalid values 0; `WITHIN_BUDGET`.
+- Semua marker A2a yang dicek tidak ada; raw tuple count 0; probe attempt count 0; state/bootstrap/sink tidak ada.
+- Advanced Sheets append method tersedia (`true`), tetapi tidak dipanggil (`appendInvoked:false`).
+- Seluruh safety flag sesuai batas read-only: tidak ada spreadsheet access/create, properties write/delete, lock, production access, atau backup access. `readOnly:true`; elapsed 112 ms.
+
+### Penilaian
+- Phase 2 read-only runtime preflight dinyatakan **PASS**.
+- Batas bukti: ketersediaan method bukan bukti append berhasil/terotorisasi; belum ada real spreadsheet operation, concurrency test, atau performance measurement. Tidak ada klaim performa atau exactly-once.
+- Sink belum dibuat; Phase 3–6 belum mendapat approval. Production restore tetap NOT READY.
+
+### Tindakan berikutnya
+- Jangan menjalankan bootstrap sink atau benchmark berdasarkan PASS Phase 2 ini saja.
+- Minta approval eksplisit terpisah untuk Phase 3, yang ruang lingkupnya hanya pembuatan sink uji pada project isolated sesuai runbook. Benchmark, ARM/holder/probe, summary, production, dan backup tetap di luar ruang lingkup.
