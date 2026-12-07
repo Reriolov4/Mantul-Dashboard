@@ -108,7 +108,7 @@ if (!lockedBody || lockedBody.ok !== true || lockedBody.tests !== 15 ||
 console.log('MANTUL AUDIT EVENT_ID INDEX LOCKED-BODY PASS:', JSON.stringify(lockedBody));
 
 const lifecycle = require('./test-mantul-audit-event-id-index-lifecycle.js');
-if (!lifecycle || lifecycle.ok !== true || lifecycle.tests !== 16 ||
+if (!lifecycle || lifecycle.ok !== true || lifecycle.tests !== 20 ||
     !Array.isArray(lifecycle.failures) || lifecycle.failures.length !== 0 ||
     lifecycle.realSpreadsheetAccess !== false ||
     lifecycle.realAdvancedSheetsAccess !== false ||
