@@ -8276,3 +8276,12 @@ This change is pure source logic only. It does not implement a runtime adapter, 
 - Verified workflow run `47821724113` (`push-test-project`) completed SUCCESS.
 - Step `Run pure audit index design contract tests` completed SUCCESS; job log explicitly reports `ok:true`, `tests:79`, `failures:[]`, `spreadsheetAccess:false`, `advancedSheetsAccess:false`, `scriptPropertiesAccess:false`, `realLockAccess:false`, `sinkCreated:false`, `productionAccess:false`, `backupAccess:false`, `gateAccess:false`, `factAccess:false`, `restoreWriterAccess:false`, `triggerAccess:false`, `deployment:false`, `productionMutation:false`, `exactlyOnceClaimed:false`.
 - Step `Push source to isolated test Apps Script project` also completed SUCCESS. This is the pure Node VM fake-contract suite plus isolated source push—not real Apps Script runtime validation.
+
+### 7 Dec 2026 — indexed audit runtime adapter V1 source added (not executed)
+- Added `MantulAuditEventIdIndexRuntimeAdapterV1.gs` on `restore-runtime-stage1-isolated`.
+- Entry points: `appendMantulRestoreAuditEventIndexedV1(event, config)` and read-only `reconcileMantulRestoreAuditEventIndexedV1(event, config)`.
+- Append path reuses `mantulAuditRT2Validate_` before service access, validates workbook identity/schema/grid budget, uses bounded index probe reads, verifies full ledger envelope, checks preallocated blank cells, sends exactly two `UpdateCells` requests in one Advanced Sheets `batchUpdate`, reads back both exact rows, and only ACKs after lock release succeeds.
+- Adapter has no embedded spreadsheet/sink ID or capacity; no sink-specific config/wrapper exists. No function was invoked. No spreadsheet, properties, lock, sink, production, backup, Gate, FACT, restore writer, trigger, or deployment was accessed by this work.
+- CI workflow #473 / run `47823134269`: SUCCESS. Log confirms 79/79 fake contract assertions, adapter syntax PASS, eight static checks PASS, and isolated Apps Script source push SUCCESS. This is not real runtime validation.
+- Next gate is source-only independent review plus adapter-orchestration fake tests. Runtime sink creation/execution requires separate approval; Phase 5/6 remain unauthorized; Phase 4 remains FAIL_STOP; production restore NOT READY.
+
