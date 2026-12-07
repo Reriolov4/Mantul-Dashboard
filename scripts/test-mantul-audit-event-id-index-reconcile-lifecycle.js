@@ -29,7 +29,7 @@ function harness(o){
   const indexRows=[['STATE','EVENT_ID','PAYLOAD_DIGEST','LEDGER_ROW','SCHEMA_VERSION']];
   for(let i=0;i<config.ledgerCapacity;i++)ledgerRows.push(blank(7));
   for(let i=0;i<config.indexCapacity;i++)indexRows.push(blank(5));
-  let batchCalls=0,releaseCalls=0,lockAcquired=false;
+  let batchCalls=0,releaseCalls=0,lockAcquired=false,hasLockCalls=0;
   const ledger={getRange(row,col,nr,nc){return{getValues(){
     if(o.failLedgerRead)throw new Error('fake ledger read failure');
     return ledgerRows.slice(row-1,row-1+nr).map(r=>r.slice(col-1,col-1+nc));
@@ -43,7 +43,8 @@ function harness(o){
   sandbox.LockService={getScriptLock(){
     if(o.getLockThrows)throw new Error('fake getScriptLock failure');
     return{tryLock(){if(o.tryLockThrows)throw new Error('fake tryLock failure');lockAcquired=!o.lockUnavailable;return lockAcquired;},
-      releaseLock(){releaseCalls++;if(o.releaseThrows)throw new Error('fake release failure');lockAcquired=false;}};
+      hasLock(){hasLockCalls++;if(o.hasLockThrowsRelease&&hasLockCalls>1)throw new Error('fake release hasLock failure');if(o.hasLockAcquireFalse&&hasLockCalls===1)return false;if(o.silentRelease&&releaseCalls>0)return true;return lockAcquired;},
+      releaseLock(){releaseCalls++;if(o.releaseThrows)throw new Error('fake release failure');if(!o.silentRelease)lockAcquired=false;}};
   }};
   sandbox.Sheets={Spreadsheets:{batchUpdate(){batchCalls++;throw new Error('reconciliation must never write');}}};
   function seedPair(){
@@ -93,6 +94,18 @@ else{
   h=harness({getLockThrows:true});r=h.run();s=h.stats();
   check('lock_service_failure_is_unknown_without_false_release',
     r.status==='OUTCOME_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
+
+  h=harness({hasLockAcquireFalse:true});r=h.run();s=h.stats();
+  check('trylock_true_but_haslock_false_prevents_reconciliation',
+    r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
+
+  h=harness({seedPair:true,silentRelease:true});r=h.run();s=h.stats();
+  check('silent_reconciliation_release_without_haslock_false_is_unknown',
+    r.status==='OUTCOME_UNKNOWN'&&r.reason==='RECONCILIATION_LOCK_RELEASE_UNKNOWN'&&s.releaseCalls===1&&s.batchCalls===0&&s.unchanged);
+
+  h=harness({seedPair:true,hasLockThrowsRelease:true});r=h.run();s=h.stats();
+  check('reconciliation_haslock_verification_exception_is_unknown',
+    r.status==='OUTCOME_UNKNOWN'&&r.reason==='RECONCILIATION_LOCK_RELEASE_UNKNOWN'&&s.releaseCalls===1&&s.batchCalls===0&&s.unchanged);
 }
 module.exports={ok:failures.length===0,tests,failures,testOnly:true,
   realSpreadsheetAccess:false,realAdvancedSheetsAccess:false,realLockAccess:false,
