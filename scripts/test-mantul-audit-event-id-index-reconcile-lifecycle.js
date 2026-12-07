@@ -43,7 +43,7 @@ function harness(o){
   sandbox.LockService={getScriptLock(){
     if(o.getLockThrows)throw new Error('fake getScriptLock failure');
     return{tryLock(){if(o.tryLockThrowsAfterAcquire){lockAcquired=true;throw new Error('fake tryLock failure after acquisition');}if(o.tryLockThrows)throw new Error('fake tryLock failure');lockAcquired=!o.lockUnavailable;return lockAcquired;},
-      hasLock(){hasLockCalls++;if(o.hasLockThrowsRelease&&hasLockCalls>1)throw new Error('fake release hasLock failure');if(o.hasLockAcquireFalse&&hasLockCalls===1){lockAcquired=false;return false;}if(o.silentRelease&&releaseCalls>0)return true;return lockAcquired;},
+      hasLock(){hasLockCalls++;if(o.hasLockThrowsAcquire&&hasLockCalls===1)throw new Error('fake acquisition hasLock failure');if(o.hasLockThrowsRelease&&hasLockCalls>1)throw new Error('fake release hasLock failure');if(o.hasLockAcquireFalse&&hasLockCalls===1){lockAcquired=false;return false;}if(o.silentRelease&&releaseCalls>0)return true;return lockAcquired;},
       releaseLock(){releaseCalls++;if(o.releaseThrowsAfterRelease){lockAcquired=false;throw new Error('fake release failure after release');}if(o.releaseThrows)throw new Error('fake release failure');if(!o.silentRelease)lockAcquired=false;}};
   }};
   sandbox.Sheets={Spreadsheets:{batchUpdate(){batchCalls++;throw new Error('reconciliation must never write');}}};
@@ -108,6 +108,11 @@ else{
   h=harness({hasLockAcquireFalse:true});r=h.run();s=h.stats();
   check('trylock_true_but_haslock_false_prevents_reconciliation',
     r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
+
+  h=harness({hasLockThrowsAcquire:true});r=h.run();s=h.stats();
+  check('haslock_acquisition_exception_releases_confirmed_lock_and_withholds_ack',
+    r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===1&&
+    !s.lockAcquired&&s.batchCalls===0&&s.unchanged);
 
   h=harness({seedPair:true,silentRelease:true});r=h.run();s=h.stats();
   check('silent_reconciliation_release_without_haslock_false_is_unknown',
