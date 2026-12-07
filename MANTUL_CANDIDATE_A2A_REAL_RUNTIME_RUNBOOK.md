@@ -264,3 +264,38 @@ If the function throws, times out, returns incomplete/ambiguous output, or the e
 Phase 5 short-lock probes and Phase 6 summary remain **NOT AUTHORIZED**. Production, backup, FACT/RAW/INDEX, Maintenance Gate, restore writer, triggers, cache, deployment, and any other spreadsheet remain outside scope. No deployment is performed. This approval does not establish production readiness or an exactly-once guarantee.
 
 At the time of this record, Phase 4 is **APPROVED, NOT YET EXECUTED**. The sink remains the Phase 3 header-only sink until the operator runs the one approved function.
+
+
+## 7 Desember 2026 — Phase 4 Candidate A2a runtime benchmark: FAIL_STOP
+
+### Bukti runtime operator
+- Operator menjalankan satu kali fungsi yang disetujui, `runMantulRestoreAuditCandidateA2aPerformanceStage4()`, pada project isolated yang dipin. Log diterima pukul **16:10 WIB**.
+- Output utama: `ok:false`, `testOnly:true`, phase `STAGE4_CANDIDATE_A2A_LEDGER_PERFORMANCE`, `performanceGate:FAIL_STOP`.
+- Kelima baseline selesai: 0, 100, 500, 1.000, dan 5.000; masing-masing 20 trial; total **100 trial**.
+- Sink yang diuji: `1B9BV_t0zkY5jjbxCURE_E2el0OMvDVdfcUjv1wJbgZc`; `finalDataRows:5020`; `rawTupleCount:100`.
+- Seed rows yang dilaporkan per baseline: 0, 80, 380, 480, dan 3.980 (total 4.920), ditambah 100 event append terukur; jumlah akhir sink 5.020 baris data.
+
+### Hasil ledger gate
+| Ledger baseline | Lock-hold p50 | Lock-hold p95 | Lock-hold max | Trial | Keputusan |
+|---:|---:|---:|---:|---:|---|
+| 0 | 318 ms | 469 ms | 493 ms | 20/20 | Lulus |
+| 100 | 370 ms | 492 ms | 929 ms | 20/20 | Lulus |
+| 500 | 363 ms | 587 ms | 958 ms | 20/20 | Lulus |
+| 1.000 | 386 ms | 879 ms | 973 ms | 20/20 | Lulus |
+| 5.000 | 716 ms | **1.255 ms** | 1.478 ms | 20/20 | **Gagal** |
+
+Gate yang ditetapkan: lock-hold p95 <= 1.000 ms dan maksimum per trial <= 2.000 ms. Pada baseline 5.000, maksimum individual masih di bawah 2.000 ms, tetapi p95 1.255 ms melampaui ambang. Karena itu keseluruhan benchmark wajib dinyatakan **FAIL_STOP**, dengan `stopReason:LOCK_HOLD_THRESHOLD_FAIL_L5000`.
+
+Pada baseline 5.000, protected-body p95 1.199 ms dan lookup p95 1.022 ms juga menunjukkan biaya operasi meningkat pada ledger besar. Ini membantu diagnosis, tetapi bukan gate tambahan yang menggantikan lock-hold threshold.
+
+### Batas bukti dan keselamatan
+- Ini adalah bukti real isolated Sheets API + same-project ScriptLock performance untuk konfigurasi yang diuji; bukan bukti global concurrency dan bukan exactly-once guarantee.
+- Semua safety flags dalam log untuk production, backup, sink Stage 2/3/Candidate A, Gate, FACT, restore writer, trigger, deployment, dan production mutation bernilai `false`.
+- Tidak ada akses atau mutasi production/backup/FACT/RAW/INDEX, Maintenance Gate, restore writer, trigger, cache, atau deployment yang diizinkan/dilaporkan.
+- Sink disposable dan raw properties benchmark harus dipertahankan sebagai bukti. **Jangan clear, delete, reset, seed ulang, append manual, rerun, atau gunakan ulang sink ini.** Jangan jalankan Phase 5/6.
+
+### Keputusan dan next gate
+- **Phase 4 = FAIL_STOP.** Persetujuan one-shot Phase 4 telah digunakan; tidak ada otorisasi untuk percobaan ulang atau perubahan state.
+- **Phase 5 short-lock probes dan Phase 6 summary tetap NOT AUTHORIZED.** Phase 5 tidak boleh dilanjutkan karena prasyarat ledger PASS tidak terpenuhi.
+- Candidate A2a ledger performance: FAIL pada baseline 5.000. Production restore tetap **NOT READY**.
+- Next action: source-only review/diagnosis terhadap komponen lookup dan critical section untuk ledger besar; setiap eksperimen runtime baru memerlukan rancangan serta persetujuan eksplisit yang terpisah. Tidak ada deployment.
