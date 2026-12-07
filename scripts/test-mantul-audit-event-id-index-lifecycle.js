@@ -66,7 +66,7 @@ function makeHarness(o) {
       return o.malformedIndexReadback && batchCalls>0 ? values.map(r=>r.slice(0,4)) : values;
     }}; }
   };
-  sandbox.mantulAuditRT2Validate_ = () => event;
+  sandbox.mantulAuditRT2Validate_ = () => Object.prototype.hasOwnProperty.call(o,'validatorResult') ? o.validatorResult : event;
   sandbox.SpreadsheetApp = {};
   sandbox.mantulAuditIdxRT1Preflight_ = () => {
     if(o.preflightFailure) throw new Error('fake preflight failure');
@@ -103,6 +103,7 @@ function makeHarness(o) {
     if(id!==config.spreadsheetId) throw new Error('wrong spreadsheet');
     if(o.dispatchThrows) throw new Error('fake ambiguous dispatch');
     if(o.malformedResponse) return { replies:[] };
+    if(o.malformedReply) return { replies:[{},null] };
     if(!o.skipApply) {
       req.requests.forEach(r=>{
         const u=r.updateCells, target=u.range.sheetId===config.ledgerSheetId?ledgerRows:indexRows;
@@ -161,6 +162,14 @@ if(typeof sandbox.appendMantulRestoreAuditEventIndexedV1!=='function' ||
   h=makeHarness({failLedgerTargetRead:true}); r=h.invoke(); s=h.stats();
   check('ledger_target_read_exception_releases_acquired_lock',
     r.status==='RUNTIME_OPERATION_FAILED'&&r.acknowledged===false&&r.lockRelease==='RELEASED'&&s.releaseCalls===1&&s.batchCalls===0);
+
+  h=makeHarness({validatorResult:null}); r=h.invoke(); s=h.stats();
+  check('null_nonthrowing_event_validator_result_is_rejected_before_services',
+    r.status==='INPUT_OR_CONFIG_INVALID'&&r.acknowledged===false&&s.lockCalls===0&&s.batchCalls===0);
+
+  h=makeHarness({malformedReply:true}); r=h.invoke(); s=h.stats();
+  check('malformed_batch_reply_entry_never_acknowledges_and_releases_lock',
+    r.status==='OUTCOME_UNKNOWN'&&r.acknowledged===false&&r.lockRelease==='RELEASED'&&s.releaseCalls===1&&s.batchCalls===1);
 
   h=makeHarness({failGetLastRow:true}); r=h.invoke(); s=h.stats();
   check('ledger_last_row_exception_releases_acquired_lock',
