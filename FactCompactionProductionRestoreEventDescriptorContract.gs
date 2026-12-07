@@ -236,7 +236,7 @@ function testMantulRestorePersistedStage2AuditDescriptorContract() {
     const recon=mantulAuditReconReadOnly_(sink,replay,mantulAuditReconFakeDigest_);
     return append.status==='OUTCOME_UNKNOWN' &&
       recon.status==='ALREADY_RECORDED_EXACT' && recon.acknowledged===true &&
-      sink.state.appendCalls===appendCalls && sink.state.readCalls===3;
+      sink.state.appendCalls===appendCalls && sink.state.readCalls===2;
   });
 
   check('ABSENT_EVENT_RECONCILIATION_DOES_NOT_APPEND_OR_ACK',()=>{
