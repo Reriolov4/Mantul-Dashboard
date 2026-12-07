@@ -612,3 +612,80 @@ production/backup/FACT/Gate/restore-writer/trigger/cache/deployment access or
 mutation, or runtime permission request. Candidate A2a Phase 4 remains
 **FAIL_STOP**; Phase 5/6 unauthorized; production restore remains
 **NOT READY**.
+
+
+## 7 December 2026 — Orchestration boundary mapping V19
+
+V19 followed the V18 finding by mapping the existing restore event lifecycle
+and identifying the closest source-level orchestration boundary. This was a
+read-only source audit; no code or test files were changed.
+
+### Candidate boundary identified
+
+FactCompactionProductionRestoreCrossLayerCoordinatorContract.gs contains
+the closest existing writer/verifier lifecycle and audit call sequence. It
+emits STARTED, SUCCEEDED, VERIFY_STARTED, VERIFY_SUCCEEDED, and
+VERIFY_MISMATCH events around writer and verifier work. It also models the
+important stop conditions: an ambiguous STARTED audit blocks writer range
+I/O; an ambiguous terminal audit blocks further writer work/finalization;
+ambiguous verifier STARTED audit blocks compare I/O; and ambiguous verifier
+terminal audit blocks a VERIFIED/ready outcome.
+
+### Why this is not yet an integration target
+
+The file header explicitly identifies the coordinator as a TEST-ONLY
+harness. It uses in-memory arrays and mantulRestoreFakeStore_(); its audit
+helper calls f.store.appendAudit(), not either EVENT_ID index adapter public
+entrypoint. The fake store is a separate idempotent audit model and is not a
+production sink or runtime adapter.
+
+The other reviewed layers reinforce the boundary:
+- FactCompactionProductionRestoreSessionCore.gs is pure state-transition
+  logic. Its header assigns persistence and range write/readback to a future
+  separately reviewed runtime adapter.
+- FactCompactionProductionRestoreRuntimeAdapterStage1.gs is explicitly a
+  Script Properties/ScriptLock smoke-test adapter; it does not access audit
+  sheets or restore sessions.
+- FactCompactionProductionRestore.gs describes the implemented production
+  restore surface as preflight plus isolated rehearsal only; production
+  restore/promotion is intentionally not implemented there.
+- FactCompactionProductionRestorePersistenceAuditContract.gs provides a
+  fake persistence/audit store for contract tests, not a runtime caller.
+
+### V19 decision
+
+Result: CANDIDATE_BOUNDARY_IDENTIFIED — RUNTIME_INTEGRATION_STILL_ABSENT.
+The cross-layer coordinator is the best existing place to specify and later
+fake-test caller semantics, but it is not evidence that an operational caller
+exists. The current EVENT_ID adapter must remain independent and uninvoked.
+
+No synthetic production caller, new integration harness, adapter wiring, or
+source/test modification was made. A future fake caller harness should only
+be designed after the user explicitly confirms whether the EVENT_ID index is
+intended to replace the fake audit-store abstraction at this coordinator
+boundary, or is intended for a different event lifecycle.
+
+### Required caller invariants if that boundary is approved
+
+1. Persist the active batch/session before any range I/O, as the current
+   session contract requires.
+2. Require an explicitly acknowledged append terminal result before
+   proceeding past an audit boundary.
+3. If dispatch may have started, or the result is OUTCOME_UNKNOWN /
+   COMMITTED_UNACKNOWLEDGED, stop the worker and preserve unresolved state;
+   do not issue a second append or range operation.
+4. Use only the adapter's read-only reconciliation entrypoint to inspect an
+   uncertain append; reconciliation must never be treated as an append ACK or
+   repair operation.
+5. Keep the worker lease and active-batch state unresolved until an explicit,
+   separately reviewed recovery decision proves the next transition safe.
+6. Do not interpret automaticRetry:false as permission for a scheduler or
+   operator to retry externally.
+
+### Boundaries
+
+Source/documentation review only. No Apps Script adapter runtime invocation,
+spreadsheet/sink access, production or backup mutation, Maintenance Gate,
+restore-writer, trigger, cache, deployment, or runtime permission request.
+Candidate A2a Phase 4 remains FAIL_STOP; Phase 5/6 remain unauthorized;
+production restore remains NOT READY.
