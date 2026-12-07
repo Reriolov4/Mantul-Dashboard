@@ -4754,3 +4754,28 @@ Lanjutkan source-only audit Candidate A2a pada fungsi helper dan dependency lang
 
 ### Next action tunggal
 Lanjutkan source-only audit berurutan pada helper benchmark Candidate A2a yang membentuk dan memvalidasi ringkasan hasil trial/threshold; patch hanya jika ada gap konkret yang dapat diuji dengan fake contract. Jangan jalankan fungsi ARM, holder, probe, summary, real benchmark, bootstrap, atau real-service entrypoint.
+
+
+## 7 Desember 2026 — Audit helper threshold maksimum A2a dan patch fail-closed
+
+### Temuan audit
+- Source review menemukan mantulAuditRT4A2aBMMaxThresholdFailed_() masih menggunakan Number(outcome.lockHoldMs). Walaupun runner memanggil helper setelah TrialDecision_, helper tersebut jika dipakai terpisah akan mengubah numeric string/null/boolean menjadi angka dan dapat memberi keputusan threshold yang tidak aman.
+- Karena helper ini menentukan stop berdasarkan lockHold maksimum, metrik yang hilang, bukan angka, non-finite, atau negatif harus fail-closed; bukan dianggap lolos.
+
+### Patch dan fake contracts
+- Source commit 67de8319412796a7a0b0bbf74cf24ba18d96124b menghapus coercion dan mengembalikan threshold-failed untuk outcome hilang atau lockHoldMs yang bukan finite non-negative number.
+- Lima kontrak baru menolak numeric string, null, boolean, NaN, dan missing outcome. Boundary tepat 2000ms tetap lulus sebagai bukan melebihi batas; nilai di atas 2000ms tetap gagal.
+- Tidak ada perubahan pada urutan runner, adapter, lock, append, threshold constants, atau runtime side effects.
+
+### Static validation dan workflow
+- Benchmark source: 1.533 baris; 47 deklarasi fungsi; tidak ada duplicate function declaration; 112 assertion calls (113 regex matches termasuk deklarasi helper check).
+- Strict type/finite guard dan kelima kontrak baru ditemukan pada source aktual.
+- Handoff 107/107 operator checkpoint: commit b7b2d26; workflow #303/run 47767277468 SUCCESS, termasuk isolated Apps Script push.
+- Jurnal 107/107 operator checkpoint: commit f5efa45; workflow #304/run 47767288167 SUCCESS, termasuk isolated Apps Script push.
+- Source patch commit 67de831; isolated source workflow #305/run 47767335549 sedang berjalan saat catatan ini dibuat. Belum boleh meminta operator menjalankan revisi sampai workflow source dan docs terbaru, termasuk isolated push, terverifikasi SUCCESS.
+
+### Status dan next action tunggal
+- Fake suite target setelah patch: 112 assertions; belum dijalankan operator.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED; Stage 3 dan Candidate A tetap PERFORMANCE FAIL/STOP; production restore tetap NOT READY.
+- Tidak ada real Apps Script service, sink, Advanced Sheets, production/backup/FACT/Gate/restore writer/trigger/cache, deployment, atau production mutation yang dijalankan. Tidak ada exactly-once guarantee.
+- Setelah workflow source dan docs selesai SUCCESS, operator hanya menjalankan testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() dan melaporkan output. Jangan menjalankan ARM, holder, probe, summary, real benchmark, bootstrap, atau real-service entrypoint.
