@@ -1021,3 +1021,81 @@ FACT/Gate/restore writer, trigger, deployment, or runtime permission changes.
 All range I/O in V23 is in-memory fake data. No exactly-once claim.
 Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized;
 production restore **NOT READY**.
+
+
+## 7 December 2026 — V24 durable verifier batch receipt design contract
+
+### Scope
+Added a separate fake-only design contract and Node VM runner:
+- `FactCompactionProductionRestoreV24DurableVerifierBatchReceiptContract.gs`
+- `scripts/test-mantul-restore-v24-durable-verifier-batch-receipt.js`
+- Wired into `scripts/test-mantul-audit-event-id-index-contract.js`.
+
+V24 invokes the actual pure verifier `mantulProdRestoreVerifyPrepareBatch_()`
+and `mantulProdRestoreVerifyCompareBatch_()` functions. It wraps their
+in-memory state transitions with a versioned immutable receipt contract. No
+verifier core/coordinator source was modified.
+
+### Receipt design
+- Before compare, snapshot the exact active verifier batch into
+  `pendingBatchReceipt`, including operation/session binding, sheet IDs,
+  range, columns, batch key, canonical body and digest.
+- Persist the verifier session with that pending receipt before compare I/O.
+- After compare clears `activeBatch`, finalize an immutable
+  `lastBatchReceipt` retaining the exact original batch identity.
+- Successful terminal receipt records `VERIFIED`.
+- Mismatch terminal receipt records canonical mismatch evidence and digest,
+  while verifier phase remains `RECOVERY_REQUIRED`.
+- A terminal event payload can be constructed only from a valid terminal
+  receipt; it binds batch identity, outcome, mismatch evidence and receipt
+  digest.
+- Worker restart can reload and validate both pending and terminal receipts.
+
+### Final verification
+V24: **13/13 PASS**.
+Workflow #663 / run `47846393420`: **SUCCESS**:
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47846393420
+
+The workflow synchronized source to the isolated Apps Script test project
+only. It did not execute any Apps Script function or runtime adapter.
+
+Final V24 contract commit: `ee4ab85756864a2b673394fbb1e0bed0ba5e6711`.
+V24 runner count/schema commits: `99a6de7cd80a3fe5fc8fb4dc99228b82d2540a5f`
+and `4bd7909cc99de75a2795b0062020f7f5cdf3ccd5`.
+
+### Test-harness corrections
+The first CI run revealed the runner needed to load the canonical restore
+schema constants before invoking the verifier core. A later run exposed an
+incorrect receipt-digest verification order: the receipt digest includes the
+canonical receipt field, while the canonical receipt itself excludes both
+self-referential fields. The runner load order and digest validation were
+corrected; final 13/13 passed. No verifier or coordinator production source
+was altered to make the tests pass.
+
+### Limitations
+V24 is a durable receipt state contract around the pure verifier prepare and
+compare functions. It has not yet been composed into the actual cross-layer
+coordinator's persistence/audit lifecycle. It does not prove Apps Script
+concurrency, real persistence atomicity, or runtime integration. It does not
+close the V23 coordinator terminal-event gap yet.
+
+### Next stage — V25
+Compose the V24 pending/terminal receipt transitions with the actual pure
+cross-layer verifier coordinator in a dedicated fake-only runner:
+- persist pending receipt before compare;
+- use the exact terminal receipt after compare clears activeBatch;
+- create Stage 2 `VERIFY_BATCH_SUCCEEDED` and
+  `VERIFY_BATCH_MISMATCH` events from terminal receipt payloads;
+- test persistence failures before/after apply, append ambiguity,
+  restart/reconciliation, mismatch recovery blockers, and sequence rules.
+If coordinator transition ordering cannot safely accommodate receipt
+persistence, document the mismatch before changing coordinator/core source.
+Do not wire the real EVENT_ID adapter.
+
+### Boundaries and status
+No EVENT_ID adapter invocation, Apps Script service execution, sink creation,
+real spreadsheet/range I/O, Script Properties, real locks, production/backup/
+FACT/Gate/restore writer, trigger, deployment, or runtime permission changes.
+All V24 persistence is fake in-memory serialization; all compare matrices are
+in-memory. No exactly-once claim. Candidate A2a Phase 4 remains **FAIL_STOP**;
+Phase 5/6 unauthorized; production restore **NOT READY**.
