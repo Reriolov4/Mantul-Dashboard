@@ -1,0 +1,12 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const v30=fs.readFileSync(path.join(__dirname,'..','FactCompactionProductionRestoreV30PersistedCoordinatorAuditStateContract.gs'),'utf8');
+const v31=fs.readFileSync(path.join(__dirname,'..','FactCompactionProductionRestoreV31AdversarialReloadContract.gs'),'utf8');
+const context={JSON,Number,Error,console};
+vm.createContext(context);
+vm.runInContext(v30,context,{filename:'FactCompactionProductionRestoreV30PersistedCoordinatorAuditStateContract.gs'});
+vm.runInContext(v31,context,{filename:'FactCompactionProductionRestoreV31AdversarialReloadContract.gs'});
+const result=context.testMantulRestoreV31AdversarialReloadContract();
+console.log('MANTUL RESTORE V31 ADVERSARIAL RELOAD:',JSON.stringify(result));
+if(!result.ok)process.exit(1);
+module.exports=result;
