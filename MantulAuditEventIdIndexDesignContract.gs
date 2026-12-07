@@ -263,6 +263,91 @@ function mantulAuditIdxDesignFakeAtomicApply_(state, plan, fault) {
   return {kind:'APPLIED'};
 }
 
+/**
+ * Fake-only exact raw row verifier for the seven-column ledger and five-column index.
+ * Input values are Google Sheets userEnteredValue objects from UpdateCells/readback.
+ */
+function mantulAuditIdxDesignVerifyRawRows_(ledgerCells,indexCells,event,ledgerRow) {
+  const eventId=mantulAuditIdxDesignEventId_(event);
+  if(!Array.isArray(ledgerCells)||ledgerCells.length!==7||
+     !Array.isArray(indexCells)||indexCells.length!==5)
+    return {status:'READBACK_SHAPE_INVALID',acknowledged:false};
+  const e=mantulAuditIdxDesignEnvelope_(event)||{};
+  const expectedLedger=[
+    {stringValue:eventId},{stringValue:'MANTUL_RESTORE_AUDIT'},
+    {stringValue:String(e.actor||event.actor||'')},
+    {stringValue:String(e.eventType||event.eventType||'')},
+    {stringValue:String(mantulAuditIdxDesignCanonical_(event))},
+    {numberValue:Number(e.occurredAt||event.occurredAt)},
+    {stringValue:'RECORDED'}
+  ];
+  const expectedIndex=[
+    {stringValue:MANTUL_AUDIT_IDX_DESIGN_OCCUPIED_V1_},
+    {stringValue:eventId},
+    {stringValue:String(mantulAuditIdxDesignPayloadDigest_(event))},
+    {numberValue:Number(ledgerRow)},
+    {numberValue:MANTUL_AUDIT_IDX_DESIGN_SCHEMA_V1_}
+  ];
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  if(!ledgerCells.every((v,i)=>same(v,expectedLedger[i]))||
+     !indexCells.every((v,i)=>same(v,expectedIndex[i]))
+  ) return {status:'READBACK_VALUE_MISMATCH',acknowledged:false};
+  return {status:'READBACK_EXACT',acknowledged:true};
+}
+
+/** Model Sheets range responses; short rows/ranges are never padded as blanks. */
+function mantulAuditIdxDesignReadProbeRanges_(home,capacity,maxProbe) {
+  const c=mantulAuditIdxDesignConfig_(capacity,maxProbe);
+  if(!Number.isSafeInteger(home)||home<0||home>=capacity)
+    mantulAuditIdxDesignFail_('HOME_INDEX_INVALID');
+  const end=home+maxProbe;
+  if(end<=capacity) return [{startIndex:home,endIndex:end}];
+  return [{startIndex:home,endIndex:capacity},{startIndex:0,endIndex:end-capacity}];
+}
+function mantulAuditIdxDesignSnapshotFromRanges_(responses,home,capacity,maxProbe) {
+  const ranges=mantulAuditIdxDesignReadProbeRanges_(home,capacity,maxProbe);
+  if(!Array.isArray(responses)||responses.length!==ranges.length)
+    mantulAuditIdxDesignFail_('RANGE_RESPONSE_COUNT_INVALID');
+  const probes=[];
+  for(let r=0;r<ranges.length;r++) {
+    const values=responses[r];
+    const expected=ranges[r].endIndex-ranges[r].startIndex;
+    if(!Array.isArray(values)||values.length!==expected)
+      mantulAuditIdxDesignFail_('RANGE_RESPONSE_LENGTH_INVALID');
+    for(let j=0;j<values.length;j++) {
+      const row=values[j];
+      if(!Array.isArray(row)||row.length!==1)
+        mantulAuditIdxDesignFail_('RANGE_RESPONSE_WIDTH_INVALID');
+      const raw=row[0];
+      if(raw===undefined) mantulAuditIdxDesignFail_('RANGE_CELL_NOT_READ');
+      probes.push({index:ranges[r].startIndex+j,slot:raw===null?null:raw});
+    }
+  }
+  return {capacity:capacity,homeIndex:home,maxProbe:maxProbe,probes:probes};
+}
+
+/** Validate fixed preallocated destinations; no grid growth or implicit row insertion. */
+function mantulAuditIdxDesignCheckTargets_(args,state) {
+  const a=args||{};
+  if(!Number.isSafeInteger(a.ledgerRow)||a.ledgerRow<2||
+     !Number.isSafeInteger(a.ledgerCapacity)||a.ledgerRow>a.ledgerCapacity+1)
+    return {status:'LEDGER_CAPACITY_EXHAUSTED'};
+  if(!state||!state.ledger||!state.index||
+     state.ledger[a.ledgerRow]!=null) return {status:'LEDGER_TARGET_OCCUPIED'};
+  if(!Number.isSafeInteger(a.slotIndex)||a.slotIndex<0||
+     a.slotIndex>=a.indexCapacity) return {status:'INDEX_SLOT_OUT_OF_RANGE'};
+  if(state.index[a.slotIndex]!=null) return {status:'INDEX_SLOT_OCCUPIED'};
+  return {status:'TARGETS_BLANK'};
+}
+
+/** ACK only when dispatch, two-sided readback, and lock release are all confirmed. */
+function mantulAuditIdxDesignFinalizeAttempt_(dispatch,readback,lockRelease) {
+  if(dispatch!=='APPLIED') return {status:dispatch==='AMBIGUOUS'?'OUTCOME_UNKNOWN':'WRITE_NOT_CONFIRMED',acknowledged:false,automaticRetry:false};
+  if(readback!=='EXACT') return {status:'COMMITTED_UNVERIFIED',acknowledged:false,automaticRetry:false};
+  if(lockRelease!=='RELEASED') return {status:'COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN',acknowledged:false,automaticRetry:false};
+  return {status:'ACKNOWLEDGED',acknowledged:true,automaticRetry:false};
+}
+
 function testMantulAuditEventIdIndexDesignContractStage1() {
   let tests=0;
   const failures=[];
@@ -389,6 +474,59 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
   check('ledger_and_index_values_are_typed',
     plan.requests[0].updateCells.rows[0].values[5].userEnteredValue.numberValue===1700000000000&&
     plan.requests[1].updateCells.rows[0].values[3].userEnteredValue.numberValue===7);
+
+
+  const rawLedger=plan.requests[0].updateCells.rows[0].values.map(c=>c.userEnteredValue);
+  const rawIndex=plan.requests[1].updateCells.rows[0].values.map(c=>c.userEnteredValue);
+  check('raw_seven_and_five_cell_readback_exact',
+    mantulAuditIdxDesignVerifyRawRows_(rawLedger,rawIndex,nestedEvent,7).status==='READBACK_EXACT');
+  check('raw_ledger_readback_rejects_short_row',
+    mantulAuditIdxDesignVerifyRawRows_(rawLedger.slice(0,6),rawIndex,nestedEvent,7).status==='READBACK_SHAPE_INVALID');
+  check('raw_index_readback_rejects_pointer_mismatch',(()=>{
+    const bad=rawIndex.slice();bad[3]={numberValue:8};
+    return mantulAuditIdxDesignVerifyRawRows_(rawLedger,bad,nestedEvent,7).status==='READBACK_VALUE_MISMATCH';
+  })());
+  check('raw_ledger_readback_preserves_numeric_epoch',
+    typeof rawLedger[5].numberValue==='number'&&rawLedger[5].numberValue===1700000000000);
+
+  const splitRanges=mantulAuditIdxDesignReadProbeRanges_(14,16,4);
+  check('wraparound_uses_two_exact_ranges',
+    splitRanges.length===2&&splitRanges[0].startIndex===14&&splitRanges[0].endIndex===16&&
+    splitRanges[1].startIndex===0&&splitRanges[1].endIndex===2);
+  const splitSnapshot=mantulAuditIdxDesignSnapshotFromRanges_([
+    [[null],[null]],[[null],[null]]
+  ],14,16,4);
+  check('two_range_readback_preserves_logical_order',
+    splitSnapshot.probes.map(p=>p.index).join(',')==='14,15,0,1');
+  check('short_range_response_rejected',(()=>{
+    try { mantulAuditIdxDesignSnapshotFromRanges_([[[null]] ,[[null],[null]]],14,16,4);return false; }
+    catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_RANGE_RESPONSE_LENGTH_INVALID'; }
+  })());
+  check('missing_range_response_rejected',(()=>{
+    try { mantulAuditIdxDesignSnapshotFromRanges_([[[null],[null]]],14,16,4);return false; }
+    catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_RANGE_RESPONSE_COUNT_INVALID'; }
+  })());
+
+  const targetState={ledger:{},index:new Array(16).fill(null)};
+  check('preallocated_ledger_target_and_index_slot_blank',
+    mantulAuditIdxDesignCheckTargets_({ledgerRow:7,ledgerCapacity:5000,slotIndex:3,indexCapacity:16},targetState).status==='TARGETS_BLANK');
+  targetState.ledger[7]={};
+  check('occupied_ledger_target_rejected',
+    mantulAuditIdxDesignCheckTargets_({ledgerRow:7,ledgerCapacity:5000,slotIndex:3,indexCapacity:16},targetState).status==='LEDGER_TARGET_OCCUPIED');
+  delete targetState.ledger[7];targetState.index[3]=slot(e1,7);
+  check('occupied_index_slot_rejected',
+    mantulAuditIdxDesignCheckTargets_({ledgerRow:7,ledgerCapacity:5000,slotIndex:3,indexCapacity:16},targetState).status==='INDEX_SLOT_OCCUPIED');
+  check('ledger_capacity_exhaustion_rejected',
+    mantulAuditIdxDesignCheckTargets_({ledgerRow:5002,ledgerCapacity:5000,slotIndex:3,indexCapacity:16},{ledger:{},index:new Array(16).fill(null)}).status==='LEDGER_CAPACITY_EXHAUSTED');
+
+  check('lock_release_failure_never_acknowledged',
+    mantulAuditIdxDesignFinalizeAttempt_('APPLIED','EXACT','RELEASE_FAILED').acknowledged===false&&
+    mantulAuditIdxDesignFinalizeAttempt_('APPLIED','EXACT','RELEASE_FAILED').status==='COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN');
+  check('ack_requires_confirmed_dispatch_readback_and_release',
+    mantulAuditIdxDesignFinalizeAttempt_('APPLIED','EXACT','RELEASED').status==='ACKNOWLEDGED');
+  check('ambiguous_dispatch_never_acknowledged_or_retried',
+    mantulAuditIdxDesignFinalizeAttempt_('AMBIGUOUS','EXACT','RELEASED').acknowledged===false&&
+    mantulAuditIdxDesignFinalizeAttempt_('AMBIGUOUS','EXACT','RELEASED').automaticRetry===false);
 
   const rejectedState={ledger:{},index:new Array(cap).fill(null)};
   const rejected=mantulAuditIdxDesignFakeAtomicApply_(rejectedState,plan,'REJECT_BEFORE_APPLY');
