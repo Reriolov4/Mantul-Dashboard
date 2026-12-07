@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname, '..');
-const sandbox = { console, JSON, Math, Number, String, Object, Array, RegExp, Error };
+const sandbox = { console };
 vm.createContext(sandbox);
 [
   'MantulRestoreAuditReconciliationContractStage2.gs',
