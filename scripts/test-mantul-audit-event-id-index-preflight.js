@@ -28,8 +28,8 @@ function makeSpreadsheet(o){
  if(!o.missingIndex)sheets.push(makeSheet('FAKE_INDEX',22,
    o.indexRows===undefined?17:o.indexRows,o.indexCols===undefined?5:o.indexCols,
    o.indexHeaders===undefined?indexHeaders:o.indexHeaders,{headerThrows:o.indexHeaderThrows}));
- sheets.push(makeSheet('AUX',33,10,10,[]));
- return {getId:()=>o.spreadsheetId||cfg.spreadsheetId,getSheets:()=>sheets};
+ sheets.push(makeSheet(o.auxName||'AUX',o.auxId===undefined?33:o.auxId,o.auxRows===undefined?10:o.auxRows,o.auxCols===undefined?10:o.auxCols,[]));
+ return {getId:()=>o.spreadsheetId||cfg.spreadsheetId,getSheets(){if(o.getSheetsThrows)throw new Error('fake getSheets failure');return sheets;}};
 }
 function setSpreadsheet(o){
  sandbox.SpreadsheetApp={openById(id){if(o&&o.openThrows)throw new Error('fake openById failure');return makeSpreadsheet(o);}};
@@ -73,6 +73,25 @@ check('public_append_preflight_failure_stops_before_lock_and_dispatch',
 
 r=invokePreflight({openThrows:true});
 check('open_by_id_exception_fails_closed',r.error==='fake openById failure');
+
+r=invokePreflight({auxId:11});
+check('duplicate_sheet_id_in_workbook_metadata_fails_closed',
+ r.error==='MANTUL_AUDIT_IDX_RT1_PREFLIGHT_SHEET_METADATA_DUPLICATE_OR_INVALID');
+
+r=invokePreflight({auxName:'FAKE_LEDGER'});
+check('duplicate_sheet_title_in_workbook_metadata_fails_closed',
+ r.error==='MANTUL_AUDIT_IDX_RT1_PREFLIGHT_SHEET_METADATA_DUPLICATE_OR_INVALID');
+
+r=invokePreflight({auxRows:0});
+check('nonpositive_auxiliary_grid_dimension_fails_closed',
+ r.error==='MANTUL_AUDIT_IDX_RT1_PREFLIGHT_WORKBOOK_GRID_METADATA_INVALID');
+
+r=invokePreflight({auxRows:Number.MAX_SAFE_INTEGER,auxCols:2});
+check('unsafe_workbook_grid_cell_total_fails_closed',
+ r.error==='MANTUL_AUDIT_IDX_RT1_PREFLIGHT_WORKBOOK_GRID_TOTAL_UNSAFE');
+
+r=invokePreflight({getSheetsThrows:true});
+check('get_sheets_exception_fails_closed',r.error==='fake getSheets failure');
 
 module.exports={ok:failures.length===0,tests,failures,testOnly:true,
  realSpreadsheetAccess:false,realAdvancedSheetsAccess:false,realLockAccess:false,
