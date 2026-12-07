@@ -5714,3 +5714,9 @@ This change is pure source logic only. It does not implement a runtime adapter, 
 - Batas bukti: belum ada runtime Apps Script, API Sheets nyata, concurrency ScriptLock, atau benchmark. Belum ada sink/target spreadsheet yang disentuh.
 - Tahap selanjutnya: review independen source dan tambah fake orchestration tests. Runtime execution/sink baru tetap perlu persetujuan terpisah. Phase 4 tetap FAIL_STOP; Phase 5/6 belum diotorisasi; production restore NOT READY.
 
+### Catatan review tambahan setelah adapter V1
+- Sebelum runtime, wajib menambahkan fake orchestration test dengan dependency injection: acquire/release lock, replay/conflict, read incomplete/corrupt, occupied/capacity, batch reject vs ambiguous, readback exact/mismatch/error, dan jaminan tidak ACK sebelum release.
+- Reconciliation bounded tidak dapat menemukan ledger-only orphan tanpa full maintenance scan; hasilnya OUTCOME_UNKNOWN. Ini sengaja menjaga append path tetap tanpa scan O(N).
+- CI terakhir source adapter #474 / run 47823315483 PASS: 79/79 kontrak fake, syntax adapter PASS, 8 static checks PASS, push isolated Apps Script SUCCESS.
+- Tidak ada pemanggilan adapter atau pembuatan sink. Runtime proof tetap memerlukan persetujuan terpisah.
+
