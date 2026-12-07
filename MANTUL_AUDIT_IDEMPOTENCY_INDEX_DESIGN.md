@@ -955,3 +955,29 @@ with `acknowledged:true` and verify that the public boundaries suppress the
 inconsistent ACK. V15 CI #601 passed append lifecycle 46/46 and reconciliation
 lifecycle 22/22 alongside all existing suites. This remains source/fake-test
 verification only, not Apps Script runtime validation or production readiness.
+
+
+## V16 — Typed value preservation for existing ledger/index pairs
+
+Existing-pair verification is type-sensitive. Spreadsheet values must retain
+both their value and their stored type through the read boundary. The adapter
+must not stringify a number/boolean/date before pair comparison, and the
+contract must not use `String()` or `Number()` to normalize ledger values.
+
+The ledger pair contract requires:
+- EVENT_ID: string, exactly equal to the index EVENT_ID and computed event ID.
+- PAYLOAD_DIGEST: string, exactly equal to the index digest and computed
+  payload digest.
+- LEDGER_ROW: safe integer number, exactly equal to the index pointer.
+- Canonical envelope: string, exactly equal to the event's canonical envelope.
+- Event label, actor, action, and outcome: exact expected strings.
+- Occurred-at value: finite number and exact expected numeric value.
+
+The index slot itself continues to require the expected occupied-state string,
+string EVENT_ID/digest, safe integer numeric ledger pointer, and exact numeric
+schema version. A type mismatch is an integrity failure, not an exact replay.
+
+V16 fake-only regression tests prove that a numeric ledger EVENT_ID cannot
+become an ACK through coercion, and that a non-string canonical-envelope cell
+cannot be treated as the canonical JSON string. These tests do not establish
+real Sheets service behavior or production readiness.
