@@ -357,3 +357,38 @@ Pada baseline 5.000, protected-body p95 1.199 ms dan lookup p95 1.022 ms juga me
 - Candidate A2a sink and benchmark evidence remain immutable evidence: do not reuse, clear, delete, reset, reseed, or manually append.
 - Phase 5/6 remain NOT AUTHORIZED; Phase 5 blocked by Phase 4 FAIL_STOP. Production restore NOT READY.
 - Next step: detailed static review of batchUpdate request schema, capacity/load-factor/probe bounds, and crash/reconciliation state machine. Implementation and any new runtime test require separate explicit approval.
+
+## 7 Desember 2026 — EVENT_ID index static review v2 (source-only)
+
+### Design decision
+The only design carried forward is a fixed-slot EVENT_ID index in the same spreadsheet as the canonical audit ledger:
+- deterministic home slot from the first 32 bits of the MRA1 SHA-256 identity digest;
+- full EVENT_ID comparison and bounded linear probing with wraparound;
+- index slot stores OCCUPIED, full EVENT_ID, payload digest, canonical ledger row, schema version;
+- ledger remains canonical; exact replay requires exact pointed-row canonical envelope verification;
+- no automatic resize/rebuild; preallocate both grids and fail closed if the ledger append row or index slot is outside capacity or nonempty.
+
+### Write protocol
+Under the same-project ScriptLock: bounded probe lookup → exact pointed-row verification (for replay) or next ledger row allocation and blank-target checks → one `Sheets.Spreadsheets.batchUpdate` containing two `UpdateCells` requests (ledger + index) → exact readback of both ranges.
+
+Google's official Sheets API documentation confirms batch updates are applied atomically as a batch. This does not provide compare-and-swap, unique EVENT_ID constraint, global serialization, or protection from collaborator/external writes. External write freeze remains mandatory. Do not call this exactly-once.
+
+### Ambiguous outcomes
+- Successful response + exact pair readback: ACKNOWLEDGED.
+- Dispatch may have started, then error/timeout/readback failure: OUTCOME_UNKNOWN; no automatic retry.
+- Later exact pair reconciliation: COMMITTED_UNACKNOWLEDGED.
+- Neither side visible after ambiguous dispatch: remain OUTCOME_UNKNOWN.
+- One side only or any mismatch: integrity failure and STOP.
+
+### Migration
+Do not enable an empty index against a non-empty ledger. Existing ledger backfill must be a separate maintenance window with external write freeze, verified backup, full duplicate/conflict scan, deterministic index build, one-to-one pointer verification, and explicit approval.
+
+### Fake contract
+Source file `MantulAuditEventIdIndexDesignContract.gs` exposes only:
+`testMantulAuditEventIdIndexDesignContractStage1()`
+
+It contains 22 in-memory assertions and accesses no Apps Script services or spreadsheets. It is not a runtime adapter and cannot prove real API atomicity, lock concurrency, or performance.
+
+**Operator instruction for this checkpoint:** wait until source/docs workflows and the isolated Apps Script source-push step are SUCCESS. Then run only the fake-only function above and send the complete log prefix `MANTUL AUDIT EVENT_ID INDEX DESIGN CONTRACT:`. Do not run bootstrap, append, benchmark, probe, restore, or any other runtime entrypoint.
+
+No new sink is authorized. Candidate A2a Phase 4 sink/evidence must remain unchanged. Phase 5/6 remain NOT AUTHORIZED. Production restore remains NOT READY.
