@@ -61,9 +61,10 @@ Added:
 - `scripts/test-mantul-restore-v29-source-to-contract-mapping.js`
 - CI hook in `scripts/test-mantul-audit-event-id-index-contract.js`
 
-The runner contains 11 source assertions. It verifies the source ownership
-gaps above without invoking any Apps Script function. CI result is pending
-until the mapping runner and hook workflow complete.
+The runner contains 12 source assertions. All 12/12 passed in workflow #703:
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47945851137
+The full Node suite and isolated Apps Script source synchronization succeeded.
+This was source push only: no Apps Script function execution and no deployment.
 
 ## Decision
 
