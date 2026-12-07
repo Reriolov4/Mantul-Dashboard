@@ -312,7 +312,8 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
     plan.requests[1].updateCells.range.startRowIndex===4&&
     plan.requests[0].updateCells.range.endColumnIndex===7&&
     plan.requests[1].updateCells.range.endColumnIndex===5);
-  check('actual_stage2_event_shape_supported',plan.requests[0].updateCells.rows[0].values[0].userEnteredValue.stringValue===e1.eventId);\n  check('ledger_and_index_values_are_typed',
+  check('actual_stage2_event_shape_supported',plan.requests[0].updateCells.rows[0].values[0].userEnteredValue.stringValue===e1.eventId);
+  check('ledger_and_index_values_are_typed',
     plan.requests[0].updateCells.rows[0].values[5].userEnteredValue.numberValue===1700000000000&&
     plan.requests[1].updateCells.rows[0].values[3].userEnteredValue.numberValue===7);
 
