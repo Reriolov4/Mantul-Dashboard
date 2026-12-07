@@ -4533,3 +4533,37 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Candidate A2a real runtime/API/performance tetap **NOT TESTED**. Stage 3 dan Candidate A tetap **PERFORMANCE FAIL / STOP**. Production restore tetap **NOT READY**.
 - Tetap pada branch `restore-runtime-stage1-isolated`; tidak ada branch/kandidat/strategi baru. Tidak ada akses/mutasi production, backup, FACT/RAW/INDEX, Gate, restore writer, triggers, cache, sink, Advanced Sheets Service, atau deployment. Tidak ada exactly-once guarantee.
 - Langkah berikutnya hanya: verifikasi workflow source/docs dan isolated push; setelah semuanya SUCCESS, minta operator menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` satu kali pada isolated test project. Jangan jalankan entrypoint lain.
+
+
+---
+
+## 7 Desember 2026 — Candidate A2a 101/101 PASS; summary fail-stop preservation verified (fake-only)
+
+### Hasil operator
+- Pada **12:47:10 WIB**, operator menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` pada isolated test project.
+- Output persis: `ok:true`, `testOnly:true`, phase `CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS`, `tests:101`, `failures:[]`.
+- Seluruh safety flags bernilai `false`: real Sheets API, real Spreadsheet, real Lock, Script Properties, sink creation, production, backup, Stage2/Stage3/Candidate A/Candidate A2a sinks, Gate, FACT, restore writer, trigger, Advanced Sheets Service enablement, deployment, production mutation, exactly-once claim.
+- Note pada log: `Pure fake harness contracts only; no Apps Script service is accessed.`
+
+### Makna checkpoint
+- Fake contract terbaru `summary_does_not_overwrite_fail_stop_observed_during_lock_release` lulus.
+- Hasil ini membuktikan perilaku pada fake harness bahwa state `PROBE_FAIL_STOPPED` yang teramati setelah summary lock release tidak ditimpa menjadi `PERFORMANCE_PASS`.
+- Ini bukan bukti real Apps Script concurrency, atomic compare-and-set, runtime, API, atau performance.
+
+### Workflow dan isolated push
+- Source patch commit `ac2a52eafd3200d3ab1aa20f55788863405fbcc1`, workflow #280 / run `47758665348`: **SUCCESS**; job `push-test-project` dan step `Push source to isolated test Apps Script project` SUCCESS.
+- Handoff commit `a237237736aab5379224e1a4696a503ca77b8345`, workflow #281 / run `47758732232`: **SUCCESS**; isolated push step SUCCESS.
+- Journal commit `9fe84f65a2f0a006fbebb33b0ef3ca6fd13f2aa8`, workflow #282 / run `47758740678`: **SUCCESS**; isolated push step SUCCESS.
+- Dengan demikian source dan kedua dokumen sudah tersinkron ke isolated test Apps Script project melalui workflow masing-masing.
+
+### Status tetap
+- Candidate A2a fake contracts: **101/101 PASS** pada 12:47:10 WIB.
+- Candidate A2a real runtime/API/performance: **NOT TESTED**.
+- Stage 3 performance dan Candidate A performance: **FAIL / STOP**.
+- Production restore: **NOT READY**.
+- Tidak ada akses/mutasi production, backup, FACT/RAW/INDEX, Gate, restore writer, triggers, cache, sink, Advanced Sheets Service, atau deployment. Tidak ada exactly-once guarantee. UserLock tetap same-user only. Tidak ada automatic lease cleanup/expiry atau automatic Gate opening. Fingerprint hanya consistency checksum; audit ledger bukan immutable/tamper-proof.
+
+### Kelanjutan tunggal
+- Lanjutkan source-only audit Candidate A2a secara linear pada jalur finalisasi summary/evidence dan terminal/recovery yang langsung berdekatan. Periksa source aktual untuk gap konkret berikutnya; jangan membuka subsystem lain atau membuat perubahan kosmetik.
+- Operator tidak diminta menjalankan fungsi lain pada checkpoint ini. Jika audit berikutnya menghasilkan patch, tambahkan fake contract yang tepat, lakukan static validation, perbarui kedua dokumen, dan verifikasi workflow + isolated push sebelum meminta satu fake-only suite spesifik.
+- Tetap pada branch `restore-runtime-stage1-isolated`; jangan membuat branch/kandidat/strategi baru, jangan jalankan ARM/holder/probe/summary/benchmark/bootstrap/real-service entrypoint, dan jangan gunakan Manage deployments.
