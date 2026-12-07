@@ -5610,3 +5610,43 @@ The architecture is sufficiently specified for a later source-implementation pro
 - Added eight assertions. Exact isolated JavaScript harness result: `ok:true`, `tests:63`, `failures:[]` (47 earlier acceptance cases + 8 metadata cases + 8 batch-plan cases).
 - This validator checks a local in-memory plan only. It does not call Advanced Sheets, validate OAuth/service availability, inspect live sheet metadata, or prove Google API atomicity. Runtime adapter remains unimplemented and unauthorized.
 - Source-only scope remains unchanged: no Apps Script runtime test, no new sink, no spreadsheet/Properties/lock/trigger/Gate/restore writer/production/backup/FACT access, and no deployment. Production restore remains NOT READY.
+
+
+## 7 Desember 2026 — Runtime adapter implementation plan (static proposal only; not authorization)
+
+### A. Canonical event compatibility decision
+
+- The active isolated Stage 2 runtime lineage exposes `mantulAuditRT2Validate_(event)`, which rebuilds and returns the canonical validated event using Apps Script SHA-256. A future adapter in this lineage must call this function before any spreadsheet/lock I/O and use its returned object for every subsequent field.
+- `MantulRestoreAuditReconciliationContractStage2.gs` also contains a pure validator `mantulAuditReconValidateEvent_(event, digestFn)`, but it requires an injected digest function and has a different canonical payload size limit (12,000 chars vs the Stage 2 runtime builder's 24,000). Do not mix the two validator/builder families or silently change limits. For the existing runtime adapter lineage, use `mantulAuditRT2Validate_` as the single authority. A future refactor to the pure reconciliation contract requires a separately reviewed compatibility migration.
+- The current Stage 2 adapter's `mantulAuditRT2Sheet_()` requires exactly one tab and its `mantulAuditRT2Find_()` scans the full EVENT_ID column. Neither helper is reusable for the two-tab indexed adapter. Do not modify the Stage 2 adapter or its sink as part of this proposal.
+
+### B. Proposed implementation sequence (all steps remain gated)
+
+1. **Pure input/config gate:** validate event with `mantulAuditRT2Validate_`; validate immutable config (pinned spreadsheet ID, expected ledger/index sheet IDs, tab names, exact headers, ledger capacity, index capacity, schema/hash version, max probe). Reject missing or malformed config before Apps Script service access.
+2. **Read-only workbook preflight:** open only the explicitly approved disposable target; fetch spreadsheet metadata including all sheet IDs, titles, grid row/column counts and required header values. Validate exact spreadsheet identity, two distinct target tabs, exact header order and exact preallocated dimensions. Sum gridRows × gridColumns across every tab, add an explicit reserve, and compare with a documented cell limit. No writes, tab creation, property writes or grid expansion.
+3. **Lock acquisition:** obtain the same-project ScriptLock and require successful `tryLock`. If unavailable, return lock-unavailable with no lookup/write. Treat thrown/ambiguous acquire as fail-closed. No UserLock is used as a cross-user mutex.
+4. **Bounded index read:** under ScriptLock, derive the deterministic home slot using the pinned hash version; read exactly maxProbe cells (one range, or two on wraparound). Validate response count/width and build the explicit ordered snapshot. Only explicit null is blank; missing/short response is failure. Inspect the entire bounded window for duplicate IDs and illegal match-after-empty.
+5. **Existing-ID decision:** for a matching full EVENT_ID, validate slot state, digest, schema, pointer bounds, and read the pointed seven-cell ledger row. Compare every canonical field and envelope bytes. Return exact replay only after full pair verification; conflict or integrity mismatch stops.
+6. **New-ID allocation:** determine the next sequential ledger row within the approved preallocated capacity while holding the lock. Verify exactly seven target cells and five selected slot cells are blank. Reject occupied target, out-of-grid row, exhausted capacity or probe limit. Never insert, append, resize, rehash or repair automatically.
+7. **Pre-dispatch plan validation:** build the pure two-request batch plan. Revalidate pinned spreadsheet ID, exactly two UpdateCells requests, distinct expected sheet IDs, exact 7/5 cell widths, userEnteredValue masks and both fixed-grid ranges. Pass only `{requests: plan.requests}` as the Advanced Sheets request body and spreadsheet ID as the separate API argument.
+8. **Dispatch state boundary:** mark dispatch as potentially started immediately before invoking batchUpdate. A transport exception, timeout, malformed response or uncertain dispatch returns OUTCOME_UNKNOWN; never retry automatically. A definitive API rejection can return a non-committed failure only when the API contract establishes no application.
+9. **Two-sided exact readback:** after successful response, read back the exact selected index slot and ledger row. Validate exact response shape, all five index values, all seven ledger values, numeric timestamp and row pointer. API response alone is not acknowledgement.
+10. **Controlled lock release/finalization:** use explicit state tracking, not a success return from a finally block. ACKNOWLEDGED requires confirmed batch response, exact two-sided readback and confirmed lock release. If both writes verify but release fails/throws, return COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN and require read-only reconciliation. Never auto-retry.
+11. **Read-only recovery:** a separate reconciliation path reacquires the cooperative lock, reads the bounded slot and pointed row, and classifies exact committed pair, neither side, one-side-only, duplicate, conflict or malformed state. It performs no write and cannot reopen a failed attempt. One absent read after ambiguity does not authorize retry.
+
+### C. Static findings that must not be inherited
+
+- Stage 2 runtime adapter currently returns from inside try and releases ScriptLock in finally; release failure can escape after an ACK-shaped result was formed. The new adapter must implement the stricter finalization rule above.
+- Stage 2 helper does full-column EVENT_ID scan inside ScriptLock. The indexed adapter must use bounded reads only.
+- Stage 2 adapter currently validates a one-tab sink. The indexed target requires two explicitly pinned tabs and must not reuse that layout assertion.
+- ScriptLock protects only cooperating executions in the same Apps Script project. External/manual writers remain outside the mutex; an external write freeze and maintenance coordination are prerequisites.
+
+### D. Proposed source-level acceptance gates before any runtime approval
+
+- Unit/fake tests: validator called before service access; no I/O on invalid config; metadata and all-tab grid budget; bounded one/two-range read; exact snapshot ordering; existing replay/conflict/corruption; target blank/capacity; batch shape and grid bounds; no automatic retry; dispatch ambiguity; readback mismatch; lock acquire/release failure; committed-but-unacknowledged reconciliation.
+- Static review: no full-column scan, no insert/append/resize, no automatic cleanup/expiry, no automatic Gate opening, no production IDs, no sink ID embedded in generic adapter, no success return in finally.
+- A separate reviewer must inspect the exact runtime source and fake results before any new isolated runtime proof is proposed.
+
+### E. Current decision
+
+This is a static implementation plan only. It is not permission to create or edit a runtime adapter, invoke Apps Script services, create a new sink/index tab, write Script Properties, run a runtime test, or access production/backup/FACT/Gate/restore writer/triggers/deployment. The next deliverable, if requested, is a source-only adapter skeleton proposal or a further fake contract—not a runtime action. Candidate A2a Phase 4 sink remains immutable and must not be reused. Phase 5/6 remain unauthorized; Phase 4 remains FAIL_STOP; production restore remains NOT READY.
