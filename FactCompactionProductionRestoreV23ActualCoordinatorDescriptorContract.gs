@@ -154,3 +154,53 @@ function testMantulRestoreV23ActualCoordinatorDescriptorComposition(){
       :'V23 actual coordinator / descriptor composition exposed failures; no runtime services or production resources were accessed.'};
   return report;
 }
+
+function testMantulRestoreV23Diagnostics_(){
+ const out={};
+ const f=mantulProdRestoreCrossLayerBuildFixture_();
+ f.coordinator.nextAuditSequence=1;f.coordinator.pendingAuditDescriptor=null;
+ mantulRestoreV23InstallAuditBridge_(f);
+ try{
+  const w=mantulProdRestoreCrossLayerRunWriter_(f);
+  out.writer={result:w,phase:f.coordinator.writerSession.phase,rangeIO:f.rangeIO,
+   seq:f.coordinator.nextAuditSequence,pending:f.coordinator.pendingAuditDescriptor,
+   audit:f.v23AuditEvents,rows:f.v23Sink.state.rows.length,lease:f.workerLease};
+  if(w.ok){
+   const v=mantulProdRestoreCrossLayerRunVerifier_(f);
+   const d=mantulProdRestoreCrossLayerCoordinateRecovery_(f.coordinator,mantulProdRestoreCrossLayerEvidence_(f));
+   out.verifier={result:v,phase:f.coordinator.verifierSession.phase,seq:f.coordinator.nextAuditSequence,
+    pending:f.coordinator.pendingAuditDescriptor,events:f.v23AuditEvents,rows:f.v23Sink.state.rows.length,
+    decision:d};
+  }
+ }catch(e){out.error=String(e&&e.stack||e);}
+ finally{mantulRestoreV23RestoreAuditBridge_(f);}
+ const m=mantulProdRestoreCrossLayerBuildFixture_();
+ m.coordinator.nextAuditSequence=1;m.coordinator.pendingAuditDescriptor=null;
+ mantulRestoreV23InstallAuditBridge_(m);
+ try{
+  const w=mantulProdRestoreCrossLayerRunWriter_(m);
+  if(w.ok){
+   const v=mantulProdRestoreCrossLayerRunVerifier_(m,{mismatchAfterWrite:true});
+   out.mismatch={result:v,phase:m.coordinator.verifierSession.phase,seq:m.coordinator.nextAuditSequence,
+    pending:m.coordinator.pendingAuditDescriptor,events:m.v23AuditEvents,
+    decision:mantulProdRestoreCrossLayerCoordinateRecovery_(m.coordinator,mantulProdRestoreCrossLayerEvidence_(m))};
+  }
+ }catch(e){out.mismatchError=String(e&&e.stack||e);}
+ finally{mantulRestoreV23RestoreAuditBridge_(m);}
+ const q=mantulProdRestoreCrossLayerBuildFixture_();
+ q.coordinator.nextAuditSequence=1;q.coordinator.pendingAuditDescriptor=null;
+ mantulRestoreV23InstallAuditBridge_(q);
+ try{
+  const w=mantulProdRestoreCrossLayerRunWriter_(q);
+  if(w.ok){q.v23Sink.state.failAppendAfter=true;
+   const v=mantulProdRestoreCrossLayerRunVerifier_(q);
+   const p=mantulRestoreParseEnvelope_(q.store.state.raw,q.coordinator.operationId,mantulRestoreFakeDigest_);
+   out.verifyAmbiguous={result:v,rangeIO:q.rangeIO,phase:q.coordinator.phase,
+    coordPhase:q.coordinator.verifierSession.phase,coordAuditAmbig:q.coordinator.auditAmbiguous,
+    pending:p.session.pendingAuditDescriptor,seq:p.session.nextAuditSequence,
+    workerLease:p.workerLease,events:q.v23AuditEvents,sink:q.v23Sink.state};
+  }
+ }catch(e){out.verifyAmbiguousError=String(e&&e.stack||e);}
+ finally{mantulRestoreV23RestoreAuditBridge_(q);}
+ return out;
+}
