@@ -1253,3 +1253,55 @@ The V26 runner emits measured checkpoint counts, maximum serialized envelope len
 
 ### Boundaries and status
 No runtime adapter invocation, Apps Script service execution, real sink, spreadsheet/range I/O, Script Properties, real locks, production/backup/FACT/Gate/restore writer, trigger, deployment, or permission change. Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized; production restore **NOT READY**.
+
+
+## 8 December 2026 — V27 lifecycle interlock audit
+
+### Scope
+Audit-only, fake/source-contract review on `restore-runtime-stage1-isolated`.
+No operational coordinator source was changed. No EVENT_ID runtime adapter,
+Apps Script service, spreadsheet, real sink, Script Properties, real lock,
+production/backup/FACT/Gate resource, trigger, or deployment was invoked.
+
+### Files
+- Added `FactCompactionProductionRestoreV27LifecycleInterlockAuditContract.gs`.
+- Added `scripts/test-mantul-restore-v27-lifecycle-interlock-audit.js`.
+- Wired V27 audit runner into `scripts/test-mantul-audit-event-id-index-contract.js`.
+
+### Audit findings
+V27 is designed to pass only when the expected gaps are detected. The review
+identifies:
+1. The core writer lease-release helper checks unresolved `activeBatch`, but
+   does not itself bind release to coordinator-level `pendingAuditDescriptor`
+   or `auditAmbiguous` state.
+2. The actual cross-layer verifier loop calls the legacy
+   `mantulProdRestoreCrossLayerAudit_` callback. Stage 2 descriptor creation,
+   acknowledgement, and sequence persistence are injected by the V25 fake
+   bridge, not natively owned by the coordinator.
+3. No native coordinator read-only resume/reconciliation entry point for a
+   pending Stage 2 descriptor was found.
+4. The legacy audit callback increments an in-memory audit counter and writes
+   a fake audit record; it does not persist the Stage 2 descriptor/sequence.
+5. The fake property store serializes saves under one in-memory lock. The
+   envelope helper rejects a stale expected revision, but the fake store does
+   not model a concurrent stale-writer/CAS race.
+
+### ACK persistence and revision interpretation
+The native coordinator does not yet own the Stage 2 ACK lifecycle, so ACK
+persistence ambiguity is not proven at the native coordinator boundary.
+The V25 bridge's fake append/reconciliation behavior is not a substitute.
+The pure envelope helper rejects a mismatched expected revision; this is
+useful validation but not proof of real Script Properties atomicity or
+concurrent revision conflict handling.
+
+### Verification
+V27 runner expects six source-contract checks and five explicit findings.
+CI verification is pending at the time of this journal entry; do not mark V27
+complete until the run covering the runner commit succeeds.
+
+### Status
+V27 is an audit milestone, not an integration milestone. No source-level
+operational fix was made because the native coordinator lacks a safe
+read-only resume boundary and descriptor ownership contract. Candidate A2a
+Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
+`NOT READY`. No exactly-once claim.
