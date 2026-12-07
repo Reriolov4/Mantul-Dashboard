@@ -221,6 +221,17 @@ function preflightMantulRestoreAuditCandidateA2aStage4() {
   };
 }
 
+/**
+ * Phase 2 ONLY — visible-log wrapper for the read-only preflight.
+ * The underlying preflight performs the same read-only checks; this wrapper
+ * only serializes its returned summary to the Apps Script execution log.
+ */
+function runMantulRestoreAuditCandidateA2aReadOnlyPreflightAndLogStage4() {
+  const result=preflightMantulRestoreAuditCandidateA2aStage4();
+  console.log('MANTUL RESTORE AUDIT CANDIDATE A2a PHASE 2 PREFLIGHT: '+JSON.stringify(result));
+  return result;
+}
+
 function createMantulRestoreAuditCandidateA2aSinkStage4() {
   mantulAuditRT4A2aBMGuard_();
   const props=PropertiesService.getScriptProperties();
