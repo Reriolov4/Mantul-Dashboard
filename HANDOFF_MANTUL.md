@@ -7559,3 +7559,17 @@ Lanjutkan source-only audit pada helper berikutnya dalam urutan file, yaitu `man
 
 ### Next action tunggal
 Lanjutkan source-only audit pada entrypoint berikutnya dalam urutan file, `runMantulRestoreAuditCandidateA2aPerformanceStage4()`. Baca alur dan failure paths saja; **jangan menjalankan fungsi tersebut** atau fungsi runtime/service lain.
+
+
+## HANDOFF TERBARU — 7 Desember 2026: Audit performance runner Candidate A2a
+
+- Branch tetap `restore-runtime-stage1-isolated`; source tetap commit `cd9fb205a9922a894a93f4ea644d3012c89cddf5`; benchmark source blob `48e50110a7f6b746db8dab31c341aaf9a37be00a`.
+- Audit source-only pada `runMantulRestoreAuditCandidateA2aPerformanceStage4()` dan append adapter terkait selesai. Tidak ditemukan cacat konkret yang membenarkan patch. Source tidak berubah.
+- Jalur yang ditinjau: guard/project ID, sink ID/denylist, bootstrap readiness, Advanced Sheets availability, claim RUNNING, property budget, header-only check, batched seed, per-trial dispatch marker, append adapter, raw tuple persist/readback, trial decision, threshold, row boundary, state transition, dan emergency fail-stop.
+- Catatan batas: hard Apps Script execution termination tidak menjamin catch/fail-stop berjalan. Marker dispatch/state RUNNING yang durable menolak retry, tetapi tidak menjamin state otomatis berubah ke STOPPED. Preflight sink-ID sebelum bootstrap-state check dapat menghasilkan exception diagnostik saat ID belum diset; tidak ada bypass atau I/O.
+- Tidak ada runtime function dieksekusi, source patch, sink, Spreadsheet, Script Properties runtime, Advanced Sheets, production/backup/FACT/Gate/restore writer/trigger/cache, atau deployment yang disentuh.
+- Fake contracts terakhir tetap 121/121 PASS pada 14:28:17 WIB; hasil tersebut fake-only, bukan runtime/API/performance proof.
+- Status tetap: Candidate A2a real runtime/API/performance NOT TESTED; Stage 3 dan Candidate A PERFORMANCE FAIL / STOP; production restore NOT READY.
+
+### Satu langkah berikutnya
+Audit source-only `prepareMantulRestoreAuditCandidateA2aShortLockProbesStage4()` dan helper `mantulAuditRT4A2aBMPrepareProbesOrStop_()`. Jangan menjalankan fungsi tersebut atau ARM/holder/probe/summary/benchmark/bootstrap/runtime entrypoint. Tetap pada branch yang sama; tidak membuat kandidat/strategi baru.
