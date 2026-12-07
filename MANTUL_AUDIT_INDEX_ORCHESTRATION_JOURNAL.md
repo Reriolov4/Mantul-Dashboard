@@ -1454,3 +1454,59 @@ spreadsheet/range I/O, Script Properties, real locks/sink, production/backup/
 FACT/Gate/restore writer, trigger, deployment, or permission changes.
 Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
 production restore `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V30 persisted coordinator audit-state schema
+
+### Scope
+Proposed schema and pure transition model only. No operational coordinator
+source was modified or executed.
+
+### Schema
+Proposed envelope-owned `coordinatorAudit` state:
+- schemaVersion, nextSequence;
+- immutable pendingDescriptor;
+- appendState (NONE, PREPARED, DISPATCH_MAY_HAVE_STARTED,
+  SINK_ACK_OBSERVED, RECONCILIATION_EXACT, ACK_PERSISTED);
+- auditAmbiguous;
+- lastAcknowledged identity;
+- pendingTerminalReceipt.
+
+A load token carries operationId and the exact caller-observed revision.
+Every commit compares that revision. Conflict means reject, reload, inspect;
+never silently rebase stale in-memory state.
+
+### Transition rules
+- Persist descriptor before dispatch or protected range/compare I/O.
+- Persist possible-dispatch state before crossing append boundary.
+- Verified sink ACK and metadata ACK are separate persisted transitions.
+- Read-only reconciliation never appends and does not itself ACK.
+- Exact reconciliation still requires a separate persisted ACK transition.
+- Pending descriptor/ambiguity blocks range I/O, compare I/O, next batch,
+  and lease release.
+- Verifier terminal receipt is persisted before terminal audit and retained
+  across clearing activeBatch.
+
+### Artifacts
+- Added `FactCompactionProductionRestoreV30PersistedCoordinatorAuditStateContract.gs`.
+- Added `scripts/test-mantul-restore-v30-persisted-coordinator-audit-state.js`.
+- Wired V30 runner into `scripts/test-mantul-audit-event-id-index-contract.js`.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V30_HANDOFF.md`.
+
+### Verification
+15 fake-only assertions. CI pending at journal preparation; update after
+Node test and workflow result are verified.
+
+### Limitations
+The CAS store is a single-process fake, not proof of Apps Script Script
+Properties atomicity, ScriptLock behavior, or cross-execution CAS. The model
+does not call the Stage 2 builder or adapter and is not wired into the
+operational coordinator. Terminal receipt persistence is modeled; complete
+terminal descriptor/ACK linkage remains a future test gate.
+
+### Boundaries
+No adapter invocation, Apps Script function/service execution, real sink,
+spreadsheet/range I/O, Script Properties, real locks, production/backup/FACT/
+Gate/restore writer, trigger, deployment, or permission changes.
+Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
+production restore `NOT READY`; no exactly-once claim.
