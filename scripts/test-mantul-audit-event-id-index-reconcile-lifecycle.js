@@ -38,7 +38,7 @@ function harness(o){
     if(o.failIndexRead)throw new Error('fake index read failure');
     return indexRows.slice(row-1,row-1+nr).map(r=>r.slice(col-1,col-1+nc));
   }};}};
-  sandbox.mantulAuditRT2Validate_=()=>event;
+  sandbox.mantulAuditRT2Validate_=()=>Object.prototype.hasOwnProperty.call(o,'validatorResult')?o.validatorResult:event;
   sandbox.mantulAuditIdxRT1Preflight_=()=>{if(o.preflightFailure)throw new Error('fake preflight failure');return{spreadsheet:{},ledger,index,metadata:{}};};
   sandbox.LockService={getScriptLock(){
     if(o.getLockThrows)throw new Error('fake getScriptLock failure');
@@ -99,6 +99,10 @@ else{
   h=harness({getLockThrows:true});r=h.run();s=h.stats();
   check('lock_service_failure_is_unknown_without_false_release',
     r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
+
+  h=harness({validatorResult:null});r=h.run();s=h.stats();
+  check('null_nonthrowing_validator_result_is_rejected_before_reconciliation_io',
+    r.status==='INPUT_OR_CONFIG_INVALID'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
 
   h=harness();r=h.run(Object.assign({},config,{maxProbe:0}));s=h.stats();
   check('invalid_config_is_rejected_before_lock_or_io',
