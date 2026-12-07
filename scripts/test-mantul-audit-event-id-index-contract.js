@@ -127,4 +127,26 @@ if (!lifecycle || lifecycle.ok !== true || lifecycle.tests !== 16 ||
 }
 console.log('MANTUL AUDIT EVENT_ID INDEX LIFECYCLE PASS:', JSON.stringify(lifecycle));
 
+const reconciliationLifecycle = require('./test-mantul-audit-event-id-index-reconcile-lifecycle.js');
+if (!reconciliationLifecycle || reconciliationLifecycle.ok !== true || reconciliationLifecycle.tests !== 8 ||
+    !Array.isArray(reconciliationLifecycle.failures) || reconciliationLifecycle.failures.length !== 0 ||
+    reconciliationLifecycle.realSpreadsheetAccess !== false ||
+    reconciliationLifecycle.realAdvancedSheetsAccess !== false ||
+    reconciliationLifecycle.realLockAccess !== false ||
+    reconciliationLifecycle.writesDispatched !== false ||
+    reconciliationLifecycle.sinkCreated !== false ||
+    reconciliationLifecycle.productionAccess !== false ||
+    reconciliationLifecycle.backupAccess !== false ||
+    reconciliationLifecycle.gateAccess !== false ||
+    reconciliationLifecycle.factAccess !== false ||
+    reconciliationLifecycle.restoreWriterAccess !== false ||
+    reconciliationLifecycle.triggerAccess !== false ||
+    reconciliationLifecycle.deployment !== false ||
+    reconciliationLifecycle.productionMutation !== false) {
+  console.error('MANTUL AUDIT EVENT_ID INDEX RECONCILIATION LIFECYCLE TEST FAILED:', JSON.stringify(reconciliationLifecycle));
+  process.exit(1);
+}
+console.log('MANTUL AUDIT EVENT_ID INDEX RECONCILIATION LIFECYCLE PASS:', JSON.stringify(reconciliationLifecycle));
+
+
 
