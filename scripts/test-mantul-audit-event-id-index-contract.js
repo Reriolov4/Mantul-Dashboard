@@ -182,3 +182,6 @@ console.log('MANTUL AUDIT EVENT_ID INDEX CONFIG PASS:', JSON.stringify(configVal
 
 
 require('./test-mantul-restore-persisted-stage2-audit-descriptor.js');
+
+// V22 fake-only persisted descriptor / coordinator adversarial contract.
+require('./test-mantul-restore-v22-adversarial-coordinator.js');
