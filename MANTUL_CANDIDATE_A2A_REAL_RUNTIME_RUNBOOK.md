@@ -631,3 +631,10 @@ Workflow #473 / run `47823134269` completed SUCCESS: pure contract 79/79, adapte
 
 Do not run either entry point. A separate authorization is required for a new disposable sink and runtime proof. Phase 5/6 remain unauthorized, Phase 4 remains FAIL_STOP, and production restore remains NOT READY.
 
+## Additional acceptance gates before runtime
+The adapter currently has syntax/static checks but no injected-dependency orchestration suite. Before asking for runtime approval, add fake-only cases for lock acquire/release failures, replay/conflict, incomplete/corrupt bounded reads, target occupancy/capacity, definitive versus ambiguous batch outcomes, exact/mismatched/failed readback, and ACK gating on lock release.
+
+Bounded read-only reconciliation cannot detect ledger-only orphan rows without a separate maintenance full scan; it returns OUTCOME_UNKNOWN when no index entry is observed. This preserves the no-O(N)-scan append-path requirement.
+
+Latest source workflow #474 / run 47823315483 passed 79/79 fake design assertions, adapter syntax parsing, eight static checks, and isolated source push. No runtime adapter function was invoked and no sink was created.
+
