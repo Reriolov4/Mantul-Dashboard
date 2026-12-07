@@ -63,7 +63,7 @@ r=invokePreflight({ledgerHeaderThrows:true});
 check('header_read_exception_propagates_to_preflight_failure',r.error==='fake header read failure');
 
 let lockCalls=0,batchCalls=0;
-sandbox.mantulAuditRT2Validate_=()=>({envelope:{eventId:'MRA1_'+'0'.repeat(64),payloadDigest:'b'.repeat(64),actor:'a',eventType:'TEST',occurredAt:1}});
+sandbox.mantulAuditRT2Validate_=()=>({envelope:{eventId:'MRA1_'+'0'.repeat(64),payloadDigest:'b'.repeat(64),actor:'a',eventType:'TEST',occurredAt:1},envelopeCanonical:'{}'});
 setSpreadsheet({ledgerHeaders:['BAD']});
 sandbox.LockService={getScriptLock(){lockCalls++;return{tryLock(){return true;},hasLock(){return true;},releaseLock(){}};}};
 sandbox.Sheets={Spreadsheets:{batchUpdate(){batchCalls++;return{replies:[{},{}]};}}};
