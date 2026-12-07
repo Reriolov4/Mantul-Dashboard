@@ -1,0 +1,292 @@
+/**
+ * MANTUL AUDIT EVENT_ID INDEX — RUNTIME ADAPTER V1
+ *
+ * SOURCE IMPLEMENTATION ONLY. This file is not invoked by existing workflows.
+ * No sink ID, spreadsheet ID, sheet ID, capacity, or property key is embedded.
+ * A caller must supply an explicit reviewed config. Runtime execution requires
+ * a separate approval and a newly provisioned disposable target.
+ *
+ * Cooperative same-project ScriptLock only. No global uniqueness or
+ * exactly-once guarantee. Never automatically retries an uncertain dispatch.
+ */
+
+const MANTUL_AUDIT_IDX_RT1_HASH_VERSION_ = 'MRA1_SHA256_PREFIX32_V1';
+const MANTUL_AUDIT_IDX_RT1_MAX_PROBE_ = 64;
+const MANTUL_AUDIT_IDX_RT1_LEDGER_EVENT_ = 'MANTUL_RESTORE_AUDIT';
+const MANTUL_AUDIT_IDX_RT1_OUTCOME_ = 'RECORDED';
+
+function mantulAuditIdxRT1Fail_(code) {
+  throw new Error('MANTUL_AUDIT_IDX_RT1_' + code);
+}
+
+/** Validate and copy caller-supplied immutable deployment parameters. */
+function mantulAuditIdxRT1Config_(input) {
+  const c=input||{};
+  const requiredStrings=['spreadsheetId','ledgerTitle','indexTitle'];
+  requiredStrings.forEach(k=>{if(typeof c[k]!=='string'||!c[k].trim())mantulAuditIdxRT1Fail_('CONFIG_'+k.toUpperCase()+'_INVALID');});
+  ['ledgerSheetId','indexSheetId','ledgerCapacity','indexCapacity','maxProbe','reserveCells','workbookCellLimit']
+    .forEach(k=>{if(!Number.isSafeInteger(c[k])||c[k]<0)mantulAuditIdxRT1Fail_('CONFIG_'+k.toUpperCase()+'_INVALID');});
+  if(c.ledgerSheetId===c.indexSheetId||c.ledgerSheetId<0||c.indexSheetId<0||
+     c.ledgerCapacity<1||c.indexCapacity<16||!Number.isInteger(Math.log2(c.indexCapacity))||
+     c.maxProbe<1||c.maxProbe>Math.min(MANTUL_AUDIT_IDX_RT1_MAX_PROBE_,c.indexCapacity)||
+     c.workbookCellLimit<1||c.hashVersion!==MANTUL_AUDIT_IDX_RT1_HASH_VERSION_||
+     c.ledgerTitle===c.indexTitle) mantulAuditIdxRT1Fail_('CONFIG_INCONSISTENT');
+  return {
+    spreadsheetId:c.spreadsheetId,ledgerTitle:c.ledgerTitle,indexTitle:c.indexTitle,
+    ledgerSheetId:c.ledgerSheetId,indexSheetId:c.indexSheetId,
+    ledgerCapacity:c.ledgerCapacity,indexCapacity:c.indexCapacity,maxProbe:c.maxProbe,
+    reserveCells:c.reserveCells,workbookCellLimit:c.workbookCellLimit,hashVersion:c.hashVersion
+  };
+}
+
+/** Converts SpreadsheetApp values to the raw typed-cell shape used by the contract. */
+function mantulAuditIdxRT1TypedCell_(value) {
+  if(value===null||value===''||typeof value==='undefined') return null;
+  if(typeof value==='number') {
+    if(!Number.isFinite(value)) mantulAuditIdxRT1Fail_('CELL_VALUE_NONFINITE');
+    return {numberValue:value};
+  }
+  if(typeof value==='boolean') return {boolValue:value};
+  if(value instanceof Date) mantulAuditIdxRT1Fail_('DATE_CELL_UNSUPPORTED');
+  return {stringValue:String(value)};
+}
+function mantulAuditIdxRT1TypedRow_(values,width) {
+  if(!Array.isArray(values)||values.length!==width) mantulAuditIdxRT1Fail_('ROW_READ_SHAPE_INVALID');
+  return values.map(mantulAuditIdxRT1TypedCell_);
+}
+function mantulAuditIdxRT1IsBlankRow_(values) {
+  return Array.isArray(values)&&values.length>0&&values.every(v=>v===null||v===''||typeof v==='undefined');
+}
+
+/** Read-only identity, headers, dimensions and workbook-wide grid budget check. */
+function mantulAuditIdxRT1Preflight_(cfg) {
+  const ss=SpreadsheetApp.openById(cfg.spreadsheetId);
+  if(ss.getId()!==cfg.spreadsheetId) mantulAuditIdxRT1Fail_('SPREADSHEET_ID_MISMATCH');
+  const tabs=ss.getSheets(),meta=[];
+  let ledger=null,index=null;
+  tabs.forEach(sh=>{
+    const name=sh.getName(),id=sh.getSheetId(),rows=sh.getMaxRows(),cols=sh.getMaxColumns();
+    if(name===cfg.ledgerTitle) ledger=sh;
+    if(name===cfg.indexTitle) index=sh;
+    let headers=null;
+    if(name===cfg.ledgerTitle) headers=sh.getRange(1,1,1,7).getDisplayValues()[0];
+    if(name===cfg.indexTitle) headers=sh.getRange(1,1,1,5).getDisplayValues()[0];
+    meta.push({sheetId:id,title:name,gridRows:rows,gridColumns:cols,headers:headers});
+  });
+  const verdict=mantulAuditIdxDesignValidateWorkbookMetadata_({
+    spreadsheetId:ss.getId(),sheets:meta
+  },{
+    spreadsheetId:cfg.spreadsheetId,ledgerTitle:cfg.ledgerTitle,indexTitle:cfg.indexTitle,
+    ledgerSheetId:cfg.ledgerSheetId,indexSheetId:cfg.indexSheetId,
+    ledgerCapacity:cfg.ledgerCapacity,indexCapacity:cfg.indexCapacity,
+    reserveCells:cfg.reserveCells,workbookCellLimit:cfg.workbookCellLimit
+  });
+  if(!verdict.valid) mantulAuditIdxRT1Fail_('PREFLIGHT_'+verdict.status);
+  return {spreadsheet:ss,ledger:ledger,index:index,metadata:verdict};
+}
+
+/** Return at most maxProbe slots, using one range or two on wraparound. */
+function mantulAuditIdxRT1ReadProbe_(indexSheet,event,cfg) {
+  const eventId=mantulAuditIdxDesignEventId_(event);
+  const home=mantulAuditIdxDesignHome_(eventId,cfg.indexCapacity);
+  const ranges=mantulAuditIdxDesignReadProbeRanges_(home,cfg.indexCapacity,cfg.maxProbe);
+  const responses=ranges.map(r=>{
+    const rows=indexSheet.getRange(r.startIndex+2,1,r.endIndex-r.startIndex,5).getValues();
+    if(!Array.isArray(rows)||rows.length!==r.endIndex-r.startIndex)
+      mantulAuditIdxRT1Fail_('INDEX_RANGE_READ_INCOMPLETE');
+    return rows.map(row=>{
+      if(!Array.isArray(row)||row.length!==5) mantulAuditIdxRT1Fail_('INDEX_RANGE_ROW_WIDTH_INVALID');
+      if(mantulAuditIdxRT1IsBlankRow_(row)) return [null];
+      return [{
+        state:row[0],eventId:row[1],payloadDigest:row[2],
+        ledgerRow:row[3],schemaVersion:row[4]
+      }];
+    });
+  });
+  return mantulAuditIdxDesignSnapshotFromRanges_(responses,home,cfg.indexCapacity,cfg.maxProbe);
+}
+
+function mantulAuditIdxRT1ReadLedger_(ledgerSheet,rowNumber) {
+  if(!Number.isSafeInteger(rowNumber)||rowNumber<2) mantulAuditIdxRT1Fail_('LEDGER_POINTER_INVALID');
+  const values=ledgerSheet.getRange(rowNumber,1,1,7).getValues()[0];
+  if(!Array.isArray(values)||values.length!==7) mantulAuditIdxRT1Fail_('LEDGER_READ_INCOMPLETE');
+  if(mantulAuditIdxRT1IsBlankRow_(values)) return null;
+  return {
+    eventId:String(values[0]),event:String(values[1]),actor:String(values[2]),
+    action:String(values[3]),envelopeCanonical:String(values[4]),
+    occurredAt:values[5],outcome:String(values[6]),row:rowNumber,
+    payloadDigest:(()=>{
+      try{return JSON.parse(String(values[4])).payloadDigest;}catch(e){return '';}
+    })()
+  };
+}
+function mantulAuditIdxRT1VerifyExisting_(slot,ledgerSheet,event) {
+  const checked=mantulAuditIdxDesignValidateSlot_(slot);
+  if(checked.empty) return {status:'INDEX_LEDGER_PAIR_INCOMPLETE',acknowledged:false};
+  const row=mantulAuditIdxRT1ReadLedger_(ledgerSheet,checked.slot.ledgerRow);
+  if(!row) return {status:'INDEX_LEDGER_INTEGRITY_FAILURE',acknowledged:false};
+  const pair=mantulAuditIdxDesignVerifyPair_(slot,row,event);
+  if(pair.status!=='ALREADY_RECORDED_EXACT') return {status:pair.status,acknowledged:false};
+  const e=event.envelope;
+  if(row.event!==MANTUL_AUDIT_IDX_RT1_LEDGER_EVENT_||row.actor!==e.actor||
+     row.action!==e.eventType||row.occurredAt!==e.occurredAt||
+     row.outcome!==MANTUL_AUDIT_IDX_RT1_OUTCOME_)
+    return {status:'INDEX_LEDGER_INTEGRITY_FAILURE',acknowledged:false};
+  return pair;
+}
+function mantulAuditIdxRT1ReadIndexSlot_(indexSheet,slotIndex) {
+  const row=indexSheet.getRange(slotIndex+2,1,1,5).getValues()[0];
+  if(!Array.isArray(row)||row.length!==5) mantulAuditIdxRT1Fail_('INDEX_SLOT_READ_INCOMPLETE');
+  if(mantulAuditIdxRT1IsBlankRow_(row)) return null;
+  return {state:row[0],eventId:row[1],payloadDigest:row[2],
+    ledgerRow:row[3],schemaVersion:row[4]};
+}
+function mantulAuditIdxRT1LedgerRaw_(ledgerSheet,rowNumber) {
+  const values=ledgerSheet.getRange(rowNumber,1,1,7).getValues()[0];
+  return mantulAuditIdxRT1TypedRow_(values,7);
+}
+function mantulAuditIdxRT1IndexRaw_(indexSheet,slotIndex) {
+  const values=indexSheet.getRange(slotIndex+2,1,1,5).getValues()[0];
+  return mantulAuditIdxRT1TypedRow_(values,5);
+}
+
+/**
+ * One append attempt. Event validation precedes all service access.
+ * Config/preflight are read-only. ScriptLock protects cooperative same-project
+ * lookup, row allocation, two-range batchUpdate and exact readback.
+ */
+function appendMantulRestoreAuditEventIndexedV1(event,config) {
+  let expected,cfg;
+  try {
+    expected=mantulAuditRT2Validate_(event);
+    cfg=mantulAuditIdxRT1Config_(config);
+  } catch(err) {
+    return {status:'INPUT_OR_CONFIG_INVALID',acknowledged:false,automaticRetry:false,
+      error:String(err&&err.message||err),spreadsheetAccess:false};
+  }
+  let context;
+  try { context=mantulAuditIdxRT1Preflight_(cfg); }
+  catch(err) {
+    return {status:'PREFLIGHT_FAILED',acknowledged:false,automaticRetry:false,
+      error:String(err&&err.message||err),spreadsheetAccess:true,dispatchStarted:false};
+  }
+  let lock;
+  try { lock=LockService.getScriptLock(); }
+  catch(err) {
+    return {status:'LOCK_ACQUIRE_UNKNOWN',acknowledged:false,automaticRetry:false,
+      error:String(err&&err.message||err),dispatchStarted:false};
+  }
+  let acquired=false,dispatch='NOT_STARTED',readback='NOT_RUN',result=null;
+  try {
+    acquired=lock.tryLock(15000);
+    if(!acquired) return {status:'LOCK_UNAVAILABLE',acknowledged:false,automaticRetry:false,
+      spreadsheetIo:false,dispatchStarted:false};
+    const snapshot=mantulAuditIdxRT1ReadProbe_(context.index,expected,cfg);
+    const inspected=mantulAuditIdxDesignInspect_(snapshot,expected,cfg.indexCapacity,cfg.maxProbe);
+    if(inspected.status==='INDEX_MATCH_NEEDS_LEDGER_VERIFY') {
+      result=mantulAuditIdxRT1VerifyExisting_(inspected.match.slot,context.ledger,expected);
+      return Object.assign(result,{automaticRetry:false,appendAttempted:false});
+    }
+    if(inspected.status==='EVENT_ID_PAYLOAD_CONFLICT'||inspected.status==='INDEX_DUPLICATE_EVENT_ID'||
+       inspected.status==='INDEX_CHAIN_CORRUPT'||inspected.status==='INDEX_SLOT_CORRUPT'||
+       inspected.status==='INDEX_PROBE_LIMIT') {
+      return {status:inspected.status,acknowledged:false,automaticRetry:false,appendAttempted:false};
+    }
+    if(inspected.status!=='INDEX_INSERT_SLOT')
+      return {status:'INDEX_LOOKUP_FAILED',acknowledged:false,automaticRetry:false,appendAttempted:false};
+    const ledgerRow=context.ledger.getLastRow()+1;
+    if(ledgerRow>cfg.ledgerCapacity+1)
+      return {status:'LEDGER_CAPACITY_EXHAUSTED',acknowledged:false,automaticRetry:false,appendAttempted:false};
+    const slotIndex=inspected.slotIndex;
+    const ledgerTarget=context.ledger.getRange(ledgerRow,1,1,7).getValues()[0];
+    const indexTarget=context.index.getRange(slotIndex+2,1,1,5).getValues()[0];
+    if(!mantulAuditIdxRT1IsBlankRow_(ledgerTarget)||!mantulAuditIdxRT1IsBlankRow_(indexTarget))
+      return {status:'TARGET_NOT_BLANK',acknowledged:false,automaticRetry:false,appendAttempted:false};
+    const plan=mantulAuditIdxDesignBuildBatch_({
+      spreadsheetId:cfg.spreadsheetId,ledgerSheetId:cfg.ledgerSheetId,indexSheetId:cfg.indexSheetId,
+      ledgerRow:ledgerRow,slotIndex:slotIndex,capacity:cfg.indexCapacity,
+      ledgerTargetBlank:true,indexSlotEmpty:true,event:expected
+    });
+    const validPlan=mantulAuditIdxDesignValidateBatchPlan_(plan,{
+      spreadsheetId:cfg.spreadsheetId,ledgerSheetId:cfg.ledgerSheetId,indexSheetId:cfg.indexSheetId,
+      ledgerCapacity:cfg.ledgerCapacity,indexCapacity:cfg.indexCapacity,
+      ledgerRow:ledgerRow,slotIndex:slotIndex
+    });
+    if(!validPlan.valid) return {status:'BATCH_PLAN_REJECTED',acknowledged:false,
+      automaticRetry:false,appendAttempted:false,reason:validPlan.status};
+    dispatch='MAY_HAVE_STARTED';
+    const response=Sheets.Spreadsheets.batchUpdate({requests:plan.requests},cfg.spreadsheetId);
+    if(!response||typeof response!=='object'||!Array.isArray(response.replies)||
+       response.replies.length!==2) {
+      result={status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,appendAttempted:true,
+        reason:'BATCH_RESPONSE_MALFORMED'};
+    } else {
+      const ledgerRaw=mantulAuditIdxRT1LedgerRaw_(context.ledger,ledgerRow);
+      const indexRaw=mantulAuditIdxRT1IndexRaw_(context.index,slotIndex);
+      const exact=mantulAuditIdxDesignVerifyRawRows_(ledgerRaw,indexRaw,expected,ledgerRow);
+      readback=exact.status==='READBACK_EXACT'?'EXACT':'MISMATCH';
+      result=exact.status==='READBACK_EXACT'?
+        {status:'PENDING_LOCK_RELEASE',acknowledged:false,appendAttempted:true}:
+        {status:'COMMITTED_UNVERIFIED',acknowledged:false,automaticRetry:false,
+          appendAttempted:true,reason:exact.status};
+    }
+  } catch(err) {
+    result={status:dispatch==='MAY_HAVE_STARTED'?'OUTCOME_UNKNOWN':'RUNTIME_OPERATION_FAILED',
+      acknowledged:false,automaticRetry:false,appendAttempted:dispatch==='MAY_HAVE_STARTED',
+      error:String(err&&err.message||err)};
+  }
+  let release='NOT_REQUIRED';
+  if(acquired) {
+    try { lock.releaseLock(); release='RELEASED'; }
+    catch(err) { release='UNKNOWN'; }
+  }
+  if(result&&result.status==='PENDING_LOCK_RELEASE') {
+    const final=mantulAuditIdxDesignFinalizeAttempt_('APPLIED',readback,release);
+    return Object.assign(final,{appendAttempted:true,dispatchConfirmed:true});
+  }
+  if(result&&result.status==='ALREADY_RECORDED_EXACT') {
+    return Object.assign({},result,{status:release==='RELEASED'?'ALREADY_RECORDED_EXACT':'COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN',
+      acknowledged:release==='RELEASED',automaticRetry:false,appendAttempted:false});
+  }
+  if(result) return Object.assign(result,{lockRelease:release});
+  return {status:'RUNTIME_OPERATION_FAILED',acknowledged:false,automaticRetry:false,lockRelease:release};
+}
+
+/** Read-only reconciliation; never writes, retries, repairs, or resizes. */
+function reconcileMantulRestoreAuditEventIndexedV1(event,config) {
+  let expected,cfg;
+  try { expected=mantulAuditRT2Validate_(event);cfg=mantulAuditIdxRT1Config_(config); }
+  catch(err) { return {status:'INPUT_OR_CONFIG_INVALID',acknowledged:false,error:String(err&&err.message||err)}; }
+  let context;
+  try { context=mantulAuditIdxRT1Preflight_(cfg); }
+  catch(err) { return {status:'PREFLIGHT_FAILED',acknowledged:false,error:String(err&&err.message||err)}; }
+  let lock,acquired=false,result=null;
+  try {
+    lock=LockService.getScriptLock();
+    acquired=lock.tryLock(15000);
+    if(!acquired) return {status:'LOCK_UNAVAILABLE',acknowledged:false,automaticRetry:false};
+    const snapshot=mantulAuditIdxRT1ReadProbe_(context.index,expected,cfg);
+    const inspected=mantulAuditIdxDesignInspect_(snapshot,expected,cfg.indexCapacity,cfg.maxProbe);
+    if(inspected.status==='INDEX_MATCH_NEEDS_LEDGER_VERIFY') {
+      const pair=mantulAuditIdxRT1VerifyExisting_(inspected.match.slot,context.ledger,expected);
+      result=pair.status==='ALREADY_RECORDED_EXACT'?
+        {status:'COMMITTED_UNACKNOWLEDGED',acknowledged:false,automaticRetry:false,row:pair.row}:
+        Object.assign(pair,{automaticRetry:false});
+    } else if(inspected.status==='INDEX_INSERT_SLOT') {
+      result={status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,reason:'NO_INDEX_ENTRY_OBSERVED'};
+    } else {
+      result={status:inspected.status,acknowledged:false,automaticRetry:false};
+    }
+  } catch(err) {
+    result={status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,
+      reason:'READ_ONLY_RECONCILIATION_INCOMPLETE',error:String(err&&err.message||err)};
+  }
+  if(acquired) {
+    try { lock.releaseLock(); }
+    catch(err) {
+      return {status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,
+        reason:'RECONCILIATION_LOCK_RELEASE_UNKNOWN'};
+    }
+  }
+  return result||{status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false};
+}
