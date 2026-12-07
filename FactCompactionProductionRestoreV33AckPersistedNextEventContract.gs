@@ -95,14 +95,14 @@ function testMantulRestoreV33AckPersistedNextEventLifecycle(){
  check('SECOND_EVENT_DOES_NOT_OVERWRITE_LAST_ACKNOWLEDGED',()=>{
   const b=boot(),p=prepareFirst(b),after=mantulRestoreV33CompleteAck_(b.store,p.loaded,p.descriptor);
   const second=mantulRestoreV33PrepareDescriptor_(after,'WRITER_BATCH_STARTED');
-  const next=mantulRestoreV30Prepare_(after,second.descriptor);
+  const next=mantulRestoreV33CoordinatorPrepare_(after,second);
   return next.coordinatorAudit.lastAcknowledged.eventId===p.descriptor.eventId&&
    next.coordinatorAudit.pendingDescriptor.eventId===second.descriptor.eventId;
  });
  check('STAGE2_REBUILDS_SECOND_EVENT_AFTER_PREPARE',()=>{
   const b=boot(),p=prepareFirst(b),after=mantulRestoreV33CompleteAck_(b.store,p.loaded,p.descriptor);
   const second=mantulRestoreV33PrepareDescriptor_(after,'WRITER_BATCH_STARTED');
-  const next=mantulRestoreV30Prepare_(after,second.descriptor);
+  const next=mantulRestoreV33CoordinatorPrepare_(after,second);
   const rebuilt=mantulRestoreEventDescriptorRebuild_(next.session.pendingAuditDescriptor);
   return rebuilt.envelope.eventId===second.event.envelope.eventId&&
    rebuilt.envelope.sequence===2&&rebuilt.envelopeCanonical===second.event.envelopeCanonical;
@@ -110,20 +110,20 @@ function testMantulRestoreV33AckPersistedNextEventLifecycle(){
  check('PREPARE_SECOND_EVENT_DOES_NOT_ADVANCE_SEQUENCE',()=>{
   const b=boot(),p=prepareFirst(b),after=mantulRestoreV33CompleteAck_(b.store,p.loaded,p.descriptor);
   const second=mantulRestoreV33PrepareDescriptor_(after,'WRITER_BATCH_STARTED');
-  const next=mantulRestoreV30Prepare_(after,second.descriptor);
+  const next=mantulRestoreV33CoordinatorPrepare_(after,second);
   return next.coordinatorAudit.nextSequence===2&&next.session.nextAuditSequence===2;
  });
  check('OLD_EVENT_ACK_CANNOT_ACK_SECOND_PENDING_DESCRIPTOR',()=>{
   const b=boot(),p=prepareFirst(b),after=mantulRestoreV33CompleteAck_(b.store,p.loaded,p.descriptor);
   const second=mantulRestoreV33PrepareDescriptor_(after,'WRITER_BATCH_STARTED');
-  const next=mantulRestoreV30Prepare_(after,second.descriptor);
+  const next=mantulRestoreV33CoordinatorPrepare_(after,second);
   return err(()=>mantulRestoreV30ObserveSinkAck_({snapshot:next,observedRevision:next.revision},p.descriptor),
    'SINK_ACK_DESCRIPTOR_MISMATCH');
  });
  check('SECOND_PENDING_ENVELOPE_RELOAD_PRESERVES_BOTH_SEQUENCES',()=>{
   const b=boot(),p=prepareFirst(b),after=mantulRestoreV33CompleteAck_(b.store,p.loaded,p.descriptor);
   const second=mantulRestoreV33PrepareDescriptor_(after,'WRITER_BATCH_STARTED');
-  const next=mantulRestoreV30Prepare_(after,second.descriptor);
+  const next=mantulRestoreV33CoordinatorPrepare_(after,second);
   const envelope=mantulRestoreV33Persist_(next,next.revision);
   const loaded=mantulRestoreParseEnvelope_(envelope.serialized,'V33-OP',mantulRestoreFakeDigest_);
   const rebuilt=mantulRestoreEventDescriptorRebuild_(loaded.session.pendingAuditDescriptor);
