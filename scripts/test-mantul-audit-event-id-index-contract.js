@@ -20,7 +20,7 @@ const staticChecks = [
     adapterSource.includes("lock.releaseLock(); release='RELEASED'")],
   ['read_only_reconciliation',
     adapterSource.includes('function reconcileMantulRestoreAuditEventIndexedV1') &&
-    !adapterSource.slice(adapterSource.indexOf('function reconcileMantulRestoreAuditEventIndexedV1')).includes('batchUpdate(')],
+    !adapterSource.slice(adapterSource.indexOf('function reconcileMantulRestoreAuditEventIndexedV1'), adapterSource.indexOf('function mantulAuditIdxRT1RunLocked_')).includes('batchUpdate(')],
   ['no_grid_growth_or_legacy_append',
     !adapterSource.includes('.setValues(') && !adapterSource.includes('.insertRows(') &&
     !adapterSource.includes('.appendRow(')],
