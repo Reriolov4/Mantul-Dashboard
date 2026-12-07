@@ -4653,3 +4653,33 @@ Setelah source workflow dan kedua workflow dokumentasi SUCCESS termasuk isolated
 
 ### Next action tunggal
 Lanjutkan source-only audit pada dependensi langsung A2a yang berurutan; patch hanya untuk gap konkret dan jangan meminta operator menjalankan fungsi tambahan sampai source/docs workflow dan isolated push terverifikasi SUCCESS.
+
+
+## 7 Desember 2026 — Candidate A2a append response strict JSON type validation
+
+### Temuan source audit
+- Pada `mantulAuditRT4A2aValidateResponse_()`, dimensi API `updatedRows/updatedColumns/updatedCells` sebelumnya dibandingkan melalui `Number(...)`, sehingga string numerik seperti `"1"` dapat diterima.
+- Data baris respons juga melewati helper exact-value yang melakukan coercion `String(...)` / `Number(...)`. Untuk respons Sheets API dengan `responseValueRenderOption:'UNFORMATTED_VALUE'`, kolom teks harus berupa string dan `AT_EPOCH_MS` harus berupa angka. Bentuk JSON dengan tipe yang salah tidak semestinya dinormalisasi menjadi valid.
+
+### Patch terarah
+- File `MantulRestoreAuditStage4CandidateA2a.gs`:
+  - `updatedRows`, `updatedColumns`, dan `updatedCells` wajib bertipe number, safe integer, dan bernilai tepat 1/7/7.
+  - Setiap nilai kolom respons wajib string, kecuali indeks timestamp yang wajib finite number, sebelum exact envelope comparison dilakukan.
+  - Tipe yang salah menghasilkan `OUTCOME_UNKNOWN` melalui validator respons; append tidak diulang dan lock tetap dilepas oleh finally.
+- File benchmark fake-only menambah dua kontrak: numeric-string dimensions ditolak dan numeric-string timestamp ditolak.
+- Target fake-only suite berikutnya: **105 assertions** (naik dari 103).
+
+### Static validation dan workflow
+- Adapter source: 459 baris, 10 deklarasi fungsi, tanpa duplicate declaration; strict type guards ditemukan.
+- Benchmark source: 1.508 baris, 52 deklarasi fungsi terdeteksi tekstual (termasuk helper bersarang), tanpa duplicate declaration, 105 assertion `check(...)`.
+- Source commits: `a0b90b659dcced68589ab285ab6a57022f9e94f4` (adapter) dan `532eeda4b3a1ef2f5a26306571044a11b9a4823c` (fake contracts).
+- Workflow #293 / run `47760147066` dan #294 / run `47760187152` sedang berjalan saat catatan dibuat. Tunggu keduanya SUCCESS, termasuk isolated Apps Script push, sebelum meminta operator.
+- Static/source validation bukan parser Apps Script penuh atau runtime proof.
+
+### Status keselamatan
+- Hasil operator sebelumnya **103/103 PASS** tetap valid untuk source checkpoint sebelumnya. Suite 105 belum dijalankan.
+- Candidate A2a real runtime/API/performance tetap **NOT TESTED**. Stage 3 dan Candidate A tetap **PERFORMANCE FAIL / STOP**. Production restore tetap **NOT READY**.
+- Tidak ada real Apps Script service, sink, Advanced Sheets enablement, production/backup/Gate/FACT/restore writer/trigger/cache access, deployment, atau production mutation.
+
+### Next action tunggal
+Setelah source dan kedua docs workflows SUCCESS termasuk isolated push, minta operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` dan targetkan `ok:true`, `tests:105`, `failures:[]`, seluruh safety flags false.
