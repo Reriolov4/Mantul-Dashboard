@@ -4567,3 +4567,33 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Lanjutkan source-only audit Candidate A2a secara linear pada jalur finalisasi summary/evidence dan terminal/recovery yang langsung berdekatan. Periksa source aktual untuk gap konkret berikutnya; jangan membuka subsystem lain atau membuat perubahan kosmetik.
 - Operator tidak diminta menjalankan fungsi lain pada checkpoint ini. Jika audit berikutnya menghasilkan patch, tambahkan fake contract yang tepat, lakukan static validation, perbarui kedua dokumen, dan verifikasi workflow + isolated push sebelum meminta satu fake-only suite spesifik.
 - Tetap pada branch `restore-runtime-stage1-isolated`; jangan membuat branch/kandidat/strategi baru, jangan jalankan ARM/holder/probe/summary/benchmark/bootstrap/real-service entrypoint, dan jangan gunakan Manage deployments.
+
+
+## 7 Desember 2026 — Candidate A2a audit: probe evidence, summary, terminal state, dan recovery (source-only)
+
+### Checkpoint dan sinkronisasi
+- Branch tetap `restore-runtime-stage1-isolated`; source `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`.
+- Source checkpoint yang diaudit: commit `ac2a52eafd3200d3ab1aa20f55788863405fbcc1`; blob source yang dibaca pada branch: `da7aaa737797d7f527b9a15ba4e8e4b1f669c0a9`.
+- Workflow dokumentasi sebelumnya: #283 / run `47758922963` dan #284 / run `47758930621`; keduanya `completed/success`, job `push-test-project` SUCCESS, dan step `Push source to isolated test Apps Script project` SUCCESS.
+- Source sync sebelumnya #280 / run `47758665348` juga SUCCESS. Tidak ada deployment.
+
+### Cakupan audit lanjutan
+- Memeriksa alur arm → holder → probe → completion marker → aggregate audit → summary gate.
+- Memeriksa jalur fail-stop saat lock setup/acquisition/release gagal, marker attempt terminal COMPLETE/FAILED, serta jalur runner claim dan fail-stop tanpa reacquire ScriptLock.
+- Memeriksa source aktual: 1.444 baris; 51 deklarasi fungsi terdeteksi oleh pencarian tekstual (termasuk helper bersarang di fake harness); tidak ada nama deklarasi duplikat. Terdapat 101 assertion `check(...)` pada fake suite (102 kemunculan teks termasuk deklarasi helper `check`). Guard `SUMMARY_STATE_CHANGED_BEFORE_PASS_COMMIT`, audit probe, dan preservasi marker terminal ditemukan.
+- Ini pemeriksaan source/tekstual, bukan parser penuh atau runtime proof.
+
+### Kesimpulan
+- Tidak ditemukan gap source tambahan yang cukup konkret untuk membenarkan patch baru pada segmen yang diaudit.
+- Probe menggunakan marker satu arah ARMED → MEASURING → COMPLETE/FAILED; aggregate dibandingkan dengan sample pada marker per-attempt. Marker COMPLETE/FAILED yang sudah terminal dipertahankan saat kegagalan sekunder, sementara state run dihentikan.
+- Summary memeriksa ulang state setelah ScriptLock release dan menolak commit PASS bila state fail-stop lain sudah terlihat. Ini hanya mitigasi race yang teramati pada titik pemeriksaan tersebut; bukan atomic compare-and-set dan bukan jaminan menutup seluruh race lintas eksekusi.
+- Tidak ada source patch atau assertion baru pada checkpoint ini; tidak ada perubahan runtime.
+
+### Status dan batas keselamatan
+- Operator terakhir: fake-only suite **101/101 PASS** pada 12:47:10 WIB; tidak ada test baru yang diminta pada checkpoint ini.
+- Candidate A2a real runtime/API/performance tetap **NOT TESTED**. Stage 3 dan Candidate A tetap **PERFORMANCE FAIL / STOP**. Production restore tetap **NOT READY**.
+- Tidak ada akses/mutasi production, backup, FACT/RAW/INDEX, Maintenance Gate, restore writer, trigger, cache, sink, Advanced Sheets Service, atau deployment. Tidak ada exactly-once guarantee. UserLock tetap same-user only.
+- Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service tanpa approval eksplisit terpisah.
+
+### Next action tunggal
+Lanjutkan source-only audit Candidate A2a pada segmen berikutnya yang langsung berdekatan dalam file yang sama; patch hanya bila ditemukan gap konkret, dan jangan meminta operator menjalankan fungsi lain sebelum source/docs workflow serta isolated push untuk revisi berikutnya SUCCESS.
