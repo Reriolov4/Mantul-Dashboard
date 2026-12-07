@@ -5157,3 +5157,36 @@ After workflow #342 succeeds, ask an authorized operator to confirm (and if nece
 - Authorized operator must confirm API status in Apps Script project settings / associated Cloud Console; if disabled, enable only Google Sheets API.
 - Phase 2 remains BLOCKED until API status is confirmed and separate explicit approval is obtained. No runtime functions, Script Properties, sink, benchmark, probe, summary, or production/backup access.
 - Runbook closeout commit `74b2080ce14802a1fb6ac28a0e9fb68a1f81fc2e`; handoff closeout commit `37de30d1eb913e9e0cb1fb36ec4d0438c15ead3b`.
+
+## 7 Desember 2026 — Phase 2 disetujui; gap preflight ditemukan (source review saja)
+
+### Konteks dan persetujuan
+- Operator telah mengonfirmasi tampilan Apps Script project isolated yang benar: Script ID sesuai target, GCP `Default`, dan layanan `Sheets` terlihat pada daftar Services.
+- Operator kemudian memberi persetujuan “oke bro lanjutkan” untuk **Phase 2 — Read-only Runtime Preflight saja**.
+- Approval tidak mencakup pembuatan sink, benchmark, ARM/holder/probe, summary, atau akses production/backup.
+
+### Fakta yang dikonfirmasi dari UI
+- GCP ditampilkan `Default` pada Project Settings.
+- Layanan `Sheets` terlihat di Editor > Services.
+- Kesimpulan yang dibolehkan: Advanced Sheets service sudah terdaftar/terlihat pada project isolated. Ketersediaan method saat runtime belum terbukti dan tetap harus diperiksa oleh preflight.
+
+### Source review yang dilakukan
+- Membaca `MANTUL_CANDIDATE_A2A_REAL_RUNTIME_RUNBOOK.md` dan source `MantulRestoreAuditStage4CandidateA2aBenchmark.gs` pada branch `restore-runtime-stage1-isolated`.
+- Meninjau deklarasi Script ID, daftar property A2a, budget property, entrypoint runtime, dan pemanggilan `Sheets.Spreadsheets.Values.append`.
+- Ditemukan bahwa source belum menyediakan entrypoint preflight khusus yang melaksanakan checklist Phase 2 secara terpisah dan aman.
+- `createMantulRestoreAuditCandidateA2aSinkStage4()` bukan preflight: ia mengklaim bootstrap state/attempt dan membuat workbook baru. Karena itu tidak boleh dijalankan untuk Phase 2.
+- Runner/prepare/ARM/holder/probe/summary juga bukan preflight dan tidak dijalankan.
+
+### Hasil dan batas tindakan
+- Tidak ada Apps Script runtime function yang dieksekusi oleh assistant; tidak ada Script Properties yang dibaca oleh assistant; tidak ada Sheets API request, lock, spreadsheet, atau sink yang diakses/dibuat.
+- Tidak ada source runtime yang diubah pada checkpoint ini.
+- Tidak ada production, backup, FACT/RAW/INDEX, Maintenance Gate, restore writer, trigger, cache, atau deployment yang disentuh.
+- Phase 2 berstatus **APPROVED BUT NOT EXECUTED / BLOCKED ON SAFE ENTRYPOINT**. Tidak boleh dinyatakan PASS.
+
+### Koreksi dokumentasi terhadap catatan sebelumnya
+- Catatan lama yang menyebut Advanced Sheets “disabled” harus dibaca sebagai status sebelum manifest/UI verification. Status terbaru: manifest v4 sudah dipush (commit `0d1dc9f8066e1ff812927dcb4419830217f26adb`, workflow #342 run `47776792154` SUCCESS) dan UI memperlihatkan layanan `Sheets`.
+- GCP `Default` + layanan terlihat bukan bukti bahwa pemanggilan API dari runtime berhasil. Runtime preflight tetap diperlukan.
+- Fake-only 123/123 PASS pada 7 Desember 2026 pukul 14:54:07 WIB tetap satu-satunya hasil kontrak terbaru; jangan ulangi tanpa alasan teknis.
+
+### Langkah berikutnya
+Implementasikan satu fungsi preflight Phase 2 yang benar-benar read-only, direview statis, dipush ke project isolated melalui workflow source-push (bukan deployment), lalu minta operator menjalankan hanya fungsi tersebut. Jika ada marker A2a yang sudah ada, property budget gagal, project ID tidak cocok, atau method Sheets tidak tersedia, STOP dan jangan menghapus/reset apa pun. Phase 3–6 tetap memerlukan approval masing-masing.
