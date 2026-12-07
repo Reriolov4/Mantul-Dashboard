@@ -151,7 +151,7 @@ if (!reconciliationLifecycle || reconciliationLifecycle.ok !== true || reconcili
 console.log('MANTUL AUDIT EVENT_ID INDEX RECONCILIATION LIFECYCLE PASS:', JSON.stringify(reconciliationLifecycle));
 
 const preflight = require('./test-mantul-audit-event-id-index-preflight.js');
-if (!preflight || preflight.ok !== true || preflight.tests !== 9 ||
+if (!preflight || preflight.ok !== true || preflight.tests !== 14 ||
     !Array.isArray(preflight.failures) || preflight.failures.length !== 0 ||
     preflight.realSpreadsheetAccess !== false ||
     preflight.realAdvancedSheetsAccess !== false ||
