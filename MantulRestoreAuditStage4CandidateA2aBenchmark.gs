@@ -78,7 +78,11 @@ function mantulAuditRT4A2aBMTrialDecision_(outcome) {
   return {continue:true,reason:null};
 }
 function mantulAuditRT4A2aBMMaxThresholdFailed_(outcome) {
-  return !!outcome && Number(outcome.lockHoldMs)>MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_;
+  // Invalid/missing measurements fail closed; do not coerce null, booleans,
+  // or numeric strings into a value that could evade the per-trial maximum.
+  if (!outcome || typeof outcome.lockHoldMs!=='number' ||
+      !Number.isFinite(outcome.lockHoldMs) || outcome.lockHoldMs<0) return true;
+  return outcome.lockHoldMs>MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_;
 }
 function mantulAuditRT4A2aBMStartTuple_(baseline,trial) {
   return {baseline:baseline,trial:trial,status:'DISPATCH_MAY_HAVE_STARTED',appendAttempted:false,
@@ -1445,6 +1449,11 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('stats_include_count_p50_p95_max',stats.count===5&&stats.p50===300&&stats.p95===500&&stats.max===500);
   check('individual_max_threshold_stops_immediately',mantulAuditRT4A2aBMMaxThresholdFailed_(Object.assign({},good,{lockHoldMs:2001}))===true);
   check('individual_max_threshold_boundary_passes',mantulAuditRT4A2aBMMaxThresholdFailed_(Object.assign({},good,{lockHoldMs:2000}))===false);
+  check('max_threshold_rejects_numeric_string',mantulAuditRT4A2aBMMaxThresholdFailed_(Object.assign({},good,{lockHoldMs:'2001'}))===true);
+  check('max_threshold_rejects_null_metric',mantulAuditRT4A2aBMMaxThresholdFailed_(Object.assign({},good,{lockHoldMs:null}))===true);
+  check('max_threshold_rejects_boolean_metric',mantulAuditRT4A2aBMMaxThresholdFailed_(Object.assign({},good,{lockHoldMs:false}))===true);
+  check('max_threshold_rejects_non_finite_metric',mantulAuditRT4A2aBMMaxThresholdFailed_(Object.assign({},good,{lockHoldMs:NaN}))===true);
+  check('max_threshold_missing_outcome_fails_closed',mantulAuditRT4A2aBMMaxThresholdFailed_(null)===true);
   check('threshold_constants_unchanged',MANTUL_AUDIT_RT4A2ABM_LOCK_P95_MAX_===1000&&
     MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_===2000&&MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_===500);
   // Exercise the A2a append adapter's ambiguous tryLock path using only fakes.
