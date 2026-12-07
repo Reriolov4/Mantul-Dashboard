@@ -197,3 +197,6 @@ require('./test-mantul-restore-v25-actual-coordinator-durable-verifier-receipt.j
 
 // V26 fake-only adversarial reload, receipt binding, and envelope-size audit.
 require('./test-mantul-restore-v26-adversarial-reload-receipt-audit.js');
+
+// V27 audit-only lifecycle interlock review; expected gaps are reported, not hidden.
+require('./test-mantul-restore-v27-lifecycle-interlock-audit.js');
