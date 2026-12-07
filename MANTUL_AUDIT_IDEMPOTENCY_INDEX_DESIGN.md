@@ -573,3 +573,37 @@ Script Properties, real lock, production, backup, FACT, Gate, restore writer,
 trigger, or deployment was accessed or mutated. Candidate A2a Phase 4 remains
 `FAIL_STOP`; Phase 5/6 remain unauthorized; production restore remains
 **NOT READY**.
+
+
+## 11. Fake orchestration V3 — integrated public append lifecycle (7 Dec 2026)
+
+Added `scripts/test-mantul-audit-event-id-index-lifecycle.js`. Unlike the
+earlier separate outer and locked-body suites, this suite executes the actual
+`appendMantulRestoreAuditEventIndexedV1()` entry point and actual
+`mantulAuditIdxRT1RunLocked_()` body together in a Node VM. Spreadsheet
+ranges, Advanced Sheets batchUpdate, and ScriptLock are in-memory doubles.
+
+Workflow #504 / run `47828083020`: SUCCESS. The combined CI test step verified
+design contract 79/79, outer orchestration V1 13/13, locked-body V2 15/15,
+integrated lifecycle V3 16/16, and static checks 8/8. Source push to the
+isolated Apps Script test project succeeded. This is not an Apps Script
+runtime test.
+
+V3 verifies: ACK after exact two-sided readback and confirmed release; release
+on locked-body early returns and exceptions; no release when lock was not
+acquired; non-ACK on ambiguous dispatch, malformed response, readback failure
+or mismatch, and release failure; and replay ACK only after successful release.
+
+Review found and corrected an error classification: a locked-body exception
+before dispatch, after successful acquisition, was incorrectly reported as
+`LOCK_ACQUIRE_UNKNOWN`. It is now `RUNTIME_OPERATION_FAILED` when
+`acquired === true`; possibly-started dispatch remains `OUTCOME_UNKNOWN`.
+A V3 assertion verifies the corrected status and release. Correction commit
+`fc49279d22da757fdfb924b38b5fbeab1101c437` is awaiting CI #505; treat that
+correction as pending until the workflow completes successfully.
+
+Next source-only gate: complete #505, then review remaining append and
+read-only reconciliation failure paths. No runtime adapter invocation, sink
+creation, production/backup/FACT/Gate/restore-writer/trigger/deployment
+access or mutation. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
+unauthorized; production restore remains **NOT READY**.
