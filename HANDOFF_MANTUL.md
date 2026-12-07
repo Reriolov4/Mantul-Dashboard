@@ -7142,3 +7142,35 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Lanjutkan **source-only audit Candidate A2a** secara linear dari jalur trial decision → evidence/summary → terminal state/recovery yang berdekatan. Baca source aktual dan cari gap konkret berikutnya; jangan membuat patch atau assertion kosmetik.
 - Operator tidak diminta menjalankan fungsi apa pun pada checkpoint ini. Bila audit berikutnya menemukan gap yang memerlukan patch, jelaskan sebab/dampak terlebih dahulu, patch hanya gap itu, tambah fake contract yang relevan, lakukan static validation, update kedua dokumen, dan verifikasi workflow isolated push sebelum meminta satu fake-only suite yang spesifik.
 - Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
+
+
+---
+
+## 7 Desember 2026 — Candidate A2a summary PASS commit revalidation (fake contract added; operator verification pending)
+
+### Audit finding
+- Source-only audit menemukan urutan pada `mantulAuditRT4A2aBMSummaryWithLock_()`: summary menghitung PASS di dalam ScriptLock, helper menunggu release berhasil, lalu menulis `PERFORMANCE_PASS` setelah lock dilepas.
+- Jalur emergency fail-stop `mantulAuditRT4A2aBMFailProbeAttempt_()` memang menulis `PROBE_FAIL_STOPPED` tanpa ScriptLock. Jika state berubah pada saat lock summary dilepas, helper lama dapat menimpa state fail-stop tersebut dengan `PERFORMANCE_PASS`.
+- Ini adalah race window yang terlihat dari urutan source; **bukan bukti bahwa race pernah terjadi pada runtime**.
+
+### Patch terarah
+- Source commit: `ac2a52eafd3200d3ab1aa20f55788863405fbcc1`.
+- Sebelum commit `PERFORMANCE_PASS`, helper kini membaca ulang state setelah ScriptLock release dan hanya melanjutkan bila state masih `LEDGER_PASS_PENDING_SHORT_LOCK_PROBES`.
+- Jika state telah berubah, helper mengembalikan `FAIL_STOP` dengan state yang teramati dan tidak menimpa state tersebut.
+- Ditambahkan fake-only contract `summary_does_not_overwrite_fail_stop_observed_during_lock_release`, yang mensimulasikan state menjadi `PROBE_FAIL_STOPPED` pada saat release.
+- Target suite menjadi **101 assertions**.
+
+### Static validation
+- Source file: 1,444 baris.
+- 101 pemanggilan assertion `check(...)` terdeteksi.
+- 47 deklarasi fungsi; tidak ada duplicate function declaration.
+- Guard `SUMMARY_STATE_CHANGED_BEFORE_PASS_COMMIT` dan fake contract baru terverifikasi ada pada source aktual branch.
+- Ini static/source validation saja; belum merupakan Apps Script parser/runtime, concurrency, Sheets API, atau performance proof.
+- Catatan teknis: pemeriksaan state ini mencegah overwrite pada state fail-stop yang sudah terlihat setelah release; bukan klaim atomic compare-and-set dan bukan jaminan bebas seluruh race lintas proses.
+
+### Status dan kelanjutan tunggal
+- Operator result terakhir yang sudah terkonfirmasi tetap **100/100 PASS pada 12:43:27 WIB**, pada source sebelum patch ini.
+- Suite **101 assertions belum dijalankan operator**. Tunggu workflow source dan kedua workflow dokumentasi serta isolated Apps Script push SUCCESS sebelum meminta operator menjalankan satu fake-only suite.
+- Candidate A2a real runtime/API/performance tetap **NOT TESTED**. Stage 3 dan Candidate A tetap **PERFORMANCE FAIL / STOP**. Production restore tetap **NOT READY**.
+- Tetap pada branch `restore-runtime-stage1-isolated`; tidak ada branch/kandidat/strategi baru. Tidak ada akses/mutasi production, backup, FACT/RAW/INDEX, Gate, restore writer, triggers, cache, sink, Advanced Sheets Service, atau deployment. Tidak ada exactly-once guarantee.
+- Langkah berikutnya hanya: verifikasi workflow source/docs dan isolated push; setelah semuanya SUCCESS, minta operator menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` satu kali pada isolated test project. Jangan jalankan entrypoint lain.
