@@ -200,3 +200,6 @@ require('./test-mantul-restore-v26-adversarial-reload-receipt-audit.js');
 
 // V27 audit-only lifecycle interlock review; expected gaps are reported, not hidden.
 require('./test-mantul-restore-v27-lifecycle-interlock-audit.js');
+
+// V28 proposed native coordinator-boundary design model; pure/fake-only.
+require('./test-mantul-restore-v28-native-coordinator-boundary-design.js');
