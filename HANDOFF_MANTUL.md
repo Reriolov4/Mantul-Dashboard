@@ -7620,3 +7620,40 @@ Audit source-only `armMantulRestoreAuditCandidateA2aShortLockProbeStage4()` dan 
 
 ### Satu langkah berikutnya
 Audit source-only entrypoint `holdMantulRestoreAuditCandidateA2aShortLockStage4()` beserta helper `mantulAuditRT4A2aBMAcquireHolderLockOrFail_()` dan `mantulAuditRT4A2aBMRunHolderAttempt_()`. Jangan menjalankan holder atau fungsi runtime/service lain. Tetap di branch yang sama; tidak membuat kandidat/strategi baru.
+
+
+## 7 Desember 2026 — Audit holder short-lock probe Candidate A2a dan koreksi timing guidance
+
+### Checkpoint source
+- Branch tetap `restore-runtime-stage1-isolated`.
+- Source commit terbaru: `ee5a57183fb14b5a628d07f3cd9d8f71ffd3cb3c`.
+- Benchmark blob SHA: `1a7bd20dfbd4d2f40d6f3771903bcf1aecc1e159`; 1.572 baris, 47 deklarasi fungsi, 121 pemanggilan assertion, tidak ada deklarasi fungsi duplikat.
+- Isolated source push workflow #328 / run `47774558679`: completed SUCCESS, termasuk step `Push source to isolated test Apps Script project`.
+
+### Audit holder
+- Scope: `holdMantulRestoreAuditCandidateA2aShortLockStage4()` (sekitar baris 832), `mantulAuditRT4A2aBMAcquireHolderLockOrFail_()` (sekitar baris 815), dan `mantulAuditRT4A2aBMRunHolderAttempt_()` (sekitar baris 788), plus failure helper yang dipanggil.
+- Entrypoint memeriksa state pending, aggregate marker tersedia, dan attempt marker berstatus ARMED; kemudian mengambil ScriptLock. Tidak ada Spreadsheet/Sheets I/O.
+- Acquire helper memvalidasi lock object, mencoba ScriptLock dengan timeout 1.000 ms, dan fail-stop attempt pada lock unavailable, lock setup error, atau tryLock exception. Untuk tryLock exception, ia melakukan best-effort release sebelum menyimpan failure marker.
+- Run helper menulis `ACTIVE:<timestamp>`, menahan ScriptLock melalui sleep 1.000 ms, lalu pada finally menulis `DONE:<timestamp>` dan mencoba release lock. Kegagalan execution/DONE write/release menjadi marker FAILED dan state PROBE_FAIL_STOPPED; tidak ada retry.
+- Tidak ditemukan bypass ke spreadsheet, sink, atau production. Tidak ada cacat logika holder yang membenarkan perubahan pada mekanisme lock.
+
+### Koreksi operasional yang benar-benar diperlukan
+- Audit menemukan bahwa `LOCK_HELD_1000MS` sebelumnya dicatat oleh entrypoint **setelah** RunHolderAttempt selesai, property berubah ke DONE, dan ScriptLock dilepas. Karena itu instruksi lama “jalankan probe 500 ms setelah log LOCK_HELD_1000MS” salah dan tidak dapat menghasilkan overlap.
+- Patch source minimal mengubah petunjuk `launchWindow` agar probe diluncurkan sekitar 500 ms setelah holder execution dimulai, dari Apps Script execution/window terpisah, dan tidak menunggu completion log.
+- Status/log sukses holder diubah menjadi `HOLDER_COMPLETED_AFTER_LOCK_RELEASE` agar tidak memberi kesan lock masih dipegang setelah fungsi selesai.
+- Ini koreksi instruksi/status, bukan perubahan durasi/algoritma penguncian. Operator tetap perlu mengoordinasikan dua execution secara manual; belum ada scheduler/automatic overlap guarantee.
+
+### Validasi dan cakupan fake test
+- Static validation: 1.572 baris; 47 function declarations; tidak ada nama fungsi duplikat; 121 pemanggilan assertion; delimiter/string/comment scan seimbang; teks timing lama tidak ada dan teks baru terdeteksi.
+- Kontrak holder yang ada: `holder_trylock_exception_attempts_best_effort_release_and_stops` dan `holder_release_failure_poison_marks_attempt_and_stops_run`. Kontrak `holder_lock_unavailable_poison_marks_attempt` menguji fail helper langsung, bukan jalur tryLock(false) di acquire helper.
+- Belum ada fake contract success-path khusus untuk RunHolderAttempt, dan belum ada test terpisah untuk acquire helper ketika tryLock mengembalikan false. Dicatat sebagai batas coverage, bukan bukti defect; tidak menambah assertion hanya demi angka.
+- Hasil 121/121 PASS yang terakhir berasal dari source sebelum koreksi teks/status ini. Tidak dilakukan retest karena perubahan hanya pada guidance dan label hasil; suite tidak menguji entrypoint runtime/launchWindow. Jangan menyebut source revisi baru telah lulus 121/121.
+
+### Status dan batas keselamatan
+- Source push ke isolated Apps Script project berhasil. Tidak ada deployment web app.
+- Tidak ada holder/probe/ARM/summary/benchmark/bootstrap function dijalankan. Tidak ada sink, Script Properties runtime, Spreadsheet, Advanced Sheets, production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, atau deployment yang diakses/dimutasi.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED; Stage 3 dan Candidate A PERFORMANCE FAIL / STOP; production restore NOT READY.
+- Fake locks bukan bukti concurrency Apps Script nyata. Hard runtime termination tetap dapat melewati finally/catch. Tidak ada exactly-once guarantee.
+
+### Satu langkah berikutnya
+Audit source-only `probeMantulRestoreAuditCandidateA2aShortLockStage4()` beserta helper `mantulAuditRT4A2aBMStartProbeAttempt_()`, `mantulAuditRT4A2aBMGetProbeLockOrFail_()`, dan `mantulAuditRT4A2aBMMeasureProbeLock_()`. Jangan menjalankan probe atau fungsi runtime/service lain. Tetap pada branch yang sama.
