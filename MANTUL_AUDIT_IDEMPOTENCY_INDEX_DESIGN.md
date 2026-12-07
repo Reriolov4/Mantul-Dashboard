@@ -479,3 +479,8 @@ Four fake-contract assertions were added for these cases. This is source-only ha
 ## Automated fake-contract execution
 
 A Node.js VM runner now executes the pure in-memory contract in CI: `scripts/test-mantul-audit-event-id-index-contract.js`. The isolated source-push workflow runs it before `clasp push --force`, requires exactly 79 passing assertions, and checks that all external-service/side-effect flags remain false. This is not real Apps Script runtime validation and does not prove Sheets API atomicity, ScriptLock concurrency, or performance. Record PASS only after inspecting the workflow run and test step.
+
+
+## CI execution result — 7 December 2026
+
+The new Node VM runner executed successfully in workflow run `47821724113`: `ok:true`, `tests:79`, `failures:[]`. All service and side-effect flags were false, including spreadsheet access, Advanced Sheets, Script Properties, real locks, sink creation, production/backup/Gate/FACT/restore-writer access, triggers, deployment, production mutation, and exactly-once claim. The isolated Apps Script source-push step also succeeded. This proves only the pure in-memory contract model; it is not real Apps Script, Sheets API atomicity, ScriptLock concurrency, or performance evidence.
