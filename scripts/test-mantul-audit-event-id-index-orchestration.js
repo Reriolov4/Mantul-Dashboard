@@ -33,10 +33,11 @@ function reset() {
   sandbox.mantulAuditIdxRT1ReadProbe_ = () => ({ capacity: 16, homeIndex: 0, maxProbe: 1, probes: [{ index: 0, slot: null }] });
   sandbox.mantulAuditIdxDesignInspect_ = () => ({ status: 'INDEX_INSERT_SLOT', slotIndex: 0 });
   sandbox.Sheets = { Spreadsheets: { batchUpdate: () => { batchCalls++; throw new Error('unexpected write'); } } };
-  sandbox.LockService = { getScriptLock: () => ({
-    tryLock: () => true,
-    releaseLock: () => {}
-  }) };
+  sandbox.LockService = { getScriptLock: () => { let held=false; return {
+    tryLock: () => { held=true; return true; },
+    hasLock: () => held,
+    releaseLock: () => { held=false; }
+  }; } };
 }
 const expected = { envelope: { eventId: 'MRA1_' + 'a'.repeat(64), payloadDigest: 'b'.repeat(64),
   actor: 'actor', eventType: 'ACTION', occurredAt: 123 }, envelopeCanonical: '{"payloadDigest":"' + 'b'.repeat(64) + '"}' };
@@ -49,7 +50,7 @@ let result = sandbox.appendMantulRestoreAuditEventIndexedV1({}, {});
 check('ack_requires_applied_exact_readback_and_release', result.status === 'ACKNOWLEDGED' && result.acknowledged === true);
 
 reset();
-sandbox.LockService.getScriptLock = () => ({ tryLock: () => false, releaseLock: () => {} });
+sandbox.LockService.getScriptLock = () => ({ tryLock: () => false, hasLock: () => false, releaseLock: () => {} });
 result = sandbox.appendMantulRestoreAuditEventIndexedV1({}, {});
 check('lock_false_never_acknowledges', result.status === 'LOCK_UNAVAILABLE' && result.acknowledged === false);
 
@@ -59,19 +60,19 @@ result = sandbox.appendMantulRestoreAuditEventIndexedV1({}, {});
 check('lock_get_throw_fails_closed', result.status === 'LOCK_ACQUIRE_UNKNOWN' && result.acknowledged === false);
 
 reset();
-sandbox.LockService.getScriptLock = () => ({ tryLock: () => { throw new Error('tryLock ambiguous'); }, releaseLock: () => {} });
+sandbox.LockService.getScriptLock = () => ({ tryLock: () => { throw new Error('tryLock ambiguous'); }, hasLock: () => false, releaseLock: () => {} });
 result = sandbox.appendMantulRestoreAuditEventIndexedV1({}, {});
 check('lock_acquire_throw_fails_closed', result.status === 'LOCK_ACQUIRE_UNKNOWN' && result.acknowledged === false);
 
 reset();
-sandbox.LockService.getScriptLock = () => ({ tryLock: () => true, releaseLock: () => { throw new Error('release unknown'); } });
+sandbox.LockService.getScriptLock = () => ({ tryLock: () => true, hasLock: () => true, releaseLock: () => { throw new Error('release unknown'); } });
 result = sandbox.appendMantulRestoreAuditEventIndexedV1({}, {});
 check('release_throw_after_exact_write_withholds_ack',
   result.status === 'COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN' && result.acknowledged === false);
 
 reset();
 sandbox.mantulAuditIdxRT1RunLocked_ = () => ({ status: 'ALREADY_RECORDED_EXACT', acknowledged: true, row: 2 });
-sandbox.LockService.getScriptLock = () => ({ tryLock: () => true, releaseLock: () => {} });
+sandbox.LockService.getScriptLock = () => (()=>{let held=false;return{tryLock:()=>{held=true;return true;},hasLock:()=>held,releaseLock:()=>{held=false;}};})();
 result = sandbox.appendMantulRestoreAuditEventIndexedV1({}, {});
 check('exact_replay_requires_successful_release', result.status === 'ALREADY_RECORDED_EXACT' && result.acknowledged === true);
 
