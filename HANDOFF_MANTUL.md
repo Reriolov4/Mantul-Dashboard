@@ -7811,3 +7811,40 @@ After isolated push workflow #342 succeeds, have an authorized operator confirm 
 - Cloud API could not be inspected/enabled through available integrations. Authorized operator must confirm it in Apps Script project settings / associated Google Cloud Console; if disabled, enable only Google Sheets API.
 - Phase 2 remains BLOCKED pending API confirmation and separate explicit approval for read-only runtime preflight. No runtime function or Script Properties accessed, no sink created, no benchmark/probe/summary, no production/backup access.
 - Runbook closeout commit: `74b2080ce14802a1fb6ac28a0e9fb68a1f81fc2e`.
+
+## 7 Desember 2026 — Phase 2 disetujui; preflight belum dieksekusi (checkpoint handoff)
+
+### Persetujuan operator
+- Operator menyatakan: “oke bro lanjutkan”, yang ditafsirkan sebagai persetujuan **Phase 2 saja — Read-only Runtime Preflight** pada isolated Apps Script project.
+- Persetujuan ini tidak meluas ke Phase 3 (pembuatan disposable sink), Phase 4 (ledger benchmark), Phase 5 (short-lock probes), Phase 6 (summary), ataupun akses production/backup.
+
+### Konfirmasi UI Phase 1
+- Operator menunjukkan Apps Script Project Settings untuk project isolated yang benar; Script ID pada layar cocok dengan `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`.
+- GCP project ditampilkan sebagai `Default`.
+- Editor Apps Script menampilkan layanan `Sheets` pada bagian Services.
+- Ini mengonfirmasi bahwa Advanced Sheets service terdaftar/terlihat di editor project. Ini **belum membuktikan** pemanggilan `Sheets.Spreadsheets.Values.append` berhasil dari runtime; itu harus diperiksa pada Phase 2. Jangan lagi menyatakan layanan “disabled” berdasarkan catatan lama.
+
+### Pemeriksaan source dan gap yang ditemukan
+- Runbook sebelumnya menyebut Phase 2 read-only preflight, tetapi source `MantulRestoreAuditStage4CandidateA2aBenchmark.gs` belum memiliki entrypoint khusus yang aman untuk menjalankan seluruh checklist Phase 2.
+- Source memiliki helper budget/property dan runtime guard yang digunakan oleh jalur bootstrap/benchmark; helper tersebut tidak boleh dipanggil secara terpisah jika dapat mengklaim state atau membuka sink.
+- Fungsi bootstrap `createMantulRestoreAuditCandidateA2aSinkStage4()` bukan preflight: ia mengklaim bootstrap state dan membuat spreadsheet baru. DILARANG digunakan pada Phase 2.
+- Fungsi runner, prepare, ARM, holder, probe, dan summary juga bukan preflight dan tidak boleh dijalankan.
+- Tidak ada koneksi tool eksekusi Apps Script langsung yang tersedia bagi assistant pada sesi ini. Karena itu assistant belum menjalankan runtime read-only preflight dan tidak boleh mengklaim Phase 2 lulus.
+
+### Status aktual
+- Phase 0: PASS (source identity/configuration audit terdahulu).
+- Phase 1: PASS untuk manifest Advanced Sheets v4, isolated source push workflow #342 / run `47776792154` SUCCESS, serta UI memperlihatkan GCP `Default` dan layanan `Sheets` terdaftar.
+- Phase 2: APPROVED, tetapi **BLOCKED / NOT EXECUTED** sampai ada entrypoint preflight khusus yang direview, dipush ke isolated project, lalu dijalankan oleh operator.
+- Phase 3–6: BLOCKED; tidak ada izin baru.
+- Candidate A2a fake-only contract: 123/123 PASS pada 7 Desember 2026 pukul 14:54:07 WIB. Tidak perlu diulang tanpa alasan teknis konkret.
+- Candidate A2a real runtime/API/performance: NOT TESTED. Stage 3 dan Candidate A: PERFORMANCE FAIL / STOP. Production restore: NOT READY.
+
+### Batas keselamatan yang tetap berlaku
+- Preflight Phase 2 harus read-only: hanya memeriksa Script ID, status/keberadaan marker A2a yang ditentukan, ukuran property store dan batas anggaran, serta ketersediaan Advanced Sheets method. Nilai property yang tidak perlu/rahasia tidak boleh dicetak.
+- Tidak boleh menulis/menghapus/mengubah Script Properties; membuat/membuka spreadsheet; membuat sink; menulis baris; memanggil append; mengambil lock untuk benchmark; membuat trigger; atau mengubah Gate/cache/FACT/RAW/INDEX.
+- Jika project ID salah, marker tak terduga sudah ada, property budget gagal, atau Sheets method tidak tersedia, hasil harus STOP/manual review. Jangan clear/reset marker dan jangan rerun fungsi yang hasilnya ambigu.
+- Production spreadsheet dan backup tetap denylist; jangan diakses. Tidak ada deployment; user melakukan deployment sendiri. Jangan gunakan Manage deployments.
+- Tidak ada exactly-once guarantee. UserLock hanya same-user coordination, fingerprint bukan autentikasi, audit ledger bukan immutable/tamper-proof, external spreadsheet edits dapat bypass Gate, tidak ada automatic lease cleanup/expiry atau automatic Gate opening.
+
+### Next action tunggal
+Siapkan **satu entrypoint read-only preflight khusus Phase 2** pada branch yang sama, lakukan review statis untuk memastikan tidak ada operasi tulis/side effect, update runbook, handoff, dan jurnal, lalu isolated source push. Setelah workflow SUCCESS, minta operator menjalankan hanya entrypoint preflight tersebut dan mengirim log. Jangan menjalankan Phase 3 atau tahap berikutnya tanpa approval terpisah.
