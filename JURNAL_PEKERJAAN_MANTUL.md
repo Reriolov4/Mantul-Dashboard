@@ -4473,3 +4473,31 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - No runtime entrypoint, real Apps Script service, sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore writer/trigger, deployment, or production mutation was performed.
 - Candidate A2a real runtime/API/performance remains **NOT TESTED**. Stage 3 and Candidate A remain **PERFORMANCE FAIL / STOP**. Production restore remains **NOT READY**. No exactly-once guarantee.
 - Next step only: verify the handoff and journal workflows, then request the one fake-only 100-assertion contract suite above. After its result, continue the same linear source-only audit of Candidate A2a decision/evidence/summary/recovery paths.
+
+
+---
+
+## 7 Desember 2026 — Candidate A2a 100/100 PASS; raw evidence and emergency fail-stop contracts verified (fake-only)
+
+### Konfirmasi operator
+- Pada **12:43:27 WIB**, operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`.
+- Output persis: `ok:true`, `testOnly:true`, phase `CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS`, `tests:100`, `failures:[]`.
+- Semua safety flags pada log bernilai `false`: tidak ada real Sheets API, Spreadsheet, Lock, Script Properties, sink, production, backup, Stage2/Stage3/Candidate A/Candidate A2a sink, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, atau exactly-once claim.
+- Catatan harness: pure fake harness contracts only; no Apps Script service is accessed.
+- Checkpoint ini memverifikasi suite 100 assertion yang mencakup preservasi tipe/nilai raw metric tuple serta emergency fail-stop tanpa reacquire lock dan verifikasi read-back. Hasil ini **hanya fake contract proof**, bukan runtime/API/concurrency/performance proof.
+
+### Verifikasi sinkronisasi sebelumnya
+- Handoff workflow #272 / run `47757306642` telah selesai dengan job `push-test-project` berstatus `completed`, conclusion `success`.
+- Step `Push source to isolated test Apps Script project` (step 6) berstatus `completed`, conclusion `success`.
+- Checkpoint 100/100 berasal dari source yang telah melalui source workflows #274 dan #275; keduanya sebelumnya tercatat SUCCESS termasuk isolated push.
+
+### Status dan batas keselamatan
+- Fake contract checkpoint **100/100 PASS** pada 12:43:27 WIB.
+- Candidate A2a real runtime/API/performance tetap **NOT TESTED**. Stage 3 dan Candidate A tetap **PERFORMANCE FAIL / STOP**. Production restore tetap **NOT READY**.
+- Branch tetap `restore-runtime-stage1-isolated`; tidak ada branch/kandidat/strategi baru.
+- Tidak ada akses atau mutasi production, backup, spreadsheet/FACT/RAW/INDEX, Maintenance Gate, restore writer, trigger, cache, sink, Advanced Sheets Service, atau deployment. Tidak ada klaim exactly-once. UserLock tetap same-user only; tidak ada automatic lease cleanup/expiry atau automatic Gate opening. Fingerprint hanya consistency checksum; audit ledger bukan immutable/tamper-proof.
+
+### Kelanjutan tunggal
+- Lanjutkan **source-only audit Candidate A2a** secara linear dari jalur trial decision → evidence/summary → terminal state/recovery yang berdekatan. Baca source aktual dan cari gap konkret berikutnya; jangan membuat patch atau assertion kosmetik.
+- Operator tidak diminta menjalankan fungsi apa pun pada checkpoint ini. Bila audit berikutnya menemukan gap yang memerlukan patch, jelaskan sebab/dampak terlebih dahulu, patch hanya gap itu, tambah fake contract yang relevan, lakukan static validation, update kedua dokumen, dan verifikasi workflow isolated push sebelum meminta satu fake-only suite yang spesifik.
+- Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
