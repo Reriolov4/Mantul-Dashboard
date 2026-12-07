@@ -196,7 +196,19 @@ function mantulAuditRT4A2aBMWithLock_(lockFactory,callback) {
   const lock=lockFactory();
   if (!lock || typeof lock.tryLock!=='function' || typeof lock.releaseLock!=='function')
     mantulAuditRT4A2aBMFail_('LOCK_UNAVAILABLE');
-  if (!lock.tryLock(15000)) mantulAuditRT4A2aBMFail_('LOCK_UNAVAILABLE');
+  let acquired=false;
+  try {
+    acquired=lock.tryLock(15000);
+  } catch(err) {
+    // A thrown tryLock has an ambiguous acquisition outcome. Attempt a
+    // best-effort release, but always preserve the acquisition failure.
+    let releaseError=null;
+    try { lock.releaseLock(); }
+    catch(releaseErr) { releaseError='; LOCK_BEST_EFFORT_RELEASE_FAILED:'+String(releaseErr&&releaseErr.message||releaseErr); }
+    throw new Error('LOCK_ACQUIRE_EXCEPTION:'+String(err&&err.message||err)+
+      (releaseError||'; LOCK_BEST_EFFORT_RELEASE_SUCCEEDED'));
+  }
+  if (!acquired) mantulAuditRT4A2aBMFail_('LOCK_UNAVAILABLE');
   try { return callback(); }
   finally { lock.releaseLock(); }
 }
@@ -966,6 +978,20 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   try { mantulAuditRT4A2aBMWithLock_(fakeLockFactory(busyLockState,false),function(){return true;}); }
   catch(err) { busyRejected=String(err&&err.message||err).indexOf('LOCK_UNAVAILABLE')>=0; }
   check('lock_helper_fails_closed_when_lock_unavailable',busyRejected&&!busyLockState.released);
+  const ambiguousGenericLock={held:false,released:false,tryLock:function(){this.held=true;throw new Error('FAKE_GENERIC_TRYLOCK_AFTER_ACQUIRE');},
+    releaseLock:function(){this.released=true;this.held=false;}};
+  let genericAcquireRejected=false;
+  try { mantulAuditRT4A2aBMWithLock_(function(){return ambiguousGenericLock;},function(){return true;}); }
+  catch(err) { genericAcquireRejected=String(err&&err.message||err).indexOf('LOCK_ACQUIRE_EXCEPTION:FAKE_GENERIC_TRYLOCK_AFTER_ACQUIRE')===0; }
+  check('generic_lock_trylock_exception_attempts_best_effort_release_and_stops',
+    genericAcquireRejected&&ambiguousGenericLock.released&&!ambiguousGenericLock.held);
+  const ambiguousGenericReleaseFailure={held:false,released:false,tryLock:function(){this.held=true;throw new Error('FAKE_GENERIC_TRYLOCK_AFTER_ACQUIRE');},
+    releaseLock:function(){throw new Error('FAKE_GENERIC_RELEASE_FAILURE');}};
+  let genericReleaseFailureReported=false;
+  try { mantulAuditRT4A2aBMWithLock_(function(){return ambiguousGenericReleaseFailure;},function(){return true;}); }
+  catch(err) { genericReleaseFailureReported=String(err&&err.message||err).indexOf('LOCK_BEST_EFFORT_RELEASE_FAILED:FAKE_GENERIC_RELEASE_FAILURE')>=0; }
+  check('generic_lock_trylock_exception_reports_best_effort_release_failure',
+    genericReleaseFailureReported&&ambiguousGenericReleaseFailure.held);
   const claimProps=fakeProps(),claimLockState={held:false,released:false};
   const claimFactory=fakeLockFactory(claimLockState,true);
   const bootstrapClaim=mantulAuditRT4A2aBMClaimBootstrap_(claimProps,claimFactory);
