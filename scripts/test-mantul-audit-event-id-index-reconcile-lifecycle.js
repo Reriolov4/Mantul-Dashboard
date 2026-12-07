@@ -150,6 +150,14 @@ else{
   h=harness({seedPair:true,hasLockThrowsRelease:true});r=h.run();s=h.stats();
   check('reconciliation_haslock_verification_exception_is_unknown',
     r.status==='OUTCOME_UNKNOWN'&&r.reason==='RECONCILIATION_LOCK_RELEASE_UNKNOWN'&&s.releaseCalls===1&&s.batchCalls===0&&s.unchanged);
+
+  const verifyExisting=sandbox.mantulAuditIdxRT1VerifyExisting_;
+  sandbox.mantulAuditIdxRT1VerifyExisting_=()=>({status:'OUTCOME_UNKNOWN',acknowledged:true,automaticRetry:true});
+  h=harness({seedPair:true});r=h.run();s=h.stats();
+  sandbox.mantulAuditIdxRT1VerifyExisting_=verifyExisting;
+  check('public_reconciliation_boundary_never_exposes_internal_ack',
+    r.status==='OUTCOME_UNKNOWN'&&r.acknowledged===false&&r.automaticRetry===false&&
+    s.releaseCalls===1&&s.batchCalls===0&&s.unchanged);
 }
 module.exports={ok:failures.length===0,tests,failures,testOnly:true,
   realSpreadsheetAccess:false,realAdvancedSheetsAccess:false,realLockAccess:false,
