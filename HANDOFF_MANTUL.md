@@ -6768,3 +6768,37 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Continue source-only audit of Candidate A2a failure paths and its surrounding harness; add fake contracts only for concrete gaps.
 - Do not run ARM, holder, probe, summary, benchmark, bootstrap, or any real-service entrypoint. No sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, deployment, or production mutation is authorized.
 - Candidate A2a real runtime/API/performance remains NOT TESTED. Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP. Production restore remains NOT READY. No exactly-once guarantee.
+
+
+## 7 Desember 2026 — Candidate A2a runner-claim release fail-stop hardening (source-only; 87 fake assertions pending)
+
+### Audit finding
+- Source-only review found runMantulRestoreAuditCandidateA2aPerformanceStage4() called mantulAuditRT4A2aBMClaimRunner_() before entering its main try block.
+- The claim helper can durably write benchmark state RUNNING inside the ScriptLock callback, then throw from releaseLock() in the finally of mantulAuditRT4A2aBMWithLock_().
+- Because the call was outside the main try, the release exception escaped without converting the persisted RUNNING marker to terminal STOPPED. The run remained non-retryable due the existing prior-state guard, but the failure state was not explicit/terminal.
+- This is a static source-path finding, not a runtime-reproduced incident.
+
+### Source correction
+- Source commit: 59df77a2329fd6025133076aefe30ecd09217052.
+- File: MantulRestoreAuditStage4CandidateA2aBenchmark.gs; branch: restore-runtime-stage1-isolated.
+- Added mantulAuditRT4A2aBMClaimRunnerOrStop_() around the runner claim. If claim/lock setup/callback/release throws, it writes and reads back STOPPED directly without reacquiring the ScriptLock that may have failed.
+- If the STOPPED write/readback itself fails, it throws an explicit combined failure; it does not report a verified stop.
+- The performance entrypoint now uses this wrapper before entering the benchmark body.
+- Added one fake-only contract injecting a runner ScriptLock release exception after the callback persisted RUNNING; it verifies the wrapper changes the state to STOPPED and returns a non-success result.
+- Expected fake contract total: 87 assertions.
+
+### Static validation and synchronization
+- Source now has 1,245 lines and 43 top-level function declarations; no duplicate declarations.
+- Lightweight lexical delimiter/string/comment scan passed; fake-test entrypoint contains no Apps Script service-call patterns. This is not a full Apps Script parser or runtime proof.
+- Source push workflow #244 / run 47753373049: SUCCESS. Job push-test-project and step Push source to isolated test Apps Script project both succeeded. This is isolated test-project source synchronization, not web-app deployment.
+
+### Next action
+- Operator runs only testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() in the isolated Apps Script project.
+- Target: ok:true, tests:87, failures:[], all service/sink/production safety flags false.
+- Do not run ARM, holder, probe, summary, benchmark, bootstrap, or any real-service entrypoint.
+
+### Safety and readiness
+- No sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, deployment, or production mutation occurred.
+- Candidate A2a real runtime/API/performance remains NOT TESTED.
+- Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP.
+- Production restore remains NOT READY. No exactly-once guarantee.
