@@ -1431,6 +1431,42 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('individual_max_threshold_boundary_passes',mantulAuditRT4A2aBMMaxThresholdFailed_(Object.assign({},good,{lockHoldMs:2000}))===false);
   check('threshold_constants_unchanged',MANTUL_AUDIT_RT4A2ABM_LOCK_P95_MAX_===1000&&
     MANTUL_AUDIT_RT4A2ABM_LOCK_MAX_MAX_===2000&&MANTUL_AUDIT_RT4A2ABM_PROBE_P95_MAX_===500);
+  // Exercise the A2a append adapter's ambiguous tryLock path using only fakes.
+  const adapterTryLockEvent=mantulAuditRT2Build_({operationId:'A2A_BM_TRYLOCK_EXCEPTION',
+    sequence:1,eventType:'STAGE4_CANDIDATE_A2A_TEST',actor:'candidate-a2a-benchmark@invalid.local',
+    occurredAt:1700000000000,payload:{synthetic:true}});
+  const adapterTryLockState={held:false,released:false,appendCalled:false};
+  const adapterTryLockOutcome=mantulAuditRT4A2aAppendWithDeps_({
+    getContext:function(){return {spreadsheetId:'FAKE_A2A_SPREADSHEET_ID_1234567890',
+      sheet:{getLastRow:function(){return 1;},getRange:function(){throw new Error('SHOULD_NOT_READ');}}};},
+    lockFactory:function(){return {
+      tryLock:function(){adapterTryLockState.held=true;throw new Error('FAKE_TRYLOCK_AFTER_ACQUIRE');},
+      releaseLock:function(){adapterTryLockState.held=false;adapterTryLockState.released=true;}
+    };},
+    appendValues:function(){adapterTryLockState.appendCalled=true;throw new Error('SHOULD_NOT_APPEND');}
+  },adapterTryLockEvent);
+  check('adapter_trylock_exception_best_effort_release_prevents_append',
+    adapterTryLockOutcome.status==='LOCK_ACQUIRE_UNKNOWN'&&adapterTryLockOutcome.appendAttempted===false&&
+    adapterTryLockOutcome.lockReleaseSucceeded===true&&adapterTryLockState.released===true&&
+    adapterTryLockState.held===false&&adapterTryLockState.appendCalled===false&&
+    Number.isFinite(adapterTryLockOutcome.lockWaitMs)&&Number.isFinite(adapterTryLockOutcome.lockHoldMs));
+
+  const adapterReleaseFailState={held:false,appendCalled:false};
+  const adapterReleaseFailOutcome=mantulAuditRT4A2aAppendWithDeps_({
+    getContext:function(){return {spreadsheetId:'FAKE_A2A_SPREADSHEET_ID_1234567890',
+      sheet:{getLastRow:function(){return 1;},getRange:function(){throw new Error('SHOULD_NOT_READ');}}};},
+    lockFactory:function(){return {
+      tryLock:function(){adapterReleaseFailState.held=true;throw new Error('FAKE_TRYLOCK_AFTER_ACQUIRE');},
+      releaseLock:function(){throw new Error('FAKE_BEST_EFFORT_RELEASE_FAILURE');}
+    };},
+    appendValues:function(){adapterReleaseFailState.appendCalled=true;throw new Error('SHOULD_NOT_APPEND');}
+  },adapterTryLockEvent);
+  check('adapter_trylock_release_failure_is_reported_without_append',
+    adapterReleaseFailOutcome.status==='LOCK_ACQUIRE_UNKNOWN'&&
+    adapterReleaseFailOutcome.lockReleaseSucceeded===false&&
+    adapterReleaseFailOutcome.lockReleaseError==='FAKE_BEST_EFFORT_RELEASE_FAILURE'&&
+    adapterReleaseFailOutcome.appendAttempted===false&&adapterReleaseFailState.appendCalled===false);
+
   const result={ok:failures.length===0,testOnly:true,phase:'CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS',
     tests:tests,failures:failures,realSheetsApiAccess:false,realSpreadsheetAccess:false,
     realLockAccess:false,scriptPropertiesAccess:false,sinkCreated:false,productionAccess:false,
