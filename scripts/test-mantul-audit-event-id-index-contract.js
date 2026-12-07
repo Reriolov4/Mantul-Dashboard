@@ -188,3 +188,6 @@ require('./test-mantul-restore-v22-adversarial-coordinator.js');
 
 // V23 composes the actual pure cross-layer coordinator with persisted Stage 2 descriptors.
 require('./test-mantul-restore-v23-actual-coordinator-descriptor.js');
+
+// V24 fake-only durable verifier batch receipt contract.
+require('./test-mantul-restore-v24-durable-verifier-batch-receipt.js');
