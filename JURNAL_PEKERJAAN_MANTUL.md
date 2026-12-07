@@ -4216,3 +4216,33 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Tidak menjalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
 - Tidak membuat sink, mengaktifkan Advanced Sheets, mengakses production/backup/Gate/FACT/restore writer/trigger, melakukan deployment, atau mutasi production.
 - Candidate A2a real runtime/API/performance tetap NOT TESTED. Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP. Production restore tetap NOT READY. Tidak ada exactly-once guarantee.
+
+---
+
+## 7 Desember 2026 — Candidate A2a ambiguous probe tryLock exception release hardening (source-only; 89 fake assertions pending)
+
+### Checkpoint sebelumnya
+- Operator mengonfirmasi 88/88 fake contracts PASS pada 12:12:39 WIB; `ok:true`, `failures:[]`, seluruh safety flags false. Hasil ini khusus source revision 88 assertion sebelum patch berikutnya.
+
+### Temuan source-only
+- Pada jalur probe, `lock.tryLock(1500)` dapat melempar exception dengan status akuisisi yang ambigu. Catch sebelumnya menandai timeout dan merekam error, tetapi tidak mencoba `releaseLock()` sebelum completion helper dapat meminta ScriptLock lagi.
+- Tidak ada runtime reproduction; tidak disimpulkan bahwa lock benar-benar tertahan. Gap yang ditemukan adalah ketiadaan best-effort release untuk hasil akuisisi yang ambigu.
+
+### Koreksi source
+- Commit `20722ee53beb666008d8e7f004396a39a2841d03`; file `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`.
+- Mengekstrak `mantulAuditRT4A2aBMMeasureProbeLock_()` dengan dependency clock injectable.
+- Jika `tryLock` melempar, helper mencatat timeout, mencoba `releaseLock()` secara best-effort, dan merekam hasil release serta error. Hasil tetap fail-stop karena exception/timeout; keberhasilan best-effort release tidak mengubahnya menjadi PASS.
+- Menambah fake contract `probe_trylock_exception_attempts_best_effort_release`; target suite menjadi **89 assertions**.
+
+### Static validation
+- Source 1,313 lines; 49 function declarations; tidak ada nama fungsi duplikat.
+- Lightweight lexical delimiter/string/comment scan passed.
+- Fake test entrypoint tidak memiliki pemanggilan langsung ke service Apps Script berdasarkan pola pemanggilan yang diperiksa.
+- Pemeriksaan ini bukan full parser atau runtime proof.
+
+### Next action dan batas keselamatan
+- Tunggu source push workflow dan isolated Apps Script push step SUCCESS, serta workflow sinkronisasi dokumentasi.
+- Setelah seluruh sync terkonfirmasi, operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`; target `ok:true`, `tests:89`, `failures:[]`, semua safety flags false.
+- Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
+- Tidak membuat sink, mengaktifkan Advanced Sheets, mengakses production/backup/Gate/FACT/restore writer/trigger, deployment, atau mutasi production.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED. Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP. Production restore tetap NOT READY. Tidak ada exactly-once guarantee.
