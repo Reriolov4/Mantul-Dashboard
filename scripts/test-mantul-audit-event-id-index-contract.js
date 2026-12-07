@@ -221,3 +221,6 @@ require('./test-mantul-restore-v33-ack-persisted-next-event.js');
 
 // V34 fake-only coordinator audit state + actual persistence envelope bridge.
 require('./test-mantul-restore-v34-coordinator-audit-envelope-bridge.js');
+
+// V35 fake-only ACK failure, restart, reconciliation and competing-worker cut-points.
+require('./test-mantul-restore-v35-ack-failure-restart-adversarial.js');
