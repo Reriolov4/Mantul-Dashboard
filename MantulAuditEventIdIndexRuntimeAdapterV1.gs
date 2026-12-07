@@ -178,7 +178,8 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
   }
   let acquired=false,dispatch='NOT_STARTED',readback='NOT_RUN',result=null,lockAttempted=false;
   try {
-    lockAttempted=true;\n    acquired=lock.tryLock(15000);
+    lockAttempted=true;
+    acquired=lock.tryLock(15000);
     if(!acquired) {
       result={status:'LOCK_UNAVAILABLE',acknowledged:false,automaticRetry:false,
         spreadsheetIo:false,dispatchStarted:false};
