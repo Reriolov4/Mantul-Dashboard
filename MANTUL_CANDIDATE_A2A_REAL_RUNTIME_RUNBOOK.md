@@ -162,3 +162,20 @@ A read-only logging wrapper is now available:
 It calls the existing preflight and prints the returned summary with `console.log(JSON.stringify(result))`. It does not add any property mutation, spreadsheet operation, API append, lock, trigger, or production/backup access. Source commit: `8f0f949bcf8b42cc601470140414d6c187fa74ef`; isolated source push workflow #357 / run `47780777978` SUCCESS.
 
 **Operator action:** run only the wrapper above in the pinned isolated Apps Script project, then provide the execution log line beginning `MANTUL RESTORE AUDIT CANDIDATE A2a PHASE 2 PREFLIGHT:`. Review the complete JSON before declaring Phase 2 PASS or STOP. Do not run bootstrap, benchmark runner, ARM/holder/probe, or summary. Phase 3–6 remain separately approval-gated; production restore remains NOT READY.
+
+
+## 11. Phase 2 operator result — PASS (7 December 2026)
+
+The operator executed `runMantulRestoreAuditCandidateA2aReadOnlyPreflightAndLogStage4()` in the pinned isolated Apps Script project and provided the execution log at 15:44:34.
+
+Observed result:
+- `ok: true`, `testOnly: true`, `phase: PHASE2_READ_ONLY_PREFLIGHT`, `status: PREFLIGHT_READ_ONLY_PASS`.
+- `projectMatches: true`; Script Properties readable.
+- Property budget: current 1,423 bytes; planned additional 276,575; projected 277,998; store limit 512,000; operational budget 358,400; reserve 16,384; invalid values 0; reason `WITHIN_BUDGET`.
+- All enumerated A2a markers absent; raw tuple property count 0; probe attempt property count 0; no benchmark/bootstrap/sink state.
+- `advancedSheetsAppendMethodAvailable: true`; `appendInvoked: false`.
+- Read-only safety flags all false for spreadsheet access/create, property write/delete, lock access, production access, and backup access; `readOnly: true`; elapsed 112 ms.
+
+**Decision: Phase 2 READ-ONLY RUNTIME PREFLIGHT = PASS.** This proves only project identity, property readability/budget, absence of existing A2a markers, and that the Advanced Sheets append method is exposed. It does not prove API authorization or successful append, real spreadsheet I/O, concurrency, or performance. No sink has been created. Candidate A2a runtime benchmark remains untested; production restore remains NOT READY.
+
+**Next gate:** Phase 3 requires separate explicit operator approval. If approved, restrict it to creating the isolated test sink and verifying its identity/header/denylist controls as specified in the Phase 3 section. Do not run benchmark runner, ARM/holder/probe, or summary under a Phase 3-only approval. Do not access production or backup. No deployment.
