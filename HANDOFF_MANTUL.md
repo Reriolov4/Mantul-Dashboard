@@ -7052,3 +7052,27 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - UserLock hanya same-user; tidak memberikan mutex lintas pengguna. Tidak ada exactly-once guarantee.
 - Candidate A2a real runtime/API/performance tetap NOT TESTED; Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP; production restore tetap NOT READY.
 - Operator berikutnya hanya boleh menjalankan fake-only contract entrypoint setelah source workflow isolated push SUCCESS. Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau real-service entrypoints.
+
+
+## 7 Desember 2026 — Candidate A2a 95/95 PASS; strict metric typing contracts verified (fake-only)
+
+### Konfirmasi operator
+- Pada **12:33:41 WIB**, operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`.
+- Output: `ok:true`, `testOnly:true`, phase `CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS`, `tests:95`, `failures:[]`.
+- Semua safety flags bernilai `false`: tidak ada akses real Sheets API, Spreadsheet, Lock, Script Properties, pembuatan sink, production, backup, Stage2/Stage3/Candidate A/Candidate A2a sink, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, atau exactly-once claim.
+- Harness note: pure fake harness contracts only; no Apps Script service is accessed.
+- Tiga kontrak baru memverifikasi bahwa metric `null`, numeric string, dan boolean tidak diterima melalui coercion sebagai angka. Hasil ini tetap fake-only; bukan bukti nilai dari real runtime, ScriptLock concurrency, Sheets API integration, atau performance.
+
+### Sinkronisasi source
+- Source commit: `ea6ba6d19baef6c48a380da37958752c6660f9c4`.
+- Source workflow #269 / run `47756966041`: SUCCESS; isolated Apps Script push step succeeded.
+- Handoff commit `7143c4c91f796e19b87f47f37bbfa70c4013f43a` / workflow #270 / run `47757016392`: SUCCESS; isolated Apps Script push step succeeded.
+- Journal commit `98d1d4a71b3dd240696506a09f0e4bcc19cfd87e` / workflow #271 / run `47757030754`: SUCCESS; isolated Apps Script push step succeeded.
+- Hasil 95/95 menguji fake-only suite pada source revision `ea6ba6d` yang telah tersinkron ke isolated Apps Script project.
+
+### Status dan batas keselamatan
+- Checkpoint 95 fake assertions ditutup PASS.
+- Lanjutkan source-only audit Candidate A2a secara linear, terutama jalur keputusan trial, ringkasan evidence, dan recovery/status yang berdekatan. Tambahkan fake contract hanya bila ditemukan gap konkret.
+- Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
+- Tidak membuat sink, mengaktifkan Advanced Sheets, mengakses production/backup/Gate/FACT/restore writer/trigger, melakukan deployment, atau mutasi production.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED. Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP. Production restore tetap NOT READY. Tidak ada exactly-once guarantee.
