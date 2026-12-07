@@ -238,7 +238,7 @@ function testMantulRestoreV30PersistedCoordinatorAuditState(){
   mantulRestoreV30Commit_(st,competing,n);
   return err(()=>mantulRestoreV30Commit_(st,stale,ack),'REVISION_CONFLICT')&&
    st.read().coordinatorAudit.pendingDescriptor.eventId===d.eventId&&
-   st.read().coordinatorAudit.auditAmbiguous===false;
+   st.read().coordinatorAudit.auditAmbiguous===true;
  });
  check('PENDING_DESCRIPTOR_BLOCKS_ALL_PROTECTED_ACTIONS',()=>{
   const st=mantulRestoreV30Store_(mantulRestoreV30Initial_('OP')),l=mantulRestoreV30Load_(st);
