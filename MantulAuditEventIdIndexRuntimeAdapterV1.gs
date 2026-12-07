@@ -315,4 +315,4 @@ function mantulAuditIdxRT1RunLocked_(context,event,cfg,onState) {
   return {status:'PENDING_LOCK_RELEASE',acknowledged:false,appendAttempted:true,
     _dispatch:'APPLIED',_readback:'EXACT'};
 }
-\n
+
