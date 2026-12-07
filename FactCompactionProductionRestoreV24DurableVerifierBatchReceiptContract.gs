@@ -111,10 +111,12 @@ function mantulRestoreV24ValidateTerminalReceipt_(session,receipt){
     receipt.batchDigest!==mantulRestoreV24Digest_(receipt.batch)||
     (receipt.outcome!=='VERIFIED'&&receipt.outcome!=='MISMATCH'))
     mantulRestoreV24Fail_('TERMINAL_RECEIPT_INVALID');
-  const copy=mantulRestoreV24Clone_(receipt);
-  delete copy.receiptCanonical;delete copy.receiptDigest;
-  if(receipt.receiptCanonical!==mantulRestoreV24Canonical_(copy)||
-    receipt.receiptDigest!==mantulRestoreV24Digest_(copy))
+  const canonicalBody=mantulRestoreV24Clone_(receipt);
+  delete canonicalBody.receiptCanonical;delete canonicalBody.receiptDigest;
+  const digestBody=mantulRestoreV24Clone_(receipt);
+  delete digestBody.receiptDigest;
+  if(receipt.receiptCanonical!==mantulRestoreV24Canonical_(canonicalBody)||
+    receipt.receiptDigest!==mantulRestoreV24Digest_(digestBody))
     mantulRestoreV24Fail_('TERMINAL_RECEIPT_DIGEST_MISMATCH');
   if(receipt.outcome==='MISMATCH'){
     if(!receipt.mismatch||receipt.mismatchCanonical!==mantulRestoreV24Canonical_(receipt.mismatch)||
