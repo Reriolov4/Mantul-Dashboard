@@ -7657,3 +7657,42 @@ Audit source-only entrypoint `holdMantulRestoreAuditCandidateA2aShortLockStage4(
 
 ### Satu langkah berikutnya
 Audit source-only `probeMantulRestoreAuditCandidateA2aShortLockStage4()` beserta helper `mantulAuditRT4A2aBMStartProbeAttempt_()`, `mantulAuditRT4A2aBMGetProbeLockOrFail_()`, dan `mantulAuditRT4A2aBMMeasureProbeLock_()`. Jangan menjalankan probe atau fungsi runtime/service lain. Tetap pada branch yang sama.
+
+
+## 7 Desember 2026 — Audit probe short-lock Candidate A2a dan hardening completion/fail-stop
+
+### Checkpoint source
+- Branch tetap `restore-runtime-stage1-isolated`.
+- Source commit terbaru: `002f024246899225c39a2b45ac9a37e0a125e7fb`.
+- Benchmark blob SHA: `bdec99c90fa7cda8274e953a6c7aaf5223c36360`; 1.605 baris, 48 deklarasi fungsi, 123 pemanggilan assertion, tanpa deklarasi fungsi duplikat.
+- Source push workflow #331 / run `47774987683` (commit `e92f6af89fb6e69188eb381ce2b8dba78e0bbc3c`) dan #332 / run `47775152757` (commit `002f024246899225c39a2b45ac9a37e0a125e7fb`): keduanya completed SUCCESS termasuk isolated Apps Script push.
+
+### Scope audit
+- Entrypoint: `probeMantulRestoreAuditCandidateA2aShortLockStage4()` (baris 924).
+- Helper ditinjau: `mantulAuditRT4A2aBMStartProbeAttempt_()`, `mantulAuditRT4A2aBMGetProbeLockOrFail_()`, `mantulAuditRT4A2aBMMeasureProbeLock_()`, `mantulAuditRT4A2aBMCompleteProbeAttempt_()`, `mantulAuditRT4A2aBMFailProbeAttempt_()`, overlap validator, serta summary/fail-stop boundary yang terkait.
+
+### Defect konkret dan koreksi
+1. **Completion failure sempat dapat dilaporkan sebagai sukses.** Probe mengabaikan `saved.ok` dari `CompleteProbeAttempt_`; jika marker/aggregate persist/readback atau lock release gagal, helper mengembalikan failure dan fail-stop, tetapi result probe masih bisa `ok:true`. Ditambahkan pure helper `mantulAuditRT4A2aBMProbeCompletionResult_()` yang mensyaratkan completion sukses, overlap valid, dan tidak ada timeout/release failure sebelum `ok:true`. Result juga membawa `completionStatus` dan tidak mengklaim jumlah sample saat completion gagal.
+2. **Non-overlap branch mengklaim sample durably recorded tanpa memeriksa hasil completion.** Sekarang branch memeriksa `saved.ok`; bila gagal, mengembalikan `PROBE_COMPLETION_FAILED`, `samplesRecorded:null`, dan tidak menyebut sample tersimpan.
+3. **Fail-stop setelah completion sebelumnya reacquire ScriptLock.** Bila sample sudah COMPLETE tetapi transition lock kedua gagal, state dapat tertinggal pending. Sekarang non-overlap/timeout/release/overlap failure menggunakan `mantulAuditRT4A2aBMFailProbeAttempt_()` untuk mengubah state ke `PROBE_FAIL_STOPPED` tanpa reacquire lock, sambil mempertahankan marker COMPLETE dan aggregate sample sebagai bukti historis. Bila completion sendiri gagal, helper completion sudah melakukan fail-stop; caller tidak mencoba lock lagi.
+
+### Perilaku dan batas desain yang ditinjau
+- Start claim mengubah ARMED→MEASURING menggunakan UserLock dan melepas UserLock sebelum meminta ScriptLock terukur; tidak ada nested lock.
+- UserLock adalah same-user only, bukan mutex lintas pengguna. Dua pengguna berbeda masih dapat berlomba pada marker yang sama; completion conflict akan fail-stop, tetapi tidak ada exactly-once/global mutual exclusion guarantee.
+- Probe ScriptLock factory failure, tryLock timeout/exception, best-effort release, release failure, completion persistence/readback, dan terminal marker preservation diarahkan fail-closed. Timeout tidak mencoba release lock yang tidak berhasil diperoleh; tryLock exception melakukan best-effort release karena acquisition outcome ambigu.
+- Completion menyimpan marker COMPLETE dan aggregate sample dengan readback. Jika release/callback gagal setelah marker COMPLETE, fail helper mempertahankan marker terminal dan mengubah state fail-stop.
+- Hard Apps Script execution termination tetap dapat melewati catch/fail-stop. Tidak ada automatic STOPPED recovery guarantee.
+
+### Fake contracts dan static validation
+- Ditambahkan dua assertion relevan: `probe_completion_failure_is_never_reported_as_success` dan `probe_completion_success_is_required_for_acknowledgement`. Suite menjadi **123 assertions**.
+- Static validation pada revisi terbaru: 1.605 baris; 48 fungsi; tidak ada duplikat; 123 pemanggilan assertion; delimiter/string/comment scan seimbang; result gating dan no-reacquire fail-stop terdeteksi. Ini bukan full Apps Script parser atau runtime proof.
+- Hasil operator 121/121 PASS sebelumnya hanya berlaku untuk revisi sebelum dua assertion dan patch baru. Revisi 123 assertion belum dites operator. Setelah seluruh docs workflow dan isolated push SUCCESS, minta operator menjalankan **hanya** `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`; target `ok:true`, `tests:123`, `failures:[]`, seluruh safety flags false. Jangan jalankan probe/runtime/service entrypoint.
+
+### Status dan batas keselamatan
+- Assistant tidak menjalankan probe, ARM, holder, summary, benchmark, bootstrap, atau fungsi runtime/service lain.
+- Tidak ada sink, runtime Script Properties, Spreadsheet, Advanced Sheets, production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, atau deployment yang diakses/dimutasi.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED; Stage 3 dan Candidate A PERFORMANCE FAIL / STOP; production restore NOT READY.
+- Tidak ada exactly-once guarantee. Fingerprint bukan autentikasi; audit ledger bukan immutable/tamper-proof.
+
+### Satu langkah berikutnya
+Setelah operator fake-only 123/123 PASS, lanjutkan source-only audit pada `summarizeMantulRestoreAuditCandidateA2aShortLockProbesStage4()` dan `mantulAuditRT4A2aBMSummaryWithLock_()`. Jangan menjalankan summary atau fungsi runtime/service lain.
