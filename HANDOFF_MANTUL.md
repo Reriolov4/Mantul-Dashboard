@@ -6841,3 +6841,23 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Candidate A2a real runtime/API/performance remains NOT TESTED.
 - Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP.
 - Production restore remains NOT READY. No exactly-once guarantee.
+
+
+## 7 Desember 2026 — Candidate A2a 88/88 PASS; probe-preparation release fail-stop contract verified (fake-only)
+
+### Operator confirmation
+- Pada 12:12:39 WIB, operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`.
+- Hasil: `ok:true`, `testOnly:true`, phase `CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS`, `tests:88`, `failures:[]`.
+- Seluruh safety flag false: tidak ada real Sheets API, Spreadsheet, Lock, Script Properties, sink creation, production, backup, Stage2/Stage3/Candidate A/Candidate A2a sink, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, atau exactly-once claim. Harness menyatakan pure fake contracts dan tidak mengakses Apps Script service.
+- Hasil ini mengonfirmasi fake contract suite termasuk kasus runner-claim release failure dan probe-preparation release failure. Ini bukan bukti real Apps Script runtime, lock concurrency, API integration, benchmark/performance, atau restore execution.
+
+### Synchronization
+- Source commit `44d4fd517348976689a9116cac00dc9a295ecdb4`; source workflow #247 / run `47754361555`: SUCCESS, termasuk isolated Apps Script push.
+- Documentation workflow #248 / run `47754412318`: SUCCESS; job `push-test-project` dan step `Push source to isolated test Apps Script project` completed successfully.
+- Operator 88/88 result mengonfirmasi fake-only test pada source revision yang sudah tersinkron ke isolated Apps Script project.
+
+### Next action and safety boundary
+- Lanjutkan **source-only audit** secara berurutan pada Candidate A2a dan harness sekitarnya; tambahkan fake contract hanya bila ditemukan jalur konkret yang belum tertutup.
+- Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service apa pun.
+- Tidak ada otorisasi untuk membuat sink, mengaktifkan Advanced Sheets, mengakses production/backup/Gate/FACT/restore writer/trigger, deployment, atau mutasi production.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED. Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP. Production restore tetap NOT READY. Tidak ada exactly-once guarantee.
