@@ -5703,3 +5703,14 @@ This change is pure source logic only. It does not implement a runtime adapter, 
 - Step `Run pure audit index design contract tests`: SUCCESS. Log membuktikan `ok:true`, `tests:79`, `failures:[]`; seluruh flag spreadsheet/Advanced Sheets/Script Properties/real Lock/sink/production/backup/Gate/FACT/restore writer/trigger/deployment/mutasi produksi/exactly-once bernilai false.
 - Step `Push source to isolated test Apps Script project`: SUCCESS.
 - Kesimpulan terbatas: 79 assertion pure in-memory berjalan lulus di Node VM. Ini bukan pengujian real Apps Script, Google Sheets API, ScriptLock concurrency, atau performa. Tidak ada runtime sink atau spreadsheet yang disentuh oleh test runner.
+
+## 7 Desember 2026 — implementasi source-only indexed audit runtime adapter V1
+
+- Ditambahkan `MantulAuditEventIdIndexRuntimeAdapterV1.gs` pada branch isolated.
+- Fungsi append: validasi event memakai `mantulAuditRT2Validate_` sebelum akses layanan; preflight read-only memeriksa spreadsheet/tab ID, header, dimensi grid dan anggaran sel; ScriptLock kooperatif; probe index maksimal 64 slot (1 atau 2 range); verifikasi ledger tujuh kolom; cek baris/slot preallocated kosong; satu `Sheets.Spreadsheets.batchUpdate` berisi dua `UpdateCells`; readback dua sisi; ACK hanya setelah release lock sukses.
+- Fungsi reconcile bersifat read-only, tidak menulis, tidak memperbaiki index, tidak resize, dan tidak retry.
+- Konfigurasi ID spreadsheet/tab dan kapasitas tidak di-hardcode; belum ada wrapper/config khusus sink dan belum ada fungsi yang dijalankan.
+- CI workflow #473 / run `47823134269` SUCCESS: 79/79 fake contract, parse syntax adapter PASS, 8 static safety checks PASS, isolated source push SUCCESS.
+- Batas bukti: belum ada runtime Apps Script, API Sheets nyata, concurrency ScriptLock, atau benchmark. Belum ada sink/target spreadsheet yang disentuh.
+- Tahap selanjutnya: review independen source dan tambah fake orchestration tests. Runtime execution/sink baru tetap perlu persetujuan terpisah. Phase 4 tetap FAIL_STOP; Phase 5/6 belum diotorisasi; production restore NOT READY.
+
