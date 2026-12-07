@@ -136,3 +136,16 @@ Never delete, clear, reset, re-seed, re-run, or automatically recover an ambiguo
 - The assistant has no direct Apps Script execution integration in this session. Therefore no runtime function or Script Properties were read, no Sheets API call was made, and Phase 2 has **NOT EXECUTED** (approval received, but blocked pending a safe entrypoint).
 - Next: implement and statically review one read-only preflight entrypoint on the same branch; it must verify Script ID, inspect only the named A2a properties/markers without printing sensitive values, calculate property-store usage/budget, and check that the Advanced Sheets append method exists without calling it. No property writes/deletes, spreadsheet access/creation, append, locks for benchmark, triggers, Gate, cache, production, or backup.
 - After source review and isolated source-push workflow SUCCESS, ask the operator to run only that preflight entrypoint and return its log. Stop/manual review on wrong project, unexpected markers, budget failure, or missing method. Phase 3–6 remain separately approval-gated.
+
+
+## 9. Phase 2 preflight entrypoint — 7 December 2026
+
+After the isolated source-push workflow for the latest source commit completes SUCCESS, the operator may run exactly one function in the isolated Apps Script editor:
+
+`preflightMantulRestoreAuditCandidateA2aStage4()`
+
+The entrypoint is read-only. It checks the pinned Script ID, reads Script Properties and computes the existing A2a property-budget projection, checks presence of A2a marker families, and verifies that `Sheets.Spreadsheets.Values.append` is exposed as a function. It does **not** invoke append, open/create spreadsheets, write/delete properties, acquire locks, create triggers, or access production/backup.
+
+Expected safe result: `ok: true`, `status: PREFLIGHT_READ_ONLY_PASS`, `readOnly: true`, `appendInvoked: false`. If any known marker already exists, the budget fails, the service method is absent, or the project ID differs, the function returns a STOP/manual-review result. Do not clear markers or rerun after ambiguous execution; send the complete execution log for review.
+
+This result verifies method availability only, not API authorization/append success, concurrency, or performance. Phase 2 is not PASS until the operator runs the function and the returned log is reviewed. Phase 3–6 require separate approval.
