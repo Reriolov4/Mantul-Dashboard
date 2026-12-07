@@ -44,7 +44,7 @@ function harness(o){
     if(o.getLockThrows)throw new Error('fake getScriptLock failure');
     return{tryLock(){if(o.tryLockThrowsAfterAcquire){lockAcquired=true;throw new Error('fake tryLock failure after acquisition');}if(o.tryLockThrows)throw new Error('fake tryLock failure');lockAcquired=!o.lockUnavailable;return lockAcquired;},
       hasLock(){hasLockCalls++;if(o.hasLockThrowsRelease&&hasLockCalls>1)throw new Error('fake release hasLock failure');if(o.hasLockAcquireFalse&&hasLockCalls===1){lockAcquired=false;return false;}if(o.silentRelease&&releaseCalls>0)return true;return lockAcquired;},
-      releaseLock(){releaseCalls++;if(o.releaseThrows)throw new Error('fake release failure');if(!o.silentRelease)lockAcquired=false;}};
+      releaseLock(){releaseCalls++;if(o.releaseThrowsAfterRelease){lockAcquired=false;throw new Error('fake release failure after release');}if(o.releaseThrows)throw new Error('fake release failure');if(!o.silentRelease)lockAcquired=false;}};
   }};
   sandbox.Sheets={Spreadsheets:{batchUpdate(){batchCalls++;throw new Error('reconciliation must never write');}}};
   function seedPair(){
@@ -74,6 +74,11 @@ else{
   h=harness({seedPair:true,releaseThrows:true});r=h.run();s=h.stats();
   check('exact_pair_release_failure_remains_unknown',
     r.status==='OUTCOME_UNKNOWN'&&r.reason==='RECONCILIATION_LOCK_RELEASE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===1&&s.batchCalls===0&&s.unchanged);
+
+  h=harness({seedPair:true,releaseThrowsAfterRelease:true});r=h.run();s=h.stats();
+  check('release_exception_with_verified_unlocked_postcondition_preserves_readonly_result',
+    r.status==='COMMITTED_UNACKNOWLEDGED'&&r.acknowledged===false&&s.releaseCalls===1&&
+    !s.lockAcquired&&s.batchCalls===0&&s.unchanged);
 
   h=harness({failIndexRead:true});r=h.run();s=h.stats();
   check('index_read_exception_releases_lock_and_remains_unknown',
