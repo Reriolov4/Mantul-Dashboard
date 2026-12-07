@@ -305,3 +305,30 @@ No Apps Script adapter runtime invocation, sink creation, production/backup/
 FACT/Gate/restore-writer/trigger/deployment access or mutation. No runtime
 permission request. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
 unauthorized; production restore **NOT READY**.
+
+
+## 7 December 2026 — Public API failure matrix V11
+
+Hardened the append locked-body row allocator: `getLastRow()` must now return a
+safe integer at least 1 (the header row is required by preflight). NaN,
+negative, fractional, and infinite values fail closed with
+`LEDGER_LAST_ROW_INVALID`; no batch dispatch occurs, and the acquired lock
+is released and verified.
+
+Expanded append lifecycle V3 from 29 to **33/33** with four abnormal
+`getLastRow()` cases. Expanded read-only reconciliation lifecycle V4 from 14
+to **17/17** with invalid-config, preflight-failure, and tryLock-exception
+before-acquisition cases. Reconciliation remains strictly read-only on all
+paths.
+
+Workflow #569 / run `47831992252`: **SUCCESS**. The workflow reports design
+79/79, outer orchestration 13/13, locked body 15/15, append lifecycle 33/33,
+reconciliation lifecycle 17/17, fake SpreadsheetApp preflight 14/14, config
+9/9, and adapter static checks 8/8. Source push to the isolated Apps Script
+test project also succeeded (54 files). Test checkpoint commit:
+`56431ae9f340127899653c83aa6a64df109ff9e8`.
+
+No Apps Script adapter runtime invocation, sink creation, production/backup/
+FACT/Gate/restore-writer/trigger/deployment access or mutation. No runtime
+permission request. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
+unauthorized; production restore **NOT READY**.
