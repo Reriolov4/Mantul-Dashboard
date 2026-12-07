@@ -4127,3 +4127,35 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Continue source-only audit of Candidate A2a failure paths and its surrounding harness; add fake contracts only for concrete gaps.
 - Do not run ARM, holder, probe, summary, benchmark, bootstrap, or any real-service entrypoint. No sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, deployment, or production mutation is authorized.
 - Candidate A2a real runtime/API/performance remains NOT TESTED. Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP. Production restore remains NOT READY. No exactly-once guarantee.
+
+
+---
+
+## 7 Desember 2026 — Candidate A2a runner-claim release fail-stop hardening (source-only; 87 fake assertions pending)
+
+### Audit finding
+- Static review of runMantulRestoreAuditCandidateA2aPerformanceStage4() found its call to mantulAuditRT4A2aBMClaimRunner_() occurred before the main try block.
+- The claim callback persists RUNNING, then the generic lock helper releases ScriptLock in finally. If releaseLock() throws, the exception escaped before the main catch could set STOPPED.
+- The prior-state guard would prevent a second benchmark claim, so this was not an observed duplicate-run path; however, the durable state could remain RUNNING rather than an explicit terminal fail-stop marker.
+- Finding is source-only; no runtime execution was used to reproduce it.
+
+### Source correction
+- Commit: 59df77a2329fd6025133076aefe30ecd09217052.
+- File: MantulRestoreAuditStage4CandidateA2aBenchmark.gs.
+- Added mantulAuditRT4A2aBMClaimRunnerOrStop_(). It wraps the runner claim, and on an exception writes and verifies STOPPED directly through the properties adapter without reacquiring the potentially failed ScriptLock.
+- If fail-stop persistence/readback also fails, the helper throws an explicit combined error instead of claiming that STOPPED was verified.
+- The benchmark entrypoint now uses the wrapper.
+- Added fake contract runner_claim_release_failure_converts_running_to_verified_stopped, injecting a release exception after the fake claim callback persisted RUNNING.
+- Target suite count: 87 assertions.
+
+### Static validation and source synchronization
+- 1,245 source lines; 43 top-level function declarations; no duplicate names.
+- Lightweight lexical delimiter/string/comment scan passed.
+- Fake contract entrypoint scan found no Apps Script service-call patterns. These checks are not a full parser or runtime proof.
+- Source workflow #244 / run 47753373049: SUCCESS; isolated Apps Script push step succeeded.
+
+### Next action / boundaries
+- Operator should run only testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4(); expected ok:true, tests:87, failures:[], all safety flags false.
+- No ARM, holder, probe, summary, benchmark, bootstrap, or real-service entrypoint.
+- No sink, Advanced Sheets, production, backup, Gate, FACT, restore writer, trigger, deployment, or production mutation.
+- Candidate A2a real runtime/API/performance: NOT TESTED. Stage 3 and Candidate A: PERFORMANCE FAIL / STOP. Production restore: NOT READY. No exactly-once guarantee.
