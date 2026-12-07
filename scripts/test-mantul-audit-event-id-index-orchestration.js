@@ -15,12 +15,14 @@ vm.runInContext(design, sandbox, { timeout: 5000 });
 vm.runInContext(adapter, sandbox, { timeout: 5000 });
 
 let tests = 0;
+let batchCalls = 0;
 const failures = [];
 function check(name, condition) {
   tests++;
   if (!condition) failures.push(name);
 }
 function reset() {
+  batchCalls = 0;
   sandbox.mantulAuditRT2Validate_ = () => expected;
   sandbox.mantulAuditIdxRT1Config_ = () => config;
   sandbox.mantulAuditIdxRT1Preflight_ = () => ({ spreadsheet: {}, ledger: {}, index: {}, metadata: {} });
@@ -30,7 +32,7 @@ function reset() {
   };
   sandbox.mantulAuditIdxRT1ReadProbe_ = () => ({ capacity: 16, homeIndex: 0, maxProbe: 1, probes: [{ index: 0, slot: null }] });
   sandbox.mantulAuditIdxDesignInspect_ = () => ({ status: 'INDEX_INSERT_SLOT', slotIndex: 0 });
-  sandbox.Sheets = { Spreadsheets: { batchUpdate: () => { throw new Error('unexpected write'); } } };
+  sandbox.Sheets = { Spreadsheets: { batchUpdate: () => { batchCalls++; throw new Error('unexpected write'); } } };
   sandbox.LockService = { getScriptLock: () => ({
     tryLock: () => true,
     releaseLock: () => {}
@@ -97,7 +99,7 @@ sandbox.LockService.getScriptLock = () => ({ tryLock: () => true, releaseLock: (
 result = sandbox.reconcileMantulRestoreAuditEventIndexedV1({}, {});
 check('reconcile_absent_index_is_unknown_not_retryable',
   result.status === 'OUTCOME_UNKNOWN' && result.automaticRetry === false);
-check('reconcile_never_dispatches_batch_update', true);
+check('reconcile_never_dispatches_batch_update', batchCalls === 0);
 
 reset();
 sandbox.LockService.getScriptLock = () => ({ tryLock: () => true, releaseLock: () => { throw new Error('release unknown'); } });
