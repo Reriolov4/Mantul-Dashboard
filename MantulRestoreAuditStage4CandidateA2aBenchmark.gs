@@ -530,6 +530,28 @@ function mantulAuditRT4A2aBMSetState_(props,state) {
 }
 
 /**
+ * A runner claim can durably set RUNNING before ScriptLock release throws.
+ * Convert that ambiguous claim/release outcome to a verified terminal STOPPED
+ * state without reacquiring the lock that may have just failed.
+ */
+function mantulAuditRT4A2aBMClaimRunnerOrStop_(props,id,lockFactory) {
+  try {
+    return mantulAuditRT4A2aBMClaimRunner_(props,id,lockFactory);
+  } catch(err) {
+    const reason='A2A_RUNNER_CLAIM_OR_LOCK_RELEASE_FAILED:'+String(err&&err.message||err);
+    try {
+      props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'STOPPED');
+      if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='STOPPED')
+        mantulAuditRT4A2aBMFail_('RUNNER_CLAIM_FAIL_STOP_READBACK_MISMATCH');
+    } catch(stopErr) {
+      throw new Error(reason+'; FAIL_STOP_WRITE_FAILED:'+String(stopErr&&stopErr.message||stopErr));
+    }
+    return {ok:false,testOnly:true,status:'A2A_RUNNER_CLAIM_FAILED_STOPPED',
+      reason:reason,state:'STOPPED',ledgerBenchmarkState:'STOPPED'};
+  }
+}
+
+/**
  * One irreversible performance-first run. A state marker is persisted before
  * opening the sink; every raw trial is persisted immediately after the call.
  * Any anomaly stops the run. No retry, clear, reseed, or rerun is permitted.
@@ -542,7 +564,7 @@ function runMantulRestoreAuditCandidateA2aPerformanceStage4() {
   if (typeof Sheets==='undefined' || !Sheets.Spreadsheets || !Sheets.Spreadsheets.Values ||
       typeof Sheets.Spreadsheets.Values.append!=='function')
     return {ok:false,testOnly:true,status:'ADVANCED_SHEETS_SERVICE_UNAVAILABLE',appendAttempted:false};
-  const claim=mantulAuditRT4A2aBMClaimRunner_(props,id,function(){return LockService.getScriptLock();});
+  const claim=mantulAuditRT4A2aBMClaimRunnerOrStop_(props,id,function(){return LockService.getScriptLock();});
   if (!claim.ok) return Object.assign(claim,{message:'Do not rerun, clear, reseed, or reuse the sink.'});
   const reports=[];let stopReason=null;
   try {
@@ -891,6 +913,16 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('runner_claim_is_single_winner',runnerClaim.ok===true&&duplicateRunnerClaim.status==='A2A_BENCHMARK_ALREADY_STARTED'&&
     claimProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='RUNNING');
   check('claim_helpers_release_lock',claimLockState.released===true&&!claimLockState.held);
+  const runnerReleaseProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_SINK_PROP_]:'SYNTHETIC_SINK_ID',
+    [MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_]:'READY'
+  });
+  const runnerReleaseFailure=mantulAuditRT4A2aBMClaimRunnerOrStop_(runnerReleaseProps,'SYNTHETIC_SINK_ID',
+    function(){return {tryLock:function(){return true;},
+      releaseLock:function(){throw new Error('FAKE_RUNNER_CLAIM_RELEASE_FAILURE');}};});
+  check('runner_claim_release_failure_converts_running_to_verified_stopped',
+    runnerReleaseFailure.ok===false&&runnerReleaseFailure.state==='STOPPED'&&
+    runnerReleaseProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='STOPPED');
   const probeProps=fakeProps({
     [MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES',
     [MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_]:'[]',
