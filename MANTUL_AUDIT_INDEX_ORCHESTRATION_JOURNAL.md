@@ -408,3 +408,35 @@ No Apps Script adapter runtime invocation, sink creation, production/backup/
 FACT/Gate/restore-writer/trigger/deployment access or mutation. No runtime
 permission request. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
 unauthorized; production restore **NOT READY**.
+
+
+## 7 December 2026 — End-to-end lock acquisition invariant V14
+
+The end-to-end review identified a lock acquisition contract gap: the append
+and read-only reconciliation entry points previously treated any truthy
+`tryLock()` return as acquisition success. Both paths now require the exact
+boolean `true`. Exact `false` remains LOCK_UNAVAILABLE. Any other return shape
+is LOCK_ACQUIRE_UNKNOWN; the adapter performs an ownership re-check only to
+release a lock positively confirmed as held, and never enters append or
+reconciliation reads. No malformed acquisition value can reach batchUpdate.
+
+Added fake lifecycle tests for a truthy string result (`'true'`) in both
+append and reconciliation. They prove no dispatch/read occurs, any positively
+owned lock is released, the postcondition is checked, and ACK remains false.
+
+Workflow #594 / run `47834032895` completed **SUCCESS** against the consolidated
+latest source and completed isolated Apps Script source push. Verified suites:
+design 79/79, orchestration 13/13, locked body 19/19, append lifecycle 45/45,
+read-only reconciliation 21/21, fake SpreadsheetApp preflight 16/16, config
+9/9, static checks 8/8. V14 code checkpoint: `8bc4f5d22aac2566679ce241a057e47f01e6f6fa`.
+
+Workflow #592 was red because it tested an intermediate source commit before
+the expected lifecycle count was updated; the test itself reported 45/45 with
+zero failures. Consolidated latest-branch workflow #594 includes the matching
+runner count and all suites passed. Workflow #593 also passed; #594 is the
+final consolidated verification.
+
+No adapter runtime invocation, sink creation, production/backup/FACT/Gate/
+restore-writer/trigger/deployment access or mutation. No runtime permission
+request. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
+production restore **NOT READY**.
