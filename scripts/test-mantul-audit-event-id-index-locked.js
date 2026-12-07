@@ -139,7 +139,7 @@ if (typeof runLocked !== 'function') {
   check('actual_locked_body_writes_two_sides_then_returns_pending_release',
     !r.thrown && r.result.status === 'PENDING_LOCK_RELEASE' &&
     r.result.acknowledged !== true && h.batchCalls === 1 &&
-    r.states.some(s => s.dispatch === 'APPLIED' && s.readback === 'EXACT'), { thrown:r.thrown, result:r.result, states:r.states, batchCalls:h.batchCalls });
+    r.states.some(s => s.dispatch === 'APPLIED' && s.readback === 'EXACT'), { thrown:r.thrown, result:r.result, states:r.states, batchCalls:h.batchCalls, ledger:h.ledgerRows[1], index:h.indexRows[1] });
 
   h = createHarness({ incompleteProbe: true }); r = invoke(h);
   check('truncated_index_probe_fails_closed_before_dispatch',
@@ -204,10 +204,10 @@ if (typeof runLocked !== 'function') {
     !r.thrown && r.result.status === 'COMMITTED_UNVERIFIED' &&
     r.result.acknowledged === false && r.result.reason === 'READBACK_VALUE_MISMATCH');
 
-  h = createHarness(); seedExactPair(h); r = invoke(h);
+  h = createHarness(); seedExactPair(h); const seededPair = { ledger:h.ledgerRows[1], index:h.indexRows[1] }; r = invoke(h);
   check('exact_replay_verifies_full_ledger_pair_without_dispatch',
     !r.thrown && r.result.status === 'ALREADY_RECORDED_EXACT' &&
-    r.result.acknowledged === true && h.batchCalls === 0, { thrown:r.thrown, result:r.result, batchCalls:h.batchCalls, ledger:h.ledgerRows[1], index:h.indexRows[1] });
+    r.result.acknowledged === true && h.batchCalls === 0, { thrown:r.thrown, result:r.result, batchCalls:h.batchCalls, seededPair, ledger:h.ledgerRows[1], index:h.indexRows[1] });
 
   h = createHarness(); seedExactPair(h); h.ledgerRows[1][4] = '{"tampered":true}'; r = invoke(h);
   check('ledger_envelope_tamper_blocks_exact_replay',
