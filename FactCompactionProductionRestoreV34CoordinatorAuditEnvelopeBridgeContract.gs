@@ -22,7 +22,9 @@ function mantulRestoreV34AssertOwners_(session,audit){
  }
  return true;
 }
-function mantulRestoreV34BuildEnvelope_(snapshot){
+function mantulRestoreV34Snapshot_(value){return value&&value.snapshot?value.snapshot:value;}
+function mantulRestoreV34BuildEnvelope_(value){
+ const snapshot=mantulRestoreV34Snapshot_(value);
  if(!snapshot||!snapshot.session||!snapshot.coordinatorAudit)
   mantulRestoreV34Fail_('SNAPSHOT_INVALID');
  mantulRestoreV34AssertOwners_(snapshot.session,snapshot.coordinatorAudit);
@@ -89,12 +91,12 @@ function testMantulRestoreV34CoordinatorAuditEnvelopeBridge(){
  });
  check('MISMATCHED_PENDING_OWNERS_FAIL_CLOSED_BEFORE_SERIALIZATION',()=>{
   const b=boot(),p=prepare(b),bad=mantulRestoreV30Clone_(p.loaded);
-  bad.coordinatorAudit.pendingDescriptor.eventId='MISMATCH';
+  bad.snapshot.coordinatorAudit.pendingDescriptor.eventId='MISMATCH';
   return err(()=>mantulRestoreV34BuildEnvelope_(bad),'PENDING_OWNER_MISMATCH');
  });
  check('MISMATCHED_SEQUENCE_OWNERS_FAIL_CLOSED',()=>{
   const b=boot(),bad=mantulRestoreV30Clone_(b.loaded);
-  bad.session.nextAuditSequence=9;
+  bad.snapshot.session.nextAuditSequence=9;
   return err(()=>mantulRestoreV34BuildEnvelope_(bad),'SEQUENCE_OWNER_MISMATCH');
  });
  check('LEGACY_ENVELOPE_WITHOUT_COORDINATOR_STATE_IS_REJECTED',()=>{
