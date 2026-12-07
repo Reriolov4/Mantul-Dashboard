@@ -389,3 +389,12 @@ The architecture is sufficiently specified for a later source-implementation pro
 - Added eight assertions covering pinned spreadsheet identity, sheet-ID mismatch, header mismatch, grid mismatch, duplicate sheet IDs, all-tab cell accounting, and budget overrun. Exact local harness result: `ok:true`, `tests:55`, `failures:[]`.
 - The expected ledger/index grid sizes in the fake test are synthetic planning inputs (5,001×7 and 16,385×5), not approved production dimensions. N=5,000, L=5,000, C=16,384 remain provisional only. Actual workbook metadata, total allocated cells, reserve and target ledger state remain UNKNOWN / NOT VERIFIED.
 - This remains pure in-memory source validation. No Apps Script runtime, spreadsheet metadata, Advanced Sheets, Properties, lock, sink, production/backup/FACT/Gate/restore writer, trigger or deployment was accessed. Runtime adapter remains NOT IMPLEMENTED / NOT AUTHORIZED; production restore remains NOT READY.
+
+
+## 7 Desember 2026 — Exact batch-plan and grid-bound contract (source-only)
+
+- Added a pure validator for the exact batch plan before a future runtime dispatch. It accepts exactly two `UpdateCells` requests, requires the pinned spreadsheet identity and distinct expected sheet IDs, one ledger row of seven cells, one index slot row of five cells, the `userEnteredValue` field mask, and ranges within the already allocated grid.
+- Explicitly rejects extra request types (including append/insert-style operations), wrong spreadsheet/sheet IDs, malformed cell widths/field masks, and ledger/index row ranges beyond the fixed grid.
+- Added eight assertions. Exact isolated JavaScript harness result: `ok:true`, `tests:63`, `failures:[]` (47 earlier acceptance cases + 8 metadata cases + 8 batch-plan cases).
+- This validator checks a local in-memory plan only. It does not call Advanced Sheets, validate OAuth/service availability, inspect live sheet metadata, or prove Google API atomicity. Runtime adapter remains unimplemented and unauthorized.
+- Source-only scope remains unchanged: no Apps Script runtime test, no new sink, no spreadsheet/Properties/lock/trigger/Gate/restore writer/production/backup/FACT access, and no deployment. Production restore remains NOT READY.
