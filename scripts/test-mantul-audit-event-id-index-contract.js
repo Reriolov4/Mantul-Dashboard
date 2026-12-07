@@ -107,3 +107,24 @@ if (!lockedBody || lockedBody.ok !== true || lockedBody.tests !== 15 ||
 }
 console.log('MANTUL AUDIT EVENT_ID INDEX LOCKED-BODY PASS:', JSON.stringify(lockedBody));
 
+const lifecycle = require('./test-mantul-audit-event-id-index-lifecycle.js');
+if (!lifecycle || lifecycle.ok !== true || lifecycle.tests !== 16 ||
+    !Array.isArray(lifecycle.failures) || lifecycle.failures.length !== 0 ||
+    lifecycle.realSpreadsheetAccess !== false ||
+    lifecycle.realAdvancedSheetsAccess !== false ||
+    lifecycle.realLockAccess !== false ||
+    lifecycle.sinkCreated !== false ||
+    lifecycle.productionAccess !== false ||
+    lifecycle.backupAccess !== false ||
+    lifecycle.gateAccess !== false ||
+    lifecycle.factAccess !== false ||
+    lifecycle.restoreWriterAccess !== false ||
+    lifecycle.triggerAccess !== false ||
+    lifecycle.deployment !== false ||
+    lifecycle.productionMutation !== false) {
+  console.error('MANTUL AUDIT EVENT_ID INDEX LIFECYCLE TEST FAILED:', JSON.stringify(lifecycle));
+  process.exit(1);
+}
+console.log('MANTUL AUDIT EVENT_ID INDEX LIFECYCLE PASS:', JSON.stringify(lifecycle));
+
+
