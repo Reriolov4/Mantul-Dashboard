@@ -7848,3 +7848,14 @@ After isolated push workflow #342 succeeds, have an authorized operator confirm 
 
 ### Next action tunggal
 Siapkan **satu entrypoint read-only preflight khusus Phase 2** pada branch yang sama, lakukan review statis untuk memastikan tidak ada operasi tulis/side effect, update runbook, handoff, dan jurnal, lalu isolated source push. Setelah workflow SUCCESS, minta operator menjalankan hanya entrypoint preflight tersebut dan mengirim log. Jangan menjalankan Phase 3 atau tahap berikutnya tanpa approval terpisah.
+
+
+## 7 Desember 2026 — Phase 2 read-only preflight entrypoint ditambahkan
+
+- Documentation closeout workflow sebelumnya #349/#350/#351: SUCCESS.
+- Source entrypoint baru: `preflightMantulRestoreAuditCandidateA2aStage4()` pada `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`.
+- Source commit awal `8b2610d79ad19d9270d2dafe623634951702e244`, kemudian fail-closed hardening commit `1ff18848f5e89054dde52d16538cc3ddd0612d00`.
+- Fungsi hanya membaca Script ID, Script Properties snapshot/budget, marker A2a, dan mengecek keberadaan method Advanced Sheets append. Tidak memanggil append, tidak membuka/membuat spreadsheet, tidak menulis/menghapus property, tidak mengambil lock, tidak membuat trigger, dan tidak menyentuh production/backup.
+- Fungsi mengembalikan manual review bila budget gagal, method tidak tersedia, atau ada marker A2a sebelumnya (sink/state/bootstrap/attempt/probes/holder/index/raw/probe attempt). Tidak menghapus atau memperbaiki marker.
+- Perlu static review akhir dan isolated source-push workflow SUCCESS sebelum operator diminta menjalankan fungsi ini.
+- Operator hanya menjalankan `preflightMantulRestoreAuditCandidateA2aStage4()`; jangan menjalankan fungsi lain. Phase 2 runtime tetap NOT EXECUTED sampai log diterima dan dinilai.
