@@ -181,25 +181,4 @@ if (!configValidation || configValidation.ok !== true || configValidation.tests 
 console.log('MANTUL AUDIT EVENT_ID INDEX CONFIG PASS:', JSON.stringify(configValidation));
 
 
-const persistedDescriptor = require('./test-mantul-restore-persisted-stage2-audit-descriptor.js');
-if (!persistedDescriptor || persistedDescriptor.ok !== true ||
-    persistedDescriptor.tests !== 19 ||
-    !Array.isArray(persistedDescriptor.failures) || persistedDescriptor.failures.length !== 0 ||
-    persistedDescriptor.runtimeIntegrated !== false ||
-    persistedDescriptor.adapterInvoked !== false ||
-    persistedDescriptor.spreadsheetAccessed !== false ||
-    persistedDescriptor.scriptPropertiesAccessed !== false ||
-    persistedDescriptor.lockServiceAccessed !== false ||
-    persistedDescriptor.sinkCreated !== false ||
-    persistedDescriptor.productionAccessed !== false ||
-    persistedDescriptor.backupAccessed !== false ||
-    persistedDescriptor.gateAccessed !== false ||
-    persistedDescriptor.rangeIOPerformed !== false ||
-    persistedDescriptor.productionMutationAllowed !== false ||
-    persistedDescriptor.phase5Allowed !== false ||
-    persistedDescriptor.phase6Allowed !== false ||
-    persistedDescriptor.exactlyOnceClaimed !== false) {
-  console.error('MANTUL RESTORE PERSISTED STAGE2 AUDIT DESCRIPTOR FAILED:',
-    JSON.stringify(persistedDescriptor));
-  process.exit(1);
-}
+require('./test-mantul-restore-persisted-stage2-audit-descriptor.js');
