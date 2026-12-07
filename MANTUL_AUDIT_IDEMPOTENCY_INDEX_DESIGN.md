@@ -465,3 +465,12 @@ These are in-memory contract outcomes, not proof of actual API behavior. A real 
 ### Boundaries
 
 This change is pure source logic only. It does not implement a runtime adapter, call Apps Script services, access or mutate any spreadsheet, create/reuse a sink, write Script Properties, acquire a real lock, run runtime tests, access production/backup/FACT/Gate/restore writer/triggers, or deploy. Candidate A2a Phase 4 evidence remains immutable; Phase 5/6 remain unauthorized; production restore remains NOT READY.
+## Additional fail-closed review — incomplete reads and unknown dispatch states
+
+A final static edge-case review found two classifications that must remain conservative:
+
+- Only an explicit `null` index slot means a successfully read blank cell. `undefined` is missing/unread data and must be rejected as a corrupt/incomplete slot, never treated as empty.
+- Ambiguous recovery must distinguish `undefined` (readback incomplete) from `null` (explicitly read blank). Missing readback remains `OUTCOME_UNKNOWN`; it is not evidence that both writes are absent and never permits retry.
+- Finalization recognizes only `APPLIED` as a confirmed dispatch and `REJECTED` as a definitive rejection. Any other dispatch value—including malformed or unrecognized status—is `OUTCOME_UNKNOWN`, not `WRITE_NOT_CONFIRMED`.
+
+Four fake-contract assertions were added for these cases. This is source-only hardening; the expanded suite has not yet been executed. It does not change the runtime-authorization boundary.
