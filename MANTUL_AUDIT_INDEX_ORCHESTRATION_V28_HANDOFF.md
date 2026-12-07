@@ -48,8 +48,13 @@ builder. A green V28 run will validate the model only.
 
 ## Verification
 
-Runner expects 11 tests. Verify CI for the runner and CI-hook commits before
-calling the design milestone complete. If a test fails, correct the isolated
+Runner passed **11/11 tests** in CI #697:
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47945512861
+The full Node test step and source synchronization to the isolated Apps Script
+test project succeeded. This was source synchronization only: no Apps Script
+function was executed and no deployment occurred. CI #691–#696 were initial
+red runs caused by the V28 test harness state-factory symbol typo; the typo
+was corrected and #697 passed. If further changes are made, test the isolated
 model/runner only; do not change operational coordinator code to force green.
 
 ## Next gate
