@@ -183,6 +183,13 @@ if (typeof runLocked !== 'function') {
   sandbox.mantulAuditIdxDesignValidateBatchPlan_ = () => ({ valid: false, status: 'FAKE_PLAN_REJECTED' });
   h = createHarness(); r = invoke(h);
   sandbox.mantulAuditIdxDesignValidateBatchPlan_ = originalValidatePlan;
+
+  const originalValidatePlanStrict = sandbox.mantulAuditIdxDesignValidateBatchPlan_;
+  sandbox.mantulAuditIdxDesignValidateBatchPlan_ = () => ({ valid: 'true', status: 'BATCH_PLAN_VALID' });
+  h = createHarness(); r = invoke(h);
+  check('truthy_non_boolean_batch_plan_verdict_is_rejected',
+    !r.thrown && r.result.status === 'BATCH_PLAN_REJECTED' && h.batchCalls === 0);
+  sandbox.mantulAuditIdxDesignValidateBatchPlan_ = originalValidatePlanStrict;
   check('definitive_pre_dispatch_plan_rejection_is_not_ambiguous',
     !r.thrown && r.result.status === 'BATCH_PLAN_REJECTED' && h.batchCalls === 0);
 
