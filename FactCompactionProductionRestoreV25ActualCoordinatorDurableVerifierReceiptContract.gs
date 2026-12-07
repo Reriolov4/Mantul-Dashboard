@@ -174,12 +174,15 @@ function testMantulRestoreV25ActualCoordinatorDurableVerifierReceipt(){
    const v=mantulProdRestoreCrossLayerRunVerifier_(f,{mismatchAfterWrite:true});
    const e=f.v25Events.find(x=>x.eventType==='VERIFY_BATCH_MISMATCH');
    const d=mantulProdRestoreCrossLayerCoordinateRecovery_(f.coordinator,mantulProdRestoreCrossLayerEvidence_(f));
-   return !v.ok&&v.stoppedAt==='VERIFY_MISMATCH'&&e&&e.payload.outcome==='MISMATCH'&&
+   const ok=!v.ok&&v.stoppedAt==='VERIFY_MISMATCH'&&e&&e.payload.outcome==='MISMATCH'&&
     e.payload.mismatchDigest&&e.payload.receiptDigest&&
     f.coordinator.verifierSession.phase==='RECOVERY_REQUIRED'&&d.ok===false&&
     d.blockers.indexOf('CELL_MISMATCH')>=0&&
-    f.coordinator.verifierSession.lastBatchReceipt.mismatchCanonical===
-     mantulRestoreV24Canonical_(f.coordinator.verifierSession.mismatch);
+    f.coordinator.verifierSession.lastBatchReceipt.mismatchDigest===
+     mantulRestoreV24Digest_(f.coordinator.verifierSession.mismatch);
+   if(!ok)throw new Error('MISMATCH_DIAG '+JSON.stringify({v:v,event:e,phase:f.coordinator.verifierSession.phase,
+    receipt:f.coordinator.verifierSession.lastBatchReceipt,decision:d,events:f.v25Events}));
+   return true;
   }finally{mantulRestoreV25RestoreBridge_(f);}
  });
  check('STARTED_APPEND_AMBIGUITY_PERSISTS_RECEIPT_DESCRIPTOR_AND_BLOCKS_COMPARE',()=>{
@@ -254,10 +257,14 @@ function testMantulRestoreV25ActualCoordinatorDurableVerifierReceipt(){
   try{
    const v=mantulProdRestoreCrossLayerRunVerifier_(f);
    const p=mantulRestoreParseEnvelope_(f.store.state.raw,f.coordinator.operationId,mantulRestoreFakeDigest_);
-   return !v.ok&&v.stoppedAt==='VERIFY_TERMINAL_AUDIT'&&
+   const ok=!v.ok&&v.stoppedAt==='VERIFY_TERMINAL_AUDIT'&&
     p.session.verifierSession.lastBatchReceipt!==null&&
     p.session.pendingAuditDescriptor===null&&f.v25Events.every(x=>x.eventType!=='VERIFY_BATCH_SUCCEEDED')&&
     p.session.auditAmbiguous===true;
+   if(!ok)throw new Error('TERMINAL_PERSIST_DIAG '+JSON.stringify({v:v,receipt:p.session.verifierSession.lastBatchReceipt,
+    pending:p.session.pendingAuditDescriptor,auditAmbiguous:p.session.auditAmbiguous,events:f.v25Events,
+    revision:p.revision,failBefore:f.store.state.failBeforeWrite}));
+   return true;
   }finally{mantulRestoreV25RestoreBridge_(f);}
  });
  check('NO_NEXT_BATCH_OR_SEQUENCE_WHILE_TERMINAL_DESCRIPTOR_UNRESOLVED',()=>{
