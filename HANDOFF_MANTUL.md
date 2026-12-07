@@ -8255,3 +8255,12 @@ These are in-memory contract outcomes, not proof of actual API behavior. A real 
 ### Boundaries
 
 This change is pure source logic only. It does not implement a runtime adapter, call Apps Script services, access or mutate any spreadsheet, create/reuse a sink, write Script Properties, acquire a real lock, run runtime tests, access production/backup/FACT/Gate/restore writer/triggers, or deploy. Candidate A2a Phase 4 evidence remains immutable; Phase 5/6 remain unauthorized; production restore remains NOT READY.
+
+
+### 7 Dec 2026 — strict missing-read / dispatch classification hardening
+- Source commit `231260990746379afcfdd95bd73807bf957e50d6` updates the pure fake contract only.
+- `undefined` is no longer accepted as an empty index slot; only explicit `null` represents a successfully read blank cell.
+- Ambiguous reconciliation classifies missing readback as `OUTCOME_UNKNOWN` with `READBACK_INCOMPLETE`; it does not infer absence or authorize retry.
+- Finalization treats only `REJECTED` as definitive no-write. Unknown/malformed dispatch states remain `OUTCOME_UNKNOWN`.
+- Four additional fake assertions were added (intended total 79). They have not been executed. No Apps Script runtime, sink, spreadsheet, properties, locks, production, backup, Gate, FACT, restore writer, trigger, or deployment was accessed.
+- Phase 4 remains FAIL_STOP; Phase 5/6 remain unauthorized; production restore remains NOT READY.
