@@ -233,3 +233,34 @@ The function source confirms that it returns `A2A_SINK_READY` only after checkin
 **Phase 3 = PASS.** Sink is created and remains header-only. Do not rerun bootstrap, delete/clear the sink, or modify its properties.
 
 Phase 4 benchmark remains NOT AUTHORIZED and NOT RUN. No seed rows or append trials have been executed. Phase 5/6 and all production/backup/FACT/RAW/INDEX/Gate/restore-writer/trigger/cache/deployment actions remain prohibited. Production restore remains NOT READY. A separate explicit approval is required before Phase 4.
+
+
+## 14. Phase 4 approval and one-shot execution authorization — 7 December 2026
+
+The operator explicitly approved **Phase 4 only** for the exact disposable Candidate A2a sink:
+
+- Sink ID: `1B9BV_t0zkY5jjbxCURE_E2el0OMvDVdfcUjv1wJbgZc`
+- URL: https://docs.google.com/spreadsheets/d/1B9BV_t0zkY5jjbxCURE_E2el0OMvDVdfcUjv1wJbgZc/edit
+- Isolated Apps Script project: `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`
+- Approved runtime entrypoint: `runMantulRestoreAuditCandidateA2aPerformanceStage4()` only.
+
+### Static review before operator execution
+
+- The runner checks the pinned Script ID, configured sink ID/denylist, bootstrap state `READY`, and Advanced Sheets append method before claiming the one-shot run.
+- It claims the run state under ScriptLock before opening the sink, requires the sink to remain header-only at entry, and refuses a non-empty or structurally unexpected sink.
+- It seeds cumulative ledger baselines 0, 100, 500, 1,000, and 5,000, then performs up to 20 append trials at each baseline (up to 100 append trials total). The complete run can therefore add up to 5,100 synthetic rows to the disposable sink (5,000 baseline rows plus 100 measured events).
+- Each trial writes and reads back a dispatch marker before calling the append adapter, then writes and reads back its raw result tuple. It validates the API response, row boundary, side columns, metric types, lock release, and timing identity.
+- The ledger gate is lock-hold p95 <= 1,000 ms and per-trial maximum <= 2,000 ms. A failure/ambiguous dispatch, timeout, invalid metric, row mismatch, lock-release issue, or raw-property mismatch stops the run. No retry, clear, reseed, reuse, or rerun is permitted.
+- The runner may write benchmark state/raw tuples to Script Properties and synthetic rows to the named disposable sink. These are the only authorized runtime write targets in this phase.
+
+### Operator instruction
+
+After the documentation/source-push workflows for this checkpoint are confirmed SUCCESS, the operator must verify the Apps Script editor is still the pinned isolated project and run **only** `runMantulRestoreAuditCandidateA2aPerformanceStage4()` once. Send the complete execution log beginning `MANTUL RESTORE AUDIT STAGE 4 CANDIDATE A2a PERFORMANCE:`.
+
+If the function throws, times out, returns incomplete/ambiguous output, or the execution is hard-terminated, preserve all evidence and STOP. Do not rerun or attempt manual repair. Do not run prepare/ARM/holder/probes or summary under this Phase 4 approval.
+
+### Approval exclusions and status
+
+Phase 5 short-lock probes and Phase 6 summary remain **NOT AUTHORIZED**. Production, backup, FACT/RAW/INDEX, Maintenance Gate, restore writer, triggers, cache, deployment, and any other spreadsheet remain outside scope. No deployment is performed. This approval does not establish production readiness or an exactly-once guarantee.
+
+At the time of this record, Phase 4 is **APPROVED, NOT YET EXECUTED**. The sink remains the Phase 3 header-only sink until the operator runs the one approved function.
