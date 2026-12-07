@@ -7541,3 +7541,21 @@ Setelah kedua workflow dokumentasi dan isolated push SUCCESS, operator hanya men
 
 ### Next action tunggal
 Lanjutkan source-only audit pada helper berikutnya dalam urutan file, yaitu `mantulAuditRT4A2aBMSetState_()`. Jangan menjalankan ARM, holder, probe, summary, real benchmark, bootstrap, atau entrypoint real-service.
+
+
+## 7 Desember 2026 — Audit state transition dan fail-stop helpers
+
+- Rekonsiliasi 121 vs 122 tetap: runner berisi 121 pemanggilan `check(...)`; hitungan 122 sebelumnya menghitung deklarasi helper `check`. Hasil operator 14:28:17 adalah **121/121 PASS**, tanpa tes ulang.
+- Audit source-only dilanjutkan berurutan pada `mantulAuditRT4A2aBMSetState_()`: transisi memakai ScriptLock, menulis state, lalu readback exact equality. Call sites yang ditemukan hanya mengirim state internal yang dikontrol: hasil ledger `LEDGER_PASS_PENDING_SHORT_LOCK_PROBES` atau `STOPPED`, serta `PROBE_FAIL_STOPPED`. Tidak ditemukan input eksternal atau cacat konkret pada call sites saat ini.
+- `mantulAuditRT4A2aBMFailStopWithoutLock_()` ditinjau: menulis terminal `STOPPED` tanpa reacquire lock, memverifikasi readback, dan menangkap kegagalan write/readback termasuk upaya pembacaan diagnostik best-effort.
+- `mantulAuditRT4A2aBMClaimRunnerOrStop_()` ditinjau: exception dari claim/lock release memicu penulisan langsung `STOPPED` dan verifikasi; jika fail-stop write/readback gagal, helper melempar error yang menyertakan penyebab. Tidak ditemukan cacat konkret pada source path yang ditinjau.
+- Tidak ada source patch baru. Source tetap commit `cd9fb205a9922a894a93f4ea644d3012c89cddf5`.
+- Dokumentasi rekonsiliasi 121/121: handoff commit `f2ed9ee4dd4ecc4e7f81ed7db6225c60d2f8c1b8`, jurnal commit `e1965d87ac867a1e853c6833db0100aa8c7c5a06`; workflow #318/run `47772302506` dan #319/run `47772315003` SUCCESS, termasuk isolated Apps Script push.
+- Tidak ada runtime/service, spreadsheet, sink, production, backup, Gate, FACT, restore writer, trigger, Advanced Sheets, atau deployment yang diakses.
+
+### Status dan batas keselamatan
+- Candidate A2a real runtime/API/performance tetap **NOT TESTED**; Stage 3 dan Candidate A tetap **PERFORMANCE FAIL / STOP**; production restore tetap **NOT READY**.
+- Tidak ada exactly-once guarantee; UserLock tetap same-user only. Fingerprint bukan autentikasi; audit ledger bukan immutable/tamper-proof.
+
+### Next action tunggal
+Lanjutkan source-only audit pada entrypoint berikutnya dalam urutan file, `runMantulRestoreAuditCandidateA2aPerformanceStage4()`. Baca alur dan failure paths saja; **jangan menjalankan fungsi tersebut** atau fungsi runtime/service lain.
