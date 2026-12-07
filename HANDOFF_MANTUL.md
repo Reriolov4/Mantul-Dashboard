@@ -7869,3 +7869,23 @@ Siapkan **satu entrypoint read-only preflight khusus Phase 2** pada branch yang 
 - Phase 2 tetap **MENUNGGU HASIL PREFLIGHT YANG DAPAT DIBACA**. Hasil “Eksekusi selesai” sebelumnya tidak boleh dianggap lulus.
 - Operator berikutnya cukup menjalankan satu fungsi: `runMantulRestoreAuditCandidateA2aReadOnlyPreflightAndLogStage4()`, lalu mengirim baris log yang diawali `MANTUL RESTORE AUDIT CANDIDATE A2a PHASE 2 PREFLIGHT:`. Jangan menjalankan bootstrap, runner, ARM/holder/probe, atau summary.
 - Wrapper tetap dalam batas approval Phase 2 read-only. Tidak ada perubahan/akses production, backup, FACT/RAW/INDEX, Gate, cache, restore writer, trigger, atau deployment. Phase 3–6 tetap memerlukan approval terpisah.
+
+
+## 7 Desember 2026 — Phase 2 READ-ONLY PREFLIGHT PASS (hasil operator)
+
+### Hasil runtime aktual
+- Operator menjalankan `runMantulRestoreAuditCandidateA2aReadOnlyPreflightAndLogStage4()` pada isolated Apps Script project dan mengirim log pukul 15.44.34.
+- Output: `ok:true`, `testOnly:true`, `phase:PHASE2_READ_ONLY_PREFLIGHT`, `status:PREFLIGHT_READ_ONLY_PASS`, `projectMatches:true`, `scriptPropertiesReadable:true`.
+- Property budget PASS: current 1,423 bytes; planned additional 276,575; projected 277,998; operational budget 358,400; store limit 512,000; reserve 16,384; invalidValueCount 0; reason `WITHIN_BUDGET`.
+- Seluruh marker A2a yang diperiksa false; raw tuple count 0; probe attempt count 0; tidak ada state/bootstrap/sink terdahulu.
+- `advancedSheetsAppendMethodAvailable:true`; method hanya diperiksa keberadaannya. `appendInvoked:false`.
+- Safety flags: `spreadsheetAccess:false`, `spreadsheetCreated:false`, `propertiesWritten:false`, `propertiesDeleted:false`, `lockAccess:false`, `productionAccess:false`, `backupAccess:false`, `readOnly:true`; elapsed 112 ms.
+
+### Kesimpulan
+- Phase 2 — **PASS** untuk read-only runtime preflight pada project isolated.
+- Ini hanya membuktikan project identity, property readability/budget, tidak adanya marker A2a, dan method Advanced Sheets tersedia sebagai fungsi. Ini **BUKAN** bukti append API berhasil, API authorization, real spreadsheet operation, concurrency, atau performance.
+- Phase 3–6 tetap belum disetujui. Sink belum dibuat. Candidate A2a real benchmark/performance belum diuji. Production restore tetap NOT READY.
+
+### Next action tunggal
+- Minta persetujuan eksplisit terpisah sebelum Phase 3. Jika disetujui, ruang lingkup harus dibatasi ke bootstrap sink uji baru pada project isolated, dengan pemeriksaan target/denylist dan header saja sesuai runbook; tidak ada benchmark/append/probe/summary dan tidak ada production/backup. Jangan menjalankan fungsi bootstrap sebelum approval Phase 3 diterima.
+- Tidak ada deployment; user tetap mengelola deployment sendiri.
