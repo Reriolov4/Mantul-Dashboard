@@ -582,6 +582,24 @@ function mantulAuditRT4A2aBMSetState_(props,state) {
 }
 
 /**
+ * Emergency terminal fail-stop. Used only after the normal locked transition
+ * has failed or its lock release is ambiguous; never reacquire that lock here.
+ */
+function mantulAuditRT4A2aBMFailStopWithoutLock_(props) {
+  try {
+    props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'STOPPED');
+    const observed=props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_);
+    if (observed!=='STOPPED')
+      return {ok:false,state:observed,reason:'FAIL_STOP_STATE_READBACK_MISMATCH'};
+    return {ok:true,state:'STOPPED',reason:null};
+  } catch(err) {
+    let observed=null;
+    try { observed=props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_); } catch(ignore) {}
+    return {ok:false,state:observed,reason:'FAIL_STOP_WRITE_OR_READBACK_FAILED:'+String(err&&err.message||err)};
+  }
+}
+
+/**
  * A runner claim can durably set RUNNING before ScriptLock release throws.
  * Convert that ambiguous claim/release outcome to a verified terminal STOPPED
  * state without reacquiring the lock that may have just failed.
@@ -693,9 +711,13 @@ function runMantulRestoreAuditCandidateA2aPerformanceStage4() {
     Logger.log('MANTUL RESTORE AUDIT STAGE 4 CANDIDATE A2a PERFORMANCE: '+JSON.stringify(result));
     return result;
   } catch(err) {
-    try { mantulAuditRT4A2aBMSetState_(props,'STOPPED'); } catch(ignore) {}
+    // The normal state transition may have persisted before lock release failed.
+    // Fail-stop directly and verify; do not reacquire an ambiguous ScriptLock.
+    const failStop=mantulAuditRT4A2aBMFailStopWithoutLock_(props);
     const result={ok:false,testOnly:true,phase:'STAGE4_CANDIDATE_A2A_LEDGER_PERFORMANCE',
       performanceGate:'FAIL_STOP',stopReason:String(err&&err.message||err),reports:reports,
+      ledgerBenchmarkState:failStop.state,failStopPersisted:failStop.ok,
+      failStopReason:failStop.reason,
       productionAccess:false,backupAccess:false,stage2SinkAccess:false,stage3SinkAccess:false,
       candidateASinkAccess:false,gateAccess:false,factAccess:false,restoreWriterAccess:false,
       triggerAccess:false,deployment:false,productionMutation:false,exactlyOnceClaimed:false};
@@ -1026,6 +1048,21 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('runner_claim_release_failure_converts_running_to_verified_stopped',
     runnerReleaseFailure.ok===false&&runnerReleaseFailure.state==='STOPPED'&&
     runnerReleaseProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='STOPPED');
+  const directFailStopProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES'
+  });
+  const directFailStop=mantulAuditRT4A2aBMFailStopWithoutLock_(directFailStopProps);
+  check('emergency_fail_stop_persists_and_verifies_without_lock',
+    directFailStop.ok===true&&directFailStop.state==='STOPPED'&&
+    directFailStopProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='STOPPED');
+  const failedDirectFailStopProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES'
+  });
+  failedDirectFailStopProps.setProperty=function(){throw new Error('FAKE_FAIL_STOP_WRITE_FAILURE');};
+  const failedDirectFailStop=mantulAuditRT4A2aBMFailStopWithoutLock_(failedDirectFailStopProps);
+  check('emergency_fail_stop_reports_unpersisted_terminal_state',
+    failedDirectFailStop.ok===false&&failedDirectFailStop.state==='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES'&&
+    failedDirectFailStop.reason.indexOf('FAIL_STOP_WRITE_OR_READBACK_FAILED:')===0);
   const prepareReleaseProps=fakeProps({
     [MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES'
   });
