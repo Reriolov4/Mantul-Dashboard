@@ -498,3 +498,15 @@ Provisional planning remains N=5,000, L=5,000, C=16,384, max probe=64, estimated
 ### Review decision
 
 The architecture is sufficiently specified for a later source-implementation proposal, subject to the remaining fake-contract additions above. This review does not authorize writing the runtime adapter, invoking Apps Script services, provisioning an index tab/sink, running a new runtime test, or accessing production/backup/FACT/Gate/restore writer. Capacity remains provisional (N=5,000, L=5,000, C=16,384, max probe=64); actual workbook grid budget and target-ledger state remain unverified. Production restore remains NOT READY.
+
+
+## 7 Desember 2026 — Fake adapter acceptance expanded (source-only)
+
+- Extended `MantulAuditEventIdIndexDesignContract.gs` with pure in-memory helpers for exact raw readback of all seven ledger cells and five index cells, including numeric AT_EPOCH_MS and numeric row pointer.
+- Added bounded range response modeling: a non-wrapping probe uses one exact range; wraparound uses exactly two ranges; short, missing, or malformed responses fail closed and are never padded as blank slots.
+- Added fixed-grid target checks for ledger capacity exhaustion, occupied ledger target, occupied index slot, and valid blank destinations. No row insertion or grid growth is modeled.
+- Added an explicit finalization state contract: ACKNOWLEDGED requires confirmed dispatch + exact two-sided readback + confirmed lock release. A lock-release failure after both writes is `COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN`; ambiguous dispatch never acknowledges and never auto-retries.
+- Exact isolated JavaScript harness result: `ok:true`, `tests:47`, `failures:[]`. The 47 assertions include the previous 32 plus 15 new checks.
+- Scope remains pure in-memory. This does not test actual Advanced Sheets method invocation, OAuth, actual range reads/writes, Google Sheets batch atomicity, ScriptLock acquire/release, concurrency, or performance.
+- No Apps Script test function was run; no spreadsheet/sink, Script Properties, real lock, trigger, Gate, restore writer, production/backup/FACT, or deployment was accessed or changed.
+- Source fake contract is stronger, but runtime adapter remains NOT IMPLEMENTED / NOT AUTHORIZED. No new sink or runtime test is authorized. Provisional sizing and unknown target-ledger/workbook-grid state remain open. Production restore remains NOT READY.
