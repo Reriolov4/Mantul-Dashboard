@@ -257,11 +257,16 @@ function testMantulRestoreV30PersistedCoordinatorAuditState(){
   const st=mantulRestoreV30Store_(mantulRestoreV30Initial_('OP')),l=mantulRestoreV30Load_(st);
   return err(()=>mantulRestoreV30TerminalReceipt_(l,{batchKey:'OTHER',receiptDigest:'D'}),'TERMINAL_RECEIPT_INVALID');
  });
- check('ACKNOWLEDGED_TERMINAL_STATE_ALLOWS_NEXT_PHASE_ONLY_AFTER_COMMIT',()=>{
+ check('RANGE_IO_UNLOCKS_ONLY_AFTER_ACK_METADATA_COMMIT',()=>{
   const st=mantulRestoreV30Store_(mantulRestoreV30Initial_('OP')),l=mantulRestoreV30Load_(st);
-  const p=mantulRestoreV30Prepare_(l,descriptor(l.snapshot));mantulRestoreV30Commit_(st,l,p);
-  const blocked=mantulRestoreV30Load_(st);
-  return err(()=>mantulRestoreV30Decision_(blocked,'RELEASE_LEASE'),'PENDING_AUDIT_INTERLOCK');
+  const d=descriptor(l.snapshot),p=mantulRestoreV30Prepare_(l,d);mantulRestoreV30Commit_(st,l,p);
+  let r=mantulRestoreV30Load_(st);
+  if(!err(()=>mantulRestoreV30Decision_(r,'RANGE_IO'),'PENDING_AUDIT_INTERLOCK'))return false;
+  let dis=mantulRestoreV30MarkDispatch_(r);mantulRestoreV30Commit_(st,r,dis);
+  r=mantulRestoreV30Load_(st);let observed=mantulRestoreV30ObserveSinkAck_(r,d);mantulRestoreV30Commit_(st,r,observed);
+  r=mantulRestoreV30Load_(st);let ack=mantulRestoreV30PersistAck_(r,d);mantulRestoreV30Commit_(st,r,ack);
+  return mantulRestoreV30Decision_(mantulRestoreV30Load_(st),'RANGE_IO')===true&&
+   st.read().coordinatorAudit.nextSequence===2;
  });
  const result={ok:failures.length===0,testOnly:true,tests,failures,
   contractKind:'PROPOSED_PERSISTED_COORDINATOR_SCHEMA_NOT_OPERATIONAL',
