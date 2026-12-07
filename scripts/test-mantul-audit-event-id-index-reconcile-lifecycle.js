@@ -93,7 +93,7 @@ else{
 
   h=harness({getLockThrows:true});r=h.run();s=h.stats();
   check('lock_service_failure_is_unknown_without_false_release',
-    r.status==='OUTCOME_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
+    r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
 
   h=harness({hasLockAcquireFalse:true});r=h.run();s=h.stats();
   check('trylock_true_but_haslock_false_prevents_reconciliation',
