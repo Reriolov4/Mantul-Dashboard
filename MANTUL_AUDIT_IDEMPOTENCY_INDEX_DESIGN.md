@@ -667,3 +667,30 @@ other exceptional service response shapes. No Apps Script adapter runtime
 invocation, sink creation, production/backup/FACT/Gate/restore-writer/trigger/
 deployment access or mutation. Candidate A2a Phase 4 remains `FAIL_STOP`;
 Phase 5/6 unauthorized; production restore remains **NOT READY**.
+
+
+## 14. Typed readback edge cases and V6 checkpoint (7 Dec 2026)
+
+Append lifecycle V3 gained two tests for unsupported typed readback cells:
+a Date value must fail with `DATE_CELL_UNSUPPORTED`, and a non-finite number
+must fail with `CELL_VALUE_NONFINITE`. Both remain
+`COMMITTED_UNVERIFIED`, release the acquired lock, and withhold ACK.
+Malformed ledger/index readback widths and target range read exceptions are
+also covered.
+
+Verified workflow #531 / run `47829402690`: SUCCESS. Suites: design 79/79,
+outer orchestration V1 13/13, locked-body V2 15/15, append lifecycle V3
+26/26, read-only reconciliation V4 11/11, static checks 8/8. Source push to
+isolated Apps Script test project succeeded. Test commit:
+`87a40692715420a1b09a898cc75690b9502da61d`.
+
+The adapter now requires `hasLock() === true` after successful acquisition
+and `hasLock() === false` after release before ACK can be returned. This is
+implemented for append and read-only reconciliation.
+
+Remaining source-only review covers input/config validation edges, preflight
+metadata failure shapes, and any remaining typed-cell/API response cases.
+No Apps Script adapter runtime invocation, sink creation, production/backup/
+FACT/Gate/restore-writer/trigger/deployment access or mutation. Candidate A2a
+Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
+remains **NOT READY**.
