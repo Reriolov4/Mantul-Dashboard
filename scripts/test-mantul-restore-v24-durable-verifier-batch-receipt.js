@@ -10,7 +10,7 @@ const root=path.join(__dirname,'..'),sandbox={console};vm.createContext(sandbox)
 'FactCompactionProductionRestoreV24DurableVerifierBatchReceiptContract.gs'
 ].forEach(file=>vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),sandbox,{timeout:10000,filename:file}));
 const result=vm.runInContext('testMantulRestoreV24DurableVerifierBatchReceiptContract()',sandbox,{timeout:15000});
-if(!result||result.ok!==true||result.tests!==12||result.failures.length!==0||
+if(!result||result.ok!==true||result.tests!==13||result.failures.length!==0||
  result.actualPureVerifierPrepareAndCompareInvoked!==true||result.coreModified!==false||
  result.runtimeAdapterInvoked!==false||result.appsScriptServicesAccessed!==false||
  result.spreadsheetAccessed!==false||result.productionAccessed!==false||
