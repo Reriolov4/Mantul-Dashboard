@@ -8024,3 +8024,30 @@ Pada baseline 5.000, protected-body p95 1.199 ms dan lookup p95 1.022 ms juga me
 - Candidate A2a sink and benchmark evidence remain immutable evidence: do not reuse, clear, delete, reset, reseed, or manually append.
 - Phase 5/6 remain NOT AUTHORIZED; Phase 5 blocked by Phase 4 FAIL_STOP. Production restore NOT READY.
 - Next step: detailed static review of batchUpdate request schema, capacity/load-factor/probe bounds, and crash/reconciliation state machine. Implementation and any new runtime test require separate explicit approval.
+
+## 7 Desember 2026 — Static review v2 EVENT_ID index + fake contract
+
+### Keputusan desain
+- Satu desain yang diteruskan: fixed-slot open-addressed `EVENT_ID_INDEX` di spreadsheet yang sama dengan canonical `AUDIT_EVENTS`.
+- EVENT_ID MRA1 sudah mengandung SHA-256 identity digest. Home slot diturunkan dari 32 bit pertama dengan algoritma versi tetap; collision memakai linear probing + wraparound + batas probe. Identitas selalu dibandingkan memakai full EVENT_ID, bukan hash prefix.
+- Index menyimpan marker, full EVENT_ID, payload digest, nomor baris ledger, dan schema version. Index hanya locator; canonical envelope pada ledger tetap authoritative.
+- Lock mencakup bounded index read, alokasi row ledger, pemeriksaan target kosong, batch dispatch, dan exact pair readback. Ledger/index grid harus dipreallocate; append tidak boleh insert/resize/rebuild.
+- Dua `UpdateCells` request (ledger row + index slot) dikirim dalam satu `spreadsheets.batchUpdate`. Dokumentasi resmi Google mengonfirmasi batch diterapkan atomik sebagai satu batch, tetapi bukan compare-and-swap, unique constraint, global lock, atau exactly-once. Perubahan kolaborator/external writer tetap dapat memengaruhi state; external write freeze wajib.
+- Existing non-empty ledger memerlukan backfill/migration terpisah dan diverifikasi penuh sebelum index diaktifkan. Tidak boleh mengaktifkan index kosong di atas ledger existing.
+- Ambiguous dispatch: no auto retry. Pair exact setelah reconciliation = `COMMITTED_UNACKNOWLEDGED`; kedua sisi tidak terlihat tetap `OUTCOME_UNKNOWN`; hanya satu sisi/mismatch = integrity failure.
+
+### Source-only artifact
+- Added `MantulAuditEventIdIndexDesignContract.gs`, pure in-memory fake contract, **22 assertions**.
+- Added/updated `MANTUL_AUDIT_IDEMPOTENCY_INDEX_DESIGN.md` static review v2.
+- Fake contract belum dijalankan. Setelah source/docs workflows dan isolated source push SUCCESS, operator hanya boleh menjalankan fungsi fake-only `testMantulAuditEventIdIndexDesignContractStage1()` untuk validasi kontrak; tidak ada sink/spreadsheet/runtime adapter yang disentuh oleh fungsi tersebut.
+- Hasil fake suite, jika lulus, bukan bukti real Sheets API atomicity, real ScriptLock concurrency, atau performance.
+
+### Batas yang tetap berlaku
+- Tidak ada runtime adapter implementation atau production code change.
+- Jangan sentuh atau gunakan ulang Candidate A2a Phase 4 sink/evidence.
+- Phase 5/6 tetap NOT AUTHORIZED; Phase 5 blocked oleh Phase 4 FAIL_STOP.
+- Tidak ada sink baru, spreadsheet, Script Properties, trigger, Gate, restore writer, production/backup/FACT/RAW/INDEX, cache, atau deployment yang diakses/diubah.
+- Production restore tetap **NOT READY**; tidak ada exactly-once claim.
+
+### Next action tunggal
+Tunggu source/docs workflows dan step `Push source to isolated test Apps Script project` selesai SUCCESS. Setelah itu jalankan hanya fake-only contract test di atas dan kirim log lengkap. Jangan jalankan entrypoint runtime lainnya.
