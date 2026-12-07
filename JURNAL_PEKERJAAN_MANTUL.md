@@ -5126,3 +5126,26 @@ Lanjutkan audit source-only pada `armMantulRestoreAuditCandidateA2aShortLockProb
 ### Commit dan next action
 - Handoff commit: `c80cae94d97f080fc2c4b05745498a43c3e75be5`.
 - Next: approval eksplisit untuk Phase 1 saja (manifest + Advanced Sheets API isolated + validation + isolated push). Tidak ada sink creation atau runtime execution.
+
+
+## 7 Desember 2026 — Phase 1 Candidate A2a: manifest service config
+
+### Approval
+- Operator approved Phase 1 only: add Sheets Advanced Service v4 to isolated Apps Script manifest, validate, and push isolated source. No approval for Phase 2 runtime preflight or any sink/benchmark/probe/summary action.
+
+### Changes
+- `appsscript.json` updated with `dependencies.enabledAdvancedServices = [{ userSymbol: "Sheets", serviceId: "sheets", version: "v4" }]`.
+- Preserved `timeZone: Asia/Jakarta`, `exceptionLogging: STACKDRIVER`, and `runtimeVersion: V8`.
+- Manifest JSON parse and exact service declaration checks passed.
+- Commit: `0d1dc9f8066e1ff812927dcb4419830217f26adb`.
+- Isolated push workflow #342 / run ID `47776792154` started from manifest commit; final status must be verified.
+- Runbook update commit: `357699d60a3d7ef54ec606df783af4596f44a44c`.
+- Handoff update commit: `d978c1810be37a710f7edb53f1f45578d6dadfc3`.
+
+### Limitation / safety
+- No available connected integration can administer Google Cloud project APIs. Thus Google Sheets API enablement on the Cloud project associated with the isolated Apps Script project remains NOT VERIFIED and was NOT performed. Manifest declaration alone is not proof of Cloud API enablement.
+- No runtime Apps Script function, Script Properties read, spreadsheet create, sink, seed, append, benchmark, ARM, holder, probe, summary, production/backup/FACT/RAW/INDEX/Gate/restore writer/trigger/cache/deployment action occurred.
+- Candidate A2a real runtime/API/performance remains NOT TESTED. Production restore remains NOT READY.
+
+### Next step
+After workflow #342 succeeds, ask an authorized operator to confirm (and if necessary enable only) Google Sheets API for the isolated project's associated Cloud project. Phase 2 remains a separate approval gate.
