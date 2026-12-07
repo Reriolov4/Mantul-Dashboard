@@ -5302,3 +5302,28 @@ Implementasikan satu fungsi preflight Phase 2 yang benar-benar read-only, direvi
 - Phase 4 benchmark/seed/append belum dijalankan dan belum mendapat persetujuan.
 - Phase 5 ARM/holder/probes, Phase 6 summary, production/backup/FACT/RAW/INDEX, Gate, restore writer, trigger, cache, dan deployment tetap tidak diizinkan.
 - Production restore tetap **NOT READY**. Tahap berikutnya memerlukan persetujuan eksplisit terpisah untuk Phase 4.
+
+
+## 7 Desember 2026 — Persetujuan Phase 4: one-shot ledger performance benchmark
+
+### Keputusan operator
+Operator menyetujui secara eksplisit **Phase 4 saja** untuk sink disposable Candidate A2a yang telah lulus Phase 3:
+- Sink: `1B9BV_t0zkY5jjbxCURE_E2el0OMvDVdfcUjv1wJbgZc`
+- URL: https://docs.google.com/spreadsheets/d/1B9BV_t0zkY5jjbxCURE_E2el0OMvDVdfcUjv1wJbgZc/edit
+- Project isolated: `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`
+- Fungsi tunggal yang disetujui: `runMantulRestoreAuditCandidateA2aPerformanceStage4()` satu kali.
+
+### Review statis entrypoint
+- Runner memeriksa project ID, sink ID dan denylist, bootstrap `READY`, serta ketersediaan Advanced Sheets append method.
+- Runner mengklaim state one-shot sebelum membuka sink dan mensyaratkan sink masih header-only pada awal run.
+- Baseline kumulatif: 0, 100, 500, 1.000, 5.000; hingga 20 append trial per baseline. Maksimum 100 append terukur dan maksimum 5.100 baris sintetis tambahan (5.000 baseline + 100 event).
+- Sebelum append, dispatch marker ditulis dan dibaca kembali. Setelah pemanggilan adapter, raw tuple ditulis dan dibaca kembali. Pemeriksaan mencakup respons API, tipe metrik, lock release, timing identity, row boundary, dan side columns.
+- Gate: lock-hold p95 <= 1.000 ms; maksimum setiap trial <= 2.000 ms. Anomali, dispatch ambigu, timeout, invalid metric, mismatch, atau release failure menghentikan run. Tidak ada retry/clear/reseed/reuse/rerun.
+- Runtime write yang diizinkan: Script Properties benchmark A2a dan sink disposable yang disebutkan saja.
+
+### Tindakan berikutnya
+Setelah workflow dokumentasi/source-push checkpoint ini terverifikasi SUCCESS, operator menjalankan **hanya** `runMantulRestoreAuditCandidateA2aPerformanceStage4()` pada project isolated yang benar dan mengirim log lengkap prefix `MANTUL RESTORE AUDIT STAGE 4 CANDIDATE A2a PERFORMANCE:`. Jika throw, timeout, hard termination, atau hasil ambigu/tidak lengkap, STOP; simpan bukti dan jangan rerun.
+
+Phase 5 short-lock probes dan Phase 6 summary tetap belum disetujui. Tidak ada akses production/backup/FACT/RAW/INDEX, Maintenance Gate, restore writer, trigger, cache, atau deployment. Production restore tetap NOT READY; tidak ada klaim exactly-once.
+
+**Status: Phase 4 DISETUJUI, BELUM DIEKSEKUSI.** Sink tetap pada kondisi Phase 3 sampai operator menjalankan satu fungsi yang disetujui.
