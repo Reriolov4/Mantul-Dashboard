@@ -929,3 +929,29 @@ No adapter runtime invocation, sink creation, production/backup/FACT/Gate/
 restore-writer/trigger/deployment access or mutation. No runtime permission
 request. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
 production restore **NOT READY**.
+
+
+## V15 — Public result ACK boundary
+
+The runtime adapter's public append boundary is authoritative for ACK
+semantics. Generic internal results are normalized to
+`acknowledged:false` and `automaticRetry:false`. The only append branches
+that may acknowledge are:
+
+1. A new append whose locked body reports the pending-release state only after
+   exact two-sided raw readback, and whose outer wrapper then confirms the
+   ScriptLock is no longer held before finalizing to `ACKNOWLEDGED`.
+2. An exact replay whose index slot and referenced ledger row both verify as
+   the same event pair, and whose outer wrapper confirms lock release before
+   returning `ALREADY_RECORDED_EXACT` with ACK true.
+
+Read-only reconciliation is not an append acknowledgment path. Its public
+return boundary always forces `acknowledged:false` and
+`automaticRetry:false`, even if an internal verifier returns an inconsistent
+object. Reconciliation performs no writes, repairs, or retries.
+
+Fake lifecycle regression cases inject internal `OUTCOME_UNKNOWN` results
+with `acknowledged:true` and verify that the public boundaries suppress the
+inconsistent ACK. V15 CI #601 passed append lifecycle 46/46 and reconciliation
+lifecycle 22/22 alongside all existing suites. This remains source/fake-test
+verification only, not Apps Script runtime validation or production readiness.
