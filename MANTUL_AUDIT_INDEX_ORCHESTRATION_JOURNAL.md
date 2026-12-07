@@ -1638,3 +1638,53 @@ real sink, spreadsheet/range I/O, Script Properties, real locks, production/
 backup/FACT/Gate/restore writer, trigger, deployment, or permission changes.
 Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
 production restore `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V34 coordinator audit-state envelope bridge
+
+### Finding
+V33's persistence composition passed `coordinatorAudit` as an extra top-level
+input to the actual envelope builder. The builder serializes only its defined
+envelope fields, so that extra property was not included. V33 reload assertions
+proved Stage 2 descriptor/sequence restoration, but did not prove durable
+round-trip of the complete V30 coordinator ACK state.
+
+### Change
+Added a fake-only envelope bridge that embeds V30 `coordinatorAudit` in the
+serialized session as `coordinatorAuditState`, extracts it on reload, and
+validates both state owners:
+- Stage 2 `pendingAuditDescriptor` must match V30 `pendingDescriptor`.
+- Stage 2 `nextAuditSequence` must match V30 `nextSequence`.
+- Legacy envelopes without coordinator audit state and mismatched owner states
+  fail closed.
+
+### Artifacts
+- `FactCompactionProductionRestoreV34CoordinatorAuditEnvelopeBridgeContract.gs`
+- `scripts/test-mantul-restore-v34-coordinator-audit-envelope-bridge.js`
+- V34 hook in `scripts/test-mantul-audit-event-id-index-contract.js`
+- `MANTUL_AUDIT_INDEX_ORCHESTRATION_V34_HANDOFF.md`
+
+### Verification
+V34 passed **8/8** fake-only assertions. Workflow #747 / run
+`47948382186` concluded **SUCCESS**, including the full Node fake-only suite
+and source synchronization to the isolated Apps Script test project. No Apps
+Script function was executed; no deployment occurred.
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47948382186
+
+The first V34 runner attempt exposed a harness input-shape mismatch between a
+V30 load token and a raw snapshot. The bridge was corrected to accept both;
+the final #747 run passed.
+
+### Remaining gates
+V34 is a proposed persistence mapping contract, not operational coordinator
+integration. It does not prove Apps Script Properties atomicity, real
+ScriptLock behavior, cross-execution CAS, or crash durability. Adversarial
+cut-point coverage for sink ACK followed by metadata commit failure, unknown
+commit outcomes, restart/reconciliation, and two-worker concurrency remains
+the next fake-only target.
+
+No adapter invocation, Apps Script function/service execution, real sink,
+spreadsheet/range I/O, Script Properties, real locks, production/backup/FACT/
+Gate/restore writer, trigger, deployment, or permission changes. Candidate
+A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
+`NOT READY`; no exactly-once claim.
