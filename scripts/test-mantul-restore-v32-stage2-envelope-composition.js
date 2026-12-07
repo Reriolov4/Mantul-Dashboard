@@ -7,7 +7,7 @@ const files=[
  'FactCompactionProductionRestoreEventDescriptorContract.gs',
  'FactCompactionProductionRestoreV32Stage2EnvelopeCompositionContract.gs'
 ];
-const context={JSON,Number,Math,Date,Error,String,Object,Array,RegExp};
+const context={console};
 vm.createContext(context);
 for(const file of files){
  const source=fs.readFileSync(path.join(root,file),'utf8');
