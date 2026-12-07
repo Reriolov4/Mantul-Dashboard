@@ -99,3 +99,41 @@ access or mutation. Next: complete #505, then review all remaining append and
 read-only reconciliation failure paths with fake dependencies. Candidate A2a
 Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
 **NOT READY**.
+
+
+## 7 December 2026 — Fake Orchestration V4 read-only reconciliation lifecycle
+
+Added `scripts/test-mantul-audit-event-id-index-reconcile-lifecycle.js` and
+wired it into the existing CI runner. It executes the actual
+`reconcileMantulRestoreAuditEventIndexedV1()` public function and actual
+probe/pair-verification helpers in a Node VM using in-memory fake ranges,
+ScriptLock, and Advanced Sheets API.
+
+Workflow #511 / run `47828446362`: **SUCCESS**.
+- Design contract: 79/79.
+- Outer orchestration V1: 13/13.
+- Locked-body V2: 15/15.
+- Integrated append lifecycle V3: 16/16.
+- Integrated read-only reconciliation lifecycle V4: 8/8.
+- Static checks: 8/8.
+- Source push to isolated Apps Script test project: SUCCESS.
+
+The eight reconciliation cases cover absent index, exact ledger/index pair,
+lock-release failure, index-read exception, ledger-read exception, corrupt
+index, lock unavailable, and lock-service acquisition exception. Each
+asserts zero batchUpdate calls and unchanged in-memory ledger/index state.
+An exact pair is intentionally returned as committed-but-unacknowledged:
+reconciliation is not an append ACK path.
+
+The V3 correction classifying pre-dispatch locked-body exceptions after
+successful lock acquisition as `RUNTIME_OPERATION_FAILED` was verified by
+CI #505 and its assertion by #506.
+
+Remaining source-only review: exceptional range shapes, target recheck errors,
+typed-value failures, and exact one-time release on all acquired-lock paths.
+Do not infer a definitive post-dispatch rejection from generic exceptions.
+
+No Apps Script adapter runtime invocation, sink creation, production/backup/
+FACT/Gate/restore-writer/trigger/deployment access or mutation. Candidate A2a
+Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
+**NOT READY**.
