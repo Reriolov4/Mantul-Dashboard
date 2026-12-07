@@ -202,6 +202,11 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
       }
     }
   } catch(err) {
+    // tryLock() can throw after acquiring the lock. Re-check ownership before
+    // deciding whether a release attempt is required; never infer ownership.
+    if(lockAttempted&&!acquired&&lock) {
+      try { acquired=lock.hasLock()===true; } catch(ownershipErr) { acquired=false; }
+    }
     result={status:dispatch==='MAY_HAVE_STARTED'?'OUTCOME_UNKNOWN':
         (!acquisitionVerified&&lockAttempted?'LOCK_ACQUIRE_UNKNOWN':
           (acquired?'RUNTIME_OPERATION_FAILED':'RUNTIME_OPERATION_FAILED')),
@@ -264,6 +269,11 @@ function reconcileMantulRestoreAuditEventIndexedV1(event,config) {
       }
     }
   } catch(err) {
+    // A throwing tryLock() may still have acquired this execution's lock.
+    // Confirm ownership so the finally-style release path can run safely.
+    if(lock&&!acquired) {
+      try { acquired=lock.hasLock()===true; } catch(ownershipErr) { acquired=false; }
+    }
     result={status:!acquisitionVerified?'LOCK_ACQUIRE_UNKNOWN':'OUTCOME_UNKNOWN',
       acknowledged:false,automaticRetry:false,
       reason:!acquisitionVerified?'LOCK_ACQUISITION_OR_READ_ONLY_RECONCILIATION_INCOMPLETE':'READ_ONLY_RECONCILIATION_INCOMPLETE',
