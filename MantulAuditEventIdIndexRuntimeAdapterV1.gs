@@ -305,7 +305,10 @@ function mantulAuditIdxRT1RunLocked_(context,event,cfg,onState) {
     return {status:inspected.status,acknowledged:false,automaticRetry:false,appendAttempted:false};
   if(inspected.status!=='INDEX_INSERT_SLOT')
     return {status:'INDEX_LOOKUP_FAILED',acknowledged:false,automaticRetry:false,appendAttempted:false};
-  const ledgerRow=context.ledger.getLastRow()+1;
+  const lastLedgerRow=context.ledger.getLastRow();
+  if(!Number.isSafeInteger(lastLedgerRow)||lastLedgerRow<1)
+    mantulAuditIdxRT1Fail_('LEDGER_LAST_ROW_INVALID');
+  const ledgerRow=lastLedgerRow+1;
   if(ledgerRow>cfg.ledgerCapacity+1)
     return {status:'LEDGER_CAPACITY_EXHAUSTED',acknowledged:false,automaticRetry:false,appendAttempted:false};
   const slotIndex=inspected.slotIndex;
