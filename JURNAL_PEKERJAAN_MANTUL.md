@@ -5275,3 +5275,30 @@ Implementasikan satu fungsi preflight Phase 2 yang benar-benar read-only, direvi
 - Throw, timeout, log/hasil tidak lengkap atau ambigu: STOP dan simpan bukti. Tidak boleh rerun, clear/reset, delete workbook, cari dan pin orphan, atau benchmark.
 - Phase 4 benchmark, Phase 5 ARM/holder/probes, Phase 6 summary, serta akses production/backup/FACT/RAW/INDEX, Gate, restore writer, trigger, cache, deployment tetap tidak diizinkan.
 - Status sink pada saat jurnal ini ditulis: **BELUM DIBUAT**. Menunggu eksekusi operator satu fungsi Phase 3.
+
+
+## 7 Desember 2026 — Eksekusi Phase 3 disposable sink: PASS
+
+### Bukti runtime operator (15:55:21 WIB)
+```json
+{
+  "ok": true,
+  "testOnly": true,
+  "status": "A2A_SINK_READY",
+  "spreadsheetId": "1B9BV_t0zkY5jjbxCURE_E2el0OMvDVdfcUjv1wJbgZc",
+  "tabs": ["AUDIT_EVENTS"],
+  "headers": ["EVENT_ID", "EVENT", "ACTOR_EMAIL", "ACTION", "REASON_JSON", "AT_EPOCH_MS", "OUTCOME"],
+  "initialDataRows": 0,
+  "onlyColumns": "A:G"
+}
+```
+- URL sink: https://docs.google.com/spreadsheets/d/1B9BV_t0zkY5jjbxCURE_E2el0OMvDVdfcUjv1wJbgZc/edit
+- Seluruh flag pembatasan akses/mutasi dalam log bernilai `false`.
+- Review source mengonfirmasi bahwa status sukses hanya dikembalikan setelah pemeriksaan layout satu tab, row 1/column 7, denylist, sink ID property readback, dan bootstrap `READY` readback berhasil. Properti dan lastRow/lastColumn tidak ditampilkan ulang dalam JSON, tetapi guard internalnya wajib lolos.
+- Hasil: **PHASE 3 PASS**; sink header-only, belum ada data benchmark.
+
+### Batas setelah Phase 3
+- Jangan jalankan bootstrap lagi, clear/delete sink, atau ubah Script Properties.
+- Phase 4 benchmark/seed/append belum dijalankan dan belum mendapat persetujuan.
+- Phase 5 ARM/holder/probes, Phase 6 summary, production/backup/FACT/RAW/INDEX, Gate, restore writer, trigger, cache, dan deployment tetap tidak diizinkan.
+- Production restore tetap **NOT READY**. Tahap berikutnya memerlukan persetujuan eksplisit terpisah untuk Phase 4.
