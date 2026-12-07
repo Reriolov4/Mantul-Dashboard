@@ -69,6 +69,17 @@ function mantulAuditIdxRT1IsBlankRow_(values) {
   return Array.isArray(values)&&values.length>0&&values.every(v=>v===null||v===''||typeof v==='undefined');
 }
 
+/** Strictly validate Spreadsheet Range/getValues service shapes before use. */
+function mantulAuditIdxRT1ReadValues_(sheet,row,column,numRows,numColumns,rowError,widthError) {
+  if(!sheet||typeof sheet.getRange!=='function') mantulAuditIdxRT1Fail_('RANGE_SERVICE_INVALID');
+  const range=sheet.getRange(row,column,numRows,numColumns);
+  if(!range||typeof range.getValues!=='function') mantulAuditIdxRT1Fail_('RANGE_READ_METHOD_INVALID');
+  const values=range.getValues();
+  if(!Array.isArray(values)||values.length!==numRows) mantulAuditIdxRT1Fail_(rowError||'RANGE_READ_SHAPE_INVALID');
+  values.forEach(line=>{if(!Array.isArray(line)||line.length!==numColumns)mantulAuditIdxRT1Fail_(widthError||'RANGE_READ_WIDTH_INVALID');});
+  return values;
+}
+
 /** Read-only identity, headers, dimensions and workbook-wide grid budget check. */
 function mantulAuditIdxRT1Preflight_(cfg) {
   const ss=SpreadsheetApp.openById(cfg.spreadsheetId);
@@ -106,9 +117,8 @@ function mantulAuditIdxRT1ReadProbe_(indexSheet,event,cfg) {
   const home=mantulAuditIdxDesignHome_(eventId,cfg.indexCapacity);
   const ranges=mantulAuditIdxDesignReadProbeRanges_(home,cfg.indexCapacity,cfg.maxProbe);
   const responses=ranges.map(r=>{
-    const rows=indexSheet.getRange(r.startIndex+2,1,r.endIndex-r.startIndex,5).getValues();
-    if(!Array.isArray(rows)||rows.length!==r.endIndex-r.startIndex)
-      mantulAuditIdxRT1Fail_('INDEX_RANGE_READ_INCOMPLETE');
+    const rows=mantulAuditIdxRT1ReadValues_(indexSheet,r.startIndex+2,1,r.endIndex-r.startIndex,5,
+      'INDEX_RANGE_READ_INCOMPLETE','INDEX_RANGE_ROW_WIDTH_INVALID');
     return rows.map(row=>{
       if(!Array.isArray(row)||row.length!==5) mantulAuditIdxRT1Fail_('INDEX_RANGE_ROW_WIDTH_INVALID');
       if(mantulAuditIdxRT1IsBlankRow_(row)) return [null];
@@ -123,8 +133,8 @@ function mantulAuditIdxRT1ReadProbe_(indexSheet,event,cfg) {
 
 function mantulAuditIdxRT1ReadLedger_(ledgerSheet,rowNumber) {
   if(!Number.isSafeInteger(rowNumber)||rowNumber<2) mantulAuditIdxRT1Fail_('LEDGER_POINTER_INVALID');
-  const values=ledgerSheet.getRange(rowNumber,1,1,7).getValues()[0];
-  if(!Array.isArray(values)||values.length!==7) mantulAuditIdxRT1Fail_('LEDGER_READ_INCOMPLETE');
+  const values=mantulAuditIdxRT1ReadValues_(ledgerSheet,rowNumber,1,1,7,
+    'LEDGER_READ_INCOMPLETE','LEDGER_READ_WIDTH_INVALID')[0];
   if(mantulAuditIdxRT1IsBlankRow_(values)) return null;
   return {
     eventId:String(values[0]),event:String(values[1]),actor:String(values[2]),
@@ -150,18 +160,20 @@ function mantulAuditIdxRT1VerifyExisting_(slot,ledgerSheet,event) {
   return pair;
 }
 function mantulAuditIdxRT1ReadIndexSlot_(indexSheet,slotIndex) {
-  const row=indexSheet.getRange(slotIndex+2,1,1,5).getValues()[0];
-  if(!Array.isArray(row)||row.length!==5) mantulAuditIdxRT1Fail_('INDEX_SLOT_READ_INCOMPLETE');
+  const row=mantulAuditIdxRT1ReadValues_(indexSheet,slotIndex+2,1,1,5,
+    'INDEX_SLOT_READ_INCOMPLETE','INDEX_SLOT_READ_WIDTH_INVALID')[0];
   if(mantulAuditIdxRT1IsBlankRow_(row)) return null;
   return {state:row[0],eventId:row[1],payloadDigest:row[2],
     ledgerRow:row[3],schemaVersion:row[4]};
 }
 function mantulAuditIdxRT1LedgerRaw_(ledgerSheet,rowNumber) {
-  const values=ledgerSheet.getRange(rowNumber,1,1,7).getValues()[0];
+  const values=mantulAuditIdxRT1ReadValues_(ledgerSheet,rowNumber,1,1,7,
+    'LEDGER_READBACK_INCOMPLETE','LEDGER_READBACK_WIDTH_INVALID')[0];
   return mantulAuditIdxRT1TypedRow_(values,7);
 }
 function mantulAuditIdxRT1IndexRaw_(indexSheet,slotIndex) {
-  const values=indexSheet.getRange(slotIndex+2,1,1,5).getValues()[0];
+  const values=mantulAuditIdxRT1ReadValues_(indexSheet,slotIndex+2,1,1,5,
+    'INDEX_READBACK_INCOMPLETE','INDEX_READBACK_WIDTH_INVALID')[0];
   return mantulAuditIdxRT1TypedRow_(values,5);
 }
 
@@ -328,8 +340,10 @@ function mantulAuditIdxRT1RunLocked_(context,event,cfg,onState) {
   if(ledgerRow>cfg.ledgerCapacity+1)
     return {status:'LEDGER_CAPACITY_EXHAUSTED',acknowledged:false,automaticRetry:false,appendAttempted:false};
   const slotIndex=inspected.slotIndex;
-  const ledgerTarget=context.ledger.getRange(ledgerRow,1,1,7).getValues()[0];
-  const indexTarget=context.index.getRange(slotIndex+2,1,1,5).getValues()[0];
+  const ledgerTarget=mantulAuditIdxRT1ReadValues_(context.ledger,ledgerRow,1,1,7,
+    'LEDGER_TARGET_READ_INCOMPLETE','LEDGER_TARGET_READ_WIDTH_INVALID')[0];
+  const indexTarget=mantulAuditIdxRT1ReadValues_(context.index,slotIndex+2,1,1,5,
+    'INDEX_TARGET_READ_INCOMPLETE','INDEX_TARGET_READ_WIDTH_INVALID')[0];
   if(!mantulAuditIdxRT1IsBlankRow_(ledgerTarget)||!mantulAuditIdxRT1IsBlankRow_(indexTarget))
     return {status:'TARGET_NOT_BLANK',acknowledged:false,automaticRetry:false,appendAttempted:false};
   const plan=mantulAuditIdxDesignBuildBatch_({
