@@ -8285,3 +8285,9 @@ This change is pure source logic only. It does not implement a runtime adapter, 
 - CI workflow #473 / run `47823134269`: SUCCESS. Log confirms 79/79 fake contract assertions, adapter syntax PASS, eight static checks PASS, and isolated Apps Script source push SUCCESS. This is not real runtime validation.
 - Next gate is source-only independent review plus adapter-orchestration fake tests. Runtime sink creation/execution requires separate approval; Phase 5/6 remain unauthorized; Phase 4 remains FAIL_STOP; production restore NOT READY.
 
+### Additional pre-runtime review gates — 7 Dec 2026
+- The adapter source has syntax/static CI coverage only. Before any runtime test, add pure injected-dependency orchestration tests for lock acquire/release failure, exact replay/conflict, incomplete reads, occupied/capacity targets, definite versus ambiguous batch outcomes, exact/mismatched/failed readback, and no ACK before release.
+- Read-only reconciliation cannot detect a ledger-only orphan without a full maintenance scan; absence from bounded index probe remains OUTCOME_UNKNOWN. This avoids reintroducing O(N) scans in the append path.
+- Current latest source CI workflow #474 / run 47823315483: SUCCESS; 79/79 fake contract, adapter syntax PASS, eight static checks PASS, isolated source push SUCCESS.
+- The latest docs closeout commits follow this source run. No runtime invocation or sink creation is authorized by this source-only approval.
+
