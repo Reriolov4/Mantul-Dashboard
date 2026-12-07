@@ -1002,3 +1002,11 @@ Fake lifecycle assertions now require `automaticRetry:false` for invalid
 input, invalid configuration, and preflight failure. This strengthens existing
 cases without changing the suite count. These source/fake-test checks do not
 establish runtime behavior or production readiness.
+
+
+V17 verification: workflows #614 and #615 both completed successfully.
+Both runs passed the complete fake-only suite (design 79, orchestration 13,
+locked-body 19, append lifecycle 47, reconciliation lifecycle 24, preflight
+16, config 9, static checks 8) and completed isolated Apps Script source
+synchronization. No adapter runtime was invoked; no production readiness or
+exactly-once guarantee is implied.
