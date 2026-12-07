@@ -139,11 +139,11 @@ function testMantulRestoreV28NativeCoordinatorBoundaryDesign(){
    store.read().session.phase==='A';
  });
  check('LEASE_RELEASE_REQUIRES_NO_ACTIVE_BATCH',()=>{
-  const s=mantulRestoreV28State({session:{phase:'COMPLETE',activeBatch:{batchKey:'VB-1'}}});
+  const s=mantulRestoreV28State_({session:{phase:'COMPLETE',activeBatch:{batchKey:'VB-1'}}});
   return err(()=>mantulRestoreV28Decision_(s,'RELEASE_LEASE'),'ACTIVE_BATCH_BLOCKS_RELEASE');
  });
  check('NEXT_BATCH_REQUIRES_TERMINAL_PRIOR_BATCH',()=>{
-  const s=mantulRestoreV28State({session:{phase:'VERIFYING',activeBatch:{batchKey:'VB-1'}}});
+  const s=mantulRestoreV28State_({session:{phase:'VERIFYING',activeBatch:{batchKey:'VB-1'}}});
   return err(()=>mantulRestoreV28Decision_(s,'NEXT_BATCH'),'ACTIVE_BATCH_MUST_BE_TERMINAL');
  });
  const report={ok:failures.length===0,testOnly:true,tests,failures,
