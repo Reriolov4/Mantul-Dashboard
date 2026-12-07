@@ -7512,3 +7512,32 @@ Lanjutkan source-only audit berurutan pada helper benchmark Candidate A2a beriku
 
 ### Next action tunggal
 Setelah kedua workflow dokumentasi dan isolated push SUCCESS, operator hanya menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` dengan target `ok:true`, `tests:122`, `failures:[]`, dan seluruh safety flags false. Jangan jalankan ARM, holder, probe, summary, real benchmark, bootstrap, atau entrypoint real-service.
+
+
+## 7 Desember 2026 — Operator fake contracts 121/121 dan audit klaim bootstrap/runner
+
+### Rekonsiliasi jumlah assertion
+- Operator menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` pukul 14:28:17 WIB.
+- Hasil aktual: `ok:true`, `testOnly:true`, `tests:121`, `failures:[]`; seluruh safety flags `false`.
+- Audit source menunjukkan 121 pemanggilan `check(...)` yang dieksekusi di dalam runner. Hitungan statis 122 sebelumnya memasukkan satu deklarasi helper `function check(name,condition,detail)` sebagai pemanggilan assertion.
+- Dengan demikian tidak ada kontrak yang hilang: hasil yang benar adalah **121/121 PASS**. Tidak perlu menambah assertion atau meminta operator mengulang tes.
+- Fake harness saja; tidak ada Apps Script service, spreadsheet, sink, production, backup, Gate, FACT, restore writer, trigger, Advanced Sheets, atau deployment yang diakses.
+
+### Audit source-only berurutan
+- Setelah helper klasifikasi bootstrap recovery, helper `mantulAuditRT4A2aBMClaimBootstrap_()` ditinjau. Attempt token ditulis dan dibaca kembali sebelum state `CREATING`; kegagalan readback melempar error, lock dilepas melalui wrapper, dan attempt marker yang sudah tertulis membuat pemanggilan ulang berhenti fail-closed.
+- Helper `mantulAuditRT4A2aBMClaimRunner_()` ditinjau. Helper mensyaratkan bootstrap `READY`, sink ID cocok dengan pin, tidak ada prior state, tidak ada raw record yang sudah ada, property budget lulus, dan state `RUNNING` dibaca kembali sebelum mengembalikan sukses.
+- Tidak ditemukan cacat konkret pada dua helper tersebut dalam source review ini; tidak dilakukan patch source.
+- Review ini bukan bukti runtime/service atau concurrency nyata.
+
+### Source dan workflow
+- Source tetap commit `cd9fb205a9922a894a93f4ea644d3012c89cddf5`; tidak ada source commit baru.
+- Source workflow #315/run `47769298708` SUCCESS.
+- Dokumentasi terakhir sebelum entry ini: handoff commit `1e860abe543065b7047836f0de41152c5dd9bb81` dan jurnal commit `958a99b465aca2b50fe41cd1668eb5dfa7910d7a`; workflow #316/run `47769422900` dan #317/run `47769437029` SUCCESS.
+
+### Status dan batas keselamatan
+- Candidate A2a real runtime/API/performance tetap **NOT TESTED**; Stage 3 dan Candidate A tetap **PERFORMANCE FAIL / STOP**; production restore tetap **NOT READY**.
+- Tidak ada exactly-once guarantee; UserLock tetap same-user only. Fingerprint bukan autentikasi; audit ledger bukan immutable/tamper-proof.
+- Tidak ada akses/mutasi production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, sink, Advanced Sheets, deployment, atau production mutation.
+
+### Next action tunggal
+Lanjutkan source-only audit pada helper berikutnya dalam urutan file, yaitu `mantulAuditRT4A2aBMSetState_()`. Jangan menjalankan ARM, holder, probe, summary, real benchmark, bootstrap, atau entrypoint real-service.
