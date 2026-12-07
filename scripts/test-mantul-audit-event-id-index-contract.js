@@ -6,6 +6,34 @@ const vm = require('node:vm');
 
 const sourcePath = path.join(__dirname, '..', 'MantulAuditEventIdIndexDesignContract.gs');
 const source = fs.readFileSync(sourcePath, 'utf8');
+const adapterPath = path.join(__dirname, '..', 'MantulAuditEventIdIndexRuntimeAdapterV1.gs');
+const adapterSource = fs.readFileSync(adapterPath, 'utf8');
+new vm.Script(adapterSource, { filename: adapterPath });
+const staticChecks = [
+  ['authoritative_stage2_validator_before_preflight',
+    adapterSource.indexOf('expected=mantulAuditRT2Validate_(event)') < adapterSource.indexOf('context=mantulAuditIdxRT1Preflight_(cfg)')],
+  ['single_atomic_batch_update_shape',
+    adapterSource.includes('Sheets.Spreadsheets.batchUpdate({requests:plan.requests},cfg.spreadsheetId)')],
+  ['cooperative_script_lock',
+    adapterSource.includes('LockService.getScriptLock()') && adapterSource.includes('lock.tryLock(15000)')],
+  ['controlled_lock_release',
+    adapterSource.includes("lock.releaseLock(); release='RELEASED'")],
+  ['read_only_reconciliation',
+    adapterSource.includes('function reconcileMantulRestoreAuditEventIndexedV1') &&
+    !adapterSource.slice(adapterSource.indexOf('function reconcileMantulRestoreAuditEventIndexedV1')).includes('batchUpdate(')],
+  ['no_grid_growth_or_legacy_append',
+    !adapterSource.includes('.setValues(') && !adapterSource.includes('.insertRows(') &&
+    !adapterSource.includes('.appendRow(')],
+  ['no_hardcoded_spreadsheet_identifiers',
+    !/\\b[A-Za-z0-9_-]{40,}\\b/.test(adapterSource)],
+  ['no_finally_ack_shortcut',
+    !/finally\\s*\\{[^}]*ACKNOWLEDGED/.test(adapterSource)]
+];
+const staticFailures = staticChecks.filter(x => !x[1]).map(x => x[0]);
+if (staticFailures.length) {
+  console.error('MANTUL INDEX ADAPTER STATIC REVIEW FAILED:', JSON.stringify(staticFailures));
+  process.exit(1);
+}
 const sandbox = { console };
 vm.createContext(sandbox);
 vm.runInContext(source, sandbox, { filename: sourcePath, timeout: 5000 });
@@ -46,5 +74,7 @@ console.log('MANTUL AUDIT EVENT_ID INDEX CONTRACT PASS:', JSON.stringify({
   realLockAccess: result.realLockAccess,
   sinkCreated: result.sinkCreated,
   productionMutation: result.productionMutation,
-  exactlyOnceClaimed: result.exactlyOnceClaimed
+  exactlyOnceClaimed: result.exactlyOnceClaimed,
+  adapterSyntax: 'PASS',
+  adapterStaticChecks: staticChecks.length
 }));
