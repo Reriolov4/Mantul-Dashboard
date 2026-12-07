@@ -67,10 +67,13 @@ function mantulAuditRT4A2aBMTrialDecision_(outcome) {
     return {continue:false,reason:'TRIAL_OUTCOME_NOT_FULLY_ACKNOWLEDGED'};
   const required=['lockWaitMs','protectedBodyMs','lockReleaseMs','lockHoldMs','lookupMs','rowsScanned'];
   for (let i=0;i<required.length;i++) {
-    if (!Number.isFinite(Number(outcome[required[i]])) || Number(outcome[required[i]])<0)
+    const value=outcome[required[i]];
+    // Do not coerce null, booleans, empty strings, or numeric strings into
+    // measurements. Every acknowledged trial must carry an actual finite number.
+    if (typeof value!=='number' || !Number.isFinite(value) || value<0)
       return {continue:false,reason:'INVALID_METRIC_'+required[i]};
   }
-  if (Number(outcome.lockHoldMs)!==Number(outcome.protectedBodyMs)+Number(outcome.lockReleaseMs))
+  if (outcome.lockHoldMs!==outcome.protectedBodyMs+outcome.lockReleaseMs)
     return {continue:false,reason:'LOCK_TIMING_IDENTITY_MISMATCH'};
   return {continue:true,reason:null};
 }
@@ -1332,6 +1335,9 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('missing_api_verification_stops',mantulAuditRT4A2aBMTrialDecision_(Object.assign({},good,{apiResponseVerified:false})).continue===false);
   check('timing_identity_mismatch_stops',mantulAuditRT4A2aBMTrialDecision_(Object.assign({},good,{lockHoldMs:41})).continue===false);
   check('negative_metric_stops',mantulAuditRT4A2aBMTrialDecision_(Object.assign({},good,{rowsScanned:-1})).continue===false);
+  check('null_metric_is_not_coerced_to_zero',mantulAuditRT4A2aBMTrialDecision_(Object.assign({},good,{lockWaitMs:null})).continue===false);
+  check('numeric_string_metric_is_not_accepted',mantulAuditRT4A2aBMTrialDecision_(Object.assign({},good,{lookupMs:'5'})).continue===false);
+  check('boolean_metric_is_not_accepted',mantulAuditRT4A2aBMTrialDecision_(Object.assign({},good,{rowsScanned:false})).continue===false);
   const tuple=mantulAuditRT4A2aBMRawTuple_(100,2,good,77);
   check('raw_tuple_retains_required_timing_and_response_fields',tuple.baseline===100&&tuple.trial===2&&
     tuple.lockWaitMs===10&&tuple.protectedBodyMs===40&&tuple.lockReleaseMs===2&&tuple.lockHoldMs===42&&
