@@ -203,3 +203,6 @@ require('./test-mantul-restore-v27-lifecycle-interlock-audit.js');
 
 // V28 proposed native coordinator-boundary design model; pure/fake-only.
 require('./test-mantul-restore-v28-native-coordinator-boundary-design.js');
+
+// V29 static source-to-contract mapping audit; no runtime invocation.
+require('./test-mantul-restore-v29-source-to-contract-mapping.js');
