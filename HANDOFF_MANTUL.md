@@ -6959,3 +6959,33 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
 - Tidak membuat sink, mengaktifkan Advanced Sheets, mengakses production/backup/Gate/FACT/restore writer/trigger, melakukan deployment, atau mutasi production.
 - Candidate A2a real runtime/API/performance tetap NOT TESTED. Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP. Production restore tetap NOT READY. Tidak ada exactly-once guarantee.
+
+
+---
+
+## 7 Desember 2026 — Candidate A2a generic lock acquisition exception hardening (92 fake assertions pending)
+
+### Temuan source-only
+- Audit lanjutan menemukan `mantulAuditRT4A2aBMWithLock_()` melakukan `lock.tryLock(15000)` di luar blok `try/finally`.
+- Bila `tryLock()` melempar setelah status akuisisi menjadi ambigu, helper lama tidak mencoba `releaseLock()`. Helper ini dipakai oleh beberapa jalur claim, prepare, arm, dan summary.
+- Ini temuan statis; bukan reproduksi runtime dan bukan bukti lock sungguhan tertahan.
+
+### Koreksi source
+- Commit `07f7998428e9e1c28d7f94ec498158e6817baf3b`; file `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`.
+- Generic lock helper kini menangkap exception dari `tryLock`, mencoba `releaseLock()` best-effort, dan tetap melempar kegagalan akuisisi. Bila best-effort release juga melempar, detail kegagalannya ikut dicantumkan. Return `false` dari `tryLock` tetap fail-closed tanpa memanggil release.
+- Ditambahkan dua fake contracts: `generic_lock_trylock_exception_attempts_best_effort_release_and_stops` dan `generic_lock_trylock_exception_reports_best_effort_release_failure`.
+- Target suite menjadi **92 assertions**; hasil operator belum dijalankan.
+
+### Static validation
+- 1,374 source lines; 46 function declarations dari pola pemeriksaan yang digunakan; tidak ada nama fungsi duplikat.
+- Lightweight lexical delimiter/string/comment scan passed.
+- Fake test entrypoint tidak memiliki pemanggilan langsung ke service Apps Script berdasarkan pola yang diperiksa.
+- Assertion count dari pola `check(` adalah 93 termasuk deklarasi helper `check`, sehingga ada 92 assertion aktual.
+- Pemeriksaan ini statis, bukan full parser atau runtime proof.
+
+### Sinkronisasi dan tindak lanjut
+- Source workflow #262 / run `47756202370` sedang berjalan saat catatan ini dibuat. Tunggu workflow source dan step isolated Apps Script push SUCCESS sebelum meminta operator menjalankan tes.
+- Setelah source dan kedua dokumen tersinkron, operator hanya menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`; target `ok:true`, `tests:92`, `failures:[]`, seluruh safety flags false.
+- Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
+- Tidak membuat sink, mengaktifkan Advanced Sheets, mengakses production/backup/Gate/FACT/restore writer/trigger, deployment, atau mutasi production.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED. Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP. Production restore tetap NOT READY. Tidak ada exactly-once guarantee.
