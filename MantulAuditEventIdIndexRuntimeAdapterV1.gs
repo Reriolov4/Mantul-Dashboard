@@ -179,56 +179,18 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
   let acquired=false,dispatch='NOT_STARTED',readback='NOT_RUN',result=null;
   try {
     acquired=lock.tryLock(15000);
-    if(!acquired) return {status:'LOCK_UNAVAILABLE',acknowledged:false,automaticRetry:false,
-      spreadsheetIo:false,dispatchStarted:false};
-    const snapshot=mantulAuditIdxRT1ReadProbe_(context.index,expected,cfg);
-    const inspected=mantulAuditIdxDesignInspect_(snapshot,expected,cfg.indexCapacity,cfg.maxProbe);
-    if(inspected.status==='INDEX_MATCH_NEEDS_LEDGER_VERIFY') {
-      result=mantulAuditIdxRT1VerifyExisting_(inspected.match.slot,context.ledger,expected);
-      return Object.assign(result,{automaticRetry:false,appendAttempted:false});
-    }
-    if(inspected.status==='EVENT_ID_PAYLOAD_CONFLICT'||inspected.status==='INDEX_DUPLICATE_EVENT_ID'||
-       inspected.status==='INDEX_CHAIN_CORRUPT'||inspected.status==='INDEX_SLOT_CORRUPT'||
-       inspected.status==='INDEX_PROBE_LIMIT') {
-      return {status:inspected.status,acknowledged:false,automaticRetry:false,appendAttempted:false};
-    }
-    if(inspected.status!=='INDEX_INSERT_SLOT')
-      return {status:'INDEX_LOOKUP_FAILED',acknowledged:false,automaticRetry:false,appendAttempted:false};
-    const ledgerRow=context.ledger.getLastRow()+1;
-    if(ledgerRow>cfg.ledgerCapacity+1)
-      return {status:'LEDGER_CAPACITY_EXHAUSTED',acknowledged:false,automaticRetry:false,appendAttempted:false};
-    const slotIndex=inspected.slotIndex;
-    const ledgerTarget=context.ledger.getRange(ledgerRow,1,1,7).getValues()[0];
-    const indexTarget=context.index.getRange(slotIndex+2,1,1,5).getValues()[0];
-    if(!mantulAuditIdxRT1IsBlankRow_(ledgerTarget)||!mantulAuditIdxRT1IsBlankRow_(indexTarget))
-      return {status:'TARGET_NOT_BLANK',acknowledged:false,automaticRetry:false,appendAttempted:false};
-    const plan=mantulAuditIdxDesignBuildBatch_({
-      spreadsheetId:cfg.spreadsheetId,ledgerSheetId:cfg.ledgerSheetId,indexSheetId:cfg.indexSheetId,
-      ledgerRow:ledgerRow,slotIndex:slotIndex,capacity:cfg.indexCapacity,
-      ledgerTargetBlank:true,indexSlotEmpty:true,event:expected
-    });
-    const validPlan=mantulAuditIdxDesignValidateBatchPlan_(plan,{
-      spreadsheetId:cfg.spreadsheetId,ledgerSheetId:cfg.ledgerSheetId,indexSheetId:cfg.indexSheetId,
-      ledgerCapacity:cfg.ledgerCapacity,indexCapacity:cfg.indexCapacity,
-      ledgerRow:ledgerRow,slotIndex:slotIndex
-    });
-    if(!validPlan.valid) return {status:'BATCH_PLAN_REJECTED',acknowledged:false,
-      automaticRetry:false,appendAttempted:false,reason:validPlan.status};
-    dispatch='MAY_HAVE_STARTED';
-    const response=Sheets.Spreadsheets.batchUpdate({requests:plan.requests},cfg.spreadsheetId);
-    if(!response||typeof response!=='object'||!Array.isArray(response.replies)||
-       response.replies.length!==2) {
-      result={status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,appendAttempted:true,
-        reason:'BATCH_RESPONSE_MALFORMED'};
+    if(!acquired) {
+      result={status:'LOCK_UNAVAILABLE',acknowledged:false,automaticRetry:false,
+        spreadsheetIo:false,dispatchStarted:false};
     } else {
-      const ledgerRaw=mantulAuditIdxRT1LedgerRaw_(context.ledger,ledgerRow);
-      const indexRaw=mantulAuditIdxRT1IndexRaw_(context.index,slotIndex);
-      const exact=mantulAuditIdxDesignVerifyRawRows_(ledgerRaw,indexRaw,expected,ledgerRow);
-      readback=exact.status==='READBACK_EXACT'?'EXACT':'MISMATCH';
-      result=exact.status==='READBACK_EXACT'?
-        {status:'PENDING_LOCK_RELEASE',acknowledged:false,appendAttempted:true}:
-        {status:'COMMITTED_UNVERIFIED',acknowledged:false,automaticRetry:false,
-          appendAttempted:true,reason:exact.status};
+      result=mantulAuditIdxRT1RunLocked_(context,expected,cfg,state=>{
+        dispatch=state.dispatch;
+        readback=state.readback;
+      });
+      dispatch=result._dispatch||dispatch;
+      readback=result._readback||readback;
+      delete result._dispatch;
+      delete result._readback;
     }
   } catch(err) {
     result={status:dispatch==='MAY_HAVE_STARTED'?'OUTCOME_UNKNOWN':'RUNTIME_OPERATION_FAILED',
@@ -290,3 +252,66 @@ function reconcileMantulRestoreAuditEventIndexedV1(event,config) {
   }
   return result||{status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false};
 }
+/** Locked operation body. It never releases the caller-owned ScriptLock. */
+function mantulAuditIdxRT1RunLocked_(context,event,cfg,onState) {
+  const snapshot=mantulAuditIdxRT1ReadProbe_(context.index,event,cfg);
+  const inspected=mantulAuditIdxDesignInspect_(snapshot,event,cfg.indexCapacity,cfg.maxProbe);
+  if(inspected.status==='INDEX_MATCH_NEEDS_LEDGER_VERIFY') {
+    const existing=mantulAuditIdxRT1VerifyExisting_(inspected.match.slot,context.ledger,event);
+    return Object.assign(existing,{automaticRetry:false,appendAttempted:false});
+  }
+  if(inspected.status==='EVENT_ID_PAYLOAD_CONFLICT'||inspected.status==='INDEX_DUPLICATE_EVENT_ID'||
+     inspected.status==='INDEX_CHAIN_CORRUPT'||inspected.status==='INDEX_SLOT_CORRUPT'||
+     inspected.status==='INDEX_PROBE_LIMIT')
+    return {status:inspected.status,acknowledged:false,automaticRetry:false,appendAttempted:false};
+  if(inspected.status!=='INDEX_INSERT_SLOT')
+    return {status:'INDEX_LOOKUP_FAILED',acknowledged:false,automaticRetry:false,appendAttempted:false};
+  const ledgerRow=context.ledger.getLastRow()+1;
+  if(ledgerRow>cfg.ledgerCapacity+1)
+    return {status:'LEDGER_CAPACITY_EXHAUSTED',acknowledged:false,automaticRetry:false,appendAttempted:false};
+  const slotIndex=inspected.slotIndex;
+  const ledgerTarget=context.ledger.getRange(ledgerRow,1,1,7).getValues()[0];
+  const indexTarget=context.index.getRange(slotIndex+2,1,1,5).getValues()[0];
+  if(!mantulAuditIdxRT1IsBlankRow_(ledgerTarget)||!mantulAuditIdxRT1IsBlankRow_(indexTarget))
+    return {status:'TARGET_NOT_BLANK',acknowledged:false,automaticRetry:false,appendAttempted:false};
+  const plan=mantulAuditIdxDesignBuildBatch_({
+    spreadsheetId:cfg.spreadsheetId,ledgerSheetId:cfg.ledgerSheetId,indexSheetId:cfg.indexSheetId,
+    ledgerRow:ledgerRow,slotIndex:slotIndex,capacity:cfg.indexCapacity,
+    ledgerTargetBlank:true,indexSlotEmpty:true,event:event
+  });
+  const validPlan=mantulAuditIdxDesignValidateBatchPlan_(plan,{
+    spreadsheetId:cfg.spreadsheetId,ledgerSheetId:cfg.ledgerSheetId,indexSheetId:cfg.indexSheetId,
+    ledgerCapacity:cfg.ledgerCapacity,indexCapacity:cfg.indexCapacity,
+    ledgerRow:ledgerRow,slotIndex:slotIndex
+  });
+  if(!validPlan.valid)
+    return {status:'BATCH_PLAN_REJECTED',acknowledged:false,automaticRetry:false,
+      appendAttempted:false,reason:validPlan.status};
+  onState({dispatch:'MAY_HAVE_STARTED',readback:'NOT_RUN'});
+  let response;
+  try {
+    response=Sheets.Spreadsheets.batchUpdate({requests:plan.requests},cfg.spreadsheetId);
+  } catch(err) {
+    return {status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,appendAttempted:true,
+      error:String(err&&err.message||err),_dispatch:'MAY_HAVE_STARTED'};
+  }
+  if(!response||typeof response!=='object'||!Array.isArray(response.replies)||response.replies.length!==2)
+    return {status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,appendAttempted:true,
+      reason:'BATCH_RESPONSE_MALFORMED',_dispatch:'MAY_HAVE_STARTED'};
+  let ledgerRaw,indexRaw,exact;
+  try {
+    ledgerRaw=mantulAuditIdxRT1LedgerRaw_(context.ledger,ledgerRow);
+    indexRaw=mantulAuditIdxRT1IndexRaw_(context.index,slotIndex);
+    exact=mantulAuditIdxDesignVerifyRawRows_(ledgerRaw,indexRaw,event,ledgerRow);
+  } catch(err) {
+    return {status:'COMMITTED_UNVERIFIED',acknowledged:false,automaticRetry:false,appendAttempted:true,
+      reason:'READBACK_FAILED',error:String(err&&err.message||err),_dispatch:'MAY_HAVE_STARTED'};
+  }
+  if(exact.status!=='READBACK_EXACT')
+    return {status:'COMMITTED_UNVERIFIED',acknowledged:false,automaticRetry:false,appendAttempted:true,
+      reason:exact.status,_dispatch:'MAY_HAVE_STARTED'};
+  onState({dispatch:'APPLIED',readback:'EXACT'});
+  return {status:'PENDING_LOCK_RELEASE',acknowledged:false,appendAttempted:true,
+    _dispatch:'APPLIED',_readback:'EXACT'};
+}
+\n
