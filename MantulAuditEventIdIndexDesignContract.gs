@@ -128,7 +128,13 @@ function mantulAuditIdxDesignInspect_(snapshot, event, capacity, maxProbe) {
       mantulAuditIdxDesignFail_('INDEX_SNAPSHOT_SEQUENCE_INVALID');
     }
     seen[p.index]=true;
-    const checked=mantulAuditIdxDesignValidateSlot_(p.slot);
+    let checked;
+    try { checked=mantulAuditIdxDesignValidateSlot_(p.slot); }
+    catch(err) {
+      if(String(err && err.message || err)==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SLOT_CORRUPT')
+        return {status:'INDEX_SLOT_CORRUPT',index:p.index,visited:visited};
+      throw err;
+    }
     visited.push({probe:i,index:p.index,empty:checked.empty,slot:checked.slot||null});
     if (checked.empty) emptySlots.push({probe:i,index:p.index});
     else if (String(checked.slot.eventId)===eventId) matches.push({probe:i,index:p.index,slot:checked.slot});
