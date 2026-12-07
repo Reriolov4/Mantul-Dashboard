@@ -8088,3 +8088,14 @@ Tunggu source/docs workflows dan step `Push source to isolated test Apps Script 
 - Workbook-wide remaining grid-cell budget has not been inspected and must be verified read-only before provisioning.
 - Source-only documentation update only; no runtime code, spreadsheet, sink, properties, lock, trigger, Gate, restore writer, production/backup/FACT, or deployment accessed or changed.
 - Current decision: provisional planning dimensions recorded; implementation and sink provisioning NOT AUTHORIZED; production restore NOT READY.
+
+
+## 7 Desember 2026 — Additional static review: bounded index-read completeness
+
+- Static comparison found an acceptance gap in the pure fake lookup helper: it accepts a capacity-sized in-memory array and treats an undefined slot as empty. It does not prove that all positions in the runtime's bounded (maximum 64-slot) probe window were actually read.
+- This is not a production defect finding; no runtime adapter exists. It means the fake contract does not yet enforce the design's bounded-read completeness.
+- Before adapter implementation, define an explicit probe snapshot with exact expected indices and one verified value per index; reject missing, duplicate, reordered, out-of-window, and malformed entries. Preserve logical order across wraparound's two ranges.
+- Extend fake-only contract coverage and run local pure-JS validation before reconsidering implementation. No Apps Script runtime test is authorized by this finding.
+- Capacity planning remains provisional: N=5,000, L=5,000, C=16,384, max probe 64; 116,932 minimum allocated grid cells including header rows. Actual long-lived target ledger state and workbook-wide remaining cell budget remain unverified.
+- No runtime source, spreadsheet, sink, Properties, lock, trigger, Gate, restore writer, production/backup/FACT, or deployment changed.
+- Runtime implementation and new sink provisioning NOT AUTHORIZED; production restore NOT READY.
