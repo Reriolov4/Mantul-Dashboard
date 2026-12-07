@@ -78,7 +78,7 @@ check('exact_replay_requires_successful_release', result.status === 'ALREADY_REC
 
 reset();
 sandbox.mantulAuditIdxRT1RunLocked_ = () => ({ status: 'ALREADY_RECORDED_EXACT', acknowledged: true, row: 2 });
-sandbox.LockService.getScriptLock = () => ({ tryLock: () => true, releaseLock: () => { throw new Error('release unknown'); } });
+sandbox.LockService.getScriptLock = () => ({ tryLock: () => true, hasLock: () => true, releaseLock: () => { throw new Error('release unknown'); } });
 result = sandbox.appendMantulRestoreAuditEventIndexedV1({}, {});
 check('exact_replay_release_failure_withholds_ack',
   result.status === 'COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN' && result.acknowledged === false);
@@ -96,7 +96,7 @@ result = sandbox.appendMantulRestoreAuditEventIndexedV1({}, {});
 check('preflight_failure_stops_before_lock', result.status === 'PREFLIGHT_FAILED');
 
 reset();
-sandbox.LockService.getScriptLock = () => ({ tryLock: () => true, releaseLock: () => {} });
+sandbox.LockService.getScriptLock = () => (()=>{let held=false;return{tryLock:()=>{held=true;return true;},hasLock:()=>held,releaseLock:()=>{held=false;}};})();
 result = sandbox.reconcileMantulRestoreAuditEventIndexedV1({}, {});
 check('reconcile_absent_index_is_unknown_not_retryable',
   result.status === 'OUTCOME_UNKNOWN' && result.automaticRetry === false);
@@ -108,7 +108,7 @@ result = sandbox.reconcileMantulRestoreAuditEventIndexedV1({}, {});
 check('reconcile_release_failure_is_unknown', result.status === 'OUTCOME_UNKNOWN' && result.acknowledged === false);
 
 reset();
-sandbox.LockService.getScriptLock = () => ({ tryLock: () => false, releaseLock: () => {} });
+sandbox.LockService.getScriptLock = () => ({ tryLock: () => false, hasLock: () => false, releaseLock: () => {} });
 result = sandbox.reconcileMantulRestoreAuditEventIndexedV1({}, {});
 check('reconcile_lock_unavailable_is_non_mutating', result.status === 'LOCK_UNAVAILABLE' && result.acknowledged === false);
 
