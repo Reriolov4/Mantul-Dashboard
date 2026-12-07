@@ -124,3 +124,15 @@ Never delete, clear, reset, re-seed, re-run, or automatically recover an ambiguo
 - Google Sheets API enablement in the associated Cloud project remains NOT VERIFIED. The available integrations do not provide Cloud project service administration; an authorized operator must confirm this in the Apps Script project settings / associated Google Cloud Console. If disabled, enable only the Google Sheets API.
 - Do not run Phase 2 until the Cloud API status is confirmed and the operator separately approves Phase 2 read-only runtime preflight.
 - No sink creation, benchmark, probes, summary, or production/backup access is authorized.
+
+
+
+## 8. Phase 2 operator approval and preflight gap — 7 December 2026
+
+- Operator confirmed the isolated Apps Script project UI: the Script ID matches the pinned isolated project, Project Settings shows GCP `Default`, and Editor > Services lists `Sheets`.
+- This confirms the Advanced Sheets service is listed in the project UI. It does not prove that `Sheets.Spreadsheets.Values.append` is callable at runtime; Phase 2 must test method availability without invoking append.
+- Operator explicitly approved Phase 2 read-only runtime preflight only (“oke bro lanjutkan”). No approval was granted for Phase 3 sink creation, Phase 4 benchmark, Phase 5 probes, Phase 6 summary, or production/backup access.
+- Static source review found no dedicated, separately callable Phase 2 preflight entrypoint in `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`. The existing bootstrap is not safe for Phase 2: `createMantulRestoreAuditCandidateA2aSinkStage4()` claims bootstrap state and creates a new spreadsheet. Do not run it as a substitute.
+- The assistant has no direct Apps Script execution integration in this session. Therefore no runtime function or Script Properties were read, no Sheets API call was made, and Phase 2 has **NOT EXECUTED** (approval received, but blocked pending a safe entrypoint).
+- Next: implement and statically review one read-only preflight entrypoint on the same branch; it must verify Script ID, inspect only the named A2a properties/markers without printing sensitive values, calculate property-store usage/budget, and check that the Advanced Sheets append method exists without calling it. No property writes/deletes, spreadsheet access/creation, append, locks for benchmark, triggers, Gate, cache, production, or backup.
+- After source review and isolated source-push workflow SUCCESS, ask the operator to run only that preflight entrypoint and return its log. Stop/manual review on wrong project, unexpected markers, budget failure, or missing method. Phase 3–6 remain separately approval-gated.
