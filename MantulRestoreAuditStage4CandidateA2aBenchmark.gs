@@ -719,6 +719,21 @@ function holdMantulRestoreAuditCandidateA2aShortLockStage4() {
   if (result.ok) Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK HOLDER: LOCK_HELD_1000MS');
   return result;
 }
+function mantulAuditRT4A2aBMGetProbeLockOrFail_(props,index,lockFactory) {
+  // Lock-object creation is itself an external service boundary. If it throws
+  // after the attempt was claimed as MEASURING, poison the attempt immediately.
+  try {
+    const lock=lockFactory();
+    if (!lock || typeof lock.tryLock!=='function' || typeof lock.releaseLock!=='function')
+      throw new Error('PROBE_SCRIPT_LOCK_UNAVAILABLE');
+    return {ok:true,lock:lock};
+  } catch(err) {
+    const reason='PROBE_SCRIPT_LOCK_SETUP_FAILED:'+String(err&&err.message||err);
+    const failed=mantulAuditRT4A2aBMFailProbeAttempt_(props,index,reason);
+    return {ok:false,status:failed.status,reason:failed.reason};
+  }
+}
+
 function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
   mantulAuditRT4A2aBMGuard_();
   const props=PropertiesService.getScriptProperties(),raw=props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_);
@@ -741,7 +756,10 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
     return {ok:false,testOnly:true,status:'PROBE_NOT_OVERLAPPED_WITH_HOLDER',
       samplesRecorded:index,instruction:'Attempt is durably recorded as non-overlapped; run is fail-stopped and must not be retried.'};
   }
-  const lock=LockService.getScriptLock();
+  const probeLock=mantulAuditRT4A2aBMGetProbeLockOrFail_(props,index,function(){return LockService.getScriptLock();});
+  if (!probeLock.ok) return {ok:false,testOnly:true,status:probeLock.status,reason:probeLock.reason,
+    spreadsheetIo:false,appendAttempted:false};
+  const lock=probeLock.lock;
   const probeStartedAtMs=Date.now(),holderAgeMs=probeStartedAtMs-startedAt;
   const minimumExpectedWaitMs=Math.max(1,1000-holderAgeMs-100);
   let waitMs,timeout=false,probeLockReleaseSucceeded=null,probeLockReleaseError=null;
@@ -952,6 +970,16 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   const releaseFailClaim=mantulAuditRT4A2aBMStartProbeAttempt_(releaseFailProps,1,releaseFailUserLock);
   check('user_lock_release_failure_poison_marks_attempt',releaseFailClaim.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
     JSON.parse(releaseFailProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='FAILED');
+  const probeLockSetupProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'MEASURING',startedAtMs:1000}),
+    [MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES'
+  });
+  const probeLockSetupFailure=mantulAuditRT4A2aBMGetProbeLockOrFail_(probeLockSetupProps,1,
+    function(){throw new Error('FAKE_SCRIPT_LOCK_GET_FAILURE');});
+  check('probe_script_lock_creation_failure_poison_marks_attempt_and_stops_run',
+    probeLockSetupFailure.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
+    JSON.parse(probeLockSetupProps.getProperty(mantulAuditRT4A2aBMProbeAttemptKey_(1))).status==='FAILED'&&
+    probeLockSetupProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='PROBE_FAIL_STOPPED');
   const holderBusyProps=fakeProps({
     [MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01']:JSON.stringify({index:1,status:'ARMED',armedAtMs:1})
   });
