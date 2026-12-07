@@ -5677,3 +5677,12 @@ These are in-memory contract outcomes, not proof of actual API behavior. A real 
 ### Boundaries
 
 This change is pure source logic only. It does not implement a runtime adapter, call Apps Script services, access or mutate any spreadsheet, create/reuse a sink, write Script Properties, acquire a real lock, run runtime tests, access production/backup/FACT/Gate/restore writer/triggers, or deploy. Candidate A2a Phase 4 evidence remains immutable; Phase 5/6 remain unauthorized; production restore remains NOT READY.
+
+
+## 7 Desember 2026 — hardening klasifikasi readback dan dispatch audit index (source-only)
+
+- Static review menemukan risiko fail-open klasifikasi: `undefined` sebelumnya diperlakukan seperti slot kosong (`null`), dan dispatch status tak dikenal sebelumnya masuk kategori `WRITE_NOT_CONFIRMED`.
+- Perbaikan pada `MantulAuditEventIdIndexDesignContract.gs`: hanya `null` yang berarti slot kosong terverifikasi; `undefined` berarti readback belum lengkap. Recovery mengembalikan `OUTCOME_UNKNOWN` / `READBACK_INCOMPLETE` tanpa retry. Finalisasi hanya menganggap `REJECTED` sebagai penolakan definitif; status dispatch lain yang tidak dikenal tetap `OUTCOME_UNKNOWN`.
+- Ditambahkan 4 assertion fake-only. Total yang diharapkan sekarang 79, tetapi belum dijalankan; push source bukan bukti test pass.
+- Commit source: `231260990746379afcfdd95bd73807bf957e50d6`. Tidak ada runtime Apps Script atau layanan spreadsheet yang dipanggil. Tidak ada sink baru atau mutasi target.
+- Phase 4 tetap FAIL_STOP; Phase 5/6 tidak diotorisasi; production restore NOT READY.
