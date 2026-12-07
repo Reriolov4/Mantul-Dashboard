@@ -29,8 +29,11 @@ digest verification in a future native implementation.
 
 ## Verification
 
-CI status pending at handoff preparation. Update only after the V31 runner
-result and isolated source-sync workflow are confirmed.
+All 15/15 V31 fake-only tests passed in workflow #719 / run `47946550614`:
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47946550614
+The Node suite and isolated Apps Script source synchronization succeeded.
+This is source synchronization only, not Apps Script function execution or
+deployment.
 
 ## Limitations
 
