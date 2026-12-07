@@ -14,6 +14,9 @@ function mantulRestoreV22Session_(operationId, activeBatch) {
     persistenceAmbiguous:false,lease:{status:'ACTIVE',token:'V22-LEASE'}};
 }
 function mantulRestoreV22Prepare_(session, eventType, batch, extra) {
+  if(session.auditAmbiguous===true || session.persistenceAmbiguous===true) {
+    mantulRestoreV22Fail_('UNRESOLVED_COORDINATOR_STATE');
+  }
   const payload=Object.assign({batchKey:batch.batchKey,batchKind:batch.kind,
     sheetName:batch.sheetName,startRow:batch.startRow,endRow:batch.endRow,
     operationId:session.operationId},extra||{});
@@ -137,7 +140,7 @@ function testMantulRestoreV22AdversarialCoordinatorDescriptorContract() {
   check('AUDIT_AMBIGUITY_BLOCKS_SEQUENCE_AND_LEASE_RELEASE',()=>{
     const b=batch('WB-1','WRITE_VALUES'),s=mantulRestoreV22Session_('V22-OP',b);
     const p=mantulRestoreV22Prepare_(s,'WRITER_BATCH_STARTED',b);
-    s.auditAmbiguous=true;
+    p.session.auditAmbiguous=true;
     const canAdvance=(()=>{try{mantulRestoreV22Prepare_(p.session,'WRITER_BATCH_SUCCEEDED',b);return true;}catch(e){return false;}})();
     const saved=mantulRestoreEventDescriptorFakePersist_(p.session,s.lease,1,100);
     const loaded=mantulRestoreParseEnvelope_(saved.serialized,'V22-OP',mantulRestoreFakeDigest_);
