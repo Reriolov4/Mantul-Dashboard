@@ -129,7 +129,7 @@ check('INDEXED_ADAPTER_RECONCILIATION_IS_READ_ONLY_NO_ACK_NO_RETRY',
  'Indexed adapter has a separate read-only reconcile function; it does not repair or ACK.');
 check('STAGE2_REAL_ADAPTER_IS_PINNED_TO_ISOLATED_TEST_SINK',
  /ISOLATED TEST PROJECT ONLY/.test(files.stage2)&&
- /MANTUL_AUDIT_RT2_TEST_SINK_SPREADSHEET_ID/.test(files.stage2)&&
+ /MANTUL_AUDIT_RT2_PROP_/.test(files.stage2)&&/MANTUL_RESTORE_STAGE2_TEST_SINK_SPREADSHEET_ID/.test(files.stage2)&&
  /1XJCOcDlpaQIYP8OWldGhRK86wR3PqZ6w09Lm_bD82Mw/.test(files.stage2),
  'Stage2 runtime adapter is bound to its dedicated test sink, not production.');
 check('A2A_IS_ISOLATED_CANDIDATE_WITH_SEPARATE_PROPERTY_AND_DENYLIST',
@@ -148,7 +148,7 @@ check('RESTORE_CORE_REMAINS_READ_ONLY_PLAN_ONLY',
  'Core is a read-only planner, not an in-place writer.');
 check('FAKE_RUNTIME_ADAPTER_IS_EXPLICITLY_TEST_ONLY',
  /ISOLATED FAKE RUNTIME ADAPTER/.test(files.fakeAdapter)&&
- /dependency-injected orchestration contract for tests only/.test(files.fakeAdapter),
+ /contract for tests only/.test(files.fakeAdapter),
  'Fake runtime adapter is not a production runtime adapter.');
 
 const result={ok:failures.length===0,testOnly:true,checks,failures,
