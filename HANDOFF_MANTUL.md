@@ -8052,3 +8052,16 @@ Pada baseline 5.000, protected-body p95 1.199 ms dan lookup p95 1.022 ms juga me
 
 ### Next action tunggal
 Tunggu source/docs workflows dan step `Push source to isolated test Apps Script project` selesai SUCCESS. Setelah itu jalankan hanya fake-only contract test di atas dan kirim log lengkap. Jangan jalankan entrypoint runtime lainnya.
+
+
+### Hasil Apps Script V8 — 7 Desember 2026, 16:33 WIB
+- Operator menjalankan hanya `testMantulAuditEventIdIndexDesignContractStage1()`.
+- Log lengkap: `ok:true`, `testOnly:true`, phase `EVENT_ID_INDEX_DESIGN_FAKE_CONTRACT`, `tests:24`, `failures:[]`.
+- Seluruh safety flags false: spreadsheetAccess, advancedSheetsAccess, scriptPropertiesAccess, realLockAccess, sinkCreated, productionAccess, backupAccess, gateAccess, factAccess, restoreWriterAccess, triggerAccess, deployment, productionMutation, exactlyOnceClaimed.
+- **Apps Script V8 fake contract PASS 24/24.** Ini memastikan fungsi fake-only berjalan di runtime Apps Script, bukan integrasi Google Sheets API, bukan concurrency ScriptLock, dan bukan benchmark.
+- Dua validasi pure-contract sekarang lulus: isolated JavaScript harness 24/24 dan Apps Script V8 24/24.
+
+### Status dan langkah berikutnya
+- Static design review + fake contract validation selesai. Belum ada runtime adapter implementation.
+- Langkah berikutnya: source-only acceptance review untuk implementasi (canonical Stage2 envelope mapping, index capacity/probe sizing, fixed grid provisioning, migration/backfill, batch request/readback contract, ambiguity/recovery behavior, external-writer controls). Setelah itu presentasikan design gate untuk persetujuan user.
+- Tidak ada sink baru atau runtime test yang diotorisasi. Phase 5/6 tetap NOT AUTHORIZED; Phase 5 blocked oleh Phase 4 FAIL_STOP. Production restore tetap NOT READY.
