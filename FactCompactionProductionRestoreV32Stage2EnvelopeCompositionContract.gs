@@ -12,7 +12,7 @@ function mantulRestoreV32BaseSession_(){
   writerSession:{status:'ACTIVE',batchCount:1,lastBatchReceipt:null},
   verifierSession:{status:'IDLE',activeBatch:null,lastBatchReceipt:null},
   coordinatorAudit:{schemaVersion:1,nextSequence:1,appendState:'NONE',
-   auditAmbiguous:false,lastAcknowledged:null,pendingTerminalReceipt:null}};
+   pendingEventId:null,auditAmbiguous:false,lastAcknowledged:null,pendingTerminalReceipt:null}};
 }
 function mantulRestoreV32Lease_(){
  return {status:'ACTIVE',workerId:'FAKE-WORKER-32',token:'FAKE-LEASE-32',
