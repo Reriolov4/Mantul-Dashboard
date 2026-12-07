@@ -6724,3 +6724,27 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Continue source-only review of Candidate A2a and its surrounding harness; record findings and add fake contracts only when justified.
 - Do not run ARM, holder, probe, summary, benchmark, bootstrap, or any real-service entrypoint. No sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, or deployment is authorized.
 - Candidate A2a real runtime/API/performance remains NOT TESTED. Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP. Production restore remains NOT READY. No exactly-once guarantee.
+
+
+## 7 Desember 2026 — A2a probe ScriptLock creation exception fail-stop hardening (fake contract pending)
+
+### Source-only audit finding
+- Static review of `probeMantulRestoreAuditCandidateA2aShortLockStage4()` found `LockService.getScriptLock()` was called after the one-way attempt changed to `MEASURING`, but before the `tryLock()` try/catch. If ScriptLock object creation itself threw, the exception escaped and the attempt could remain `MEASURING` without poisoning the run.
+- This was a source-path exception-handling gap; no Apps Script runtime/service was invoked to reproduce it.
+
+### Source correction
+- Source commit: `e642e66cc580e8d9272c31cc5bcbae634fb47ecd`.
+- File: `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`; branch: `restore-runtime-stage1-isolated`.
+- Added injectable `mantulAuditRT4A2aBMGetProbeLockOrFail_()` to validate the lock object and convert lock-object creation/setup exceptions into the existing no-ScriptLock fail-stop path: durable FAILED marker and `PROBE_FAIL_STOPPED`.
+- Replaced the unguarded ScriptLock object creation in the probe entrypoint with this helper.
+- Added one fake-only contract for a thrown ScriptLock factory; expected total is now 86 assertions.
+
+### Static checks
+- Source now has 1,213 lines and 42 top-level function declarations; no duplicate declarations.
+- Lightweight delimiter/string/comment scan passed with no unclosed delimiters.
+- Fake test entrypoint has no actual Apps Script service-call tokens (PropertiesService, LockService, SpreadsheetApp, ScriptApp, Logger, Utilities, Sheets). This is static lexical checking only, not a full Apps Script parser/runtime test.
+
+### Next action and safety boundary
+- Wait for source and documentation push workflows to report SUCCESS, then operator runs only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`; target `ok:true`, `tests:86`, `failures:[]`, all safety flags false.
+- Do not run ARM, holder, probe, summary, benchmark, bootstrap, or any real-service entrypoint. No sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, or deployment is authorized.
+- Candidate A2a real runtime/API/performance remains NOT TESTED. Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP. Production restore remains NOT READY. No exactly-once guarantee.
