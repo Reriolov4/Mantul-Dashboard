@@ -17,7 +17,7 @@ const result=vm.runInContext('testMantulRestoreV25ActualCoordinatorDurableVerifi
 if(!result||result.ok!==true||result.tests!==10||result.failures.length!==0||
  result.actualCrossLayerVerifierCoordinatorInvoked!==true||
  result.actualPureVerifierPrepareAndCompareInvoked!==true||
- result.v24ReceiptContractComposed!==true||result.stage2DescriptorContractComposed!==true||
+ result.v24ReceiptSemanticsApplied!==true||result.v25CompactReceiptProjection!==true||result.stage2DescriptorContractComposed!==true||
  result.fakePersistenceAndSinkOnly!==true||result.runtimeAdapterInvoked!==false||
  result.appsScriptServicesAccessed!==false||result.spreadsheetAccessed!==false||
  result.productionAccessed!==false||result.backupAccessed!==false||
