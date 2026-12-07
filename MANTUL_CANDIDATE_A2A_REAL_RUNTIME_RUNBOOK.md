@@ -100,7 +100,7 @@ Never delete, clear, reset, re-seed, re-run, or automatically recover an ambiguo
 ## 5. Current status
 
 - Phase 0: source identity/configuration review complete; no runtime service called.
-- Phase 1: IN PROGRESS — operator approved Phase 1; manifest now declares Google Sheets Advanced Service v4 and isolated source push is running. Cloud project API enablement has not been verified or performed; no Cloud project administration integration is available in this workflow. Do not treat Phase 1 as complete until API enablement is confirmed where required and isolated push succeeds.
+- Phase 1: MANIFEST + ISOLATED PUSH PASS; Cloud project API enablement NOT VERIFIED. Manifest commit `0d1dc9f8066e1ff812927dcb4419830217f26adb`; isolated push #342 / run `47776792154` SUCCESS. Documentation push #343 / `47776847550` and #344 / `47776878785` also SUCCESS. The associated Cloud project's Google Sheets API status has not been verified or changed here.
 - Phase 2: BLOCKED — no approval to inspect runtime Script Properties/services.
 - Phase 3: BLOCKED — no sink created; no approval to execute bootstrap.
 - Phase 4–6: BLOCKED — no runtime benchmark/probe/summary approval.
@@ -114,10 +114,13 @@ Never delete, clear, reset, re-seed, re-run, or automatically recover an ambiguo
 - Updated `appsscript.json` to declare `dependencies.enabledAdvancedServices` with `{ userSymbol: "Sheets", serviceId: "sheets", version: "v4" }`; preserved `timeZone: Asia/Jakarta`, `exceptionLogging: STACKDRIVER`, and `runtimeVersion: V8`.
 - Manifest JSON was parsed and the exact service identifier/version/symbol checked before commit.
 - Manifest commit: `0d1dc9f8066e1ff812927dcb4419830217f26adb`.
-- Isolated push workflow run #342 / run ID `47776792154` was triggered by the manifest commit; its final status must be checked before declaring push complete.
+- Isolated push workflow #342 / run ID `47776792154`: SUCCESS; step `Push source to isolated test Apps Script project` completed successfully. Documentation pushes #343 / `47776847550` and #344 / `47776878785`: SUCCESS.
 - The available integrations do not expose Google Cloud project service administration. Therefore the matching Google Sheets API enablement in the isolated Cloud project is NOT VERIFIED and was NOT performed here. Do not infer it is enabled merely because the manifest declares the Advanced Service.
 - No runtime Apps Script function was executed; no Script Properties were read; no sink was created; no API request was sent; no benchmark/probe/summary was run.
 
-## 7. Next decision
+## 7. Current boundary and next decision
 
-After run #342 completes successfully, confirm whether the Google Sheets API is enabled for the Cloud project associated with the isolated Apps Script project. This confirmation must be done in the Apps Script project settings / associated Google Cloud Console by an authorized operator. If it is already enabled, Phase 1 can be marked complete; if not, enable only the Google Sheets API there. Phase 2 read-only runtime preflight still requires separate explicit approval. This does not authorize sink creation, benchmark, or production/backup access.
+- Phase 1 manifest configuration and isolated source push are PASS.
+- Google Sheets API enablement in the associated Cloud project remains NOT VERIFIED. The available integrations do not provide Cloud project service administration; an authorized operator must confirm this in the Apps Script project settings / associated Google Cloud Console. If disabled, enable only the Google Sheets API.
+- Do not run Phase 2 until the Cloud API status is confirmed and the operator separately approves Phase 2 read-only runtime preflight.
+- No sink creation, benchmark, probes, summary, or production/backup access is authorized.
