@@ -694,3 +694,30 @@ No Apps Script adapter runtime invocation, sink creation, production/backup/
 FACT/Gate/restore-writer/trigger/deployment access or mutation. Candidate A2a
 Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
 remains **NOT READY**.
+
+
+## 15. Actual fake SpreadsheetApp preflight V7 (7 Dec 2026)
+
+Added `scripts/test-mantul-audit-event-id-index-preflight.js`. This suite
+executes the actual `mantulAuditIdxRT1Preflight_()` and actual workbook
+metadata validator against fake SpreadsheetApp/spreadsheet/sheet/range
+objects. It also invokes the public append entry point with an actual
+preflight failure and verifies no lock acquisition or batch dispatch occurs.
+
+V7 covers nine cases: valid metadata, spreadsheet identity mismatch, missing
+required tab, header schema mismatch, target grid dimension mismatch,
+workbook cell budget exceeded, header read exception, append stopping before
+lock/dispatch on preflight failure, and openById exception.
+
+Workflow #538 / run `47829765203`: SUCCESS. Suites: design 79/79, outer
+orchestration V1 13/13, locked-body V2 15/15, append lifecycle V3 26/26,
+read-only reconciliation V4 11/11, actual fake preflight 9/9, static checks
+8/8. Source push to isolated Apps Script test project succeeded. Test commit
+`96744c384dc806aa98cd13ceadbe4e6e7bb25179`.
+
+Remaining source-only review: config/input validation edges, unusual workbook
+metadata shapes, typed-cell values, and all public API error branches. No
+Apps Script adapter runtime invocation, sink creation, production/backup/
+FACT/Gate/restore-writer/trigger/deployment access or mutation. Candidate A2a
+Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
+remains **NOT READY**.
