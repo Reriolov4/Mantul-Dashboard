@@ -348,6 +348,71 @@ function mantulAuditIdxDesignFinalizeAttempt_(dispatch,readback,lockRelease) {
   return {status:'ACKNOWLEDGED',acknowledged:true,automaticRetry:false};
 }
 
+/**
+ * Proposed immutable tab schema for the future adapter. Header labels are
+ * explicit contract values, not inferred from column position at runtime.
+ */
+const MANTUL_AUDIT_IDX_LEDGER_HEADERS_V1_ = [
+  'EVENT_ID','EVENT','ACTOR_EMAIL','ACTION','REASON_JSON','AT_EPOCH_MS','OUTCOME'
+];
+const MANTUL_AUDIT_IDX_INDEX_HEADERS_V1_ = [
+  'STATE','EVENT_ID','PAYLOAD_DIGEST','LEDGER_ROW','SCHEMA_VERSION'
+];
+
+/**
+ * Pure metadata validator. Runtime adapter must supply a complete read-only
+ * metadata snapshot from the pinned spreadsheet before acquiring the lock.
+ * Grid dimensions are exact: headers + preallocated data/slot capacity.
+ */
+function mantulAuditIdxDesignValidateWorkbookMetadata_(meta,expected) {
+  const m=meta||{},x=expected||{};
+  if(typeof x.spreadsheetId!=='string'||!x.spreadsheetId||
+     m.spreadsheetId!==x.spreadsheetId)
+    return {status:'SPREADSHEET_ID_MISMATCH',valid:false};
+  if(!Array.isArray(m.sheets)||m.sheets.length<2)
+    return {status:'SHEET_METADATA_INCOMPLETE',valid:false};
+  const ids=m.sheets.map(s=>s&&s.sheetId);
+  const names=m.sheets.map(s=>s&&s.title);
+  if(ids.some(v=>!Number.isSafeInteger(v)||v<0)||new Set(ids).size!==ids.length||
+     names.some(v=>typeof v!=='string'||!v)||new Set(names).size!==names.length)
+    return {status:'SHEET_METADATA_DUPLICATE_OR_INVALID',valid:false};
+  const ledger=m.sheets.find(s=>s.title===x.ledgerTitle);
+  const index=m.sheets.find(s=>s.title===x.indexTitle);
+  if(!ledger||!index||ledger.sheetId===index.sheetId)
+    return {status:'REQUIRED_TAB_MISSING_OR_COLLIDED',valid:false};
+  if(ledger.sheetId!==x.ledgerSheetId||index.sheetId!==x.indexSheetId)
+    return {status:'SHEET_ID_MISMATCH',valid:false};
+  const same=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
+  if(!same(ledger.headers,MANTUL_AUDIT_IDX_LEDGER_HEADERS_V1_)||
+     !same(index.headers,MANTUL_AUDIT_IDX_INDEX_HEADERS_V1_))
+    return {status:'HEADER_SCHEMA_MISMATCH',valid:false};
+  if(!Number.isSafeInteger(x.ledgerCapacity)||x.ledgerCapacity<1||
+     !Number.isSafeInteger(x.indexCapacity)||x.indexCapacity<16||
+     !Number.isInteger(Math.log2(x.indexCapacity))||
+     !Number.isSafeInteger(x.reserveCells)||x.reserveCells<0||
+     !Number.isSafeInteger(x.workbookCellLimit)||x.workbookCellLimit<1)
+    return {status:'EXPECTED_CAPACITY_INVALID',valid:false};
+  if(ledger.gridRows!==x.ledgerCapacity+1||ledger.gridColumns!==7||
+     index.gridRows!==x.indexCapacity+1||index.gridColumns!==5)
+    return {status:'TARGET_GRID_DIMENSION_MISMATCH',valid:false};
+  let allocated=0;
+  for(const sh of m.sheets) {
+    if(!Number.isSafeInteger(sh.gridRows)||sh.gridRows<1||
+       !Number.isSafeInteger(sh.gridColumns)||sh.gridColumns<1)
+      return {status:'WORKBOOK_GRID_METADATA_INVALID',valid:false};
+    allocated+=sh.gridRows*sh.gridColumns;
+    if(!Number.isSafeInteger(allocated))
+      return {status:'WORKBOOK_GRID_TOTAL_UNSAFE',valid:false};
+  }
+  const projected=allocated+x.reserveCells;
+  if(projected>x.workbookCellLimit)
+    return {status:'WORKBOOK_CELL_BUDGET_EXCEEDED',valid:false,allocatedCells:allocated,
+      reserveCells:x.reserveCells,projectedCells:projected};
+  return {status:'METADATA_VALID',valid:true,allocatedCells:allocated,
+    reserveCells:x.reserveCells,projectedCells:projected,
+    ledgerSheetId:ledger.sheetId,indexSheetId:index.sheetId};
+}
+
 function testMantulAuditEventIdIndexDesignContractStage1() {
   let tests=0;
   const failures=[];
@@ -527,6 +592,45 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
   check('ambiguous_dispatch_never_acknowledged_or_retried',
     mantulAuditIdxDesignFinalizeAttempt_('AMBIGUOUS','EXACT','RELEASED').acknowledged===false&&
     mantulAuditIdxDesignFinalizeAttempt_('AMBIGUOUS','EXACT','RELEASED').automaticRetry===false);
+
+
+  const expectedMeta={spreadsheetId:'FAKE_SPREADSHEET',ledgerTitle:'AUDIT_EVENTS',indexTitle:'EVENT_ID_INDEX',
+    ledgerSheetId:10,indexSheetId:11,ledgerCapacity:5000,indexCapacity:16384,
+    reserveCells:1000,workbookCellLimit:10000000};
+  const validMeta={spreadsheetId:'FAKE_SPREADSHEET',sheets:[
+    {sheetId:10,title:'AUDIT_EVENTS',headers:MANTUL_AUDIT_IDX_LEDGER_HEADERS_V1_.slice(),gridRows:5001,gridColumns:7},
+    {sheetId:11,title:'EVENT_ID_INDEX',headers:MANTUL_AUDIT_IDX_INDEX_HEADERS_V1_.slice(),gridRows:16385,gridColumns:5},
+    {sheetId:12,title:'OTHER',headers:['A'],gridRows:100,gridColumns:10}
+  ]};
+  check('pinned_spreadsheet_and_tab_metadata_valid',
+    mantulAuditIdxDesignValidateWorkbookMetadata_(validMeta,expectedMeta).status==='METADATA_VALID');
+  check('spreadsheet_id_mismatch_rejected',(()=>{
+    const bad=Object.assign({},validMeta,{spreadsheetId:'OTHER'});
+    return mantulAuditIdxDesignValidateWorkbookMetadata_(bad,expectedMeta).status==='SPREADSHEET_ID_MISMATCH';
+  })());
+  check('sheet_id_mismatch_rejected',(()=>{
+    const bad=JSON.parse(JSON.stringify(validMeta));bad.sheets[0].sheetId=99;
+    return mantulAuditIdxDesignValidateWorkbookMetadata_(bad,expectedMeta).status==='SHEET_ID_MISMATCH';
+  })());
+  check('header_order_or_name_mismatch_rejected',(()=>{
+    const bad=JSON.parse(JSON.stringify(validMeta));bad.sheets[1].headers[1]='SHORT_ID';
+    return mantulAuditIdxDesignValidateWorkbookMetadata_(bad,expectedMeta).status==='HEADER_SCHEMA_MISMATCH';
+  })());
+  check('grid_dimension_mismatch_rejected',(()=>{
+    const bad=JSON.parse(JSON.stringify(validMeta));bad.sheets[0].gridRows++;
+    return mantulAuditIdxDesignValidateWorkbookMetadata_(bad,expectedMeta).status==='TARGET_GRID_DIMENSION_MISMATCH';
+  })());
+  check('duplicate_sheet_id_rejected',(()=>{
+    const bad=JSON.parse(JSON.stringify(validMeta));bad.sheets[2].sheetId=10;
+    return mantulAuditIdxDesignValidateWorkbookMetadata_(bad,expectedMeta).status==='SHEET_METADATA_DUPLICATE_OR_INVALID';
+  })());
+  check('workbook_cell_budget_includes_all_tabs_and_reserve',
+    mantulAuditIdxDesignValidateWorkbookMetadata_(validMeta,expectedMeta).projectedCells===
+      5001*7+16385*5+100*10+1000);
+  check('workbook_cell_budget_overrun_rejected',(()=>{
+    const small=Object.assign({},expectedMeta,{workbookCellLimit:100000});
+    return mantulAuditIdxDesignValidateWorkbookMetadata_(validMeta,small).status==='WORKBOOK_CELL_BUDGET_EXCEEDED';
+  })());
 
   const rejectedState={ledger:{},index:new Array(cap).fill(null)};
   const rejected=mantulAuditIdxDesignFakeAtomicApply_(rejectedState,plan,'REJECT_BEFORE_APPLY');
