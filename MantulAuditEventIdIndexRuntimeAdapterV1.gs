@@ -176,7 +176,7 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
     return {status:'LOCK_ACQUIRE_UNKNOWN',acknowledged:false,automaticRetry:false,
       error:String(err&&err.message||err),dispatchStarted:false};
   }
-  let acquired=false,dispatch='NOT_STARTED',readback='NOT_RUN',result=null,lockAttempted=false;
+  let acquired=false,acquisitionVerified=false,dispatch='NOT_STARTED',readback='NOT_RUN',result=null,lockAttempted=false;
   try {
     lockAttempted=true;
     acquired=lock.tryLock(15000);
@@ -184,24 +184,36 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
       result={status:'LOCK_UNAVAILABLE',acknowledged:false,automaticRetry:false,
         spreadsheetIo:true,dispatchStarted:false};
     } else {
-      result=mantulAuditIdxRT1RunLocked_(context,expected,cfg,state=>{
-        dispatch=state.dispatch;
-        readback=state.readback;
-      });
-      dispatch=result._dispatch||dispatch;
-      readback=result._readback||readback;
-      delete result._dispatch;
-      delete result._readback;
+      const held=lock.hasLock();
+      if(held!==true) {
+        if(held===false) acquired=false;
+        result={status:'LOCK_ACQUIRE_UNKNOWN',acknowledged:false,automaticRetry:false,
+          dispatchStarted:false,reason:'LOCK_ACQUISITION_NOT_CONFIRMED'};
+      } else {
+        acquisitionVerified=true;
+        result=mantulAuditIdxRT1RunLocked_(context,expected,cfg,state=>{
+          dispatch=state.dispatch;
+          readback=state.readback;
+        });
+        dispatch=result._dispatch||dispatch;
+        readback=result._readback||readback;
+        delete result._dispatch;
+        delete result._readback;
+      }
     }
   } catch(err) {
-    result={status:dispatch==='MAY_HAVE_STARTED'?'OUTCOME_UNKNOWN':(acquired?'RUNTIME_OPERATION_FAILED':(lockAttempted?'LOCK_ACQUIRE_UNKNOWN':'RUNTIME_OPERATION_FAILED')),
+    result={status:dispatch==='MAY_HAVE_STARTED'?'OUTCOME_UNKNOWN':
+        (!acquisitionVerified&&lockAttempted?'LOCK_ACQUIRE_UNKNOWN':
+          (acquired?'RUNTIME_OPERATION_FAILED':'RUNTIME_OPERATION_FAILED')),
       acknowledged:false,automaticRetry:false,appendAttempted:dispatch==='MAY_HAVE_STARTED',
       error:String(err&&err.message||err)};
   }
   let release='NOT_REQUIRED';
   if(acquired) {
-    try { lock.releaseLock(); release='RELEASED'; }
-    catch(err) { release='UNKNOWN'; }
+    try {
+      lock.releaseLock();
+      release=lock.hasLock()===false?'RELEASED':'UNKNOWN';
+    } catch(err) { release='UNKNOWN'; }
   }
   if(result&&result.status==='PENDING_LOCK_RELEASE') {
     const final=mantulAuditIdxDesignFinalizeAttempt_('APPLIED',readback,release);
@@ -223,30 +235,47 @@ function reconcileMantulRestoreAuditEventIndexedV1(event,config) {
   let context;
   try { context=mantulAuditIdxRT1Preflight_(cfg); }
   catch(err) { return {status:'PREFLIGHT_FAILED',acknowledged:false,error:String(err&&err.message||err)}; }
-  let lock,acquired=false,result=null;
+  let lock,acquired=false,acquisitionVerified=false,result=null;
   try {
     lock=LockService.getScriptLock();
     acquired=lock.tryLock(15000);
-    if(!acquired) return {status:'LOCK_UNAVAILABLE',acknowledged:false,automaticRetry:false};
-    const snapshot=mantulAuditIdxRT1ReadProbe_(context.index,expected,cfg);
-    const inspected=mantulAuditIdxDesignInspect_(snapshot,expected,cfg.indexCapacity,cfg.maxProbe);
-    if(inspected.status==='INDEX_MATCH_NEEDS_LEDGER_VERIFY') {
-      const pair=mantulAuditIdxRT1VerifyExisting_(inspected.match.slot,context.ledger,expected);
-      result=pair.status==='ALREADY_RECORDED_EXACT'?
-        {status:'COMMITTED_UNACKNOWLEDGED',acknowledged:false,automaticRetry:false,row:pair.row}:
-        Object.assign(pair,{automaticRetry:false});
-    } else if(inspected.status==='INDEX_INSERT_SLOT') {
-      result={status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,reason:'NO_INDEX_ENTRY_OBSERVED'};
+    if(!acquired) {
+      result={status:'LOCK_UNAVAILABLE',acknowledged:false,automaticRetry:false};
     } else {
-      result={status:inspected.status,acknowledged:false,automaticRetry:false};
+      const held=lock.hasLock();
+      if(held!==true) {
+        if(held===false) acquired=false;
+        result={status:'LOCK_ACQUIRE_UNKNOWN',acknowledged:false,automaticRetry:false,
+          reason:'LOCK_ACQUISITION_NOT_CONFIRMED'};
+      } else {
+        acquisitionVerified=true;
+        const snapshot=mantulAuditIdxRT1ReadProbe_(context.index,expected,cfg);
+        const inspected=mantulAuditIdxDesignInspect_(snapshot,expected,cfg.indexCapacity,cfg.maxProbe);
+        if(inspected.status==='INDEX_MATCH_NEEDS_LEDGER_VERIFY') {
+          const pair=mantulAuditIdxRT1VerifyExisting_(inspected.match.slot,context.ledger,expected);
+          result=pair.status==='ALREADY_RECORDED_EXACT'?
+            {status:'COMMITTED_UNACKNOWLEDGED',acknowledged:false,automaticRetry:false,row:pair.row}:
+            Object.assign(pair,{automaticRetry:false});
+        } else if(inspected.status==='INDEX_INSERT_SLOT') {
+          result={status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,reason:'NO_INDEX_ENTRY_OBSERVED'};
+        } else {
+          result={status:inspected.status,acknowledged:false,automaticRetry:false};
+        }
+      }
     }
   } catch(err) {
-    result={status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,
-      reason:'READ_ONLY_RECONCILIATION_INCOMPLETE',error:String(err&&err.message||err)};
+    result={status:!acquisitionVerified?'LOCK_ACQUIRE_UNKNOWN':'OUTCOME_UNKNOWN',
+      acknowledged:false,automaticRetry:false,
+      reason:!acquisitionVerified?'LOCK_ACQUISITION_OR_READ_ONLY_RECONCILIATION_INCOMPLETE':'READ_ONLY_RECONCILIATION_INCOMPLETE',
+      error:String(err&&err.message||err)};
   }
   if(acquired) {
-    try { lock.releaseLock(); }
-    catch(err) {
+    try {
+      lock.releaseLock();
+      if(lock.hasLock()!==false)
+        return {status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,
+          reason:'RECONCILIATION_LOCK_RELEASE_UNKNOWN'};
+    } catch(err) {
       return {status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false,
         reason:'RECONCILIATION_LOCK_RELEASE_UNKNOWN'};
     }
