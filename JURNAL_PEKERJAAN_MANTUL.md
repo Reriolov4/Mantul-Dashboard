@@ -4033,3 +4033,34 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - After workflow #231 succeeds, operator runs only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` in the isolated Apps Script project. Target: `ok:true`, `tests:84`, `failures:[]`, all safety flags false.
 - Do not run ARM, holder, probe, summary, benchmark, bootstrap, or any runtime/service entrypoint. No sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, or deployment is authorized.
 - Candidate A2a real runtime/API/performance remains NOT TESTED. Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP. Production restore remains NOT READY. No exactly-once guarantee.
+
+
+## 7 Desember 2026 — Candidate A2a 84/84 PASS and holder release fail-stop hardening (source-only; 85 fake assertions pending)
+
+### Operator confirmation
+- At 08:54:02 WIB, operator ran only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`.
+- Result: `ok:true`, `testOnly:true`, `tests:84`, `failures:[]`.
+- All safety flags remained false: no real Sheets API, Spreadsheet, Lock, Script Properties, sink creation, production, backup, Stage2/Stage3/Candidate A/Candidate A2a sink, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, or exactly-once claim. Note confirms pure fake harness and no Apps Script service access.
+- This closes the previous 84-assertion fake-contract checkpoint only; it does not prove runtime/API/performance.
+
+### Further source-only finding
+- Review of the holder path found that an exception from `lock.releaseLock()` in `holdMantulRestoreAuditCandidateA2aShortLockStage4()` could escape after the holder marker was changed to DONE, without immediately poisoning the ARMED attempt. The run could remain pending until a later probe/reconciliation. A retry of the holder entrypoint could therefore be attempted before the ambiguity was recorded.
+- This is a fail-stop/evidence handling gap in the experimental holder path, not evidence of production impact; no runtime path was executed.
+
+### Source correction
+- Source commit: `3ba567ade811de4b55fc07a64ad4d5a1098711d3`.
+- File: `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`; branch: `restore-runtime-stage1-isolated`.
+- Extracted injectable helper `mantulAuditRT4A2aBMRunHolderAttempt_()` so holder lifecycle can be tested with fake dependencies.
+- Holder ACTIVE/DONE write errors, sleep errors, and release errors now all route to the no-ScriptLock fail helper, which writes/verifies FAILED and `PROBE_FAIL_STOPPED`. Lock acquisition exceptions/timeouts are also caught and fail-stop the attempt.
+- Added a fake assertion that injects a release exception and verifies FAILED reason, DONE marker, and `PROBE_FAIL_STOPPED`.
+- Assertion count is now 85. This source patch has not yet been operator-tested.
+
+### Static checks and workflow
+- Source blob: `7a078617fb2bf18cb5bef5318137101274e7c0c5`; 1,185 lines; 41 top-level function declarations; no duplicate declarations; 85 assertions.
+- Lightweight lexical delimiter/string/comment scan passed; fake test entrypoint has no Apps Script service-call tokens. Not a full Apps Script parser or runtime proof.
+- Source push workflow #234 / run `47732239159` was IN_PROGRESS at documentation time. Do not claim sync until job and `Push source to isolated test Apps Script project` step report SUCCESS.
+
+### Next action and safety boundary
+- After workflow #234 succeeds, operator runs only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` in the isolated Apps Script project. Target: `ok:true`, `tests:85`, `failures:[]`, all safety flags false.
+- Do not run ARM, holder, probe, summary, benchmark, bootstrap, or any real-service entrypoint. No sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, or deployment is authorized.
+- Candidate A2a real runtime/API/performance remains NOT TESTED. Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP. Production restore remains NOT READY. No exactly-once guarantee.
