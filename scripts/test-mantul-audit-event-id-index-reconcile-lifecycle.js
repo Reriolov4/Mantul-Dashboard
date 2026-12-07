@@ -30,11 +30,11 @@ function harness(o){
   for(let i=0;i<config.ledgerCapacity;i++)ledgerRows.push(blank(7));
   for(let i=0;i<config.indexCapacity;i++)indexRows.push(blank(5));
   let batchCalls=0,releaseCalls=0,lockAcquired=false,hasLockCalls=0;
-  const ledger={getRange(row,col,nr,nc){return{getValues(){
+  const ledger={getRange(row,col,nr,nc){if(o.nullLedgerRange)return null;if(o.missingLedgerGetValues)return{};return{getValues(){if(o.nonArrayLedgerValues)return null;
     if(o.failLedgerRead)throw new Error('fake ledger read failure');
     return ledgerRows.slice(row-1,row-1+nr).map(r=>r.slice(col-1,col-1+nc));
   }};}};
-  const index={getRange(row,col,nr,nc){return{getValues(){
+  const index={getRange(row,col,nr,nc){if(o.nullIndexRange)return null;if(o.missingIndexGetValues)return{};return{getValues(){if(o.nonArrayIndexValues)return null;
     if(o.failIndexRead)throw new Error('fake index read failure');
     return indexRows.slice(row-1,row-1+nr).map(r=>r.slice(col-1,col-1+nc));
   }};}};
@@ -79,6 +79,14 @@ else{
   check('release_exception_with_verified_unlocked_postcondition_preserves_readonly_result',
     r.status==='COMMITTED_UNACKNOWLEDGED'&&r.acknowledged===false&&s.releaseCalls===1&&
     !s.lockAcquired&&s.batchCalls===0&&s.unchanged);
+
+  h=harness({nullIndexRange:true});r=h.run();s=h.stats();
+  check('null_index_range_is_unknown_readonly_and_releases_lock',
+    r.status==='OUTCOME_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===1&&s.batchCalls===0&&s.unchanged);
+
+  h=harness({missingLedgerGetValues:true,seedPair:true});r=h.run();s=h.stats();
+  check('missing_ledger_getvalues_is_unknown_readonly_and_releases_lock',
+    r.status==='OUTCOME_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===1&&s.batchCalls===0&&s.unchanged);
 
   h=harness({failIndexRead:true});r=h.run();s=h.stats();
   check('index_read_exception_releases_lock_and_remains_unknown',
