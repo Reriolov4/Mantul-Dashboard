@@ -1208,3 +1208,48 @@ production/backup/FACT/Gate/restore writer, trigger, deployment, or permission
 changes. All data and range operations were fake/in-memory. No exactly-once
 claim. Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized;
 production restore **NOT READY**.
+
+
+## 7 December 2026 — V26 adversarial reload, receipt binding, and envelope-size audit
+
+### Scope
+Added a fake-only adversarial contract and Node VM runner:
+- `FactCompactionProductionRestoreV26AdversarialReloadReceiptAuditContract.gs`
+- `scripts/test-mantul-restore-v26-adversarial-reload-receipt-audit.js`
+- Wired the V26 runner into `scripts/test-mantul-audit-event-id-index-contract.js`.
+
+V26 builds on the V25 actual pure cross-layer verifier coordinator composition. It does not modify operational caller source or invoke the runtime EVENT_ID adapter.
+
+### Coverage
+The V26 suite contains **9 adversarial tests**:
+1. Reconstruct terminal verifier state from the serialized envelope only, rebuild the exact pending Stage 2 descriptor, and reconcile read-only without a second append.
+2. Reconstruct STARTED ambiguity from the serialized envelope and retain the exact active batch/pending receipt identity.
+3. Reject operation, verifier-session, batch, row-range, target-sheet, and sheet-name identity swaps.
+4. Reject type mutations and digest/outcome tampering.
+5. Reject mismatch evidence and mismatch digest swaps while retaining `RECOVERY_REQUIRED`.
+6. Reject Stage 2 descriptor payload receipt-digest tampering after reload.
+7. Reject serialized envelope receipt tampering through envelope checksum validation.
+8. Confirm unresolved pending descriptor retains sequence and active batch state.
+9. Measure serialized envelope lengths at persistence checkpoints for both successful and mismatch verifier paths against the unchanged 8,000-character cap.
+
+### Verification
+Workflow #680 / run `47849838177`: **SUCCESS**  
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47849838177
+
+The CI job confirms:
+- pure audit/index contract test step: SUCCESS;
+- V26 fake-only suite: SUCCESS (9/9);
+- isolated Apps Script source synchronization step: SUCCESS.
+
+The V26 runner emits measured checkpoint counts, maximum serialized envelope length, final envelope length, and the unchanged 8,000-character limit in its test report. The workflow log values are not duplicated into this journal because the available GitHub fetch response exposes job status but not the job log body.
+
+### Findings and limitations
+- Serialized-envelope reload reproduces the pending receipt and Stage 2 descriptor binding in the fake persistence model.
+- Read-only reconciliation uses the rebuilt exact event and does not issue a second append.
+- Receipt and envelope tampering are rejected by the corresponding digest/canonical checks.
+- V26 size assertions pass for the exercised success and mismatch fixtures without increasing the 8,000-character limit.
+- This is not proof of Apps Script property atomicity, real worker restart semantics, ScriptLock concurrency, Sheets behavior, or runtime adapter integration.
+- The fake sink and fake persistence remain test harnesses only; no exactly-once claim is made.
+
+### Boundaries and status
+No runtime adapter invocation, Apps Script service execution, real sink, spreadsheet/range I/O, Script Properties, real locks, production/backup/FACT/Gate/restore writer, trigger, deployment, or permission change. Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized; production restore **NOT READY**.
