@@ -163,6 +163,63 @@ function mantulAuditRT4A2aBMSheet_(id) {
  * One-time runtime bootstrap. This is deliberately not invoked by tests.
  * It creates a fresh workbook only when the dedicated A2a property is absent.
  */
+/**
+ * Phase 2 ONLY — read-only runtime preflight.
+ * Reads project identity, Script Properties snapshot/budget, and Advanced
+ * Sheets method availability. Does not write properties, create/open files,
+ * acquire locks, call Sheets API methods, or contact production/backup.
+ */
+function preflightMantulRestoreAuditCandidateA2aStage4() {
+  const started=Date.now();
+  const actualScriptId=ScriptApp.getScriptId();
+  const projectMatches=actualScriptId===MANTUL_AUDIT_RT4A2ABM_SCRIPT_ID_;
+  if (!projectMatches) {
+    return {ok:false,testOnly:true,phase:'PHASE2_READ_ONLY_PREFLIGHT',
+      status:'WRONG_SCRIPT_PROJECT',projectMatches:false,
+      elapsedMs:Date.now()-started,readOnly:true};
+  }
+
+  const props=PropertiesService.getScriptProperties();
+  const all=props.getProperties();
+  const budget=mantulAuditRT4A2aBMPropertyBudget_(props);
+  const keys=Object.keys(all);
+  const rawKeys=keys.filter(function(k){return k.indexOf(MANTUL_AUDIT_RT4A2ABM_RAW_PREFIX_)===0;});
+  const probeAttemptKeys=keys.filter(function(k){return k.indexOf(MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_)===0;});
+  const known=[
+    MANTUL_AUDIT_RT4A2ABM_SINK_PROP_,MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,
+    MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_,MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_ATTEMPT_PROP_,
+    MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_,MANTUL_AUDIT_RT4A2ABM_HOLDER_PROP_,
+    MANTUL_AUDIT_RT4A2ABM_PROBE_NEXT_PROP_
+  ];
+  const markers={};
+  known.forEach(function(k){markers[k]=Object.prototype.hasOwnProperty.call(all,k);});
+  const serviceAvailable=typeof Sheets!=='undefined' &&
+    !!Sheets.Spreadsheets && !!Sheets.Spreadsheets.Values &&
+    typeof Sheets.Spreadsheets.Values.append==='function';
+  const stateValue=all[MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]||null;
+  const bootstrapValue=all[MANTUL_AUDIT_RT4A2ABM_BOOTSTRAP_PROP_]||null;
+  const sinkPresent=Object.prototype.hasOwnProperty.call(all,MANTUL_AUDIT_RT4A2ABM_SINK_PROP_);
+  const unexpectedState=stateValue!==null;
+  const unexpectedBootstrap=bootstrapValue!==null;
+  const unexpectedSink=sinkPresent;
+  const safeToProceed=budget.ok && serviceAvailable &&
+    !unexpectedState && !unexpectedBootstrap && !unexpectedSink &&
+    rawKeys.length===0 && probeAttemptKeys.length===0;
+  return {
+    ok:safeToProceed,testOnly:true,phase:'PHASE2_READ_ONLY_PREFLIGHT',
+    status:safeToProceed?'PREFLIGHT_READ_ONLY_PASS':'PREFLIGHT_REQUIRES_MANUAL_REVIEW',
+    projectMatches:true,scriptPropertiesReadable:true,
+    propertyBudget:budget,knownMarkerPresence:markers,
+    rawTuplePropertyCount:rawKeys.length,probeAttemptPropertyCount:probeAttemptKeys.length,
+    benchmarkStatePresent:unexpectedState,bootstrapStatePresent:unexpectedBootstrap,
+    sinkPropertyPresent:unexpectedSink,advancedSheetsAppendMethodAvailable:serviceAvailable,
+    appendInvoked:false,spreadsheetAccess:false,spreadsheetCreated:false,
+    propertiesWritten:false,propertiesDeleted:false,lockAccess:false,
+    productionAccess:false,backupAccess:false,readOnly:true,
+    elapsedMs:Date.now()-started
+  };
+}
+
 function createMantulRestoreAuditCandidateA2aSinkStage4() {
   mantulAuditRT4A2aBMGuard_();
   const props=PropertiesService.getScriptProperties();
