@@ -985,9 +985,13 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
     {index:1,lockWaitMs:450,timeout:false,overlapped:true,holderStartedAtMs:1000,
       probeStartedAtMs:1500,holderAgeMs:500,minimumExpectedWaitMs:400,lockReleaseSucceeded:true},
     function(){return {tryLock:function(){return true;},releaseLock:function(){throw new Error('FAKE_COMPLETE_RELEASE_FAILURE');}};});
-  check('probe_completion_lock_release_failure_poison_marks_attempt',
-    completionReleaseFailure.status==='PROBE_ATTEMPT_FAILED_STOPPED'&&
-    JSON.parse(completionReleaseProps.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01')).status==='FAILED'&&
+  const completionReleaseMarker=completionReleaseProps.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBE_ATTEMPT_PREFIX_+'01');
+  const completionReleaseAggregate=JSON.parse(completionReleaseProps.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_));
+  check('probe_completion_lock_release_failure_preserves_complete_evidence_and_stops_run',
+    completionReleaseFailure.status==='PROBE_ATTEMPT_TERMINAL_MARKER_PRESERVED_STOPPED'&&
+    JSON.parse(completionReleaseMarker).status==='COMPLETE'&&
+    JSON.parse(completionReleaseMarker).sample.lockReleaseSucceeded===true&&
+    completionReleaseAggregate.length===1&&completionReleaseAggregate[0].index===1&&
     completionReleaseProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='PROBE_FAIL_STOPPED');
   const summaryReleaseProps=fakeProps({[MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES'});
   const summaryReleaseFailure=mantulAuditRT4A2aBMSummaryWithLock_(summaryReleaseProps,
