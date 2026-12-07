@@ -53,7 +53,7 @@ function mantulAuditIdxDesignEventId_(event) {
       !mantulAuditIdxDesignCanonical_(event)) {
     mantulAuditIdxDesignFail_('EVENT_ENVELOPE_INVALID');
   }
-  return event.eventId;
+  return e.eventId;
 }
 
 /** MRA1 event IDs already contain a SHA-256 identity digest. */
@@ -107,7 +107,7 @@ function mantulAuditIdxDesignInspect_(slots, event, capacity, maxProbe) {
     const match=matches[0];
     const priorEmpty=emptySlots.some(x=>x.probe<match.probe);
     if (priorEmpty) return {status:'INDEX_CHAIN_CORRUPT',matches:matches,visited:visited};
-    if (String(match.slot.payloadDigest)!==String(event.payloadDigest)) {
+    if (String(match.slot.payloadDigest)!==String(mantulAuditIdxDesignPayloadDigest_(event))) {
       return {status:'EVENT_ID_PAYLOAD_CONFLICT',matches:matches,visited:visited};
     }
     return {status:'INDEX_MATCH_NEEDS_LEDGER_VERIFY',match:match,visited:visited};
