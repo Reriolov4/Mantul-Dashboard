@@ -5097,3 +5097,32 @@ Lanjutkan audit source-only pada `armMantulRestoreAuditCandidateA2aShortLockProb
 ### Commit dan next action
 - Handoff commit: `6c26a4e8bb2bf49ed593b8d548982da6dfbf6a15`.
 - Next: minta approval eksplisit untuk rencana real-runtime Candidate A2a yang terbatas pada isolated project + disposable sink. Jangan lakukan runtime/service action sebelum approval; production/backup tetap tidak disentuh.
+
+
+## 7 Desember 2026 — Persiapan real-runtime Candidate A2a (runbook saja)
+
+### Approval dan batas
+- Operator menyetujui persiapan pengujian real-runtime pada isolated Apps Script project + disposable sink. Approval ini hanya untuk perencanaan/dokumentasi; tidak mengizinkan perubahan manifest/service, runtime Script Properties, sink creation, runner, probe, summary, benchmark, production/backup access.
+- Tidak ada runtime/service function dijalankan; tidak ada perubahan source runtime atau konfigurasi Apps Script.
+
+### Audit konfigurasi
+- Branch `restore-runtime-stage1-isolated`; head saat mulai `6437e61ed8b82863cd4ec56378ccd7e82e5ce452`.
+- `appsscript.json` blob `5189008ebd42423cca48bc856e46ab7231d73f1e` masih `dependencies: {}` (Advanced Sheets tidak terdaftar).
+- `.github/workflows/deploy-restore-stage1-test.yml` branch-pinned, mengisi `.clasp.json` dengan isolated Script ID `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`, lalu `clasp push --force`. Ini source push, bukan deployment.
+- Bootstrap `createMantulRestoreAuditCandidateA2aSinkStage4()` membuat workbook baru; bukan dry run. Ambiguous failure setelah SpreadsheetApp.create dapat meninggalkan orphan. Recovery helper manual-review only, tidak auto-pin. Jangan rerun bootstrap pada hasil ambigu.
+- Runner `runMantulRestoreAuditCandidateA2aPerformanceStage4()` bersifat one-shot: 5 baseline (0,100,500,1000,5000), 20 trials/baseline, dispatch/raw markers, stop pada anomaly, no retry/clear/reseed/rerun.
+- Adapter memerlukan `Sheets.Spreadsheets.Values.append`; post-dispatch exception/malformed response diklasifikasikan OUTCOME_UNKNOWN, no blind retry.
+
+### Runbook dan status
+- Dibuat `MANTUL_CANDIDATE_A2A_REAL_RUNTIME_RUNBOOK.md`, commit `2c3ea0316fd964a466b932703c20f0b2eee99b85`.
+- Phase 0 source identity/config review selesai. Phase 1–6 BLOCKED dan memerlukan approval terpisah: Advanced Sheets config; read-only runtime preflight; disposable sink creation; one-shot ledger performance; short-lock probes; summary/final decision.
+- Next approval diminta hanya untuk Phase 1: manifest dependency Google Sheets Advanced Service v4, enable API di Cloud project isolated jika diperlukan, validate, isolated source push. Tidak ada runtime execution atau sink creation di Phase 1.
+
+### Safety / readiness
+- Tidak ada Advanced Sheets enablement, manifest change, runtime Script Properties/Spreadsheet/Lock access, sink creation, seed/append, probe/summary/benchmark, production/backup/FACT/RAW/INDEX/Gate/restore writer/trigger/cache/deployment access.
+- Operator fake-only contracts 123/123 PASS pada 14:54:07 WIB tetap satu-satunya hasil test terbaru; tidak perlu diulang.
+- Candidate A2a real runtime/API/performance NOT TESTED; Stage 3 dan Candidate A PERFORMANCE FAIL / STOP; production restore NOT READY. Summary commit bukan atomic compare-and-set; hard runtime termination dapat melewati catch/fail-stop; tidak ada exactly-once guarantee.
+
+### Commit dan next action
+- Handoff commit: `c80cae94d97f080fc2c4b05745498a43c3e75be5`.
+- Next: approval eksplisit untuk Phase 1 saja (manifest + Advanced Sheets API isolated + validation + isolated push). Tidak ada sink creation atau runtime execution.
