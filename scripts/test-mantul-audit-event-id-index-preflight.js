@@ -45,7 +45,7 @@ check('valid_metadata_preflight_returns_expected_tabs',
  valid.value!==null&&valid.value.ledger.getSheetId()===11&&valid.value.index.getSheetId()===22&&valid.value.metadata.status==='METADATA_VALID');
 
 let r=invokePreflight({spreadsheetId:'wrong-id'});
-check('spreadsheet_identity_mismatch_fails_closed',r.error==='MANTUL_AUDIT_IDX_RT1_PREFLIGHT_SPREADSHEET_ID_MISMATCH');
+check('spreadsheet_identity_mismatch_fails_closed',r.error==='MANTUL_AUDIT_IDX_RT1_SPREADSHEET_ID_MISMATCH');
 
 r=invokePreflight({missingLedger:true});
 check('missing_required_tab_fails_closed',r.error==='MANTUL_AUDIT_IDX_RT1_PREFLIGHT_REQUIRED_TAB_MISSING_OR_COLLIDED');
