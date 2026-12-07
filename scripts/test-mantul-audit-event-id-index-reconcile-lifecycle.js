@@ -120,7 +120,7 @@ else{
 
   h=harness({validatorResult:null});r=h.run();s=h.stats();
   check('null_nonthrowing_validator_result_is_rejected_before_reconciliation_io',
-    r.status==='INPUT_OR_CONFIG_INVALID'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
+    r.status==='INPUT_OR_CONFIG_INVALID'&&r.acknowledged===false&&r.automaticRetry===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
 
   h=harness();r=h.run(Object.assign({},config,{maxProbe:0}));s=h.stats();
   check('invalid_config_is_rejected_before_lock_or_io',
@@ -128,7 +128,7 @@ else{
 
   h=harness({preflightFailure:true});r=h.run();s=h.stats();
   check('preflight_failure_is_rejected_before_lock_or_reconciliation_reads',
-    r.status==='PREFLIGHT_FAILED'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
+    r.status==='PREFLIGHT_FAILED'&&r.acknowledged===false&&r.automaticRetry===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
 
   h=harness({tryLockThrows:true});r=h.run();s=h.stats();
   check('trylock_exception_before_acquisition_does_not_release_or_write',
