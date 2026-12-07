@@ -721,3 +721,27 @@ Apps Script adapter runtime invocation, sink creation, production/backup/
 FACT/Gate/restore-writer/trigger/deployment access or mutation. Candidate A2a
 Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
 remains **NOT READY**.
+
+
+## 16. Config validation V8 (7 Dec 2026)
+
+Added `scripts/test-mantul-audit-event-id-index-config.js`. It executes the
+actual `mantulAuditIdxRT1Config_()` and public append entry point. Nine cases
+cover defensive copying, required string fields, safe numeric fields, unique
+sheet IDs, power-of-two index capacity, bounded probe size, distinct tab
+titles, supported hash version, and invalid-config short-circuit before
+preflight or lock acquisition.
+
+Workflow #543 / run `47829959075`: SUCCESS. Suites: design 79/79, outer
+orchestration V1 13/13, locked-body V2 15/15, append lifecycle V3 26/26,
+read-only reconciliation V4 11/11, fake preflight V7 9/9, config V8 9/9,
+static checks 8/8. Source push to isolated Apps Script test project
+succeeded. Test commit
+`8636e78b0f14b191d722c080879da790d43125b5`.
+
+The V7 documentation workflows #539–#541 also succeeded. Remaining
+source-only review covers unusual metadata shapes, typed-cell and service
+response edges, and every public error branch. No Apps Script adapter runtime
+invocation, sink creation, production/backup/FACT/Gate/restore-writer/trigger/
+deployment access or mutation. Candidate A2a Phase 4 remains `FAIL_STOP`;
+Phase 5/6 unauthorized; production restore remains **NOT READY**.
