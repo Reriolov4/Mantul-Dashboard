@@ -57,6 +57,8 @@ function harness(o){
   }
   if(o.corruptIndex){const home=sandbox.mantulAuditIdxDesignHome_(eventId,config.indexCapacity);indexRows[home+1]=['BROKEN','bad','bad',2,1];}
   if(o.seedPair)seedPair();
+  if(o.numericLedgerEventId) ledgerRows[1][0]=Number(ledgerRows[1][0].replace(/\\D/g,''));
+  if(o.numericLedgerPayloadDigest) ledgerRows[1][4]=123;
   const before=JSON.stringify({ledgerRows,indexRows});
   return{run:(cfg)=>sandbox.reconcileMantulRestoreAuditEventIndexedV1(event,cfg||config),
     stats:()=>({batchCalls,releaseCalls,lockAcquired,unchanged:before===JSON.stringify({ledgerRows,indexRows})})};
@@ -70,6 +72,14 @@ else{
   h=harness({seedPair:true});r=h.run();s=h.stats();
   check('exact_pair_reconciliation_is_not_ack_and_is_read_only',
     r.status==='COMMITTED_UNACKNOWLEDGED'&&r.acknowledged===false&&s.releaseCalls===1&&s.batchCalls===0&&s.unchanged);
+
+  h=harness({seedPair:true,numericLedgerEventId:true});r=h.run();s=h.stats();
+  check('numeric_ledger_event_id_is_not_coerced_to_exact_text_pair',
+    r.status==='INDEX_LEDGER_INTEGRITY_FAILURE'&&r.acknowledged===false&&s.releaseCalls===1&&s.batchCalls===0&&s.unchanged);
+
+  h=harness({seedPair:true,numericLedgerPayloadDigest:true});r=h.run();s=h.stats();
+  check('numeric_ledger_envelope_cell_is_not_coerced_to_canonical_text',
+    r.status==='INDEX_LEDGER_INTEGRITY_FAILURE'&&r.acknowledged===false&&s.releaseCalls===1&&s.batchCalls===0&&s.unchanged);
 
   h=harness({seedPair:true,releaseThrows:true});r=h.run();s=h.stats();
   check('exact_pair_release_failure_remains_unknown',
