@@ -911,6 +911,16 @@ function mantulAuditRT4A2aBMMeasureProbeLock_(lock,timeoutMs,nowFn) {
     lockReleaseError:lockReleaseError};
 }
 
+function mantulAuditRT4A2aBMProbeCompletionResult_(saved,probeFailure,overlapValid,timeout,lockReleaseSucceeded) {
+  const completionOk=!!saved && saved.ok===true;
+  return {ok:completionOk && !probeFailure && overlapValid,
+    status:!overlapValid?'PROBE_OVERLAP_NOT_CONFIRMED':
+      (timeout?'LOCK_TIMEOUT':(lockReleaseSucceeded===false?'LOCK_RELEASE_FAILURE':
+        (completionOk?'LOCK_ACQUIRED':'PROBE_COMPLETION_FAILED'))),
+    samplesCollected:completionOk?saved.samples:null,
+    completionStatus:completionOk?null:(saved&&saved.status||'PROBE_COMPLETION_FAILED')};
+}
+
 function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
   mantulAuditRT4A2aBMGuard_();
   const props=PropertiesService.getScriptProperties(),raw=props.getProperty(MANTUL_AUDIT_RT4A2ABM_PROBES_PROP_);
@@ -928,10 +938,14 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
   if (!mantulAuditRT4A2aBMHolderFresh_(startedAt,Date.now())) {
     const abandoned={index:index,lockWaitMs:0,timeout:false,overlapped:false,
       lockReleaseSucceeded:null,lockReleaseError:'PROBE_NOT_OVERLAPPED_WITH_HOLDER'};
-    mantulAuditRT4A2aBMCompleteProbeAttempt_(props,attempt,abandoned);
+    const saved=mantulAuditRT4A2aBMCompleteProbeAttempt_(props,attempt,abandoned);
+    if (!saved || saved.ok!==true)
+      return {ok:false,testOnly:true,status:'PROBE_COMPLETION_FAILED',
+        completionStatus:saved&&saved.status||'UNKNOWN',reason:saved&&saved.reason||null,
+        samplesRecorded:null,spreadsheetIo:false,appendAttempted:false};
     mantulAuditRT4A2aBMSetState_(props,'PROBE_FAIL_STOPPED');
     return {ok:false,testOnly:true,status:'PROBE_NOT_OVERLAPPED_WITH_HOLDER',
-      samplesRecorded:index,instruction:'Attempt is durably recorded as non-overlapped; run is fail-stopped and must not be retried.'};
+      samplesRecorded:saved.samples,instruction:'Attempt is durably recorded as non-overlapped; run is fail-stopped and must not be retried.'};
   }
   const probeLock=mantulAuditRT4A2aBMGetProbeLockOrFail_(props,index,function(){return LockService.getScriptLock();});
   if (!probeLock.ok) return {ok:false,testOnly:true,status:probeLock.status,reason:probeLock.reason,
@@ -952,10 +966,13 @@ function probeMantulRestoreAuditCandidateA2aShortLockStage4() {
     minimumExpectedWaitMs:minimumExpectedWaitMs,
     lockReleaseSucceeded:probeLockReleaseSucceeded,lockReleaseError:probeLockReleaseError};
   const saved=mantulAuditRT4A2aBMCompleteProbeAttempt_(props,attempt,sample);
-  if (probeFailure || !overlapValid) mantulAuditRT4A2aBMSetState_(props,'PROBE_FAIL_STOPPED');
-  const result={ok:!probeFailure && overlapValid,testOnly:true,
-    status:!overlapValid?'PROBE_OVERLAP_NOT_CONFIRMED':(timeout?'LOCK_TIMEOUT':(probeLockReleaseSucceeded===false?'LOCK_RELEASE_FAILURE':'LOCK_ACQUIRED')),
-    sample:sample,samplesCollected:saved.samples,spreadsheetIo:false,appendAttempted:false};
+  const completion=mantulAuditRT4A2aBMProbeCompletionResult_(saved,probeFailure,overlapValid,
+    timeout,probeLockReleaseSucceeded);
+  // A failed completion already poisons the attempt without reacquiring the
+  // possibly ambiguous ScriptLock. Only a durable sample reaches this transition.
+  if (saved && saved.ok===true && (probeFailure || !overlapValid))
+    mantulAuditRT4A2aBMSetState_(props,'PROBE_FAIL_STOPPED');
+  const result=Object.assign({testOnly:true,sample:sample,spreadsheetIo:false,appendAttempted:false},completion);
   Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK PROBE: '+JSON.stringify(result));
   return result;
 }
@@ -1266,6 +1283,16 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   });
   check('complete_marker_with_release_failure_is_rejected_by_audit',
     mantulAuditRT4A2aBMAuditProbeAttempts_(invalidReleaseProps,1).ok===false);
+  const completionFailureResult=mantulAuditRT4A2aBMProbeCompletionResult_(
+    {ok:false,status:'PROBE_ATTEMPT_FAILED_STOPPED'},false,true,false,true);
+  check('probe_completion_failure_is_never_reported_as_success',
+    completionFailureResult.ok===false&&completionFailureResult.status==='PROBE_COMPLETION_FAILED'&&
+    completionFailureResult.samplesCollected===null);
+  const completionSuccessResult=mantulAuditRT4A2aBMProbeCompletionResult_(
+    {ok:true,samples:1},false,true,false,true);
+  check('probe_completion_success_is_required_for_acknowledgement',
+    completionSuccessResult.ok===true&&completionSuccessResult.status==='LOCK_ACQUIRED'&&
+    completionSuccessResult.samplesCollected===1);
   const probeSample={index:1,lockWaitMs:600,timeout:false,overlapped:true,holderStartedAtMs:1000,
     probeStartedAtMs:1500,holderAgeMs:500,minimumExpectedWaitMs:400,lockReleaseSucceeded:true};
   const probeCompleted=mantulAuditRT4A2aBMCompleteProbeAttempt_(probeProps,startedProbe,probeSample,probeLockFactory);
