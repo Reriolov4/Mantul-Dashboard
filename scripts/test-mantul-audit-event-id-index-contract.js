@@ -185,3 +185,6 @@ require('./test-mantul-restore-persisted-stage2-audit-descriptor.js');
 
 // V22 fake-only persisted descriptor / coordinator adversarial contract.
 require('./test-mantul-restore-v22-adversarial-coordinator.js');
+
+// V23 composes the actual pure cross-layer coordinator with persisted Stage 2 descriptors.
+require('./test-mantul-restore-v23-actual-coordinator-descriptor.js');
