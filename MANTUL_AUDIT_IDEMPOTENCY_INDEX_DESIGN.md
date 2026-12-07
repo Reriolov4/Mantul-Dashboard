@@ -169,3 +169,73 @@ The suite contains **24 fake assertions**. The exact committed source was execut
 The fixed-slot index + one atomic `spreadsheets.batchUpdate` is the single design to carry forward, subject to the limitations above. First complete the fake contract review and run its fake-only suite after the source/docs push succeeds. Then present the final design and acceptance criteria for user approval. Only after that may a separate implementation/runtime phase be proposed.
 
 **Current status: design-only; no runtime implementation; production restore NOT READY.**
+
+
+## 12. Implementation acceptance review — canonical Stage 2 mapping
+
+The existing Stage 2 event builder and validator were inspected directly. The canonical event object is:
+- `event.envelope`: schemaVersion, eventId, operationId, sequence, eventType, actor, occurredAt, payload, payloadDigest;
+- `event.payloadCanonical`: canonical payload bytes;
+- `event.envelopeCanonical`: canonical full envelope bytes.
+
+The future adapter must call the existing authoritative Stage 2 validator (`mantulAuditRT2Validate_` in the current isolated adapter lineage, or the matching shared reconciliation validator where appropriate) before any sink write. The index design must not create a second, subtly different event identity or payload canonicalization implementation.
+
+Canonical ledger mapping remains exactly seven columns:
+| Ledger column | Required value |
+|---|---|
+| A — EVENT_ID | `event.envelope.eventId` |
+| B — EVENT | `MANTUL_RESTORE_AUDIT` |
+| C — ACTOR_EMAIL | `event.envelope.actor` |
+| D — ACTION | `event.envelope.eventType` |
+| E — REASON_JSON | `event.envelopeCanonical` |
+| F — AT_EPOCH_MS | `event.envelope.occurredAt` |
+| G — OUTCOME | `RECORDED` |
+
+Index slot fields:
+| Index column | Required value |
+|---|---|
+| A | `OCCUPIED` |
+| B | full `event.envelope.eventId` |
+| C | `event.envelope.payloadDigest` |
+| D | exact canonical ledger row number |
+| E | index schema version |
+
+For an existing event, index digest and pointer are only a locator/check. The authoritative comparison must include the complete seven-column ledger row (or parse and validate the canonical envelope plus its envelope fields) using the same Stage 2 semantics. Preserve the distinction between `ALREADY_RECORDED_EXACT`, `EVENT_ID_PAYLOAD_CONFLICT`, duplicate-ID corruption, and index/ledger integrity failure.
+
+## 13. Capacity, grid and migration acceptance gates
+
+Do not pick a capacity by guessing. Let:
+- `N` = approved maximum number of audit events expected over the lifetime of this ledger before a planned maintenance migration;
+- `C` = index slot capacity, a power of two;
+- `L` = preallocated canonical ledger data-row capacity;
+- `R` = workbook's remaining cell budget after all existing sheets and safety reserve.
+
+A conservative initial sizing candidate is `C >= nextPowerOfTwo(2 * N)` (target load factor no greater than 0.5) and `L >= N`, with a fixed maximum probe bound of 64. This is a sizing rule to evaluate, not a selected production value or a guarantee that every lookup will succeed. If the probe bound is exhausted, fail closed and require separately approved maintenance.
+
+Minimum additional allocated cells are approximately `5*C + 7*L`, excluding headers and any reserved rows. This must fit within the workbook-wide Google Sheets cell limit with an explicit reserve for other tabs and future growth. No grid may be silently expanded in append.
+
+Before implementation, the owner must approve:
+1. expected event volume `N` and the planning horizon;
+2. selected `C`, `L`, maximum probe count, and workbook cell-budget calculation;
+3. whether the target sink is empty or requires a verified migration/backfill;
+4. migration freeze, backup, reconciliation, and rollback plan.
+
+If `N` or remaining workbook cell budget is unknown, implementation is not ready to size and no index tab should be provisioned.
+
+## 14. Source-only acceptance checklist
+
+| Area | Acceptance condition | Current state |
+|---|---|---|
+| Event identity | Reuse Stage 2 validator and canonical envelope; no duplicate identity logic | Reviewed; implementation pending |
+| Ledger mapping | Preserve exact seven-column Stage 2 row semantics | Reviewed |
+| Index lookup | Fixed-size bounded probe; full EVENT_ID comparison; exact pointer verification | Fake contract 24/24; runtime pending |
+| Concurrency | Same-project ScriptLock covers check/allocate/write/readback; external write freeze documented | Design only |
+| Write boundary | One same-spreadsheet batchUpdate with two UpdateCells requests | API docs reviewed; runtime pending |
+| Readback | Exact two-range verification before acknowledgement | Design only |
+| Ambiguity | No blind retry; explicit OUTCOME_UNKNOWN/reconciliation states | Fake contract 24/24 |
+| Capacity | N, C, L, probe bound, workbook cell budget approved | **Open — do not provision** |
+| Migration | Existing ledger state known; verified backfill or explicit empty sink | **Open — do not provision** |
+| Recovery | Terminal fail-closed states and operator runbook | Design only |
+| Runtime proof | New disposable sink + separate approval + test plan | Not authorized |
+
+**Decision:** The design is coherent enough to enter an implementation-planning gate, but not ready for runtime implementation or sink provisioning. The two unresolved sizing/migration inputs are explicit blockers, not details to guess.
