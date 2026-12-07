@@ -120,3 +120,5 @@ function testMantulRestoreV34CoordinatorAuditEnvelopeBridge(){
   safeToIntegrate:false,
   message:failures.length===0?'V34 coordinator audit-state envelope bridge passed fake-only composition tests; operational integration remains separate and unauthorized.':'V34 envelope bridge contract failed; do not integrate.'};
 }
+
+// V34 load-token normalization correction: bridge accepts raw snapshots and V30 load tokens.
