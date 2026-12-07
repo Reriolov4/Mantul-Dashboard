@@ -551,8 +551,13 @@ function mantulAuditRT4A2aBMClassifyBootstrapRecovery_(facts) {
   const candidates=Array.isArray(facts.candidates)?facts.candidates:[];
   const expectedName='DISPOSABLE — Mantul Restore Audit Stage 4 Candidate A2a [BOOTSTRAP '+attempt+']';
   const valid=candidates.filter(function(c) {
-    return c && c.id && c.id!=='' && c.name===expectedName && c.accessible===true &&
-      c.denied!==true && c.tabCount===1 && c.tabName===MANTUL_AUDIT_RT4A2ABM_SHEET_ &&
+    // A recovery candidate must have a plausible spreadsheet ID and must
+    // never be one of the explicitly denied production/backup/test targets.
+    // Do not rely solely on a caller-supplied "denied" boolean.
+    return c && typeof c.id==='string' && /^[-A-Za-z0-9_]{20,}$/.test(c.id) &&
+      MANTUL_AUDIT_RT4A2ABM_DENY_IDS_.indexOf(c.id)<0 &&
+      c.name===expectedName && c.accessible===true && c.denied!==true &&
+      c.tabCount===1 && c.tabName===MANTUL_AUDIT_RT4A2ABM_SHEET_ &&
       c.lastRow===1 && c.lastColumn===7 &&
       JSON.stringify(c.headers)===JSON.stringify(MANTUL_AUDIT_RT4A2ABM_HEADERS_);
   });
@@ -1379,7 +1384,7 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
     mantulAuditRT4A2aBMPropertyBudget_(tooLargeMarkerProps).reason==='EXISTING_PROPERTY_VALUE_EXCEEDS_9KB');
   const attemptToken='1765000000000';
   const exactName='DISPOSABLE — Mantul Restore Audit Stage 4 Candidate A2a [BOOTSTRAP '+attemptToken+']';
-  const goodCandidate={id:'SYNTHETIC_CANDIDATE',name:exactName,accessible:true,denied:false,
+  const goodCandidate={id:'SYNTHETIC_CANDIDATE_1234567890',name:exactName,accessible:true,denied:false,
     tabCount:1,tabName:MANTUL_AUDIT_RT4A2ABM_SHEET_,headers:MANTUL_AUDIT_RT4A2ABM_HEADERS_,
     lastRow:1,lastColumn:7};
   const orphanFacts={bootstrapState:'CREATING',attemptToken:attemptToken,pinnedSinkId:null,candidates:[goodCandidate]};
@@ -1387,6 +1392,14 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('orphan_bootstrap_single_exact_candidate_requires_manual_confirmation',
     orphanClass.status==='ORPHAN_CANDIDATE_REQUIRES_MANUAL_CONFIRMATION'&&orphanClass.safeToPin===false&&
     orphanClass.automaticAction===false);
+  check('orphan_bootstrap_explicit_denylist_is_enforced_even_if_flag_is_false',
+    mantulAuditRT4A2aBMClassifyBootstrapRecovery_(Object.assign({},orphanFacts,{candidates:[
+      Object.assign({},goodCandidate,{id:MANTUL_AUDIT_RT4A2ABM_DENY_IDS_[0],denied:false})
+    ]})).status==='CANDIDATE_SHAPE_INVALID_MANUAL_REVIEW');
+  check('orphan_bootstrap_malformed_candidate_id_is_rejected',
+    mantulAuditRT4A2aBMClassifyBootstrapRecovery_(Object.assign({},orphanFacts,{candidates:[
+      Object.assign({},goodCandidate,{id:'SHORT_ID'})
+    ]})).status==='CANDIDATE_SHAPE_INVALID_MANUAL_REVIEW');
   check('orphan_bootstrap_no_candidate_fails_closed',
     mantulAuditRT4A2aBMClassifyBootstrapRecovery_(Object.assign({},orphanFacts,{candidates:[]})).status===
       'NO_CANDIDATE_FOUND_MANUAL_REVIEW');
