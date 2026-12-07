@@ -87,8 +87,8 @@ function mantulAuditRT4A2aBMStartTuple_(baseline,trial) {
 function mantulAuditRT4A2aBMRawTuple_(baseline,trial,outcome,wallMs) {
   return {
     baseline:baseline,trial:trial,status:outcome.status,
-    // Preserve the exact adapter response in raw evidence. Validation is
-    // performed separately by TrialDecision_; never normalize malformed data.
+    // Preserve raw metric types and selected adapter response fields. Trial
+    // validation is separate; never normalize malformed measurements.
     lockWaitMs:outcome.lockWaitMs,protectedBodyMs:outcome.protectedBodyMs,
     lockReleaseMs:outcome.lockReleaseMs,lockHoldMs:outcome.lockHoldMs,
     lookupMs:outcome.lookupMs,rowsScanned:outcome.rowsScanned,
