@@ -5510,3 +5510,14 @@ Pada baseline 5.000, protected-body p95 1.199 ms dan lookup p95 1.022 ms juga me
 - Status ledger audit jangka panjang yang sebenarnya UNKNOWN / NOT VERIFIED. Jika non-empty, wajib ada migrasi/backfill terpisah dengan backup, external write freeze, duplicate/conflict scan, one-to-one verification, dan rollback.
 - Update ini hanya dokumentasi source-only. Tidak ada runtime implementation, spreadsheet/sink/property/lock/trigger/Gate/restore writer/production/backup/FACT access atau deployment.
 - Runtime implementation dan sink provisioning tetap NOT AUTHORIZED; production restore NOT READY.
+
+
+## 7 Desember 2026 — Static acceptance gap: bounded probe read completeness
+
+- Review terhadap pure helper EVENT_ID index menemukan bahwa helper menerima array sepanjang kapasitas index dan menganggap slot undefined sebagai kosong.
+- Desain runtime hanya mengizinkan pembacaan bounded probe window (maksimum 64 slot; satu atau dua range jika wraparound). Fake contract 24/24 yang ada belum membuktikan bahwa seluruh slot yang diperiksa benar-benar terbaca, lengkap, unik, dan sesuai urutan.
+- Ini bukan bug production/runtime karena adapter belum dibuat. Ini adalah gap kontrak pengujian yang harus ditutup sebelum implementasi.
+- Tindak lanjut source-only: tetapkan bentuk probe snapshot berisi indeks eksak dan satu nilai terverifikasi per indeks; tolak data hilang/duplikat/reordered/out-of-window; pertahankan urutan logis saat wraparound; tambahkan fake assertions untuk completeness dan rejection.
+- Tidak ada Apps Script runtime test baru, sink, spreadsheet, Properties, lock, trigger, Gate, restore writer, production/backup/FACT access, atau deployment.
+- Sizing provisional: N=5.000, L=5.000, C=16.384, max probe=64, estimasi grid minimum 116.932 cells termasuk header. Target ledger jangka panjang dan sisa cell budget workbook masih UNKNOWN / NOT VERIFIED.
+- Runtime implementation/sink provisioning NOT AUTHORIZED; production restore NOT READY.
