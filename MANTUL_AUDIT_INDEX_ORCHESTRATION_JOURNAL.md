@@ -165,3 +165,27 @@ exception, target range read failures, and malformed readback row widths.
 No adapter runtime invocation, sink creation, or production/backup/FACT/Gate/
 restore-writer/trigger/deployment access or mutation. Candidate A2a Phase 4
 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore **NOT READY**.
+
+
+## 7 December 2026 — Typed readback and verified lock lifecycle V6
+
+Added two append lifecycle cases to reject unsupported typed readback values:
+- Date value in ledger readback -> `DATE_CELL_UNSUPPORTED`, result remains
+  `COMMITTED_UNVERIFIED`, lock released, no ACK.
+- Non-finite numeric value in ledger readback -> `CELL_VALUE_NONFINITE`,
+  result remains `COMMITTED_UNVERIFIED`, lock released, no ACK.
+
+Append lifecycle V3 now verifies 26/26; reconciliation lifecycle V4 11/11.
+Design contract 79/79; outer orchestration 13/13; locked body 15/15; static
+checks 8/8.
+
+Workflow #531 / run `47829402690`: **SUCCESS**, including source push to the
+isolated Apps Script test project. Verified test commit:
+`87a40692715420a1b09a898cc75690b9502da61d`.
+
+The current adapter confirms lock ownership with `hasLock()` after acquisition
+and confirms release with `hasLock() === false` after release. Uncertain
+ownership/release never produces ACK. All tests remain fake-only; no adapter
+runtime invocation, sink creation, production/backup/FACT/Gate/restore-writer/
+trigger/deployment access or mutation. Candidate A2a Phase 4 remains
+`FAIL_STOP`; Phase 5/6 unauthorized; production restore **NOT READY**.
