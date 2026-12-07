@@ -599,3 +599,12 @@ These are in-memory contract outcomes, not proof of actual API behavior. A real 
 ### Boundaries
 
 This change is pure source logic only. It does not implement a runtime adapter, call Apps Script services, access or mutate any spreadsheet, create/reuse a sink, write Script Properties, acquire a real lock, run runtime tests, access production/backup/FACT/Gate/restore writer/triggers, or deploy. Candidate A2a Phase 4 evidence remains immutable; Phase 5/6 remain unauthorized; production restore remains NOT READY.
+
+
+## Source-only design contract hardening — 7 December 2026
+
+- Commit `231260990746379afcfdd95bd73807bf957e50d6` makes the pure design contract fail closed on incomplete reads and unrecognized dispatch outcomes.
+- Only explicit `null` means a verified blank index slot. `undefined` means missing read data and is rejected/classified as `OUTCOME_UNKNOWN` (`READBACK_INCOMPLETE` during ambiguous reconciliation).
+- Only `REJECTED` means a definitive no-write dispatch result. Any unrecognized/malformed dispatch state is `OUTCOME_UNKNOWN`; no automatic retry.
+- Four additional fake assertions were added; intended suite size is 79. Execution is still pending and must not be represented as PASS.
+- This does not authorize runtime adapter implementation, sink creation, Apps Script service calls, Phase 5/6, or production access. Candidate A2a Phase 4 evidence remains preserved and FAIL_STOP; production restore remains NOT READY.
