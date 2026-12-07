@@ -1540,8 +1540,16 @@ complete production envelope with real session and lease fields.
 - Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V31_HANDOFF.md`.
 
 ### Verification
-CI pending at journal preparation. Update after runner and source-sync status
-are verified.
+All 15/15 V31 fake-only tests passed in workflow #719 / run `47946550614`.
+The Node suite and isolated Apps Script source synchronization succeeded;
+no Apps Script function was executed and no deployment occurred.
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47946550614
+
+Review note: V30's generic state validator does not independently recompute
+Stage 2 descriptor identity. V31 adds a deterministic test-only canonical seal
+to catch tampering in its model, but this is not cryptographic and does not
+replace Stage 2 descriptor rebuild/digest verification. Combined real
+production-envelope size remains unproven.
 
 ### Boundaries
 Fake-only; no adapter invocation, Apps Script function/service execution,
