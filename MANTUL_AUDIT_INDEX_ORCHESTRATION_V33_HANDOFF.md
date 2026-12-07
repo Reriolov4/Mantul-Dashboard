@@ -33,10 +33,10 @@ the state back to `PREPARED` and retains `lastAcknowledged`.
 V33 runner output in workflow #739 / run `47947848897`: **12/12 PASS**.
 https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47947848897
 
-The workflow's Node test step passed. Final workflow conclusion and isolated
-source-sync step must be confirmed before describing the entire workflow as
-SUCCESS. Source synchronization is not Apps Script function execution or
-deployment.
+The complete workflow #739 / run `47947848897` concluded **SUCCESS**,
+including the Node test suite and isolated Apps Script source synchronization.
+The synchronization step only pushed source to the isolated test project; it
+did not execute any Apps Script function and was not a deployment.
 
 ## Limitations
 - V30/V33 remain proposed pure transition models and fake-only composition,
