@@ -5066,3 +5066,34 @@ Lanjutkan audit source-only pada `armMantulRestoreAuditCandidateA2aShortLockProb
 ### Commit dan next action
 - Handoff commit: `ac1b50f9e3ce119fa637cf2eee918ca753ba3c3e`.
 - Next: final source-only consistency review Candidate A2a (benchmark runner, append adapter, threshold/summary gate, and docs readiness claims). Jangan jalankan runtime entrypoint. Sesudah review, laporkan gap dan minta approval terpisah sebelum langkah runtime.
+
+
+## 7 Desember 2026 — Final consistency review Candidate A2a (source-only)
+
+### Source identity
+- Benchmark blob `bdec99c90fa7cda8274e953a6c7aaf5223c36360`: 1.605 baris, 48 fungsi, tanpa duplicate declarations.
+- Adapter blob `6df0cc394ad2fcc21dfdf8b5b9953dc7daa6b7d0`: 459 baris, 7 fungsi, tanpa duplicate declarations.
+- Tidak ada source patch.
+
+### Cross-file consistency
+- Script ID isolated, sink property, sheet name, 7 header A:G, dan enam denylist ID identik antara benchmark dan adapter.
+- Runner: guard project/sink/READY/Advanced Sheets, single-run claim, header-only A:G, baseline 0/100/500/1000/5000, 20 trials per baseline, marker sebelum dispatch dan raw tuple after dispatch dengan readback. Anomaly, malformed outcome, release failure, invalid metrics, threshold fail, atau row boundary mismatch menghentikan run. No retry/reseed/clear/rerun.
+- Adapter: context/schema preflight sebelum lock; precheck, append, response validation di dalam ScriptLock; validasi spreadsheet ID, tableRange, updatedRange, dimensions, updatedData, types, dan exact seven-field values. Dispatch ambiguity tidak di-retry. Release timing/status explicit.
+- Nuansa status: append response yang terverifikasi bisa tetap `ACKNOWLEDGED` ketika release gagal, tetapi `lockReleaseSucceeded:false`; benchmark TrialDecision menolak kondisi ini. Jangan mengartikan ACKNOWLEDGED sendirian sebagai seluruh trial lulus.
+- Threshold konsisten: ledger lock-hold p95 <=1.000 ms, max <=2.000 ms; probe lock-wait p95 <=500 ms dengan 20 sample/attempt lengkap.
+- Summary commit bukan atomic compare-and-set; race window antara state re-read dan PERFORMANCE_PASS write tetap menjadi limit.
+
+### Kesimpulan
+- Tidak ditemukan defect tambahan yang cukup kuat untuk patch. Tidak ada runtime function dijalankan.
+- 123/123 operator fake-only PASS pada 14:54:07 WIB; tidak perlu diulang.
+- Review statis bukan real Apps Script API, ScriptLock concurrency, hard-timeout, atau performance proof.
+
+### Safety / readiness
+- Advanced Sheets tetap disabled; sink belum dibuat; Candidate A2a real runtime/API/performance NOT TESTED.
+- Tidak ada production/backup/FACT/RAW/INDEX/Gate/restore writer/sink/Script Properties/Spreadsheet/Lock/trigger/cache/deployment yang diakses atau dimutasi.
+- Stage 3 dan Candidate A PERFORMANCE FAIL / STOP; production restore NOT READY.
+- Runtime isolated Candidate A2a memerlukan approval eksplisit terpisah. Persetujuan untuk source audit tidak mengizinkan enable Advanced Sheets, sink bootstrap, atau runtime entrypoint.
+
+### Commit dan next action
+- Handoff commit: `6c26a4e8bb2bf49ed593b8d548982da6dfbf6a15`.
+- Next: minta approval eksplisit untuk rencana real-runtime Candidate A2a yang terbatas pada isolated project + disposable sink. Jangan lakukan runtime/service action sebelum approval; production/backup tetap tidak disentuh.
