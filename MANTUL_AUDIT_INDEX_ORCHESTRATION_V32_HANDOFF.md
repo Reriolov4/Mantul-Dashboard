@@ -46,9 +46,11 @@ coexistence, envelope digest tampering, and the existing 8,000-character cap.
 
 ## Verification
 
-CI result is pending at handoff preparation. Replace this section with the
-verified test count and workflow conclusion. Do not claim success while any
-V32 assertion is failing.
+All 14/14 V32 fake-only tests passed in workflow #729 / run `47947076488`:
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47947076488
+The Node suite and isolated Apps Script source synchronization succeeded.
+This was source synchronization only; no Apps Script function was executed
+and no deployment occurred.
 
 ## Limitations
 
