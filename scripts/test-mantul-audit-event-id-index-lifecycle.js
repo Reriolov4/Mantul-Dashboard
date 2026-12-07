@@ -92,6 +92,7 @@ function makeHarness(o) {
       },
       releaseLock() {
         releaseCalls++;
+        if(o.releaseThrowsAfterRelease) { lockAcquired=false; throw new Error('fake release failure after release'); }
         if(o.releaseThrows) throw new Error('fake release failure');
         if(!o.silentRelease) lockAcquired=false;
       }
@@ -207,6 +208,10 @@ if(typeof sandbox.appendMantulRestoreAuditEventIndexedV1!=='function' ||
   h=makeHarness({releaseThrows:true}); r=h.invoke(); s=h.stats();
   check('release_exception_after_exact_readback_withholds_ack',
     r.status==='COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN'&&r.acknowledged===false&&s.batchCalls===1&&s.releaseCalls===1);
+
+  h=makeHarness({releaseThrowsAfterRelease:true}); r=h.invoke(); s=h.stats();
+  check('release_exception_with_verified_unlocked_postcondition_allows_ack',
+    r.status==='ACKNOWLEDGED'&&r.acknowledged===true&&s.batchCalls===1&&s.releaseCalls===1&&!s.lockAcquired);
 
   h=makeHarness({lockUnavailable:true}); r=h.invoke(); s=h.stats();
   check('lock_timeout_does_not_release_unacquired_lock',
