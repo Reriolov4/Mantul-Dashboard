@@ -139,7 +139,7 @@ if (typeof runLocked !== 'function') {
   check('actual_locked_body_writes_two_sides_then_returns_pending_release',
     !r.thrown && r.result.status === 'PENDING_LOCK_RELEASE' &&
     r.result.acknowledged !== true && h.batchCalls === 1 &&
-    r.states.some(s => s.dispatch === 'APPLIED' && s.readback === 'EXACT'));
+    r.states.some(s => s.dispatch === 'APPLIED' && s.readback === 'EXACT'), { thrown:r.thrown, result:r.result, states:r.states, batchCalls:h.batchCalls });
 
   h = createHarness({ incompleteProbe: true }); r = invoke(h);
   check('truncated_index_probe_fails_closed_before_dispatch',
@@ -207,12 +207,12 @@ if (typeof runLocked !== 'function') {
   h = createHarness(); seedExactPair(h); r = invoke(h);
   check('exact_replay_verifies_full_ledger_pair_without_dispatch',
     !r.thrown && r.result.status === 'ALREADY_RECORDED_EXACT' &&
-    r.result.acknowledged === true && h.batchCalls === 0);
+    r.result.acknowledged === true && h.batchCalls === 0, { thrown:r.thrown, result:r.result, batchCalls:h.batchCalls, ledger:h.ledgerRows[1], index:h.indexRows[1] });
 
   h = createHarness(); seedExactPair(h); h.ledgerRows[1][4] = '{"tampered":true}'; r = invoke(h);
   check('ledger_envelope_tamper_blocks_exact_replay',
     !r.thrown && r.result.status === 'INDEX_LEDGER_INTEGRITY_FAILURE' &&
-    r.result.acknowledged === false && h.batchCalls === 0);
+    r.result.acknowledged === false && h.batchCalls === 0, { thrown:r.thrown, result:r.result, batchCalls:h.batchCalls });
 }
 
 module.exports = { ok: failures.length === 0, tests, failures, testOnly: true,
