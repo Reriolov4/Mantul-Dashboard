@@ -4159,3 +4159,36 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - No ARM, holder, probe, summary, benchmark, bootstrap, or real-service entrypoint.
 - No sink, Advanced Sheets, production, backup, Gate, FACT, restore writer, trigger, deployment, or production mutation.
 - Candidate A2a real runtime/API/performance: NOT TESTED. Stage 3 and Candidate A: PERFORMANCE FAIL / STOP. Production restore: NOT READY. No exactly-once guarantee.
+
+
+---
+
+## 7 Desember 2026 — Candidate A2a probe preparation lock-release fail-stop hardening (88 fake assertions pending)
+
+### Operator confirmation
+- At 12:09:43 WIB, operator reported Candidate A2a fake contract suite: ok:true, tests:87, failures:[], testOnly:true. All service, sink, production, backup, Gate, FACT, restore-writer, trigger, deployment, mutation, and exactly-once flags were false.
+- This was fake-only verification and did not validate runtime/API/performance.
+
+### Audit finding
+- Source-only review found prepareMantulRestoreAuditCandidateA2aShortLockProbesStage4() used the generic ScriptLock helper directly while writing the probe aggregate and attempt counter.
+- If the callback completed those writes but releaseLock() threw, the entrypoint exited while benchmark state remained LEDGER_PASS_PENDING_SHORT_LOCK_PROBES. Because the probe-ready properties existed, a later arm operation could proceed despite ambiguous lock-release status.
+- No runtime reproduction was attempted.
+
+### Source correction
+- Commit 44d4fd517348976689a9116cac00dc9a295ecdb4; file MantulRestoreAuditStage4CandidateA2aBenchmark.gs.
+- Added mantulAuditRT4A2aBMPrepareProbesOrStop_() to wrap preparation and lock release. On any thrown callback/release outcome it writes and verifies STOPPED without reacquiring ScriptLock.
+- If STOPPED write/readback fails, it throws a combined error rather than claiming a verified stop.
+- Added fake contract probe_prepare_release_failure_poison_marks_stopped, which injects release failure after the two preparation properties have been written and checks STOPPED plus the visible partial markers.
+- Target fake suite count: 88.
+
+### Static validation
+- 1,277 lines; 44 top-level functions; no duplicate declarations.
+- Lightweight lexical check passed; fake test entrypoint contains no Apps Script service-call patterns.
+- Static checks are not full parser or runtime proof.
+
+### Next action and boundaries
+- Verify source workflow and isolated Apps Script push for commit 44d4fd517348976689a9116cac00dc9a295ecdb4.
+- Once source synchronization succeeds, operator runs only testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4(); expected ok:true, tests:88, failures:[], all safety flags false.
+- Do not run ARM, holder, probe, summary, benchmark, bootstrap, or any real-service entrypoint.
+- No sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, deployment, or production mutation.
+- Candidate A2a real runtime/API/performance: NOT TESTED. Stage 3 and Candidate A: PERFORMANCE FAIL / STOP. Production restore: NOT READY. No exactly-once guarantee.
