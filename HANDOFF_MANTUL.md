@@ -8270,3 +8270,9 @@ This change is pure source logic only. It does not implement a runtime adapter, 
 - Added `scripts/test-mantul-audit-event-id-index-contract.js`, a Node.js VM runner for the pure in-memory contract. It executes only `MantulAuditEventIdIndexDesignContract.gs` and asserts 79 tests plus all service/side-effect flags remain false.
 - Updated `.github/workflows/deploy-restore-stage1-test.yml` to run this contract test before `clasp push --force`. A failed contract test now blocks the isolated Apps Script source push.
 - This runner is not an Apps Script runtime test and cannot validate real Sheets API atomicity, ScriptLock concurrency, or latency. Await the workflow triggered by the runner/workflow commits before recording 79/79 PASS.
+
+
+### 79/79 fake contract CI result — 7 Dec 2026
+- Verified workflow run `47821724113` (`push-test-project`) completed SUCCESS.
+- Step `Run pure audit index design contract tests` completed SUCCESS; job log explicitly reports `ok:true`, `tests:79`, `failures:[]`, `spreadsheetAccess:false`, `advancedSheetsAccess:false`, `scriptPropertiesAccess:false`, `realLockAccess:false`, `sinkCreated:false`, `productionAccess:false`, `backupAccess:false`, `gateAccess:false`, `factAccess:false`, `restoreWriterAccess:false`, `triggerAccess:false`, `deployment:false`, `productionMutation:false`, `exactlyOnceClaimed:false`.
+- Step `Push source to isolated test Apps Script project` also completed SUCCESS. This is the pure Node VM fake-contract suite plus isolated source push—not real Apps Script runtime validation.
