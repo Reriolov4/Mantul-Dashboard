@@ -443,3 +443,14 @@ The current pure fake lookup helper accepts a capacity-sized array and interpret
 Before adapter implementation, define and validate an explicit probe snapshot with exact ordered indices and one verified slot value per index. Reject missing, duplicate, reordered, out-of-window, or malformed entries; preserve logical probe order across wraparound's two ranges. Extend fake-only assertions and verify locally. Do not run an Apps Script runtime test or create a sink under this documentation-only checkpoint.
 
 Provisional planning remains N=5,000, L=5,000, C=16,384, max probe=64, estimated minimum 116,932 grid cells including header rows. Actual long-lived target ledger state and workbook-wide remaining grid budget remain unverified. Runtime implementation and new sink provisioning remain NOT AUTHORIZED.
+
+
+## 7 Desember 2026 — Bounded probe snapshot contract hardened (source-only)
+
+- Implemented an explicit snapshot shape: `{capacity, homeIndex, maxProbe, probes:[{index, slot}]}`, with probes in logical order from the event's home index.
+- Snapshot construction rejects a missing source index or undefined value. Only explicit `null` represents a successfully read empty cell.
+- Inspection verifies capacity, home index, probe bound, exact probe count, ordered expected indices, and presence of each slot property. Duplicate, reordered, out-of-window, missing, or undefined entries fail closed; wraparound remains in logical probe order.
+- Fake contract now passes 32 assertions, including incomplete source reads, missing/undefined values, duplicate/reordered/out-of-window indices, wraparound, and explicit-null empty semantics.
+- Isolated JavaScript validation result: `ok:true`, `tests:32`, `failures:[]`. This is a pure in-memory source test only; it does not prove real Sheets range reads, API atomicity, Apps Script ScriptLock concurrency, or performance.
+- No Apps Script fake test was run. No spreadsheet/sink, Script Properties, real lock, trigger, Gate, restore writer, production/backup/FACT, or deployment was accessed or changed.
+- The bounded-read fake-contract gap is CLOSED for the current design contract. Runtime adapter remains NOT IMPLEMENTED / NOT AUTHORIZED; new sink provisioning remains NOT AUTHORIZED; production restore remains NOT READY.
