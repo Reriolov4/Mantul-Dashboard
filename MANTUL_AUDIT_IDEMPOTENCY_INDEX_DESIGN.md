@@ -607,3 +607,33 @@ read-only reconciliation failure paths. No runtime adapter invocation, sink
 creation, production/backup/FACT/Gate/restore-writer/trigger/deployment
 access or mutation. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
 unauthorized; production restore remains **NOT READY**.
+
+
+## 12. Fake orchestration V4 — integrated read-only reconciliation (7 Dec 2026)
+
+Added `scripts/test-mantul-audit-event-id-index-reconcile-lifecycle.js`.
+It executes the actual public `reconcileMantulRestoreAuditEventIndexedV1()`
+and its actual probe/pair-verification helpers in a Node VM with in-memory
+fake sheet ranges, ScriptLock, and Advanced Sheets API.
+
+Workflow #511 / run `47828446362`: SUCCESS. Verified suites:
+design contract 79/79; outer orchestration V1 13/13; locked-body V2 15/15;
+integrated append lifecycle V3 16/16; integrated read-only reconciliation
+V4 8/8; static checks 8/8. Source push to the isolated Apps Script test
+project succeeded.
+
+V4 tests absent index, exact pair, release failure, index read exception,
+ledger read exception, corrupt index, lock unavailable, and lock-service
+acquisition exception. Every case asserts zero batchUpdate calls and
+unchanged in-memory ledger/index data. Exact pair reconciliation remains
+committed-but-unacknowledged and is never treated as append ACK.
+
+Next source-only review: exceptional range shapes, target recheck exceptions,
+typed-value failures, and exactly-once release for all paths after successful
+lock acquisition. Generic post-dispatch exceptions remain ambiguous and
+non-retryable.
+
+No Apps Script runtime adapter invocation, sink creation, production/backup/
+FACT/Gate/restore-writer/trigger/deployment access or mutation. Candidate A2a
+Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
+remains **NOT READY**.
