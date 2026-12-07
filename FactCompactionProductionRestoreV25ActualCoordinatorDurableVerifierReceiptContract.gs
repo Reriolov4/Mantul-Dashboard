@@ -88,17 +88,15 @@ function mantulRestoreV25InstallBridge_(f,opts){
    // Pending batch identity is durably saved before Stage 2 dispatch or compare.
    mantulProdRestoreCrossLayerPersist_(f,f.v25Clock++);
    payload={operationId:v.operationId,verifySessionId:v.verifySessionId,
-    batchKey:pending.receipt.batchKey,batch:pending.receipt.batch,
+    batchKey:pending.receipt.identity.batchKey,
+    sheetName:pending.receipt.identity.sheetName,
+    startRow:pending.receipt.identity.startRow,endRow:pending.receipt.identity.endRow,
     batchDigest:pending.receipt.batchDigest,outcome:'STARTED'};
    eventType='VERIFY_BATCH_STARTED';
   }else if(phase==='VERIFY_SUCCEEDED'||phase==='VERIFY_MISMATCH'){
    if(v.activeBatch!==null||!v.pendingBatchReceipt)
     mantulRestoreV25Fail_('TERMINAL_PENDING_RECEIPT_MISSING');
-   const finalized=mantulRestoreV24FinalizeReceipt_(v,{
-    ok:phase==='VERIFY_SUCCEEDED',session:v,
-    mismatch:phase==='VERIFY_MISMATCH'?v.mismatch:null
-   },f.v25Clock++);
-   f.coordinator.verifierSession=finalized.session;
+   f.coordinator.verifierSession=mantulRestoreV25FinalizeReceipt_(v,phase,f.v25Clock++);
    // Persist terminal batch identity before creating/dispatching its audit event.
    mantulProdRestoreCrossLayerPersist_(f,f.v25Clock++);
    payload=mantulRestoreV25TerminalPayload_(f.coordinator.verifierSession);
@@ -186,7 +184,7 @@ function testMantulRestoreV25ActualCoordinatorDurableVerifierReceipt(){
    const recon=mantulAuditReconReadOnly_(f.v25Sink,event,mantulAuditReconFakeDigest_);
    return recon.status==='ALREADY_RECORDED_EXACT'&&recon.acknowledged===true&&
     f.v25Sink.state.appendCalls===calls&&p.session.nextAuditSequence===d.sequence&&
-    p.session.auditAmbiguous===true&&r.batchKey===p.session.verifierSession.activeBatch.batchKey;
+    p.session.auditAmbiguous===true&&r.identity.batchKey===p.session.verifierSession.activeBatch.batchKey;
   }finally{mantulRestoreV25RestoreBridge_(f);}
  });
  check('TERMINAL_APPEND_AMBIGUITY_PERSISTS_TERMINAL_RECEIPT_AND_RECONCILES_READ_ONLY',()=>{
