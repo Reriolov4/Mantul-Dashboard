@@ -5433,13 +5433,13 @@ Pada baseline 5.000, protected-body p95 1.199 ms dan lookup p95 1.022 ms juga me
 - Ambiguous dispatch tidak boleh auto-retry. Pair exact sesudah reconciliation = COMMITTED_UNACKNOWLEDGED; kedua sisi tidak tampak tetap OUTCOME_UNKNOWN; hanya satu sisi atau mismatch = integrity failure.
 
 ### Fake-only contract
-- Menambahkan `MantulAuditEventIdIndexDesignContract.gs` berisi 22 assertion in-memory untuk collision, wraparound, full ID, replay/conflict, corruption, probe exhaustion, pair verification, dua UpdateCells, atomic fake apply, ambiguous reconciliation, dan larangan auto-retry.
+- Menambahkan `MantulAuditEventIdIndexDesignContract.gs` berisi 24 assertion in-memory untuk collision, wraparound, full ID, replay/conflict, corruption, probe exhaustion, pair verification, dua UpdateCells, atomic fake apply, ambiguous reconciliation, dan larangan auto-retry.
 - File hanya model kontrak. Tidak memakai SpreadsheetApp, Advanced Sheets, PropertiesService, LockService, Drive, sink, Gate, restore writer, atau production.
-- Fake suite belum dieksekusi; hasilnya tidak boleh diklaim PASS sebelum operator menjalankan fungsi fake-only setelah source push SUCCESS.
+- Exact committed source dijalankan dalam isolated JavaScript harness: **24/24 PASS**. Ini bukan Apps Script runtime test dan tidak menguji service/API/lock. Apps Script V8 compatibility check masih menunggu source push SUCCESS dan eksekusi fake-only oleh operator.
 - Fake PASS nantinya bukan bukti real API atomicity, ScriptLock concurrency, atau performance.
 
 ### File dan commit
-- `MantulAuditEventIdIndexDesignContract.gs`: commit source awal `b346cd4d0ab8e89dceecaa13ce9556a05bd604ab`, koreksi identitas/case `a644e8a15d99534414f4ceac0ad70f54f8fe1691`, koreksi final `4c2b385f2eb15e3d7daa318e3e870c4410009a1e`.
+- `MantulAuditEventIdIndexDesignContract.gs`: commit source awal `b346cd4d0ab8e89dceecaa13ce9556a05bd604ab`, koreksi identitas/case `a644e8a15d99534414f4ceac0ad70f54f8fe1691`, koreksi final `4c2b385f2eb15e3d7daa318e3e870c4410009a1e`, lalu final hardening `a1ba5c7f71652e1fcfa58f161802b761bff5b955`.
 - `MANTUL_AUDIT_IDEMPOTENCY_INDEX_DESIGN.md`: `3b05c97b41a650c26eff2497a809f3703bc21cd4`.
 - `HANDOFF_MANTUL.md`: `8f700a6003f9af04be5c5626398d48332c1203c1`.
 - Commit source/docs tersebut berada di branch isolated. Workflow status dan source-push step harus diverifikasi sebelum meminta operator menjalankan fake test.
@@ -5450,3 +5450,10 @@ Pada baseline 5.000, protected-body p95 1.199 ms dan lookup p95 1.022 ms juga me
 - Production restore tetap NOT READY; no exactly-once claim.
 
 **Next action:** verifikasi seluruh workflow source/docs push; setelah SUCCESS, minta hanya `testMantulAuditEventIdIndexDesignContractStage1()` fake-only dan evaluasi lognya.
+
+
+### Hasil validasi lokal tambahan
+- Mengambil ulang file contract dari commit final `a1ba5c7f71652e1fcfa58f161802b761bff5b955` dan mengeksekusi source persis tersebut di isolated JavaScript harness.
+- Hasil: `ok:true`, `tests:24`, `failures:[]`; seluruh safety flags false.
+- Eksekusi ini hanya menjalankan fungsi pure in-memory; bukan Apps Script runtime, tidak mengakses Google service, dan bukan bukti real Sheets batch atomicity, ScriptLock concurrency, atau performa.
+- Satu bug pada klasifikasi slot korup ditemukan oleh run awal, diperbaiki agar menghasilkan status `INDEX_SLOT_CORRUPT` fail-closed, lalu suite dijalankan ulang dan lulus 24/24.
