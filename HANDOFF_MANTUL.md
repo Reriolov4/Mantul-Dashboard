@@ -7729,3 +7729,44 @@ Setelah operator fake-only 123/123 PASS, lanjutkan source-only audit pada `summa
 
 ### Satu langkah berikutnya
 Lakukan final source-only consistency review Candidate A2a: cocokkan benchmark runner, append adapter, threshold/summary gate, serta status docs agar semua klaim readiness konsisten. Jangan jalankan runtime entrypoint dan jangan menyentuh production/backup. Setelah review, laporkan gap yang tersisa dan minta approval terpisah sebelum langkah runtime apa pun.
+
+
+## 7 Desember 2026 — Final source-only consistency review Candidate A2a
+
+### Scope dan source identity
+- Branch tetap `restore-runtime-stage1-isolated`; tidak ada branch/candidate baru.
+- Benchmark `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`: blob `bdec99c90fa7cda8274e953a6c7aaf5223c36360`, 1.605 baris, 48 fungsi, tidak ada duplicate function declaration.
+- Adapter `MantulRestoreAuditStage4CandidateA2a.gs`: blob `6df0cc394ad2fcc21dfdf8b5b9953dc7daa6b7d0`, 459 baris, 7 fungsi, tidak ada duplicate function declaration.
+- Final review source-only; tidak ada runtime function dijalankan dan tidak ada source patch.
+
+### Konsistensi konfigurasi
+- Benchmark dan adapter memakai Script ID isolated yang sama: `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`.
+- Sink Script Property sama: `MANTUL_RESTORE_STAGE4_CANDIDATE_A2A_SINK_ID`.
+- Sheet sama: `AUDIT_EVENTS`; tujuh header A:G identik; enam ID denylist identik (production, backup, legacy/Stage2/Stage3/Candidate A targets).
+- Static comparison mengonfirmasi kelima konfigurasi di atas sama persis.
+
+### Runner dan adapter consistency
+- Runner guard memeriksa project, sink property/denylist, bootstrap READY, Advanced Sheets availability, dan single-run claim sebelum membuka sink.
+- Runner mensyaratkan sink header-only A:G pada awal, baseline [0,100,500,1000,5000], 20 trials per baseline. Setiap trial menyimpan marker DISPATCH_MAY_HAVE_STARTED dengan readback sebelum append, lalu menyimpan raw tuple dan readback sesudah append.
+- Trial berhenti jika outcome tidak fully acknowledged, API response tidak tervalidasi, lock release gagal, metric invalid, timing identity mismatch, max threshold gagal, atau row boundary/side-column mismatch. Tidak ada blind retry/reseed/clear/rerun.
+- Adapter resolve context/schema sebelum lock; authoritative precheck, Values.append, dan strict response validation berada di dalam ScriptLock. Validasi memeriksa spreadsheet ID, tableRange, updatedRange, dimensi numerik exact 1/7/7, updatedData shape, tipe field, dan tujuh nilai exact.
+- Post-dispatch exception/malformed response menghasilkan OUTCOME_UNKNOWN; tidak ada retry. Lock release diukur dan dilaporkan eksplisit. Adapter dapat mempertahankan `status:ACKNOWLEDGED` untuk append response yang terverifikasi meskipun `lockReleaseSucceeded:false`; benchmark trial gate secara eksplisit menolak kondisi release false sehingga run berhenti.
+
+### Threshold / summary consistency
+- Ledger threshold konsisten: lock-hold p95 <= 1.000 ms dan individual max <= 2.000 ms.
+- Short-lock probe gate: 20 attempt/sample lengkap, marker dan aggregate cocok, tidak ada timeout/release failure/non-overlap, dan p95 lock wait <= 500 ms.
+- Summary final state commit bukan atomic compare-and-set; race window pasca-re-read tetap menjadi limit. Jangan klaim atomic/race-proof atau exactly-once.
+
+### Kesimpulan review
+- Tidak ditemukan defect tambahan yang cukup kuat untuk patch. Tidak ada source commit baru.
+- Review ini hanya static/source consistency. Bukan Apps Script parser/runtime proof, bukan real API response proof, bukan real ScriptLock concurrency test, bukan performance benchmark.
+- Operator 123/123 fake-only contracts PASS pukul 14:54:07 WIB; tidak perlu diulang.
+
+### Status keselamatan dan kesiapan
+- Advanced Sheets service tetap disabled; sink belum dibuat; Candidate A2a real runtime/API/performance tetap NOT TESTED.
+- Tidak ada production/backup/FACT/RAW/INDEX/Gate/restore writer/sink/Script Properties/Spreadsheet/Lock/trigger/cache/deployment yang diakses atau dimutasi dalam final review.
+- Stage 3 dan Candidate A PERFORMANCE FAIL / STOP; production restore NOT READY.
+- Candidate A2a belum siap untuk production. Real isolated runtime masih membutuhkan persetujuan eksplisit terpisah dan scope tertulis. Persetujuan umum untuk melanjutkan audit tidak dianggap persetujuan untuk mengaktifkan Advanced Sheets, membuat sink, atau menjalankan runtime entrypoint.
+
+### Satu langkah berikutnya
+Minta approval eksplisit terpisah untuk rencana real-runtime Candidate A2a yang dibatasi ke isolated Apps Script project dan disposable sink saja. Sebelum approval, jangan enable Advanced Sheets, create/bootstrap sink, atau jalankan runner/ARM/holder/probe/summary. Production dan backup tetap denylisted dan tidak boleh disentuh.
