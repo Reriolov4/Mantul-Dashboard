@@ -4064,3 +4064,22 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - After workflow #234 succeeds, operator runs only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` in the isolated Apps Script project. Target: `ok:true`, `tests:85`, `failures:[]`, all safety flags false.
 - Do not run ARM, holder, probe, summary, benchmark, bootstrap, or any real-service entrypoint. No sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, or deployment is authorized.
 - Candidate A2a real runtime/API/performance remains NOT TESTED. Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP. Production restore remains NOT READY. No exactly-once guarantee.
+
+
+## 7 Desember 2026 — Candidate A2a 85/85 PASS; holder fail-stop contract verified (fake-only)
+
+### Operator confirmation
+- Operator ran only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` at 09:34:22 WIB.
+- Result: `ok:true`, `testOnly:true`, `tests:85`, `failures:[]`.
+- All safety flags are false: no real Sheets API, Spreadsheet, Lock, Script Properties, sink creation, production, backup, Stage2/Stage3/Candidate A/Candidate A2a sink, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, or exactly-once claim. Harness note confirms no Apps Script service access.
+- This verifies the newly added fake holder-release exception contract alongside the existing Candidate A2a fake contracts. It does not establish real Apps Script runtime/API integration, concurrency behavior, or performance.
+
+### Synchronization
+- Source commit: `3ba567ade811de4b55fc07a64ad4d5a1098711d3`; isolated source workflow #234 / run `47732239159`: SUCCESS.
+- Documentation/source-push workflow #235 / run `47732293825`: SUCCESS. Job `push-test-project` and step `Push source to isolated test Apps Script project` both completed successfully.
+- Thus the 85-assertion source checkpoint is synced to the isolated Apps Script project and the operator's 85/85 result validates that synced fake-only test entrypoint.
+
+### Next action and safety boundary
+- Continue source-only review of Candidate A2a and its surrounding harness; record findings and add fake contracts only when justified.
+- Do not run ARM, holder, probe, summary, benchmark, bootstrap, or any real-service entrypoint. No sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, or deployment is authorized.
+- Candidate A2a real runtime/API/performance remains NOT TESTED. Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP. Production restore remains NOT READY. No exactly-once guarantee.
