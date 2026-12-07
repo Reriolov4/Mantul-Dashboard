@@ -1588,7 +1588,12 @@ the next event after a successful ACK. This must be fixed in a follow-up
 design contract before operational integration.
 
 ### Verification
-Pending final V32 CI runner and isolated source-sync conclusion.
+All 14/14 V32 fake-only tests passed in workflow #729 / run `47947076488`.
+Node suite and isolated Apps Script source synchronization both succeeded;
+no Apps Script function execution or deployment occurred.
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47947076488
+Measured combined envelope sample: 2,191 characters of the existing 8,000
+character limit. This is representative, not a maximum-size proof.
 
 ### Boundaries
 Pure/fake-only. No operational coordinator, adapter invocation, Apps Script
