@@ -4853,3 +4853,17 @@ Setelah handoff dan jurnal terbaru serta kedua isolated push workflows SUCCESS, 
 
 ### Next action tunggal
 Audit source-only helper berikutnya dalam urutan file: `mantulAuditRT4A2aBMSetState_()`. Jangan menjalankan ARM, holder, probe, summary, real benchmark, bootstrap, atau runtime entrypoint.
+
+
+## 7 Desember 2026 — Source-only audit state transition/fail-stop
+
+- Konfirmasi jumlah assertion: 121 pemanggilan `check(...)` aktual; angka 122 statis sebelumnya memasukkan deklarasi helper. Hasil operator adalah **121/121 PASS**.
+- Audit `mantulAuditRT4A2aBMSetState_()`: write + exact readback di bawah ScriptLock; call sites hanya mengirim state internal terkontrol (`LEDGER_PASS_PENDING_SHORT_LOCK_PROBES`, `STOPPED`, `PROBE_FAIL_STOPPED`). Tidak ditemukan gap konkret pada call sites.
+- Audit `mantulAuditRT4A2aBMFailStopWithoutLock_()`: emergency STOPPED write/readback tanpa reacquire lock, dan kegagalan dilaporkan secara eksplisit.
+- Audit `mantulAuditRT4A2aBMClaimRunnerOrStop_()`: claim/lock-release exception dikonversi menjadi STOPPED dengan readback; kegagalan fail-stop sendiri dilemparkan dengan reason. Tidak ditemukan gap konkret pada source path yang ditinjau.
+- Tidak ada source patch baru; source tetap commit `cd9fb205a9922a894a93f4ea644d3012c89cddf5`.
+- Handoff commit `f2ed9ee4dd4ecc4e7f81ed7db6225c60d2f8c1b8` workflow #318/run `47772302506` SUCCESS; jurnal commit `e1965d87ac867a1e853c6833db0100aa8c7c5a06` workflow #319/run `47772315003` SUCCESS, keduanya termasuk isolated Apps Script push.
+- Tidak ada runtime/service atau spreadsheet yang diakses. Fake contracts bukan bukti integrasi Apps Script nyata, concurrency, performance, atau restore. Status tetap: Candidate A2a real runtime/API/performance **NOT TESTED**; Stage 3 dan Candidate A **PERFORMANCE FAIL / STOP**; production restore **NOT READY**.
+
+### Next action tunggal
+Audit source-only pada `runMantulRestoreAuditCandidateA2aPerformanceStage4()`, baca flow dan failure paths saja. Jangan mengeksekusinya atau fungsi runtime/service lain.
