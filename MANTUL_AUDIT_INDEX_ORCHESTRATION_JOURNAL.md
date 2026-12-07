@@ -1688,3 +1688,57 @@ spreadsheet/range I/O, Script Properties, real locks, production/backup/FACT/
 Gate/restore writer, trigger, deployment, or permission changes. Candidate
 A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
 `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V35 ACK failure, restart and two-worker adversarial cut-points
+
+### Scope
+Added a fake serialized-envelope persistence store around the V34 bridge and
+exercised V30 coordinator transitions with actual Stage2 descriptor
+prepare/rebuild/acknowledge functions. No operational caller integration.
+
+### Change
+- Fail-before-write metadata ACK commit: persisted state remains
+  `SINK_ACK_OBSERVED`, descriptor remains pending, and event 2 is blocked.
+- Write-then-throw metadata ACK commit: reload observes the durable
+  `ACK_PERSISTED` state and advances both sequence owners; event 2 may be
+  prepared without a retry append.
+- Restart before dispatch preserves the exact prepared descriptor.
+- Restart after dispatch but before ACK remains ambiguous and blocks event 2.
+- Read-only reconciliation changes no durable envelope and performs no append
+  or ACK. An exact reconciliation result still requires a separate explicit
+  sink-ACK observation and ACK persistence transition.
+- Two workers loaded from the same revision derive the same deterministic
+  next-event identity; the first commit wins and the stale revision is rejected.
+- V34 reload snapshot now preserves `schemaVersion: 1`, as required by the
+  V30 validator.
+
+### Artifacts
+- `FactCompactionProductionRestoreV35AckFailureRestartAdversarialContract.gs`
+- `scripts/test-mantul-restore-v35-ack-failure-restart-adversarial.js`
+- V35 hook in `scripts/test-mantul-audit-event-id-index-contract.js`
+- `MANTUL_AUDIT_INDEX_ORCHESTRATION_V35_HANDOFF.md`
+
+### Verification
+V35 passed **10/10** fake-only assertions; V34 passed 8/8 in the same suite.
+Workflow #756 / run `47948968082` concluded **SUCCESS**, including complete
+Node fake-only tests and source synchronization to the isolated Apps Script
+test project. No Apps Script function was executed; no deployment occurred.
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47948968082
+
+Intermediate red runs identified harness/model integration issues and are not
+counted as passing evidence. The final consolidated run is the verification
+checkpoint.
+
+### Remaining gates
+Fake serialized storage does not prove Apps Script Properties atomicity,
+crash durability, real ScriptLock semantics, or cross-execution CAS. The
+two-worker test proves only the V30 in-memory expected-revision guard. No
+operational coordinator or adapter caller was integrated. Fake digest is not
+cryptographic authentication.
+
+No adapter invocation, Apps Script function/service execution, real sink,
+spreadsheet/range I/O, Script Properties, real locks, production/backup/FACT/
+Gate/restore writer, trigger, deployment, or permission changes. Candidate
+A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
+`NOT READY`; no exactly-once claim.
