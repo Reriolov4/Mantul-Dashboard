@@ -42,7 +42,7 @@ function harness(o){
   sandbox.mantulAuditIdxRT1Preflight_=()=>({spreadsheet:{},ledger,index,metadata:{}});
   sandbox.LockService={getScriptLock(){
     if(o.getLockThrows)throw new Error('fake getScriptLock failure');
-    return{tryLock(){if(o.tryLockThrows)throw new Error('fake tryLock failure');lockAcquired=!o.lockUnavailable;return lockAcquired;},
+    return{tryLock(){if(o.tryLockThrowsAfterAcquire){lockAcquired=true;throw new Error('fake tryLock failure after acquisition');}if(o.tryLockThrows)throw new Error('fake tryLock failure');lockAcquired=!o.lockUnavailable;return lockAcquired;},
       hasLock(){hasLockCalls++;if(o.hasLockThrowsRelease&&hasLockCalls>1)throw new Error('fake release hasLock failure');if(o.hasLockAcquireFalse&&hasLockCalls===1){lockAcquired=false;return false;}if(o.silentRelease&&releaseCalls>0)return true;return lockAcquired;},
       releaseLock(){releaseCalls++;if(o.releaseThrows)throw new Error('fake release failure');if(!o.silentRelease)lockAcquired=false;}};
   }};
@@ -94,6 +94,11 @@ else{
   h=harness({getLockThrows:true});r=h.run();s=h.stats();
   check('lock_service_failure_is_unknown_without_false_release',
     r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
+
+  h=harness({tryLockThrowsAfterAcquire:true});r=h.run();s=h.stats();
+  check('trylock_exception_after_acquisition_rechecks_and_releases_owned_lock',
+    r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===1&&
+    !s.lockAcquired&&s.batchCalls===0&&s.unchanged);
 
   h=harness({hasLockAcquireFalse:true});r=h.run();s=h.stats();
   check('trylock_true_but_haslock_false_prevents_reconciliation',
