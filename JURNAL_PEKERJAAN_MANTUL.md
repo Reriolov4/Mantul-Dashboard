@@ -4899,3 +4899,36 @@ Audit source-only pada `runMantulRestoreAuditCandidateA2aPerformanceStage4()`, b
 
 ### Next action tunggal
 Lanjutkan source-only audit pada `prepareMantulRestoreAuditCandidateA2aShortLockProbesStage4()` beserta helper `mantulAuditRT4A2aBMPrepareProbesOrStop_()`. **Jangan menjalankan fungsi tersebut** atau ARM/holder/probe/summary/benchmark/bootstrap/runtime entrypoint.
+
+
+## 7 Desember 2026 — Audit source-only persiapan short-lock probes Candidate A2a
+
+### Scope dan hasil
+- Entrypoint: `prepareMantulRestoreAuditCandidateA2aShortLockProbesStage4()` (benchmark source baris 766–776).
+- Helper: `mantulAuditRT4A2aBMPrepareProbesOrStop_()` (benchmark source baris 252–280).
+- Dependency ditinjau: `mantulAuditRT4A2aBMWithLock_()`, `mantulAuditRT4A2aBMPropertyBudget_()`, `mantulAuditRT4A2aBMGuard_()`, dan state/marker yang dibaca ARM entrypoint.
+- Source benchmark blob `48e50110a7f6b746db8dab31c341aaf9a37be00a`; adapter blob tetap `6df0cc394ad2fcc21dfdf8b5b9953dc7daa6b7d0`.
+- Tidak ditemukan cacat konkret atau bypass pada source path yang ditinjau; tidak ada source patch.
+
+### Bukti perilaku
+- Entrypoint menjalankan project guard, mengambil Script Properties, lalu memanggil helper dengan ScriptLock factory. Ia hanya melaporkan `A2A_SHORT_LOCK_PROBES_READY` setelah helper sukses; metadata menyatakan `spreadsheetIo:false` dan `appendAttempted:false`.
+- Helper memegang ScriptLock selama property budget check dan pemeriksaan state. Budget harus lulus; state harus tepat `LEDGER_PASS_PENDING_SHORT_LOCK_PROBES`; probe aggregate property harus belum ada.
+- Helper membuat probe aggregate marker `[]` dan counter `0`, masing-masing diikuti exact readback. Exception callback/write/readback/lock release diarahkan ke fail-stop: tulis state `STOPPED` tanpa reacquire lock dan verifikasi readback.
+- Lock factory/lock acquisition failure juga masuk catch dan fail-stop. Bila fail-stop write/readback gagal, helper melempar error yang menyertakan kegagalan tersebut; tidak mengembalikan sukses.
+- Budget fail atau ledger state belum siap / marker sudah ada merupakan precondition rejection: helper mengembalikan status gagal tanpa mengubah state atau memulai marker baru. Ini bukan kegagalan setelah persiapan dimulai.
+- ARM entrypoint berikutnya mensyaratkan state masih `LEDGER_PASS_PENDING_SHORT_LOCK_PROBES` dan probe property sudah ada sebelum memanggil helper arm. Karena itu state STOPPED dari kegagalan persiapan tidak memenuhi syarat ARM.
+
+### Cakupan tes dan batas bukti
+- Fake harness memiliki kontrak eksplisit `probe_prepare_release_failure_poison_marks_stopped`, yang memverifikasi release failure setelah kedua marker ditulis dan memastikan state STOPPED.
+- Dalam blok test yang diperiksa, tidak ditemukan kontrak terpisah yang secara eksplisit membuktikan successful preparation, budget rejection, lock-acquisition false/throw, atau masing-masing write/readback failure. Ini dicatat sebagai batas cakupan fake tests, bukan bukti source defect. Tidak menambah tes hanya untuk memperbesar angka dan tidak meminta operator mengulang tes.
+- Source review tidak membuktikan Apps Script Properties/ScriptLock nyata, hard-timeout recovery, concurrency lintas pengguna/proyek, ataupun runtime/performance.
+- Bila eksekusi dihentikan paksa sebelum catch berjalan, fail-stop tidak dijamin. Marker/state yang sudah durable dapat menolak jalur ARM berikutnya, tetapi tidak ada klaim automatic STOPPED recovery untuk hard termination.
+
+### Status keselamatan
+- Audit source-only; fungsi persiapan tidak dijalankan. Tidak ada akses/mutasi spreadsheet, sink, Script Properties runtime, Advanced Sheets, production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, atau deployment.
+- Source tidak berubah. Fake contracts terakhir yang operator jalankan tetap 121/121 PASS pada 14:28:17 WIB; hasil fake-only.
+- Candidate A2a real runtime/API/performance: NOT TESTED. Stage 3 dan Candidate A: PERFORMANCE FAIL / STOP. Production restore: NOT READY.
+- Tidak ada exactly-once guarantee. UserLock same-user only; fingerprint bukan autentikasi; audit ledger bukan immutable/tamper-proof.
+
+### Next action tunggal
+Lanjutkan audit source-only pada `armMantulRestoreAuditCandidateA2aShortLockProbeStage4()` dan helper `mantulAuditRT4A2aBMArmProbeAttempt_()`. Jangan menjalankan ARM, holder, probe, summary, benchmark, bootstrap, atau runtime/service entrypoint.
