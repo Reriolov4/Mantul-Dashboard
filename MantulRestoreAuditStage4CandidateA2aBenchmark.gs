@@ -770,7 +770,7 @@ function prepareMantulRestoreAuditCandidateA2aShortLockProbesStage4() {
   if (!prepared.ok) return Object.assign({ok:false,testOnly:true},prepared);
   const result={ok:true,testOnly:true,status:'A2A_SHORT_LOCK_PROBES_READY',
     requiredSamples:MANTUL_AUDIT_RT4A2ABM_PROBE_TRIALS_,holderDurationMs:1000,
-    probeTimeoutMs:1500,launchWindow:'Arm attempt, then start holder; start probe about 500 ms after LOCK_HELD_1000MS.',
+    probeTimeoutMs:1500,launchWindow:'Arm attempt, start holder, then launch probe about 500 ms after starting the holder execution from a separate Apps Script execution; do not wait for the holder completion log.',
     spreadsheetIo:false,appendAttempted:false};
   Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK PREPARE: '+JSON.stringify(result));
   return result;
@@ -810,7 +810,7 @@ function mantulAuditRT4A2aBMRunHolderAttempt_(props,index,lock,sleepFn,nowFn) {
     return {ok:false,testOnly:true,status:failed.status,reason:failed.reason,
       spreadsheetIo:false,appendAttempted:false};
   }
-  return {ok:true,testOnly:true,status:'LOCK_HELD_1000MS',spreadsheetIo:false,appendAttempted:false};
+  return {ok:true,testOnly:true,status:'HOLDER_COMPLETED_AFTER_LOCK_RELEASE',spreadsheetIo:false,appendAttempted:false};
 }
 
 function mantulAuditRT4A2aBMAcquireHolderLockOrFail_(props,index,lockFactory) {
@@ -857,7 +857,7 @@ function holdMantulRestoreAuditCandidateA2aShortLockStage4() {
     spreadsheetIo:false,appendAttempted:false};
   const result=mantulAuditRT4A2aBMRunHolderAttempt_(props,next,acquired.lock,
     function(ms){Utilities.sleep(ms);},function(){return Date.now();});
-  if (result.ok) Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK HOLDER: LOCK_HELD_1000MS');
+  if (result.ok) Logger.log('MANTUL RESTORE AUDIT STAGE 4 A2a SHORT LOCK HOLDER: HOLDER_COMPLETED_AFTER_LOCK_RELEASE');
   return result;
 }
 function mantulAuditRT4A2aBMGetProbeLockOrFail_(props,index,lockFactory) {
