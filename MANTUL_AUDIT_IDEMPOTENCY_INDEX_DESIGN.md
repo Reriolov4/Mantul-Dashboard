@@ -637,3 +637,33 @@ No Apps Script runtime adapter invocation, sink creation, production/backup/
 FACT/Gate/restore-writer/trigger/deployment access or mutation. Candidate A2a
 Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
 remains **NOT READY**.
+
+
+## 13. Verified ScriptLock ownership and release (7 Dec 2026)
+
+The runtime adapter now verifies ownership with Apps Script `Lock.hasLock()`.
+A successful `tryLock()` alone is not enough: `hasLock()` must return true
+before the locked operation starts. After `releaseLock()` returns, a second
+`hasLock()` must return false before release is considered confirmed and
+before append may return `ACKNOWLEDGED`. If ownership cannot be verified,
+the adapter fails closed. Read-only reconciliation uses the same checks.
+Google's Lock reference documents that `hasLock()` returns false after
+`releaseLock()` is called:
+https://developers.google.com/apps-script/reference/lock/lock.html
+
+The fake append lifecycle suite now covers 24 cases, including acquisition
+ownership mismatch, hasLock exceptions, silent release with ownership still
+reported, release verification exception, target range read exceptions, and
+malformed ledger/index readback widths. The fake read-only reconciliation
+suite covers 11 cases and asserts no writes and unchanged in-memory state.
+
+Workflow #526 / run `47829118343`: SUCCESS. Verified suites: design 79/79,
+outer V1 13/13, locked-body V2 15/15, append V3 24/24, reconciliation V4
+11/11, static checks 8/8. Source push to isolated Apps Script test project
+succeeded. Commit `6081e4e8a45047ec23322e885ea88cf0a77ee2f3`.
+
+Remaining: continue source-only review for malformed typed-cell values and
+other exceptional service response shapes. No Apps Script adapter runtime
+invocation, sink creation, production/backup/FACT/Gate/restore-writer/trigger/
+deployment access or mutation. Candidate A2a Phase 4 remains `FAIL_STOP`;
+Phase 5/6 unauthorized; production restore remains **NOT READY**.
