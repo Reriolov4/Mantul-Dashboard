@@ -209,3 +209,6 @@ require('./test-mantul-restore-v29-source-to-contract-mapping.js');
 
 // V30 proposed persisted coordinator audit state schema and transitions.
 require('./test-mantul-restore-v30-persisted-coordinator-audit-state.js');
+
+// V31 adversarial persisted-state reload, tamper and cut-point tests.
+require('./test-mantul-restore-v31-adversarial-reload.js');
