@@ -1601,3 +1601,39 @@ function/service execution, real sink, spreadsheet/range I/O, Script Properties,
 real locks, production/backup/FACT/Gate/restore writer, trigger, deployment,
 or permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
 unauthorized; production restore `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V33 ACK_PERSISTED next-event lifecycle refinement
+
+### Scope
+Refined the V30 proposed transition model and composed it with the actual
+pure Stage 2 descriptor prepare/ack/rebuild functions and actual persistence
+envelope builder/parser. Fake-only; no operational coordinator change.
+
+### Change
+The V30 prepare guard now accepts either `appendState === NONE` or
+`appendState === ACK_PERSISTED`, provided there is no pending descriptor and
+`auditAmbiguous === false`. Preparing the next event changes state back to
+`PREPARED` and retains `lastAcknowledged`. Pending, ambiguous, dispatching,
+sink-ACK-observed, and reconciliation states remain blocked.
+
+### Artifacts
+- Refined `mantulRestoreV30Prepare_` in
+  `FactCompactionProductionRestoreV30PersistedCoordinatorAuditStateContract.gs`.
+- Added `FactCompactionProductionRestoreV33AckPersistedNextEventContract.gs`.
+- Added `scripts/test-mantul-restore-v33-ack-persisted-next-event.js`.
+- Wired V33 into the audit index CI runner.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V33_HANDOFF.md`.
+
+### Verification
+V33 Node test step passed 12/12 assertions in workflow #739 / run
+`47947848897`. Full workflow conclusion and isolated source synchronization
+are still pending at journal preparation time.
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47947848897
+
+### Boundaries
+Fake-only; no adapter invocation, Apps Script function/service execution,
+real sink, spreadsheet/range I/O, Script Properties, real locks, production/
+backup/FACT/Gate/restore writer, trigger, deployment, or permission changes.
+Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
+production restore `NOT READY`; no exactly-once claim.
