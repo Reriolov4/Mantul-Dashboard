@@ -7466,3 +7466,22 @@ Lanjutkan source-only audit berurutan pada helper benchmark Candidate A2a beriku
 
 ### Next action tunggal
 Setelah kedua workflow dokumentasi dan isolated push SUCCESS, operator hanya menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` dengan target `ok:true`, `tests:119`, `failures:[]`, dan seluruh safety flags false. Jangan jalankan ARM, holder, probe, summary, real benchmark, bootstrap, atau entrypoint real-service.
+
+
+## 7 Desember 2026, 14:02 WIB — Operator Candidate A2a 119/119 PASS
+
+### Hasil operator
+- Operator menjalankan hanya `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`.
+- Log 14:02:40 WIB: `ok:true`, `testOnly:true`, phase `CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS`, `tests:119`, `failures:[]`.
+- Seluruh safety flags bernilai `false`: `realSheetsApiAccess`, `realSpreadsheetAccess`, `realLockAccess`, `scriptPropertiesAccess`, `sinkCreated`, `productionAccess`, `backupAccess`, `stage2SinkAccess`, `stage3SinkAccess`, `candidateASinkAccess`, `candidateA2aSinkAccess`, `gateAccess`, `factAccess`, `restoreWriterAccess`, `triggerAccess`, `advancedSheetsServiceEnabled`, `deployment`, `productionMutation`, dan `exactlyOnceClaimed`.
+- Note: `Pure fake harness contracts only; no Apps Script service is accessed.`
+
+### Interpretasi dan status
+- Patch fail-closed pada helper Percentile/Stats terverifikasi oleh fake contract suite 119/119. Input statistik invalid ditolak tanpa coercion; statistik valid tetap menghasilkan nearest-rank values yang diharapkan.
+- Ini hanya fake-harness contract proof. Bukan bukti real Apps Script runtime/API, real Sheets API, concurrency, latency/performance, atau restore.
+- Candidate A2a real runtime/API/performance tetap **NOT TESTED**; Stage 3 dan Candidate A tetap **PERFORMANCE FAIL / STOP**; production restore tetap **NOT READY**.
+- Tidak ada akses/mutasi production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, sink, Advanced Sheets, deployment, atau production mutation. Tidak ada exactly-once guarantee; UserLock tetap same-user only.
+- Source commit `4e969ea3ce9878ceb0f9964f29bd12a7de3d5bc8`; source workflow #310/run `47768066902` SUCCESS. Handoff workflow #311/run `47768186197` dan jurnal workflow #312/run `47768201425` SUCCESS, termasuk isolated Apps Script push.
+
+### Next action tunggal
+Lanjutkan source-only audit berurutan pada helper benchmark Candidate A2a berikutnya; patch hanya jika ditemukan gap konkret dan dapat ditutup dengan fake contract. Jangan jalankan ARM, holder, probe, summary, real benchmark, bootstrap, atau entrypoint real-service tanpa approval eksplisit terpisah.
