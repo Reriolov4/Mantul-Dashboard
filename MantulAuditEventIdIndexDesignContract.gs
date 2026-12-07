@@ -297,32 +297,32 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
   })());
   check('missing_snapshot_slot_rejected',(()=>{
     const bad=JSON.parse(JSON.stringify(wrapSnapshot)); delete bad.probes[0].slot;
-    try { mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(bad,wrapB,cap,max),wrapB,cap,max); return false; }
+    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
     catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
   })());
   check('undefined_snapshot_slot_rejected',(()=>{
     const bad={capacity:cap,homeIndex:wrapSnapshot.homeIndex,maxProbe:max,
       probes:wrapSnapshot.probes.map((p,i)=>i===0?{index:p.index,slot:undefined}:p)};
-    try { mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(bad,wrapB,cap,max),wrapB,cap,max); return false; }
+    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
     catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
   })());
   check('duplicate_probe_index_rejected',(()=>{
     const bad=JSON.parse(JSON.stringify(wrapSnapshot)); bad.probes[1].index=bad.probes[0].index;
-    try { mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(bad,wrapB,cap,max),wrapB,cap,max); return false; }
+    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
     catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
   })());
   check('reordered_probe_rejected',(()=>{
     const bad=JSON.parse(JSON.stringify(wrapSnapshot)); [bad.probes[0],bad.probes[1]]=[bad.probes[1],bad.probes[0]];
-    try { mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(bad,wrapB,cap,max),wrapB,cap,max); return false; }
+    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
     catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
   })());
   check('out_of_window_probe_rejected',(()=>{
     const bad=JSON.parse(JSON.stringify(wrapSnapshot)); bad.probes[0].index=7;
-    try { mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(bad,wrapB,cap,max),wrapB,cap,max); return false; }
+    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
     catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
   })());
   check('explicit_null_is_a_verified_empty_slot',
-    mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(wrapSnapshot,wrapB,cap,max),wrapB,cap,max).status==='INDEX_INSERT_SLOT');
+    mantulAuditIdxDesignInspect_(wrapSnapshot,wrapB,cap,max).status==='INDEX_INSERT_SLOT');
 
 
   const exactSlots=new Array(cap).fill(null);exactSlots[0]=slot(e1,2);
