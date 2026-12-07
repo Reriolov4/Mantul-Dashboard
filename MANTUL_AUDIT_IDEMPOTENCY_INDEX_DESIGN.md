@@ -239,3 +239,53 @@ If `N` or remaining workbook cell budget is unknown, implementation is not ready
 | Runtime proof | New disposable sink + separate approval + test plan | Not authorized |
 
 **Decision:** The design is coherent enough to enter an implementation-planning gate, but not ready for runtime implementation or sink provisioning. The two unresolved sizing/migration inputs are explicit blockers, not details to guess.
+
+
+## 15. Provisional planning envelope — 5,000 audit events (7 December 2026)
+
+This addendum records a planning assumption derived from the user's instruction to continue using the prior journal evidence. It does **not** grant runtime implementation, sink provisioning, production access, or migration approval.
+
+### Evidence and interpretation
+
+- Phase 4 benchmark explicitly exercised ledger baselines 0, 100, 500, 1,000, and 5,000.
+- At baseline 5,000, lock-hold p95 was 1,255 ms and the performance gate failed.
+- The 5,020 rows in the Candidate A2a sink are synthetic benchmark data, not a measured production audit-event count.
+- Therefore 5,000 is adopted as a conservative **initial planning envelope**, not a claim about current or lifetime production volume. Revisit the envelope if the expected operating horizon exceeds it.
+
+### Provisional dimensions for planning only
+
+Using the existing sizing rule and N = 5,000:
+
+| Parameter | Provisional value | Basis |
+|---|---:|---|
+| N — planning event envelope | 5,000 events | Phase 4 tested baseline; planning assumption only |
+| L — ledger data-row capacity | 5,000 rows | L >= N |
+| C — index slot capacity | 16,384 slots | next power of two >= 2*N |
+| Maximum linear probes | 64 slots | Existing conservative design bound; fail closed on exhaustion |
+| Ledger grid estimate | 7 * (5,000 + 1) = 35,007 cells | Seven columns including header row |
+| Index grid estimate | 5 * (16,384 + 1) = 81,925 cells | Five columns including header row |
+| **Combined minimum grid estimate** | **116,932 cells** | Excludes other tabs, formatting does not change grid cell count, and any extra reserved rows/columns |
+
+The previous shorthand 116,920 cells excluded the two header rows. For planning the allocated grids, use 116,932 cells before any extra reserve. This is not a workbook-wide capacity check. Google Sheets' workbook cell limit applies across all tabs and their allocated grid dimensions; the actual workbook's remaining budget must be established from verified grid properties before any provisioning.
+
+At 5,000 events, the planned index occupancy would be about 30.5% (5,000 / 16,384), below the 50% sizing target. This is a load-factor calculation, not a guarantee that the 64-probe bound cannot be exhausted.
+
+### Ledger state and migration decision
+
+- The Candidate A2a Phase 4 sink is known to contain 5,020 synthetic data rows and is immutable evidence. It is not an empty target and must never be reused for implementation or a new runtime test.
+- A future **new disposable runtime-test sink** must be newly created and verified empty under a separately approved test plan. Its empty state does not establish the state of any future production audit ledger.
+- The actual long-lived audit-ledger target state remains **UNKNOWN / NOT VERIFIED**. Do not infer that it is empty from the disposable sink.
+- If a future target ledger is non-empty, the index must not be activated until a separately approved maintenance migration/backfill, duplicate/conflict scan, one-to-one verification, backup, external write freeze, and rollback plan are completed.
+
+### Remaining source-only acceptance checks
+
+Before implementation planning can be called complete, document and statically verify:
+1. exact grid dimensions and headers including reserved rows, and a workbook-wide cell-budget method that reads grid properties without mutating them;
+2. whether 5,000 is a suitable planning horizon for the actual audit-event generation rate (no historical production count is presently evidenced in this design review);
+3. deterministic hash-to-slot calculation and wraparound bounds at C = 16,384, including integer precision and index range validation;
+4. row-pointer bounds and ledger capacity exhaustion behavior at L = 5,000;
+5. migration vs empty-sink setup paths as separate, explicitly approved procedures.
+
+No runtime service calls, spreadsheet reads/writes, sink creation, benchmark, trigger, Gate, restore writer, production/backup/FACT access, or deployment is authorized by this addendum.
+
+**Status:** provisional sizing recorded for planning; actual target ledger state and workbook cell budget remain unverified; runtime implementation and sink provisioning remain NOT AUTHORIZED.
