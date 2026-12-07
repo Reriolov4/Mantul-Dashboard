@@ -21,7 +21,7 @@ function mantulAuditIdxDesignFail_(code) {
 
 function mantulAuditIdxDesignConfig_(capacity, maxProbe) {
   if (!Number.isSafeInteger(capacity) || capacity < 16 ||
-      (capacity & (capacity - 1)) !== 0) {
+      !Number.isInteger(Math.log2(capacity))) {
     mantulAuditIdxDesignFail_('CAPACITY_MUST_BE_POWER_OF_TWO');
   }
   if (!Number.isSafeInteger(maxProbe) || maxProbe < 1 ||
@@ -41,7 +41,7 @@ function mantulAuditIdxDesignEventId_(event) {
       typeof event.envelopeCanonical !== 'string' || !event.envelopeCanonical) {
     mantulAuditIdxDesignFail_('EVENT_ENVELOPE_INVALID');
   }
-  return event.eventId.toUpperCase();
+  return event.eventId;
 }
 
 /** MRA1 event IDs already contain a SHA-256 identity digest. */
@@ -86,7 +86,7 @@ function mantulAuditIdxDesignInspect_(slots, event, capacity, maxProbe) {
     const checked = mantulAuditIdxDesignValidateSlot_(slots[index]);
     visited.push({probe:i,index:index,empty:checked.empty,slot:checked.slot||null});
     if (checked.empty) emptySlots.push({probe:i,index:index});
-    else if (String(checked.slot.eventId).toUpperCase()===eventId) {
+    else if (String(checked.slot.eventId)===eventId) {
       matches.push({probe:i,index:index,slot:checked.slot});
     }
   }
@@ -95,7 +95,7 @@ function mantulAuditIdxDesignInspect_(slots, event, capacity, maxProbe) {
     const match=matches[0];
     const priorEmpty=emptySlots.some(x=>x.probe<match.probe);
     if (priorEmpty) return {status:'INDEX_CHAIN_CORRUPT',matches:matches,visited:visited};
-    if (String(match.slot.payloadDigest).toUpperCase()!==String(event.payloadDigest).toUpperCase()) {
+    if (String(match.slot.payloadDigest)!==String(event.payloadDigest)) {
       return {status:'EVENT_ID_PAYLOAD_CONFLICT',matches:matches,visited:visited};
     }
     return {status:'INDEX_MATCH_NEEDS_LEDGER_VERIFY',match:match,visited:visited};
@@ -116,7 +116,7 @@ function mantulAuditIdxDesignVerifyPair_(slot, ledgerRow, event) {
       Number(ledgerRow.row)!==Number(s.ledgerRow)) {
     return {status:'INDEX_LEDGER_INTEGRITY_FAILURE'};
   }
-  if (String(s.payloadDigest).toUpperCase()!==String(event.payloadDigest).toUpperCase()) {
+  if (String(s.payloadDigest)!==String(event.payloadDigest)) {
     return {status:'EVENT_ID_PAYLOAD_CONFLICT'};
   }
   if (String(ledgerRow.envelopeCanonical)!==String(event.envelopeCanonical)) {
@@ -146,7 +146,9 @@ function mantulAuditIdxDesignBuildBatch_(args) {
       !Number.isSafeInteger(a.ledgerRow) || a.ledgerRow<2 ||
       !Number.isSafeInteger(a.slotIndex) || a.slotIndex<0 ||
       !Number.isSafeInteger(a.capacity) || a.slotIndex>=a.capacity ||
-      (a.capacity & (a.capacity-1))!==0) {
+      !Number.isInteger(Math.log2(a.capacity)) ||
+      a.ledgerTargetBlank!==true || a.indexSlotEmpty!==true ||
+      typeof a.spreadsheetId!=='string' || !a.spreadsheetId) {
     mantulAuditIdxDesignFail_('BATCH_COORDINATES_INVALID');
   }
   const e=event.envelope||{};
@@ -162,11 +164,11 @@ function mantulAuditIdxDesignBuildBatch_(args) {
   const indexValues=[
     mantulAuditIdxDesignStringCell_(MANTUL_AUDIT_IDX_DESIGN_OCCUPIED_V1_),
     mantulAuditIdxDesignStringCell_(eventId),
-    mantulAuditIdxDesignStringCell_(event.payloadDigest.toUpperCase()),
+    mantulAuditIdxDesignStringCell_(event.payloadDigest),
     mantulAuditIdxDesignNumberCell_(a.ledgerRow),
     mantulAuditIdxDesignNumberCell_(MANTUL_AUDIT_IDX_DESIGN_SCHEMA_V1_)
   ];
-  return {requests:[
+  return {spreadsheetId:a.spreadsheetId,requests:[
     {updateCells:{
       range:{sheetId:a.ledgerSheetId,startRowIndex:a.ledgerRow-1,endRowIndex:a.ledgerRow,
         startColumnIndex:0,endColumnIndex:7},
@@ -287,8 +289,8 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
     }
   })());
 
-  const plan=mantulAuditIdxDesignBuildBatch_({event:e1,ledgerSheetId:10,indexSheetId:11,
-    ledgerRow:7,slotIndex:3,capacity:16});
+  const plan=mantulAuditIdxDesignBuildBatch_({event:e1,spreadsheetId:'FAKE_SPREADSHEET',ledgerSheetId:10,indexSheetId:11,
+    ledgerRow:7,slotIndex:3,capacity:16,ledgerTargetBlank:true,indexSlotEmpty:true});
   check('one_batch_contains_both_sheet_updates',plan.requests.length===2&&
     plan.requests[0].updateCells.range.sheetId===10&&plan.requests[1].updateCells.range.sheetId===11);
   check('ledger_and_index_coordinates_are_exact',
