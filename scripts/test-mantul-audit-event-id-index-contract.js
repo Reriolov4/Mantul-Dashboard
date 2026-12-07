@@ -212,3 +212,6 @@ require('./test-mantul-restore-v30-persisted-coordinator-audit-state.js');
 
 // V31 adversarial persisted-state reload, tamper and cut-point tests.
 require('./test-mantul-restore-v31-adversarial-reload.js');
+
+// V32 actual Stage2 descriptor builder/rebuilder + persistence envelope composition.
+require('./test-mantul-restore-v32-stage2-envelope-composition.js');
