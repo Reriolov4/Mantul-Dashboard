@@ -40,7 +40,7 @@ function testMantulRestoreV22AdversarialCoordinatorDescriptorContract() {
     catch(e){failures.push(name+':'+String(e&&e.message||e));}};
   const batch=(key,kind)=>({batchKey:key,kind:kind,sheetName:'P2_OUTLET_FACT',
     startRow:2,endRow:3});
-  const ack=(s,p)=>mantulRestoreEventDescriptorAcknowledge_(s,p.descriptor);
+  const ack=(s,p)=>mantulRestoreEventDescriptorAcknowledge_(p.session,p.descriptor);
   const event=(p)=>mantulRestoreEventDescriptorRebuild_(p.descriptor);
   const sink=()=>mantulAuditReconFakeSink_();
 
