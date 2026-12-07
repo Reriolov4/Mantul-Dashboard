@@ -192,6 +192,15 @@ function testMantulRestorePersistedStage2AuditDescriptorContract() {
     return acked.pendingAuditDescriptor===null && acked.nextAuditSequence===2;
   });
 
+  check('NEXT_EVENT_USES_MONOTONIC_SEQUENCE_AFTER_ACK',()=>{
+    const p=prepare(baseSession(),'WRITER_BATCH_STARTED','WRITE-BATCH-1');
+    const acked=mantulRestoreEventDescriptorAcknowledge_(p.session,p.descriptor);
+    const next=prepare(acked,'WRITER_BATCH_SUCCEEDED','WRITE-BATCH-1');
+    return next.descriptor.sequence===2 &&
+      next.descriptor.eventId!==p.descriptor.eventId &&
+      next.session.nextAuditSequence===2;
+  });
+
   check('ACK_CANNOT_CLEAR_DIFFERENT_DESCRIPTOR',()=>{
     const p=prepare(baseSession(),'WRITER_BATCH_STARTED','WRITE-BATCH-1');
     const other=mantulRestoreEventDescriptorClone_(p.descriptor);
