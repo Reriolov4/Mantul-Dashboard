@@ -438,3 +438,30 @@ The architecture is sufficiently specified for a later source-implementation pro
 ### E. Current decision
 
 This is a static implementation plan only. It is not permission to create or edit a runtime adapter, invoke Apps Script services, create a new sink/index tab, write Script Properties, run a runtime test, or access production/backup/FACT/Gate/restore writer/triggers/deployment. The next deliverable, if requested, is a source-only adapter skeleton proposal or a further fake contract—not a runtime action. Candidate A2a Phase 4 sink remains immutable and must not be reused. Phase 5/6 remain unauthorized; Phase 4 remains FAIL_STOP; production restore remains NOT READY.
+
+
+
+## 7 Desember 2026 — Recovery state matrix hardening (source-only)
+
+### Finding and correction
+
+The prior ambiguous-recovery helper called the pair verifier directly. A malformed persisted index slot could throw an unclassified exception instead of returning the adapter's required fail-closed integrity state. The helper now catches malformed persisted-pair exceptions and classifies them as `INDEX_LEDGER_INTEGRITY_FAILURE`. Recovery remains read-only and never authorizes automatic retry.
+
+### Expanded fake-only acceptance cases
+
+Added cases for index-only and ledger-only states; wrong ledger pointer; ledger EVENT_ID, digest, and canonical-envelope mismatches; malformed index slot; same-ID/different-payload conflict; exact pair found after ambiguous dispatch; batch rejection; successful dispatch with failed readback; and successful readback with ambiguous lock release.
+
+Expected distinctions:
+- neither side visible after an ambiguous dispatch: `OUTCOME_UNKNOWN`;
+- only one side visible or malformed/mismatched pair: `INDEX_LEDGER_INTEGRITY_FAILURE`;
+- exact pair found later: `COMMITTED_UNACKNOWLEDGED`, never retroactive ACK;
+- same EVENT_ID with different payload: `EVENT_ID_PAYLOAD_CONFLICT`;
+- batch applied but exact readback unavailable/mismatched: `COMMITTED_UNVERIFIED`;
+- exact readback but lock release failed/unknown: `COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN`;
+- definitive batch rejection: `WRITE_NOT_CONFIRMED`, no automatic retry.
+
+These are in-memory contract outcomes, not proof of actual API behavior. A real API timeout can remain ambiguous; the adapter must not infer definitive rejection from a generic thrown exception. No retry is permitted by any recovery classification.
+
+### Boundaries
+
+This change is pure source logic only. It does not implement a runtime adapter, call Apps Script services, access or mutate any spreadsheet, create/reuse a sink, write Script Properties, acquire a real lock, run runtime tests, access production/backup/FACT/Gate/restore writer/triggers, or deploy. Candidate A2a Phase 4 evidence remains immutable; Phase 5/6 remain unauthorized; production restore remains NOT READY.
