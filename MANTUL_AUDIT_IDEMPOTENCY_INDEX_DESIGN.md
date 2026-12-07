@@ -745,3 +745,27 @@ response edges, and every public error branch. No Apps Script adapter runtime
 invocation, sink creation, production/backup/FACT/Gate/restore-writer/trigger/
 deployment access or mutation. Candidate A2a Phase 4 remains `FAIL_STOP`;
 Phase 5/6 unauthorized; production restore remains **NOT READY**.
+
+
+## 17. Ambiguous lock acquisition and release V9 (7 Dec 2026)
+
+V9 addresses two additional failure shapes in the actual runtime adapter.
+First, `tryLock()` may throw after the current execution has acquired the
+lock. Append and reconciliation now re-check ownership and release if
+`hasLock() === true`; neither proceeds into its protected operation after
+the exception, and both withhold ACK. Second, `releaseLock()` may throw
+after the lock has actually been released. The adapter now checks the
+postcondition even after the exception; only an observed
+`hasLock() === false` confirms release. Still-held or unverifiable locks
+remain unknown.
+
+Fake tests: append lifecycle 28/28; read-only reconciliation lifecycle
+13/13. Workflow #554 / run `47830838639`: SUCCESS, including isolated source
+push. Other suites: design 79/79, outer orchestration 13/13, locked-body
+15/15, preflight 9/9, config 9/9, static checks 8/8. Verified commit:
+`dad1df884924617316d1202a2fa32237b5802bb9`.
+
+No Apps Script adapter runtime invocation, sink creation, production/backup/
+FACT/Gate/restore-writer/trigger/deployment access or mutation. Candidate A2a
+Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
+remains **NOT READY**.
