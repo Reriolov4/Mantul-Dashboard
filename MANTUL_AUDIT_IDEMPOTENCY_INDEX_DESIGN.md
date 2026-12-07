@@ -484,3 +484,16 @@ A Node.js VM runner now executes the pure in-memory contract in CI: `scripts/tes
 ## CI execution result — 7 December 2026
 
 The new Node VM runner executed successfully in workflow run `47821724113`: `ok:true`, `tests:79`, `failures:[]`. All service and side-effect flags were false, including spreadsheet access, Advanced Sheets, Script Properties, real locks, sink creation, production/backup/Gate/FACT/restore-writer access, triggers, deployment, production mutation, and exactly-once claim. The isolated Apps Script source-push step also succeeded. This proves only the pure in-memory contract model; it is not real Apps Script, Sheets API atomicity, ScriptLock concurrency, or performance evidence.
+
+## 16. Runtime adapter V1 — source implementation only (7 December 2026)
+
+Added `MantulAuditEventIdIndexRuntimeAdapterV1.gs`. It contains two explicit entry points:
+- `appendMantulRestoreAuditEventIndexedV1(event, config)`: validates the event with the authoritative Stage 2 validator before service access; performs read-only metadata preflight; takes the cooperative project ScriptLock; reads a bounded one/two-range probe window; verifies exact replay/conflict; validates blank preallocated targets and the two-request batch plan; dispatches one `Sheets.Spreadsheets.batchUpdate({requests: plan.requests}, spreadsheetId)`; reads back both exact rows; and withholds ACK until successful lock release.
+- `reconcileMantulRestoreAuditEventIndexedV1(event, config)`: read-only bounded reconciliation; never writes, repairs, resizes, or retries.
+
+The adapter embeds no spreadsheet/sink IDs, sheet IDs, or capacities. Caller-supplied config must include the pinned workbook/tab identities, capacities, grid reserve/budget and hash version. No wrapper/config has been created and no function was invoked.
+
+CI run `47823134269` (workflow #473) passed the 79/79 pure contract suite, parsed the adapter source successfully, passed eight static safety checks, and pushed source to the isolated Apps Script project. This is source syntax/static review plus fake-only tests—not runtime validation. The adapter has not been executed in Apps Script and has not been tested against real Sheets API responses, ScriptLock behavior, or performance.
+
+**Remaining before runtime approval:** independent detailed code review; pure adapter-orchestration fake tests for lock acquire/release, exact replay, target occupancy, API response/readback ambiguity and no ACK; a sink-specific immutable config after separately approved sink creation; approved capacity/grid budget and migration state. Do not call either entry point yet. Phase 5/6 remain unauthorized; Candidate A2a Phase 4 remains FAIL_STOP; production restore remains NOT READY.
+
