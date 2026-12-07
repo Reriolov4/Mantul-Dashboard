@@ -769,3 +769,28 @@ No Apps Script adapter runtime invocation, sink creation, production/backup/
 FACT/Gate/restore-writer/trigger/deployment access or mutation. Candidate A2a
 Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
 remains **NOT READY**.
+
+
+## 18. Full lock and workbook metadata review V10 (7 Dec 2026)
+
+Append lifecycle V3 expanded to 29/29 and read-only reconciliation V4 to
+14/14. New tests cover a ledger `getLastRow()` exception after lock
+acquisition and a reconciliation `hasLock()` acquisition-verification
+exception. Both verify lock release, no write dispatch, and no ACK.
+
+The actual fake SpreadsheetApp preflight suite expanded to 14/14, adding
+duplicate sheet IDs, duplicate tab titles, nonpositive auxiliary grid
+dimensions, unsafe workbook grid cell totals, and `getSheets()` exceptions.
+All metadata faults fail closed.
+
+Workflow #562 / run `47831333176`: SUCCESS, including isolated source push.
+Consolidated commit:
+`e93941e42d2f15f6228d16f68b6f019f7177d04c`. Suites: design 79/79,
+outer orchestration 13/13, locked-body 15/15, append V3 29/29,
+reconciliation V4 14/14, preflight V10 14/14, config V8 9/9,
+static checks 8/8.
+
+No Apps Script adapter runtime invocation, sink creation, production/backup/
+FACT/Gate/restore-writer/trigger/deployment access or mutation. Candidate A2a
+Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
+remains **NOT READY**.
