@@ -576,3 +576,39 @@ read-only reconciliation lifecycle 24/24, fake SpreadsheetApp preflight
 16/16, config 9/9, and adapter static checks 8/8. The workflow also completed
 the isolated Apps Script source push step. This is source synchronization
 only; no adapter runtime invocation occurred.
+
+
+## 7 December 2026 — Caller/orchestrator integration audit V18
+
+V18 inspected the actual application source for integration with
+`appendMantulRestoreAuditEventIndexedV1()` and
+`reconcileMantulRestoreAuditEventIndexedV1()`. The audit checked all 36
+`.gs` source files in the branch, including the production restore
+orchestrators, runtime adapters, cross-layer coordinator contract, recovery
+contracts, rehearsal code, and Maintenance Gate sources.
+
+**Finding: no operational caller exists in this branch.** The EVENT_ID index
+adapter identifies itself as source-only and not invoked by existing
+workflows. The public entrypoint identifiers are present in the adapter and
+fake test harnesses, but no production/application orchestrator calls them.
+Candidate A2a, Stage 2, and Stage 3 are separate adapter paths and do not
+integrate with this EVENT_ID index adapter.
+
+Therefore V18 cannot claim caller contract compliance. There is no caller
+whose ACK handling, ambiguous-result handling, or retry decision can be
+reviewed or fake-tested. The adapter's `automaticRetry:false` output alone
+does not prove that a future external caller will avoid retrying.
+
+No adapter/orchestrator/test source was changed and no synthetic caller was
+created. No fake caller test was added because no existing caller behavior
+exists to serve as a regression target. The next bounded step is to identify
+and approve the intended orchestration boundary and event lifecycle before
+designing a caller contract or adding an integrated fake harness.
+
+V18 handoff: `MANTUL_AUDIT_INDEX_ORCHESTRATION_V18_HANDOFF.md`.
+
+No Apps Script runtime invocation, sink creation, spreadsheet read/write,
+production/backup/FACT/Gate/restore-writer/trigger/cache/deployment access or
+mutation, or runtime permission request. Candidate A2a Phase 4 remains
+**FAIL_STOP**; Phase 5/6 unauthorized; production restore remains
+**NOT READY**.
