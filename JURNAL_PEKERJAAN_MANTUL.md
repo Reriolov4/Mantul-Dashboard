@@ -4840,3 +4840,16 @@ Teruskan source-only audit pada helper benchmark Candidate A2a berikutnya secara
 
 ### Next action tunggal
 Setelah handoff dan jurnal terbaru serta kedua isolated push workflows SUCCESS, operator hanya menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` dengan target 122 assertions dan seluruh safety flags false. Tidak ada ARM/holder/probe/summary/real benchmark/bootstrap/runtime entrypoint.
+
+
+## 7 Desember 2026 — Hasil operator 121/121 dan rekonsiliasi hitungan assertion
+
+- Operator menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` pukul 14:28:17 WIB. Hasil: `ok:true`, `testOnly:true`, `tests:121`, `failures:[]`, seluruh safety flags `false`.
+- Rekonsiliasi source: runner memiliki 121 pemanggilan `check(...)` aktual. Hitungan 122 sebelumnya memasukkan deklarasi fungsi lokal `check(name,condition,detail)`; bukan assertion tambahan. Hasil yang benar adalah **121/121 PASS**. Tidak perlu patch atau tes ulang untuk mengejar angka 122.
+- Audit source-only berurutan pada `mantulAuditRT4A2aBMClaimBootstrap_()` dan `mantulAuditRT4A2aBMClaimRunner_()` tidak menemukan cacat konkret. Bootstrap persist/readback attempt token sebelum state CREATING dan fail-closed pada retry; runner mensyaratkan READY, pinned sink ID cocok, state/raw belum ada, budget lulus, dan RUNNING readback.
+- Tidak ada source patch baru. Source tetap commit `cd9fb205a9922a894a93f4ea644d3012c89cddf5`; source workflow #315/run `47769298708` SUCCESS. Dokumentasi sebelumnya workflow #316/run `47769422900` dan #317/run `47769437029` SUCCESS.
+- Tes hanya fake harness; tidak membuktikan real Apps Script runtime/API, concurrency, performance, atau restore. Tidak ada service/spreadsheet/sink/production/backup/Gate/FACT/restore writer/trigger/Advanced Sheets/deployment yang diakses.
+- Status tetap: Candidate A2a real runtime/API/performance **NOT TESTED**; Stage 3 dan Candidate A **PERFORMANCE FAIL / STOP**; production restore **NOT READY**. Tidak ada exactly-once guarantee; UserLock same-user only.
+
+### Next action tunggal
+Audit source-only helper berikutnya dalam urutan file: `mantulAuditRT4A2aBMSetState_()`. Jangan menjalankan ARM, holder, probe, summary, real benchmark, bootstrap, atau runtime entrypoint.
