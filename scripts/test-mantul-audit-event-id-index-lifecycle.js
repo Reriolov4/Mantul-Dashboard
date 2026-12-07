@@ -46,8 +46,10 @@ function makeHarness(o) {
   const ledger = {
     getLastRow() { for(let i=ledgerRows.length-1;i>=0;i--) if(!isBlank(ledgerRows[i])) return i+1; return 0; },
     getRange(row,col,nr,nc) { return { getValues() {
+      if (o.failLedgerTargetRead && batchCalls===0 && row===2) throw new Error('fake ledger target read failure');
       if (o.failLedgerReadback && batchCalls>0) throw new Error('fake ledger readback failure');
-      return ledgerRows.slice(row-1,row-1+nr).map(r=>r.slice(col-1,col-1+nc));
+      const values=ledgerRows.slice(row-1,row-1+nr).map(r=>r.slice(col-1,col-1+nc));
+      return o.malformedLedgerReadback && batchCalls>0 ? values.map(r=>r.slice(0,6)) : values;
     }}; }
   };
   const index = {
@@ -59,7 +61,9 @@ function makeHarness(o) {
       }
       indexSingleReads++;
       if(o.occupyTargetAfterProbe && probeReads>0 && batchCalls===0) indexRows[row-1]=['OCCUPIED','MRA1_'+'f'.repeat(64),'f'.repeat(64),2,1];
-      return indexRows.slice(row-1,row-1+nr).map(r=>r.slice(col-1,col-1+nc));
+      if(o.failIndexTargetRead && probeReads>0 && batchCalls===0) throw new Error('fake index target read failure');
+      const values=indexRows.slice(row-1,row-1+nr).map(r=>r.slice(col-1,col-1+nc));
+      return o.malformedIndexReadback && batchCalls>0 ? values.map(r=>r.slice(0,4)) : values;
     }}; }
   };
   sandbox.mantulAuditRT2Validate_ = () => event;
@@ -141,6 +145,22 @@ if(typeof sandbox.appendMantulRestoreAuditEventIndexedV1!=='function' ||
   h=makeHarness({occupyTargetAfterProbe:true}); r=h.invoke(); s=h.stats();
   check('occupied_target_early_return_releases_lock',
     r.status==='TARGET_NOT_BLANK'&&s.releaseCalls===1&&s.batchCalls===0);
+
+  h=makeHarness({failLedgerTargetRead:true}); r=h.invoke(); s=h.stats();
+  check('ledger_target_read_exception_releases_acquired_lock',
+    r.status==='RUNTIME_OPERATION_FAILED'&&r.acknowledged===false&&r.lockRelease==='RELEASED'&&s.releaseCalls===1&&s.batchCalls===0);
+
+  h=makeHarness({failIndexTargetRead:true}); r=h.invoke(); s=h.stats();
+  check('index_target_read_exception_releases_acquired_lock',
+    r.status==='RUNTIME_OPERATION_FAILED'&&r.acknowledged===false&&r.lockRelease==='RELEASED'&&s.releaseCalls===1&&s.batchCalls===0);
+
+  h=makeHarness({malformedLedgerReadback:true}); r=h.invoke(); s=h.stats();
+  check('malformed_ledger_readback_shape_withholds_ack_and_releases',
+    r.status==='COMMITTED_UNVERIFIED'&&r.acknowledged===false&&s.releaseCalls===1&&s.batchCalls===1);
+
+  h=makeHarness({malformedIndexReadback:true}); r=h.invoke(); s=h.stats();
+  check('malformed_index_readback_shape_withholds_ack_and_releases',
+    r.status==='COMMITTED_UNVERIFIED'&&r.acknowledged===false&&s.releaseCalls===1&&s.batchCalls===1);
 
   const validate=sandbox.mantulAuditIdxDesignValidateBatchPlan_;
   sandbox.mantulAuditIdxDesignValidateBatchPlan_=()=>({valid:false,status:'FAKE_REJECT'});
