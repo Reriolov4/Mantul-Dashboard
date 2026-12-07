@@ -42,10 +42,11 @@ helper assertion, not proof of real Script Properties concurrency.
 
 ## Verification status
 
-The V27 runner defines six source-contract checks and expects five gap
-findings. Confirm the workflow run for the runner commit before treating the
-audit as complete. If CI fails, diagnose and correct only the fake audit/test
-harness; do not modify operational coordinator source merely to force a pass.
+The V27 runner passed **6/6 source-contract checks** and detected all five
+expected findings. CI #683 (contract), #684 (runner), and #685 (CI hook) all
+completed **SUCCESS**. The workflow Node test step passed; source was also
+synchronized to the isolated Apps Script test project without executing an
+Apps Script function or deploying it.
 
 ## Next gate
 
