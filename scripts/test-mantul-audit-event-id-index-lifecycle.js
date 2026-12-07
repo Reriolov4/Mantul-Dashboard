@@ -85,7 +85,7 @@ function makeHarness(o) {
         hasLockCalls++;
         if(o.hasLockThrowsAcquire && hasLockCalls===1) throw new Error('fake hasLock acquisition failure');
         if(o.hasLockThrowsRelease && hasLockCalls>1) throw new Error('fake hasLock release verification failure');
-        if(o.hasLockAcquireFalse && hasLockCalls===1) return false;
+        if(o.hasLockAcquireFalse && hasLockCalls===1) { lockAcquired=false; return false; }
         if(o.silentRelease && releaseCalls>0) return true;
         return lockAcquired;
       },
