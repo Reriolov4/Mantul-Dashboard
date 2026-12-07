@@ -4107,3 +4107,23 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Wait for source and documentation push workflows to report SUCCESS, then operator runs only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`; target `ok:true`, `tests:86`, `failures:[]`, all safety flags false.
 - Do not run ARM, holder, probe, summary, benchmark, bootstrap, or any real-service entrypoint. No sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, or deployment is authorized.
 - Candidate A2a real runtime/API/performance remains NOT TESTED. Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP. Production restore remains NOT READY. No exactly-once guarantee.
+
+
+## 7 Desember 2026 — Candidate A2a 86/86 PASS; probe lock-creation fail-stop contract verified (fake-only)
+
+### Operator confirmation
+- Operator ran only `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` at 09:46:49 WIB.
+- Result: `ok:true`, `testOnly:true`, phase `CANDIDATE_A2A_BENCHMARK_FAKE_CONTRACTS`, `tests:86`, `failures:[]`.
+- Every safety flag is false: no real Sheets API, Spreadsheet, Lock, Script Properties, sink creation, production/backup, Stage2/Stage3/Candidate A/Candidate A2a sink, Gate, FACT, restore writer, trigger, Advanced Sheets enablement, deployment, production mutation, or exactly-once claim. Harness note explicitly confirms no Apps Script service access.
+- This validates the added fake contract for ScriptLock object-creation failure and the existing Candidate A2a fake contract suite only. It does NOT validate real Apps Script adapter integration, real lock behavior, concurrency, latency/performance, or restore execution.
+
+### Synchronization
+- Source commit `e642e66cc580e8d9272c31cc5bcbae634fb47ecd`; source workflow #239 / run `47737272324`: SUCCESS.
+- Documentation/source-push workflow #240 / run `47737358722`: SUCCESS; job `push-test-project` and step `Push source to isolated test Apps Script project` succeeded.
+- Documentation/source-push workflow #241 / run `47737366928`: SUCCESS; job `push-test-project` and step `Push source to isolated test Apps Script project` succeeded.
+- Operator's 86/86 result therefore confirms the fake-only contract test on the synchronized isolated Apps Script project.
+
+### Next action and safety boundary
+- Continue source-only audit of Candidate A2a failure paths and its surrounding harness; add fake contracts only for concrete gaps.
+- Do not run ARM, holder, probe, summary, benchmark, bootstrap, or any real-service entrypoint. No sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore-writer/trigger access, deployment, or production mutation is authorized.
+- Candidate A2a real runtime/API/performance remains NOT TESTED. Stage 3 and Candidate A remain PERFORMANCE FAIL / STOP. Production restore remains NOT READY. No exactly-once guarantee.
