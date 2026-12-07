@@ -23,6 +23,9 @@ jobs:
         with:
           node-version: 20
 
+      - name: Run pure audit index design contract tests
+        run: node scripts/test-mantul-audit-event-id-index-contract.js
+
       - name: Install clasp
         run: npm install --global @google/clasp
 
