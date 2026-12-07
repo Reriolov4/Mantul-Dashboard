@@ -608,3 +608,9 @@ This change is pure source logic only. It does not implement a runtime adapter, 
 - Only `REJECTED` means a definitive no-write dispatch result. Any unrecognized/malformed dispatch state is `OUTCOME_UNKNOWN`; no automatic retry.
 - Four additional fake assertions were added; intended suite size is 79. Execution is still pending and must not be represented as PASS.
 - This does not authorize runtime adapter implementation, sink creation, Apps Script service calls, Phase 5/6, or production access. Candidate A2a Phase 4 evidence remains preserved and FAIL_STOP; production restore remains NOT READY.
+
+
+## Pure contract CI runner — 7 December 2026
+
+- Added Node VM runner `scripts/test-mantul-audit-event-id-index-contract.js`; the isolated push workflow now executes it before `clasp push --force` and requires exactly 79 assertions with zero failures and all side-effect flags false.
+- This is an automated pure fake-contract test only. It does not access Apps Script services or prove real Sheets API/ScriptLock behavior or performance. Inspect the CI test step separately from the source-push step.
