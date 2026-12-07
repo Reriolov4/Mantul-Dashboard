@@ -92,8 +92,11 @@ function mantulAuditIdxRT1Preflight_(cfg) {
     ledgerCapacity:cfg.ledgerCapacity,indexCapacity:cfg.indexCapacity,
     reserveCells:cfg.reserveCells,workbookCellLimit:cfg.workbookCellLimit
   });
-  if(!verdict||verdict.valid!==true||typeof verdict.status!=='string'||!verdict.status||!ledger||!index)
+  if(!verdict||typeof verdict!=='object'||typeof verdict.valid!=='boolean'||
+     typeof verdict.status!=='string'||!verdict.status)
     mantulAuditIdxRT1Fail_('PREFLIGHT_VERDICT_INVALID');
+  if(verdict.valid!==true) mantulAuditIdxRT1Fail_('PREFLIGHT_'+verdict.status);
+  if(!ledger||!index) mantulAuditIdxRT1Fail_('PREFLIGHT_REQUIRED_TAB_MISSING_OR_COLLIDED');
   return {spreadsheet:ss,ledger:ledger,index:index,metadata:verdict};
 }
 
