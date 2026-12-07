@@ -526,3 +526,44 @@ No adapter runtime invocation, sink creation, production/backup/FACT/Gate/
 restore-writer/trigger/deployment access or mutation. No runtime permission
 request. Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized;
 production restore remains **NOT READY**.
+
+
+## 7 December 2026 — Public status/retry consistency audit V17
+
+V17 inventoried the public append and read-only reconciliation result paths
+in the runtime adapter. The audit found one concrete response-shape
+inconsistency: reconciliation returned `INPUT_OR_CONFIG_INVALID` and
+`PREFLIGHT_FAILED` without an explicit `automaticRetry:false`, while every
+later reconciliation outcome carried that field. This did not enable a
+retry, but it left callers with an incomplete retry contract on early exits.
+
+Correction:
+- Both reconciliation early-return paths now explicitly return
+  `automaticRetry:false`.
+- Existing fake lifecycle assertions for invalid input, invalid config, and
+  preflight failure now verify the explicit false value.
+- The reconciliation runner's expected case count remains unchanged because
+  existing cases were strengthened rather than adding new cases.
+
+Status semantics confirmed from source:
+- Public append ACK is possible only for `ACKNOWLEDGED` after exact two-sided
+  readback and verified lock release, or `ALREADY_RECORDED_EXACT` after exact
+  replay verification and verified lock release.
+- All other append outcomes are normalized to `acknowledged:false` and
+  `automaticRetry:false`.
+- Before-dispatch locked-body outcomes carry `appendAttempted:false`; after
+  the dispatch boundary, uncertain or unverified outcomes carry
+  `appendAttempted:true`. The outer catch uses the conservative
+  `MAY_HAVE_STARTED` state.
+- Reconciliation is read-only, always forces `acknowledged:false` and
+  `automaticRetry:false`, and never dispatches a write.
+
+V17 is a source-level audit and fake-test change only. It does not establish
+real Apps Script runtime behavior, exactly-once delivery, or production
+restore readiness. CI execution of the V17 test changes must be recorded
+separately when available.
+
+No adapter runtime invocation, sink creation, production/backup/FACT/Gate/
+restore-writer/trigger/deployment access or mutation. No runtime permission
+request. Candidate A2a Phase 4 remains **FAIL_STOP**; Phase 5/6 unauthorized;
+production restore remains **NOT READY**.
