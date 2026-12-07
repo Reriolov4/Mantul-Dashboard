@@ -108,6 +108,8 @@ function makeHarness(o) {
         vals.forEach((v,i)=>target[u.range.startRowIndex][u.range.startColumnIndex+i]=v);
       });
       if(o.mismatchReadback) indexRows[1][1]='MRA1_'+'f'.repeat(64);
+      if(o.dateLedgerReadback) ledgerRows[1][5]=new Date(1700000000000);
+      if(o.nonFiniteLedgerReadback) ledgerRows[1][5]=Infinity;
     }
     return { replies:[{},{}] };
   }}};
@@ -169,6 +171,14 @@ if(typeof sandbox.appendMantulRestoreAuditEventIndexedV1!=='function' ||
   h=makeHarness({malformedIndexReadback:true}); r=h.invoke(); s=h.stats();
   check('malformed_index_readback_shape_withholds_ack_and_releases',
     r.status==='COMMITTED_UNVERIFIED'&&r.acknowledged===false&&s.releaseCalls===1&&s.batchCalls===1);
+
+  h=makeHarness({dateLedgerReadback:true}); r=h.invoke(); s=h.stats();
+  check('date_typed_readback_is_rejected_and_lock_released',
+    r.status==='COMMITTED_UNVERIFIED'&&r.acknowledged===false&&r.reason==='READBACK_FAILED'&&/DATE_CELL_UNSUPPORTED/.test(r.error)&&s.releaseCalls===1);
+
+  h=makeHarness({nonFiniteLedgerReadback:true}); r=h.invoke(); s=h.stats();
+  check('nonfinite_typed_readback_is_rejected_and_lock_released',
+    r.status==='COMMITTED_UNVERIFIED'&&r.acknowledged===false&&r.reason==='READBACK_FAILED'&&/CELL_VALUE_NONFINITE/.test(r.error)&&s.releaseCalls===1);
 
   const validate=sandbox.mantulAuditIdxDesignValidateBatchPlan_;
   sandbox.mantulAuditIdxDesignValidateBatchPlan_=()=>({valid:false,status:'FAKE_REJECT'});
