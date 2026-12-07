@@ -157,16 +157,22 @@ function mantulAuditIdxDesignVerifyPair_(slot, ledgerRow, event) {
   const checked=mantulAuditIdxDesignValidateSlot_(slot);
   if (checked.empty || !ledgerRow) return {status:'INDEX_LEDGER_PAIR_INCOMPLETE'};
   const s=checked.slot;
-  if (String(s.eventId)!==eventId ||
-      String(ledgerRow.eventId)!==String(s.eventId) ||
-      String(ledgerRow.payloadDigest)!==String(s.payloadDigest) ||
-      Number(ledgerRow.row)!==Number(s.ledgerRow)) {
+  // Exact typed comparison: do not let String()/Number() coercion
+  // collapse distinct Spreadsheet cell types into an apparent match.
+  if (typeof s.eventId!=='string' || s.eventId!==eventId ||
+      typeof s.payloadDigest!=='string' ||
+      typeof s.ledgerRow!=='number' || !Number.isSafeInteger(s.ledgerRow) ||
+      typeof ledgerRow.eventId!=='string' || ledgerRow.eventId!==s.eventId ||
+      typeof ledgerRow.payloadDigest!=='string' || ledgerRow.payloadDigest!==s.payloadDigest ||
+      typeof ledgerRow.row!=='number' || !Number.isSafeInteger(ledgerRow.row) ||
+      ledgerRow.row!==s.ledgerRow) {
     return {status:'INDEX_LEDGER_INTEGRITY_FAILURE'};
   }
-  if (String(s.payloadDigest)!==String(mantulAuditIdxDesignPayloadDigest_(event))) {
+  if (s.payloadDigest!==mantulAuditIdxDesignPayloadDigest_(event)) {
     return {status:'EVENT_ID_PAYLOAD_CONFLICT'};
   }
-  if (String(ledgerRow.envelopeCanonical)!==String(mantulAuditIdxDesignCanonical_(event))) {
+  if (typeof ledgerRow.envelopeCanonical!=='string' ||
+      ledgerRow.envelopeCanonical!==mantulAuditIdxDesignCanonical_(event)) {
     return {status:'INDEX_LEDGER_INTEGRITY_FAILURE'};
   }
   return {status:'ALREADY_RECORDED_EXACT',acknowledged:true,row:s.ledgerRow};
