@@ -137,3 +137,31 @@ No Apps Script adapter runtime invocation, sink creation, production/backup/
 FACT/Gate/restore-writer/trigger/deployment access or mutation. Candidate A2a
 Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
 **NOT READY**.
+
+
+## 7 December 2026 — Verified lock ownership V5
+
+The official Apps Script Lock reference confirms `hasLock()` reports whether
+the current execution owns the lock and returns false after `releaseLock()`.
+The adapter now checks `hasLock() === true` after successful `tryLock()`
+before entering the critical section, and checks `hasLock() === false` after
+`releaseLock()` before treating release as confirmed. The same rule is
+applied to read-only reconciliation. Source reference:
+https://developers.google.com/apps-script/reference/lock/lock.html
+
+Fake suites were expanded:
+- Append lifecycle V3: 24/24.
+- Read-only reconciliation V4: 11/11.
+- Existing design contract 79/79, outer orchestration 13/13, locked body 15/15,
+  static checks 8/8.
+
+Workflow #526 / run `47829118343`: **SUCCESS**, including source push to the
+isolated Apps Script test project. Verified source commit:
+`6081e4e8a45047ec23322e885ea88cf0a77ee2f3`.
+
+The tests include lock acquisition ownership mismatch, acquisition verification
+exception, silent release with hasLock still true, release verification
+exception, target range read failures, and malformed readback row widths.
+No adapter runtime invocation, sink creation, or production/backup/FACT/Gate/
+restore-writer/trigger/deployment access or mutation. Candidate A2a Phase 4
+remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore **NOT READY**.
