@@ -272,6 +272,14 @@ function mantulAuditRT4A2aBMSummaryWithLock_(props,lockFactory,callback) {
       exactlyOnceClaimed:false,spreadsheetIo:false};
   }
   if (result && result.ok===true && result.performanceGate==='PASS') {
+    // A no-lock emergency failure path may poison the run while the summary
+    // lock is being released. Never overwrite a state change observed after
+    // release with PERFORMANCE_PASS.
+    const stateAfterRelease=props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_);
+    if (stateAfterRelease!=='LEDGER_PASS_PENDING_SHORT_LOCK_PROBES')
+      return {ok:false,testOnly:true,phase:'STAGE4_CANDIDATE_A2A_PERFORMANCE_GATE',
+        performanceGate:'FAIL_STOP',status:'SUMMARY_STATE_CHANGED_BEFORE_PASS_COMMIT',
+        ledgerBenchmarkState:stateAfterRelease,exactlyOnceClaimed:false,spreadsheetIo:false};
     try {
       props.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'PERFORMANCE_PASS');
       if (props.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)!=='PERFORMANCE_PASS')
@@ -1267,6 +1275,17 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('summary_lock_release_failure_never_leaves_performance_pass',
     summaryReleaseFailure.performanceGate==='FAIL_STOP'&&
     summaryReleaseProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='STOPPED');
+  const summaryConcurrentPoisonProps=fakeProps({
+    [MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES'
+  });
+  const summaryConcurrentPoison=mantulAuditRT4A2aBMSummaryWithLock_(summaryConcurrentPoisonProps,
+    function(){return {tryLock:function(){return true;},releaseLock:function(){
+      summaryConcurrentPoisonProps.setProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_,'PROBE_FAIL_STOPPED');
+    }};},function(){return {ok:true,performanceGate:'PASS'};});
+  check('summary_does_not_overwrite_fail_stop_observed_during_lock_release',
+    summaryConcurrentPoison.performanceGate==='FAIL_STOP'&&
+    summaryConcurrentPoison.ledgerBenchmarkState==='PROBE_FAIL_STOPPED'&&
+    summaryConcurrentPoisonProps.getProperty(MANTUL_AUDIT_RT4A2ABM_STATE_PROP_)==='PROBE_FAIL_STOPPED');
   const summaryCallbackFailureProps=fakeProps({[MANTUL_AUDIT_RT4A2ABM_STATE_PROP_]:'LEDGER_PASS_PENDING_SHORT_LOCK_PROBES'});
   const summaryCallbackFailure=mantulAuditRT4A2aBMSummaryWithLock_(summaryCallbackFailureProps,
     function(){return fakeLockFactory({held:false,released:false},true)();},
