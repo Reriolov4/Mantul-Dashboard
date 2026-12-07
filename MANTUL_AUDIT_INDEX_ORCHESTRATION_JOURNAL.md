@@ -1513,3 +1513,39 @@ spreadsheet/range I/O, Script Properties, real locks, production/backup/FACT/
 Gate/restore writer, trigger, deployment, or permission changes.
 Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
 production restore `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V31 adversarial persisted-state reload audit
+
+### Scope
+Fake-only adversarial model layered over the V30 proposal. No operational
+coordinator source was changed.
+
+### Coverage
+Added serialization/reload checks, tamper rejection for event identity,
+sequence, batch key and canonical envelope, corrupt JSON and inconsistent
+state rejection, before-write and after-write persistence cut-points, stale
+revision-token rejection after unknown commit, terminal receipt binding,
+ACK sequence roundtrip, and the existing 8,000-character limit.
+
+Descriptor integrity uses a deterministic canonical seal in this test model;
+it is not cryptographic and does not replace Stage 2 descriptor digest
+verification. The size check measures the proposed model object, not the
+complete production envelope with real session and lease fields.
+
+### Artifacts
+- Added `FactCompactionProductionRestoreV31AdversarialReloadContract.gs`.
+- Added `scripts/test-mantul-restore-v31-adversarial-reload.js`.
+- Wired V31 into the audit index CI runner.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V31_HANDOFF.md`.
+
+### Verification
+CI pending at journal preparation. Update after runner and source-sync status
+are verified.
+
+### Boundaries
+Fake-only; no adapter invocation, Apps Script function/service execution,
+real sink, spreadsheet/range I/O, Script Properties, real locks, production/
+backup/FACT/Gate/restore writer, trigger, deployment, or permission changes.
+Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
+production restore `NOT READY`; no exactly-once claim.
