@@ -7889,3 +7889,17 @@ Siapkan **satu entrypoint read-only preflight khusus Phase 2** pada branch yang 
 ### Next action tunggal
 - Minta persetujuan eksplisit terpisah sebelum Phase 3. Jika disetujui, ruang lingkup harus dibatasi ke bootstrap sink uji baru pada project isolated, dengan pemeriksaan target/denylist dan header saja sesuai runbook; tidak ada benchmark/append/probe/summary dan tidak ada production/backup. Jangan menjalankan fungsi bootstrap sebelum approval Phase 3 diterima.
 - Tidak ada deployment; user tetap mengelola deployment sendiri.
+
+
+## 7 Desember 2026 — Persetujuan Phase 3 disposable sink
+
+- Operator memberi persetujuan eksplisit **Phase 3 saja**: membuat satu disposable sink pada Apps Script project isolated yang dipin.
+- Phase 2 read-only runtime preflight tetap PASS sesuai log operator pukul 15.44.34: project cocok, Script Properties terbaca, budget lolos (projected 277,998 bytes), seluruh marker A2a belum ada, Advanced Sheets append method tersedia tetapi tidak dipanggil.
+- Branch head sebelum checkpoint ini: `3339b96e8502e485b6839adb7fa5b4cd8d4818cc`; isolated source-push workflow #363 / run `47783321282` SUCCESS.
+- Static review bootstrap: `createMantulRestoreAuditCandidateA2aSinkStage4()` memeriksa Script ID, property budget, klaim bootstrap one-shot di bawah ScriptLock, menolak marker yang sudah ada, membuat workbook baru, menyiapkan satu tab `AUDIT_EVENTS`, menulis tujuh header A:G, flush/verifikasi row 1 dan column 7, menolak ID denylist, lalu menyimpan dan readback sink ID serta status `READY`.
+- Entry point ini **benar-benar membuat spreadsheet dan menulis Script Properties**; bukan dry-run. Pembuatan sink telah disetujui hanya untuk project isolated.
+- Operator berikutnya jalankan **hanya** `createMantulRestoreAuditCandidateA2aSinkStage4()` pada project ID `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`, lalu kirim log lengkap yang memuat `MANTUL RESTORE AUDIT STAGE 4 CANDIDATE A2a SINK:`.
+- Acceptance: `ok:true`, `A2A_SINK_READY`, spreadsheet ID non-denylist, satu tab `AUDIT_EVENTS`, header persis tujuh kolom A:G, lastRow 1, lastColumn 7, sink ID property readback, bootstrap `READY`.
+- Jika throw/timeout/hasil ambigu atau tidak lengkap: STOP. Jangan rerun, clear/reset properties, delete workbook, search-and-pin orphan, atau melanjutkan benchmark.
+- Phase 4 benchmark, Phase 5 ARM/holder/probes, Phase 6 summary, production/backup/FACT/RAW/INDEX, Gate, restore writer, trigger, cache, dan deployment **tetap tidak disetujui**. Production restore tetap NOT READY.
+- Belum ada sink yang dibuat pada checkpoint ini; menunggu operator menjalankan satu fungsi yang disetujui.
