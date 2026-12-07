@@ -434,3 +434,12 @@ Candidate A2a Phase 4 sink contains 5,020 synthetic rows and is immutable eviden
 Before provisioning, verify workbook-wide remaining grid-cell budget from read-only grid metadata, validate exact grid dimensions/header rows, and review whether 5,000 matches the actual expected operating horizon. No spreadsheet access or runtime test is authorized by this documentation entry.
 
 Status: provisional planning dimensions only; runtime implementation, new sink provisioning, Phase 5/6, and production restore remain NOT READY / NOT AUTHORIZED.
+
+
+## 7 Desember 2026 — Static gate: probe snapshot completeness
+
+The current pure fake lookup helper accepts a capacity-sized array and interprets undefined positions as empty. It does not enforce that a future runtime adapter actually fetched every slot in the bounded probe window. This is an implementation-contract gap, not a runtime defect (no adapter exists yet).
+
+Before adapter implementation, define and validate an explicit probe snapshot with exact ordered indices and one verified slot value per index. Reject missing, duplicate, reordered, out-of-window, or malformed entries; preserve logical probe order across wraparound's two ranges. Extend fake-only assertions and verify locally. Do not run an Apps Script runtime test or create a sink under this documentation-only checkpoint.
+
+Provisional planning remains N=5,000, L=5,000, C=16,384, max probe=64, estimated minimum 116,932 grid cells including header rows. Actual long-lived target ledger state and workbook-wide remaining grid budget remain unverified. Runtime implementation and new sink provisioning remain NOT AUTHORIZED.
