@@ -5686,3 +5686,12 @@ This change is pure source logic only. It does not implement a runtime adapter, 
 - Ditambahkan 4 assertion fake-only. Total yang diharapkan sekarang 79, tetapi belum dijalankan; push source bukan bukti test pass.
 - Commit source: `231260990746379afcfdd95bd73807bf957e50d6`. Tidak ada runtime Apps Script atau layanan spreadsheet yang dipanggil. Tidak ada sink baru atau mutasi target.
 - Phase 4 tetap FAIL_STOP; Phase 5/6 tidak diotorisasi; production restore NOT READY.
+
+
+## 7 Desember 2026 — menambahkan eksekusi fake contract otomatis di CI
+
+- Karena workflow sebelumnya hanya menjalankan `clasp push --force` dan tidak mengeksekusi fake contract, ditambahkan runner Node.js VM `scripts/test-mantul-audit-event-id-index-contract.js`.
+- Runner memuat file kontrak pure in-memory, menjalankan `testMantulAuditEventIdIndexDesignContractStage1()`, mengharuskan tepat 79 assertion PASS, dan memeriksa semua flag akses layanan/mutasi tetap false.
+- Workflow `.github/workflows/deploy-restore-stage1-test.yml` kini menjalankan runner sebelum isolated Apps Script push. Kegagalan test akan menghentikan push.
+- Commit runner `3a0ec60637a4432d9795049ec7950b4739d411f1`; workflow `48ca26364ece2823eec3c79a554a2fa7e3ac6fbf`. Hasil CI untuk commit ini masih harus diperiksa sebelum mengklaim PASS.
+- Ini tetap fake contract lokal Node VM, bukan real Apps Script runtime, Sheets API, ScriptLock, atau benchmark.
