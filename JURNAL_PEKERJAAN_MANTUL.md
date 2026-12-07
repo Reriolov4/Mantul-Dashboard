@@ -4932,3 +4932,36 @@ Lanjutkan source-only audit pada `prepareMantulRestoreAuditCandidateA2aShortLock
 
 ### Next action tunggal
 Lanjutkan audit source-only pada `armMantulRestoreAuditCandidateA2aShortLockProbeStage4()` dan helper `mantulAuditRT4A2aBMArmProbeAttempt_()`. Jangan menjalankan ARM, holder, probe, summary, benchmark, bootstrap, atau runtime/service entrypoint.
+
+
+## 7 Desember 2026 — Audit source-only ARM short-lock probe Candidate A2a
+
+### Pekerjaan
+- Membaca source aktif `MantulRestoreAuditStage4CandidateA2aBenchmark.gs` pada branch `restore-runtime-stage1-isolated`; blob SHA `48e50110a7f6b746db8dab31c341aaf9a37be00a`.
+- Audit dibatasi pada `armMantulRestoreAuditCandidateA2aShortLockProbeStage4()` (baris 778), `mantulAuditRT4A2aBMArmProbeAttempt_()` (baris 327), generic ScriptLock helper, fail-attempt helper, dan fake contracts terkait.
+- Source commit tetap `cd9fb205a9922a894a93f4ea644d3012c89cddf5`. Tidak ada source patch.
+
+### Temuan teknis
+1. ARM entrypoint menjalankan guard, lalu mensyaratkan state `LEDGER_PASS_PENDING_SHORT_LOCK_PROBES` dan probe aggregate property sudah tersedia. Ia tidak melakukan Spreadsheet/Sheets I/O.
+2. Helper mengklaim attempt di bawah ScriptLock. State diperiksa ulang di dalam lock; counter divalidasi; marker key yang sudah ada menyebabkan STOPPED dan bukti marker lama dipertahankan.
+3. Attempt baru ditulis sebagai marker `ARMED` dengan exact readback, kemudian counter index ditulis dan dibaca kembali. Ini menyiapkan attempt sebelum holder mengambil ScriptLock terukur.
+4. Exception setelah index diklaim memanggil fail-attempt helper. Marker nonterminal menjadi `FAILED`, state menjadi `PROBE_FAIL_STOPPED`, dan readback diverifikasi. Marker terminal COMPLETE/FAILED tidak ditimpa.
+5. Lock acquisition false/throw sebelum callback dan sebelum index diklaim menghasilkan error tanpa marker/counter mutation. TryLock exception mencoba best-effort release. Karena callback belum berjalan, belum ada attempt yang dikonsumsi; real lock semantics belum terbukti.
+6. Precondition state berubah dan batas semua attempt diklaim ditolak tanpa attempt baru. Tidak ditemukan cacat konkret/bypass yang mengharuskan patch.
+
+### Fake contract coverage
+- Kontrak yang terlihat: `probe_attempt_is_armed_before_holder_lock`, `arm_collision_preserves_existing_complete_evidence_and_stops_run`, `arm_lock_release_failure_poison_marks_attempt`, `interrupted_armed_probe_fails_audit`, dan `probe_attempt_arm_stops_at_twenty`.
+- Suite saat ini memiliki 121 pemanggilan assertion. Hasil operator terakhir 121/121 PASS pada 14:28:17 WIB; tidak diminta retest karena source tidak berubah.
+- Tidak ada test khusus ARM untuk acquisition false/throw atau fault injection terpisah untuk setiap marker/counter write/readback. Dicatat sebagai batas coverage, bukan bukti defect. Tidak menambah test hanya untuk mengejar jumlah.
+- Fake contracts tidak membuktikan real Apps Script ScriptLock, concurrency lintas eksekusi/pengguna, hard-timeout recovery, atau performa.
+
+### Keselamatan
+- Tidak ada ARM/holder/probe/summary/benchmark/bootstrap function yang dijalankan.
+- Tidak ada sink, runtime Script Properties, Spreadsheet, Advanced Sheets, production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, atau deployment yang diakses/dimutasi.
+- Candidate A2a real runtime/API/performance: NOT TESTED. Stage 3 dan Candidate A: PERFORMANCE FAIL / STOP. Production restore: NOT READY.
+- Tidak ada exactly-once guarantee; UserLock same-user only; fingerprint bukan autentikasi; audit ledger bukan immutable/tamper-proof. Hard runtime termination dapat melewati catch/fail-stop.
+
+### Hasil
+- Audit selesai tanpa patch source.
+- Handoff diperbarui pada commit `63ecec8f0a1e7ff77607b9dfe06f55f19edd560c`.
+- Next action tunggal: audit source-only `holdMantulRestoreAuditCandidateA2aShortLockStage4()` beserta `mantulAuditRT4A2aBMAcquireHolderLockOrFail_()` dan `mantulAuditRT4A2aBMRunHolderAttempt_()`; jangan menjalankan fungsi tersebut.
