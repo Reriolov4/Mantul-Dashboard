@@ -47,7 +47,7 @@ function mantulRestoreV34LoadEnvelope_(serialized,operationId){
   session:session,workerLease:envelope.workerLease,coordinatorAudit:audit
  });
  mantulRestoreV34AssertOwners_(session,audit);
- return {operationId:envelope.operationId,revision:envelope.revision,
+ return {schemaVersion:1,operationId:envelope.operationId,revision:envelope.revision,
   session:session,workerLease:envelope.workerLease,coordinatorAudit:audit};
 }
 function testMantulRestoreV34CoordinatorAuditEnvelopeBridge(){
