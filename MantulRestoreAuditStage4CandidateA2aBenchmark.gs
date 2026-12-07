@@ -95,7 +95,13 @@ function mantulAuditRT4A2aBMRawTuple_(baseline,trial,outcome,wallMs) {
     wrapperWallMs:wallMs,row:outcome.row||null,updatedRange:outcome.updatedRange||null,
     tableRange:outcome.tableRange||null,apiResponseVerified:outcome.apiResponseVerified===true,
     lockReleaseSucceeded:outcome.lockReleaseSucceeded===true,
-    appendAttempted:outcome.appendAttempted===true
+    appendAttempted:outcome.appendAttempted===true,
+    // Keep the adapter's failure classification in durable raw evidence.
+    // Bound free-form error text so one service exception cannot consume the
+    // entire Script Properties value budget for a single trial.
+    reason:typeof outcome.reason==='string'?outcome.reason:null,
+    error:typeof outcome.error==='string'?outcome.error.slice(0,512):null,
+    errorTruncated:typeof outcome.error==='string'&&outcome.error.length>512
   };
 }
 function mantulAuditRT4A2aBMRawKey_(baseline,trial) {
@@ -1407,6 +1413,16 @@ function testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() {
   check('raw_tuple_preserves_numeric_string_type',rawStringTuple.lookupMs==='5'&&typeof rawStringTuple.lookupMs==='string');
   const rawBooleanTuple=mantulAuditRT4A2aBMRawTuple_(100,6,Object.assign({},good,{rowsScanned:false}),80);
   check('raw_tuple_preserves_boolean_metric_without_coercion',rawBooleanTuple.rowsScanned===false);
+  const diagnosticTuple=mantulAuditRT4A2aBMRawTuple_(100,7,
+    Object.assign({},good,{status:'OUTCOME_UNKNOWN',reason:'UPDATED_DATA_ENVELOPE_MISMATCH',
+      error:'API response could not be validated'}),81);
+  check('raw_tuple_retains_adapter_failure_reason_and_error',
+    diagnosticTuple.reason==='UPDATED_DATA_ENVELOPE_MISMATCH'&&
+    diagnosticTuple.error==='API response could not be validated');
+  const longErrorTuple=mantulAuditRT4A2aBMRawTuple_(100,8,
+    Object.assign({},good,{error:'E'.repeat(600)}),82);
+  check('raw_tuple_bounds_long_adapter_error_text',
+    longErrorTuple.error.length===512&&longErrorTuple.errorTruncated===true);
   const startedTuple=mantulAuditRT4A2aBMStartTuple_(100,3);
   check('dispatch_start_marker_is_durable_shape',startedTuple.status==='DISPATCH_MAY_HAVE_STARTED'&&
     startedTuple.baseline===100&&startedTuple.trial===3&&startedTuple.dispatchMayHaveStarted===true);
