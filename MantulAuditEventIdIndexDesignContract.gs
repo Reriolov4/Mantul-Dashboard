@@ -276,7 +276,7 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
   const e2=event(id('00000010','B'),2); // same home; full EVENT_ID differs
   const slots=new Array(cap).fill(null);
   slots[0]=slot(e1,2);
-  const collision=mantulAuditIdxDesignInspect_(slots,e2,cap,max);
+  const collision=mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(slots,e2,cap,max),e2,cap,max);
   check('full_event_id_not_hash_prefix_identity',collision.status==='INDEX_INSERT_SLOT'&&collision.slotIndex===1);
   check('deterministic_home_slot',mantulAuditIdxDesignHome_(e1.eventId,cap)===0&&
     mantulAuditIdxDesignHome_(e1.eventId,cap)===mantulAuditIdxDesignHome_(e1.eventId,cap));
@@ -284,7 +284,7 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
   const wrapSlots=new Array(cap).fill(null);
   const wrapA=event(id('0000000F','A'),3),wrapB=event(id('0000000F','B'),4);
   wrapSlots[15]=slot(wrapA,2);
-  const wrap=mantulAuditIdxDesignInspect_(wrapSlots,wrapB,cap,max);
+  const wrap=mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(wrapSlots,wrapB,cap,max),wrapB,cap,max);
   check('probe_wraparound',wrap.status==='INDEX_INSERT_SLOT'&&wrap.slotIndex===0);
   const wrapSnapshot=mantulAuditIdxDesignSnapshot_(wrapSlots,wrapB,cap,max);
   check('bounded_snapshot_wraparound_logical_order',
@@ -297,36 +297,36 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
   })());
   check('missing_snapshot_slot_rejected',(()=>{
     const bad=JSON.parse(JSON.stringify(wrapSnapshot)); delete bad.probes[0].slot;
-    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
+    try { mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(bad,wrapB,cap,max),wrapB,cap,max); return false; }
     catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
   })());
   check('undefined_snapshot_slot_rejected',(()=>{
     const bad={capacity:cap,homeIndex:wrapSnapshot.homeIndex,maxProbe:max,
       probes:wrapSnapshot.probes.map((p,i)=>i===0?{index:p.index,slot:undefined}:p)};
-    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
+    try { mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(bad,wrapB,cap,max),wrapB,cap,max); return false; }
     catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
   })());
   check('duplicate_probe_index_rejected',(()=>{
     const bad=JSON.parse(JSON.stringify(wrapSnapshot)); bad.probes[1].index=bad.probes[0].index;
-    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
+    try { mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(bad,wrapB,cap,max),wrapB,cap,max); return false; }
     catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
   })());
   check('reordered_probe_rejected',(()=>{
     const bad=JSON.parse(JSON.stringify(wrapSnapshot)); [bad.probes[0],bad.probes[1]]=[bad.probes[1],bad.probes[0]];
-    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
+    try { mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(bad,wrapB,cap,max),wrapB,cap,max); return false; }
     catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
   })());
   check('out_of_window_probe_rejected',(()=>{
     const bad=JSON.parse(JSON.stringify(wrapSnapshot)); bad.probes[0].index=7;
-    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
+    try { mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(bad,wrapB,cap,max),wrapB,cap,max); return false; }
     catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
   })());
   check('explicit_null_is_a_verified_empty_slot',
-    mantulAuditIdxDesignInspect_(wrapSnapshot,wrapB,cap,max).status==='INDEX_INSERT_SLOT');
+    mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(wrapSnapshot,wrapB,cap,max),wrapB,cap,max).status==='INDEX_INSERT_SLOT');
 
 
   const exactSlots=new Array(cap).fill(null);exactSlots[0]=slot(e1,2);
-  const found=mantulAuditIdxDesignInspect_(exactSlots,e1,cap,max);
+  const found=mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(exactSlots,e1,cap,max),e1,cap,max);
   check('index_match_requires_ledger_verification',found.status==='INDEX_MATCH_NEEDS_LEDGER_VERIFY'&&found.match.slot.ledgerRow===2);
   const exactPair=mantulAuditIdxDesignVerifyPair_(slot(e1,2),
     {eventId:e1.eventId,payloadDigest:e1.payloadDigest,envelopeCanonical:e1.envelopeCanonical,row:2},e1);
@@ -334,7 +334,7 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
 
   const changed=event(e1.eventId,9);
   check('same_event_id_changed_payload_conflict',
-    mantulAuditIdxDesignInspect_(exactSlots,changed,cap,max).status==='EVENT_ID_PAYLOAD_CONFLICT');
+    mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(exactSlots,changed,cap,max),changed,cap,max).status==='EVENT_ID_PAYLOAD_CONFLICT');
   check('ledger_canonical_is_authoritative',
     mantulAuditIdxDesignVerifyPair_(slot(e1,2),
       {eventId:e1.eventId,payloadDigest:e1.payloadDigest,envelopeCanonical:'{"tampered":true}',row:2},e1)
@@ -343,20 +343,20 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
   const duplicateSlots=new Array(cap).fill(null);
   duplicateSlots[0]=slot(e1,2);duplicateSlots[1]=slot(e1,3);
   check('duplicate_id_slots_fail_closed',
-    mantulAuditIdxDesignInspect_(duplicateSlots,e1,cap,max).status==='INDEX_DUPLICATE_EVENT_ID');
+    mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(duplicateSlots,e1,cap,max),e1,cap,max).status==='INDEX_DUPLICATE_EVENT_ID');
   const gapSlots=new Array(cap).fill(null);
   gapSlots[1]=slot(e1,2);
   check('same_id_after_empty_slot_is_integrity_failure',
-    mantulAuditIdxDesignInspect_(gapSlots,e1,cap,max).status==='INDEX_CHAIN_CORRUPT');
+    mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(gapSlots,e1,cap,max),e1,cap,max).status==='INDEX_CHAIN_CORRUPT');
   const corruptSlots=new Array(cap).fill(null);
   corruptSlots[0]={state:'OCCUPIED',eventId:'BROKEN'};
   check('corrupt_slot_fails_closed',
-    mantulAuditIdxDesignInspect_(corruptSlots,e1,cap,max).status==='INDEX_SLOT_CORRUPT');
+    mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(corruptSlots,e1,cap,max),e1,cap,max).status==='INDEX_SLOT_CORRUPT');
 
   const fullSlots=new Array(cap).fill(null);
   for(let i=0;i<max;i++) fullSlots[i]=slot(event(id('00000010',String(i)),i+10),i+2);
   check('probe_limit_exhaustion_fails_closed',
-    mantulAuditIdxDesignInspect_(fullSlots,e1,cap,max).status==='INDEX_PROBE_LIMIT');
+    mantulAuditIdxDesignInspect_(mantulAuditIdxDesignSnapshot_(fullSlots,e1,cap,max),e1,cap,max).status==='INDEX_PROBE_LIMIT');
   check('invalid_capacity_rejected',(()=>{
     try { mantulAuditIdxDesignConfig_(15,4); return false; } catch(e) {
       return e.message==='MANTUL_AUDIT_IDX_DESIGN_CAPACITY_MUST_BE_POWER_OF_TWO';
