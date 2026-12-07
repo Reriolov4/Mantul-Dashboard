@@ -4867,3 +4867,35 @@ Audit source-only helper berikutnya dalam urutan file: `mantulAuditRT4A2aBMSetSt
 
 ### Next action tunggal
 Audit source-only pada `runMantulRestoreAuditCandidateA2aPerformanceStage4()`, baca flow dan failure paths saja. Jangan mengeksekusinya atau fungsi runtime/service lain.
+
+
+## 7 Desember 2026 — Audit source-only performance runner Candidate A2a
+
+### Scope dan hasil audit
+- File utama: `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`, fungsi `runMantulRestoreAuditCandidateA2aPerformanceStage4()` (baris 665–763 pada source yang diaudit).
+- Adapter yang ditelusuri: `appendMantulRestoreAuditCandidateA2aStage4()` dan `mantulAuditRT4A2aAppendWithDeps_()` di `MantulRestoreAuditStage4CandidateA2a.gs`.
+- Helper terkait yang diperiksa: sink ID/schema, seed-to-baseline, ScriptLock wrapper, runner claim, state transition, emergency fail-stop, trial decision, raw tuple/key, dan stats.
+- Source tidak diubah. Commit source tetap `cd9fb205a9922a894a93f4ea644d3012c89cddf5`; blob source benchmark yang diperiksa `48e50110a7f6b746db8dab31c341aaf9a37be00a` (1.572 baris, 47 fungsi).
+- Tidak ditemukan cacat konkret pada jalur normal/failure yang membenarkan patch source.
+
+### Bukti alur dan batas kegagalan
+- Guard memvalidasi Apps Script project ID. Runner mengambil Script Properties, memvalidasi sink ID terhadap format/denylist, memeriksa bootstrap READY dan ketersediaan Advanced Sheets sebelum runner claim.
+- Runner claim di bawah ScriptLock mensyaratkan READY, sink ID cocok dengan pin, belum ada state benchmark, belum ada raw trial record, dan property budget lulus; state RUNNING harus lolos readback. Claim/lock-release ambiguity diarahkan ke STOPPED.
+- Sink harus header-only sebelum baseline pertama. Seed dilakukan dalam batch, kemudian row boundary diverifikasi.
+- Sebelum tiap append, marker `DISPATCH_MAY_HAVE_STARTED` dipersist dan dibaca kembali. Setelah adapter kembali, raw tuple disimpan dan dibaca kembali sebelum keputusan trial. Error/hasil ambigu tidak di-retry; catch mencoba menulis dan memverifikasi STOPPED tanpa reacquire ScriptLock yang ambigu.
+- Trial berhenti bila outcome tidak fully acknowledged, metrik tidak valid, lock-hold maksimum terlampaui, atau row/side-column boundary berubah. Baseline hanya diteruskan bila jumlah trial lengkap dan p95/max lock-hold memenuhi threshold.
+- Hanya semua baseline yang lulus dapat menghasilkan `LEDGER_PASS_PENDING_SHORT_LOCK_PROBES`; kondisi lain berakhir STOPPED/FAIL_STOP.
+
+### Batas operasional yang harus dipahami
+- Bila Apps Script dihentikan paksa oleh hard execution timeout/runtime termination, catch/fail-stop tidak dijamin berjalan. Marker `DISPATCH_MAY_HAVE_STARTED` atau state RUNNING yang sudah tersimpan akan membuat retry ditolak, tetapi state tidak otomatis dijamin berubah menjadi STOPPED. Ini fail-closed terhadap pengulangan, bukan automatic recovery.
+- Preflight mengambil sink ID sebelum mengevaluasi bootstrap state. Jika ID belum dikonfigurasi, helper sink ID melempar error lebih awal alih-alih mengembalikan status terstruktur BOOTSTRAP_NOT_READY. Ini hanya perbedaan diagnostik; tidak melewati guard atau memulai I/O. Tidak ada patch karena bukan bypass keselamatan dan tidak ada bukti dampak runtime.
+- Seed/append dan audit sink tetap membutuhkan isolated project/sink yang benar-benar disetujui dan external write freeze. Tidak ada concurrency lintas proyek yang dibuktikan oleh fake harness.
+- Audit ini statis saja. Tidak membuktikan real Sheets API, real ScriptLock, performance, timeout behavior, atau restore.
+
+### Status dan larangan
+- Tidak ada fungsi runtime yang dieksekusi. Tidak ada akses/mutasi spreadsheet, sink, Script Properties runtime, Advanced Sheets, production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, atau deployment.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED; Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP; production restore tetap NOT READY.
+- Tidak ada exactly-once guarantee. UserLock same-user only; fingerprint bukan autentikasi; audit ledger bukan immutable/tamper-proof.
+
+### Next action tunggal
+Lanjutkan source-only audit pada `prepareMantulRestoreAuditCandidateA2aShortLockProbesStage4()` beserta helper `mantulAuditRT4A2aBMPrepareProbesOrStop_()`. **Jangan menjalankan fungsi tersebut** atau ARM/holder/probe/summary/benchmark/bootstrap/runtime entrypoint.
