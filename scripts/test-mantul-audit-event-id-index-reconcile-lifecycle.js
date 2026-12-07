@@ -39,7 +39,7 @@ function harness(o){
     return indexRows.slice(row-1,row-1+nr).map(r=>r.slice(col-1,col-1+nc));
   }};}};
   sandbox.mantulAuditRT2Validate_=()=>event;
-  sandbox.mantulAuditIdxRT1Preflight_=()=>({spreadsheet:{},ledger,index,metadata:{}});
+  sandbox.mantulAuditIdxRT1Preflight_=()=>{if(o.preflightFailure)throw new Error('fake preflight failure');return{spreadsheet:{},ledger,index,metadata:{}};};
   sandbox.LockService={getScriptLock(){
     if(o.getLockThrows)throw new Error('fake getScriptLock failure');
     return{tryLock(){if(o.tryLockThrowsAfterAcquire){lockAcquired=true;throw new Error('fake tryLock failure after acquisition');}if(o.tryLockThrows)throw new Error('fake tryLock failure');lockAcquired=!o.lockUnavailable;return lockAcquired;},
@@ -58,7 +58,7 @@ function harness(o){
   if(o.corruptIndex){const home=sandbox.mantulAuditIdxDesignHome_(eventId,config.indexCapacity);indexRows[home+1]=['BROKEN','bad','bad',2,1];}
   if(o.seedPair)seedPair();
   const before=JSON.stringify({ledgerRows,indexRows});
-  return{run:()=>sandbox.reconcileMantulRestoreAuditEventIndexedV1(event,config),
+  return{run:(cfg)=>sandbox.reconcileMantulRestoreAuditEventIndexedV1(event,cfg||config),
     stats:()=>({batchCalls,releaseCalls,lockAcquired,unchanged:before===JSON.stringify({ledgerRows,indexRows})})};
 }
 if(typeof sandbox.reconcileMantulRestoreAuditEventIndexedV1!=='function')check('reconcile_entry_available',false);
@@ -98,6 +98,18 @@ else{
 
   h=harness({getLockThrows:true});r=h.run();s=h.stats();
   check('lock_service_failure_is_unknown_without_false_release',
+    r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
+
+  h=harness();r=h.run(Object.assign({},config,{maxProbe:0}));s=h.stats();
+  check('invalid_config_is_rejected_before_lock_or_io',
+    r.status==='INPUT_OR_CONFIG_INVALID'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
+
+  h=harness({preflightFailure:true});r=h.run();s=h.stats();
+  check('preflight_failure_is_rejected_before_lock_or_reconciliation_reads',
+    r.status==='PREFLIGHT_FAILED'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
+
+  h=harness({tryLockThrows:true});r=h.run();s=h.stats();
+  check('trylock_exception_before_acquisition_does_not_release_or_write',
     r.status==='LOCK_ACQUIRE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===0&&s.batchCalls===0&&s.unchanged);
 
   h=harness({tryLockThrowsAfterAcquire:true});r=h.run();s=h.stats();
