@@ -4378,3 +4378,36 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
 - Tidak membuat sink, mengaktifkan Advanced Sheets, mengakses production/backup/Gate/FACT/restore writer/trigger, melakukan deployment, atau mutasi production.
 - Candidate A2a real runtime/API/performance tetap NOT TESTED. Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP. Production restore tetap NOT READY. Tidak ada exactly-once guarantee.
+
+
+---
+
+## 7 Desember 2026 — Candidate A2a strict metric typing hardening (fake-only contract update)
+
+### Temuan source audit
+- Audit source-only lanjutan menemukan `mantulAuditRT4A2aBMTrialDecision_()` sebelumnya memvalidasi metrik dengan `Number.isFinite(Number(value))`.
+- Coercion JavaScript memungkinkan `null`, `false`, dan string kosong menjadi angka nol; numeric string juga diterima. Untuk metrik benchmark, nilai yang hilang/tidak bertipe numerik tidak boleh diterima sebagai pengukuran.
+- Temuan ini adalah kelemahan validasi statis; bukan bukti bahwa real Apps Script pernah mengembalikan nilai tersebut.
+
+### Perbaikan source
+- Commit source: `ea6ba6d19baef6c48a380da37958752c6660f9c4`.
+- Semua enam metrik wajib sekarang harus memiliki `typeof value === 'number'`, finite, dan nonnegative. Tidak ada coercion.
+- Identitas timing diperiksa langsung pada nilai numerik tervalidasi: `lockHoldMs === protectedBodyMs + lockReleaseMs`.
+- Ditambahkan tiga fake-only assertions:
+  - `null_metric_is_not_coerced_to_zero`
+  - `numeric_string_metric_is_not_accepted`
+  - `boolean_metric_is_not_accepted`
+- Target suite baru: **95 assertions**.
+
+### Static validation
+- File source: 1,380 baris.
+- 95 assertion calls terhitung; tidak ada duplicate function declaration dalam file.
+- Lightweight lexical delimiter scan: lulus, tidak ada delimiter mismatch/unclosed.
+- Fake harness tetap harus diperiksa agar tidak memanggil Apps Script service; static scan lanjutan dilakukan pada executable body, bukan komentar dokumentasi.
+- Tidak ada real runtime, sink, Script Properties, LockService, Spreadsheet, Sheets API, production, backup, Gate, FACT, restore writer, trigger, deployment, atau mutasi yang dijalankan.
+
+### Batas dan status
+- Source audit tetap berlanjut secara linear pada Candidate A2a.
+- UserLock hanya same-user; tidak memberikan mutex lintas pengguna. Tidak ada exactly-once guarantee.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED; Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP; production restore tetap NOT READY.
+- Operator berikutnya hanya boleh menjalankan fake-only contract entrypoint setelah source workflow isolated push SUCCESS. Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau real-service entrypoints.
