@@ -85,41 +85,63 @@ function mantulAuditIdxDesignValidateSlot_(slot) {
  * window so a duplicate ID hidden after an empty slot is not silently missed.
  * Unrelated occupied slots after the first empty slot are allowed.
  */
-function mantulAuditIdxDesignInspect_(slots, event, capacity, maxProbe) {
-  const config = mantulAuditIdxDesignConfig_(capacity,maxProbe);
-  const eventId = mantulAuditIdxDesignEventId_(event);
-  if (!Array.isArray(slots) || slots.length !== capacity) {
+/**
+ * Construct an explicit bounded snapshot in logical probe order.
+ * A null slot means a cell was read and is blank; undefined is never blank.
+ */
+function mantulAuditIdxDesignSnapshot_(slots, event, capacity, maxProbe) {
+  const config=mantulAuditIdxDesignConfig_(capacity,maxProbe);
+  if (!Array.isArray(slots) || slots.length!==capacity) {
+    mantulAuditIdxDesignFail_('INDEX_SOURCE_SHAPE_INVALID');
+  }
+  const home=mantulAuditIdxDesignHome_(mantulAuditIdxDesignEventId_(event),capacity);
+  const probes=[];
+  for(let i=0;i<config.maxProbe;i++) {
+    const index=(home+i)%capacity;
+    if (!Object.prototype.hasOwnProperty.call(slots,index) || slots[index]===undefined) {
+      mantulAuditIdxDesignFail_('INDEX_SOURCE_SLOT_NOT_READ');
+    }
+    probes.push({index:index,slot:slots[index]});
+  }
+  return {capacity:capacity,homeIndex:home,maxProbe:maxProbe,probes:probes};
+}
+
+/**
+ * Inspect only an explicit, complete bounded snapshot. Every probe must be
+ * present exactly once and in logical order; null is the only empty marker.
+ */
+function mantulAuditIdxDesignInspect_(snapshot, event, capacity, maxProbe) {
+  const config=mantulAuditIdxDesignConfig_(capacity,maxProbe);
+  const eventId=mantulAuditIdxDesignEventId_(event);
+  const home=mantulAuditIdxDesignHome_(eventId,capacity);
+  if (!snapshot || snapshot.capacity!==capacity || snapshot.homeIndex!==home ||
+      snapshot.maxProbe!==maxProbe || !Array.isArray(snapshot.probes) ||
+      snapshot.probes.length!==config.maxProbe) {
     mantulAuditIdxDesignFail_('INDEX_SNAPSHOT_SHAPE_INVALID');
   }
-  const home = mantulAuditIdxDesignHome_(eventId,capacity);
-  const visited = [], matches = [], emptySlots = [];
-  for (let i=0;i<config.maxProbe;i++) {
-    const index = (home+i)%capacity;
-    let checked;
-    try { checked=mantulAuditIdxDesignValidateSlot_(slots[index]); }
-    catch(err) {
-      if (String(err && err.message || err).indexOf('MANTUL_AUDIT_IDX_DESIGN_INDEX_SLOT_CORRUPT')===0) {
-        return {status:'INDEX_SLOT_CORRUPT',index:index,visited:visited};
-      }
-      throw err;
+  const visited=[],matches=[],emptySlots=[],seen={};
+  for(let i=0;i<config.maxProbe;i++) {
+    const p=snapshot.probes[i], expected=(home+i)%capacity;
+    if (!p || !Object.prototype.hasOwnProperty.call(p,'index') ||
+        !Object.prototype.hasOwnProperty.call(p,'slot') || p.slot===undefined ||
+        p.index!==expected || seen[p.index]) {
+      mantulAuditIdxDesignFail_('INDEX_SNAPSHOT_SEQUENCE_INVALID');
     }
-    visited.push({probe:i,index:index,empty:checked.empty,slot:checked.slot||null});
-    if (checked.empty) emptySlots.push({probe:i,index:index});
-    else if (String(checked.slot.eventId)===eventId) {
-      matches.push({probe:i,index:index,slot:checked.slot});
-    }
+    seen[p.index]=true;
+    const checked=mantulAuditIdxDesignValidateSlot_(p.slot);
+    visited.push({probe:i,index:p.index,empty:checked.empty,slot:checked.slot||null});
+    if (checked.empty) emptySlots.push({probe:i,index:p.index});
+    else if (String(checked.slot.eventId)===eventId) matches.push({probe:i,index:p.index,slot:checked.slot});
   }
-  if (matches.length>1) return {status:'INDEX_DUPLICATE_EVENT_ID',matches:matches,visited:visited};
-  if (matches.length===1) {
+  if(matches.length>1) return {status:'INDEX_DUPLICATE_EVENT_ID',matches:matches,visited:visited};
+  if(matches.length===1) {
     const match=matches[0];
-    const priorEmpty=emptySlots.some(x=>x.probe<match.probe);
-    if (priorEmpty) return {status:'INDEX_CHAIN_CORRUPT',matches:matches,visited:visited};
-    if (String(match.slot.payloadDigest)!==String(mantulAuditIdxDesignPayloadDigest_(event))) {
+    if(emptySlots.some(x=>x.probe<match.probe)) return {status:'INDEX_CHAIN_CORRUPT',matches:matches,visited:visited};
+    if(String(match.slot.payloadDigest)!==String(mantulAuditIdxDesignPayloadDigest_(event)))
       return {status:'EVENT_ID_PAYLOAD_CONFLICT',matches:matches,visited:visited};
-    }
     return {status:'INDEX_MATCH_NEEDS_LEDGER_VERIFY',match:match,visited:visited};
   }
-  if (!emptySlots.length) return {status:'INDEX_PROBE_LIMIT',visited:visited};
+  if(!emptySlots.length) return {status:'INDEX_PROBE_LIMIT',visited:visited};
   return {status:'INDEX_INSERT_SLOT',slotIndex:emptySlots[0].index,probe:emptySlots[0].probe,visited:visited};
 }
 
@@ -264,6 +286,44 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
   wrapSlots[15]=slot(wrapA,2);
   const wrap=mantulAuditIdxDesignInspect_(wrapSlots,wrapB,cap,max);
   check('probe_wraparound',wrap.status==='INDEX_INSERT_SLOT'&&wrap.slotIndex===0);
+  const wrapSnapshot=mantulAuditIdxDesignSnapshot_(wrapSlots,wrapB,cap,max);
+  check('bounded_snapshot_wraparound_logical_order',
+    wrapSnapshot.probes[0].index===15&&wrapSnapshot.probes[1].index===0&&
+    wrapSnapshot.probes.length===max);
+  check('incomplete_source_read_rejected',(()=>{
+    const partial=wrapSlots.slice(); delete partial[0];
+    try { mantulAuditIdxDesignSnapshot_(partial,wrapB,cap,max); return false; }
+    catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SOURCE_SLOT_NOT_READ'; }
+  })());
+  check('missing_snapshot_slot_rejected',(()=>{
+    const bad=JSON.parse(JSON.stringify(wrapSnapshot)); delete bad.probes[0].slot;
+    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
+    catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
+  })());
+  check('undefined_snapshot_slot_rejected',(()=>{
+    const bad={capacity:cap,homeIndex:wrapSnapshot.homeIndex,maxProbe:max,
+      probes:wrapSnapshot.probes.map((p,i)=>i===0?{index:p.index,slot:undefined}:p)};
+    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
+    catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
+  })());
+  check('duplicate_probe_index_rejected',(()=>{
+    const bad=JSON.parse(JSON.stringify(wrapSnapshot)); bad.probes[1].index=bad.probes[0].index;
+    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
+    catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
+  })());
+  check('reordered_probe_rejected',(()=>{
+    const bad=JSON.parse(JSON.stringify(wrapSnapshot)); [bad.probes[0],bad.probes[1]]=[bad.probes[1],bad.probes[0]];
+    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
+    catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
+  })());
+  check('out_of_window_probe_rejected',(()=>{
+    const bad=JSON.parse(JSON.stringify(wrapSnapshot)); bad.probes[0].index=7;
+    try { mantulAuditIdxDesignInspect_(bad,wrapB,cap,max); return false; }
+    catch(e) { return e.message==='MANTUL_AUDIT_IDX_DESIGN_INDEX_SNAPSHOT_SEQUENCE_INVALID'; }
+  })());
+  check('explicit_null_is_a_verified_empty_slot',
+    mantulAuditIdxDesignInspect_(wrapSnapshot,wrapB,cap,max).status==='INDEX_INSERT_SLOT');
+
 
   const exactSlots=new Array(cap).fill(null);exactSlots[0]=slot(e1,2);
   const found=mantulAuditIdxDesignInspect_(exactSlots,e1,cap,max);
