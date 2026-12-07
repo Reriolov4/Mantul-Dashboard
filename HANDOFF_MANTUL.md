@@ -7076,3 +7076,41 @@ No runtime approval, sink creation, Advanced Sheets enablement, production/backu
 - Jangan jalankan ARM, holder, probe, summary, benchmark, bootstrap, atau entrypoint real-service.
 - Tidak membuat sink, mengaktifkan Advanced Sheets, mengakses production/backup/Gate/FACT/restore writer/trigger, melakukan deployment, atau mutasi production.
 - Candidate A2a real runtime/API/performance tetap NOT TESTED. Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP. Production restore tetap NOT READY. Tidak ada exactly-once guarantee.
+
+
+## 7 Desember 2026 — Candidate A2a audit: raw evidence preservation and terminal fail-stop hardening
+
+### Audit finding 1 — raw metric evidence was being coerced
+- In `mantulAuditRT4A2aBMRawTuple_()`, the six adapter metrics were converted with `Number(...)` before the stricter trial decision validator ran.
+- Although malformed values were subsequently rejected by `mantulAuditRT4A2aBMTrialDecision_()`, the persisted raw tuple could already have changed `null` to `0`, a numeric string to a number, or a boolean to a number. This weakened evidence fidelity.
+- Source fix: raw tuple now stores the exact metric values returned by the adapter. Validation remains separate and rejects malformed values; no normalization occurs before evidence persistence.
+- Added three fake-only contracts proving that null, numeric-string, and boolean metric values retain their original value/type in the raw tuple.
+- Source commit `3bd3a9c5211a4a369d5fe6634fb112b83689c0f1`; workflow #274 / run `47757547325`: SUCCESS; step `Push source to isolated test Apps Script project`: SUCCESS.
+
+### Audit finding 2 — ambiguous lock-release recovery could reacquire the same lock
+- The benchmark runner catch path previously attempted to persist `STOPPED` through `mantulAuditRT4A2aBMSetState_()`, which reacquires ScriptLock. This was not the safest recovery path after a state transition or lock release had already become ambiguous.
+- Added `mantulAuditRT4A2aBMFailStopWithoutLock_()`: emergency terminal fail-stop writes `STOPPED` without reacquiring ScriptLock and verifies the read-back.
+- Runner error output now reports the observed `ledgerBenchmarkState`, `failStopPersisted`, and `failStopReason`. It does not imply STOPPED if persistence/read-back failed.
+- Added two fake-only contracts: successful direct fail-stop with read-back, and explicit reporting when the fail-stop write itself cannot be persisted.
+- Source commit `b0df680a36687a61c9d4d403808758a4ec4cb571`; workflow #275 / run `47757695524`: SUCCESS; step `Push source to isolated test Apps Script project`: SUCCESS.
+
+### Static validation after both patches
+- Source file: `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`, 1,425 lines.
+- Fake contract suite now contains **100 assertions**.
+- No duplicate function declarations detected.
+- Fake test executable body has no references to Apps Script services after comments and string literals are removed.
+- Static checks confirm raw metric coercion is absent, runner catch uses the no-lock fail-stop helper, and the helper verifies the STOPPED read-back.
+- These are source/static checks only; they do not constitute Apps Script parser/runtime, real lock, Sheets API, or performance proof.
+
+### Operator checkpoint — pending
+- Latest operator-executed suite remains the earlier **95/95 PASS** at 12:33:41 WIB on the prior source revision.
+- The updated 100-assertion fake-only suite has **not yet been run by the operator**.
+- After both documentation workflows and their isolated push steps succeed, the only requested operator function is:
+  `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`
+- Expected output: `ok:true`, `testOnly:true`, `tests:100`, `failures:[]`; all safety flags must remain false. Do not run any other entrypoint.
+
+### Scope and status
+- Branch remains `restore-runtime-stage1-isolated`; no new branch or candidate was created.
+- No runtime entrypoint, real Apps Script service, sink creation, Advanced Sheets enablement, production/backup/Gate/FACT/restore writer/trigger, deployment, or production mutation was performed.
+- Candidate A2a real runtime/API/performance remains **NOT TESTED**. Stage 3 and Candidate A remain **PERFORMANCE FAIL / STOP**. Production restore remains **NOT READY**. No exactly-once guarantee.
+- Next step only: verify the handoff and journal workflows, then request the one fake-only 100-assertion contract suite above. After its result, continue the same linear source-only audit of Candidate A2a decision/evidence/summary/recovery paths.
