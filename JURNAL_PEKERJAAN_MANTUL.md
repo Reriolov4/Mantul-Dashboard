@@ -5251,3 +5251,27 @@ Implementasikan satu fungsi preflight Phase 2 yang benar-benar read-only, direvi
 ### Tindakan berikutnya
 - Jangan menjalankan bootstrap sink atau benchmark berdasarkan PASS Phase 2 ini saja.
 - Minta approval eksplisit terpisah untuk Phase 3, yang ruang lingkupnya hanya pembuatan sink uji pada project isolated sesuai runbook. Benchmark, ARM/holder/probe, summary, production, dan backup tetap di luar ruang lingkup.
+
+
+## 7 Desember 2026 — Approval Phase 3: pembuatan disposable sink
+
+### Keputusan dan batas
+- Operator menyetujui secara eksplisit Phase 3 saja.
+- Tujuan: membuat satu spreadsheet disposable baru pada project Apps Script isolated, bukan production.
+- Phase 2 read-only runtime preflight sudah PASS. Latest branch head sebelum catatan ini `3339b96e8502e485b6839adb7fa5b4cd8d4818cc`; isolated source-push workflow #363 / run `47783321282` SUCCESS.
+
+### Static review entrypoint
+- Fungsi yang diizinkan: `createMantulRestoreAuditCandidateA2aSinkStage4()`.
+- Fungsi memverifikasi Script ID, budget Script Properties, klaim one-shot dengan ScriptLock, menolak marker bootstrap/sink yang sudah ada, membuat satu workbook baru, menamai satu tab `AUDIT_EVENTS`, menulis header A:G, flush dan memverifikasi row 1 / column 7, mengecek denylist, menyimpan dan readback sink ID serta status bootstrap `READY`.
+- Fungsi memiliki side effect nyata: membuat spreadsheet baru dan menulis Script Properties. Ini sesuai scope Phase 3 yang disetujui.
+- Tidak ada perubahan kode runtime pada checkpoint ini.
+
+### Instruksi operator
+- Di project ID `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`, jalankan hanya `createMantulRestoreAuditCandidateA2aSinkStage4()`.
+- Kirim log lengkap, khususnya prefix `MANTUL RESTORE AUDIT STAGE 4 CANDIDATE A2a SINK:`.
+- PASS hanya jika status `A2A_SINK_READY`, ID baru non-denylist, satu tab `AUDIT_EVENTS`, header persis tujuh kolom A:G, row 1 / column 7, properti sink ID berhasil dibaca kembali, dan bootstrap `READY`.
+
+### Stop conditions
+- Throw, timeout, log/hasil tidak lengkap atau ambigu: STOP dan simpan bukti. Tidak boleh rerun, clear/reset, delete workbook, cari dan pin orphan, atau benchmark.
+- Phase 4 benchmark, Phase 5 ARM/holder/probes, Phase 6 summary, serta akses production/backup/FACT/RAW/INDEX, Gate, restore writer, trigger, cache, deployment tetap tidak diizinkan.
+- Status sink pada saat jurnal ini ditulis: **BELUM DIBUAT**. Menunggu eksekusi operator satu fungsi Phase 3.
