@@ -1,0 +1,332 @@
+/**
+ * MANTUL AUDIT EVENT_ID INDEX — DESIGN CONTRACT (FAKE ONLY)
+ *
+ * This file specifies and tests the proposed bounded index protocol in memory.
+ * It is NOT a runtime adapter and is NOT called by production code.
+ * No Apps Script services, Spreadsheet, Drive, Properties, LockService,
+ * Maintenance Gate, restore writer, triggers, or deployment are accessed.
+ *
+ * Passing these tests proves only the pure contract model. It does not prove
+ * Google Sheets API behavior, real ScriptLock concurrency, latency, or
+ * exactly-once delivery.
+ */
+
+const MANTUL_AUDIT_IDX_DESIGN_SCHEMA_V1_ = 1;
+const MANTUL_AUDIT_IDX_DESIGN_OCCUPIED_V1_ = 'OCCUPIED';
+const MANTUL_AUDIT_IDX_DESIGN_MAX_PROBE_V1_ = 64;
+
+function mantulAuditIdxDesignFail_(code) {
+  throw new Error('MANTUL_AUDIT_IDX_DESIGN_' + code);
+}
+
+function mantulAuditIdxDesignConfig_(capacity, maxProbe) {
+  if (!Number.isSafeInteger(capacity) || capacity < 16 ||
+      (capacity & (capacity - 1)) !== 0) {
+    mantulAuditIdxDesignFail_('CAPACITY_MUST_BE_POWER_OF_TWO');
+  }
+  if (!Number.isSafeInteger(maxProbe) || maxProbe < 1 ||
+      maxProbe > capacity || maxProbe > MANTUL_AUDIT_IDX_DESIGN_MAX_PROBE_V1_) {
+    mantulAuditIdxDesignFail_('MAX_PROBE_INVALID');
+  }
+  return {capacity:capacity,maxProbe:maxProbe,schemaVersion:MANTUL_AUDIT_IDX_DESIGN_SCHEMA_V1_};
+}
+
+function mantulAuditIdxDesignEventId_(event) {
+  if (!event || typeof event.eventId !== 'string' ||
+      !/^MRA1_[A-Fa-f0-9]{64}$/.test(event.eventId)) {
+    mantulAuditIdxDesignFail_('EVENT_ID_INVALID');
+  }
+  if (typeof event.payloadDigest !== 'string' ||
+      !/^[A-Fa-f0-9]{64}$/.test(event.payloadDigest) ||
+      typeof event.envelopeCanonical !== 'string' || !event.envelopeCanonical) {
+    mantulAuditIdxDesignFail_('EVENT_ENVELOPE_INVALID');
+  }
+  return event.eventId.toUpperCase();
+}
+
+/** MRA1 event IDs already contain a SHA-256 identity digest. */
+function mantulAuditIdxDesignHome_(eventId, capacity) {
+  if (!Number.isSafeInteger(capacity) || capacity < 16 ||
+      (capacity & (capacity - 1)) !== 0) {
+    mantulAuditIdxDesignFail_('CAPACITY_MUST_BE_POWER_OF_TWO');
+  }
+  const m = /^MRA1_([A-Fa-f0-9]{64})$/.exec(String(eventId));
+  if (!m) mantulAuditIdxDesignFail_('EVENT_ID_INVALID');
+  const first32 = parseInt(m[1].substring(0,8),16);
+  return first32 % capacity;
+}
+
+function mantulAuditIdxDesignValidateSlot_(slot) {
+  if (slot === null || slot === undefined) return {empty:true};
+  if (!slot || slot.state !== MANTUL_AUDIT_IDX_DESIGN_OCCUPIED_V1_ ||
+      typeof slot.eventId !== 'string' || !/^MRA1_[A-Fa-f0-9]{64}$/.test(slot.eventId) ||
+      typeof slot.payloadDigest !== 'string' || !/^[A-Fa-f0-9]{64}$/.test(slot.payloadDigest) ||
+      !Number.isSafeInteger(slot.ledgerRow) || slot.ledgerRow < 2 ||
+      slot.schemaVersion !== MANTUL_AUDIT_IDX_DESIGN_SCHEMA_V1_) {
+    mantulAuditIdxDesignFail_('INDEX_SLOT_CORRUPT');
+  }
+  return {empty:false,slot:slot};
+}
+
+/**
+ * Inspect a fixed-size probe window. It always examines the whole bounded
+ * window so a duplicate ID hidden after an empty slot is not silently missed.
+ * Unrelated occupied slots after the first empty slot are allowed.
+ */
+function mantulAuditIdxDesignInspect_(slots, event, capacity, maxProbe) {
+  const config = mantulAuditIdxDesignConfig_(capacity,maxProbe);
+  const eventId = mantulAuditIdxDesignEventId_(event);
+  if (!Array.isArray(slots) || slots.length !== capacity) {
+    mantulAuditIdxDesignFail_('INDEX_SNAPSHOT_SHAPE_INVALID');
+  }
+  const home = mantulAuditIdxDesignHome_(eventId,capacity);
+  const visited = [], matches = [], emptySlots = [];
+  for (let i=0;i<config.maxProbe;i++) {
+    const index = (home+i)%capacity;
+    const checked = mantulAuditIdxDesignValidateSlot_(slots[index]);
+    visited.push({probe:i,index:index,empty:checked.empty,slot:checked.slot||null});
+    if (checked.empty) emptySlots.push({probe:i,index:index});
+    else if (String(checked.slot.eventId).toUpperCase()===eventId) {
+      matches.push({probe:i,index:index,slot:checked.slot});
+    }
+  }
+  if (matches.length>1) return {status:'INDEX_DUPLICATE_EVENT_ID',matches:matches,visited:visited};
+  if (matches.length===1) {
+    const match=matches[0];
+    const priorEmpty=emptySlots.some(x=>x.probe<match.probe);
+    if (priorEmpty) return {status:'INDEX_CHAIN_CORRUPT',matches:matches,visited:visited};
+    if (String(match.slot.payloadDigest).toUpperCase()!==String(event.payloadDigest).toUpperCase()) {
+      return {status:'EVENT_ID_PAYLOAD_CONFLICT',matches:matches,visited:visited};
+    }
+    return {status:'INDEX_MATCH_NEEDS_LEDGER_VERIFY',match:match,visited:visited};
+  }
+  if (!emptySlots.length) return {status:'INDEX_PROBE_LIMIT',visited:visited};
+  return {status:'INDEX_INSERT_SLOT',slotIndex:emptySlots[0].index,probe:emptySlots[0].probe,visited:visited};
+}
+
+/** The index is only a locator; the full canonical ledger envelope is authoritative. */
+function mantulAuditIdxDesignVerifyPair_(slot, ledgerRow, event) {
+  const eventId=mantulAuditIdxDesignEventId_(event);
+  const checked=mantulAuditIdxDesignValidateSlot_(slot);
+  if (checked.empty || !ledgerRow) return {status:'INDEX_LEDGER_PAIR_INCOMPLETE'};
+  const s=checked.slot;
+  if (String(s.eventId).toUpperCase()!==eventId ||
+      String(ledgerRow.eventId).toUpperCase()!==String(s.eventId).toUpperCase() ||
+      String(ledgerRow.payloadDigest).toUpperCase()!==String(s.payloadDigest).toUpperCase() ||
+      Number(ledgerRow.row)!==Number(s.ledgerRow)) {
+    return {status:'INDEX_LEDGER_INTEGRITY_FAILURE'};
+  }
+  if (String(s.payloadDigest).toUpperCase()!==String(event.payloadDigest).toUpperCase()) {
+    return {status:'EVENT_ID_PAYLOAD_CONFLICT'};
+  }
+  if (String(ledgerRow.envelopeCanonical)!==String(event.envelopeCanonical)) {
+    return {status:'INDEX_LEDGER_INTEGRITY_FAILURE'};
+  }
+  return {status:'ALREADY_RECORDED_EXACT',acknowledged:true,row:s.ledgerRow};
+}
+
+function mantulAuditIdxDesignStringCell_(value) {
+  return {userEnteredValue:{stringValue:String(value)}};
+}
+function mantulAuditIdxDesignNumberCell_(value) {
+  if (!Number.isFinite(value)) mantulAuditIdxDesignFail_('CELL_NUMBER_INVALID');
+  return {userEnteredValue:{numberValue:Number(value)}};
+}
+
+/**
+ * Build two UpdateCells requests for one spreadsheets.batchUpdate call.
+ * Sheet IDs and row coordinates are supplied by the caller after validation.
+ */
+function mantulAuditIdxDesignBuildBatch_(args) {
+  const a=args||{},event=a.event;
+  const eventId=mantulAuditIdxDesignEventId_(event);
+  if (!Number.isSafeInteger(a.ledgerSheetId) || a.ledgerSheetId<0 ||
+      !Number.isSafeInteger(a.indexSheetId) || a.indexSheetId<0 ||
+      a.ledgerSheetId===a.indexSheetId ||
+      !Number.isSafeInteger(a.ledgerRow) || a.ledgerRow<2 ||
+      !Number.isSafeInteger(a.slotIndex) || a.slotIndex<0 ||
+      !Number.isSafeInteger(a.capacity) || a.slotIndex>=a.capacity ||
+      (a.capacity & (a.capacity-1))!==0) {
+    mantulAuditIdxDesignFail_('BATCH_COORDINATES_INVALID');
+  }
+  const e=event.envelope||{};
+  const ledgerValues=[
+    mantulAuditIdxDesignStringCell_(eventId),
+    mantulAuditIdxDesignStringCell_('MANTUL_RESTORE_AUDIT'),
+    mantulAuditIdxDesignStringCell_(e.actor||event.actor||''),
+    mantulAuditIdxDesignStringCell_(e.eventType||event.eventType||''),
+    mantulAuditIdxDesignStringCell_(event.envelopeCanonical),
+    mantulAuditIdxDesignNumberCell_(Number(e.occurredAt||event.occurredAt)),
+    mantulAuditIdxDesignStringCell_('RECORDED')
+  ];
+  const indexValues=[
+    mantulAuditIdxDesignStringCell_(MANTUL_AUDIT_IDX_DESIGN_OCCUPIED_V1_),
+    mantulAuditIdxDesignStringCell_(eventId),
+    mantulAuditIdxDesignStringCell_(event.payloadDigest.toUpperCase()),
+    mantulAuditIdxDesignNumberCell_(a.ledgerRow),
+    mantulAuditIdxDesignNumberCell_(MANTUL_AUDIT_IDX_DESIGN_SCHEMA_V1_)
+  ];
+  return {requests:[
+    {updateCells:{
+      range:{sheetId:a.ledgerSheetId,startRowIndex:a.ledgerRow-1,endRowIndex:a.ledgerRow,
+        startColumnIndex:0,endColumnIndex:7},
+      rows:[{values:ledgerValues}],fields:'userEnteredValue'
+    }},
+    {updateCells:{
+      range:{sheetId:a.indexSheetId,startRowIndex:a.slotIndex+1,endRowIndex:a.slotIndex+2,
+        startColumnIndex:0,endColumnIndex:5},
+      rows:[{values:indexValues}],fields:'userEnteredValue'
+    }}
+  ]};
+}
+
+/** A timeout after dispatch is never retried automatically. */
+function mantulAuditIdxDesignReconcileAmbiguous_(slot, ledgerRow, event) {
+  if (!slot && !ledgerRow) return {status:'OUTCOME_UNKNOWN',acknowledged:false,automaticRetry:false};
+  if (!slot || !ledgerRow) return {status:'INDEX_LEDGER_INTEGRITY_FAILURE',acknowledged:false,automaticRetry:false};
+  const pair=mantulAuditIdxDesignVerifyPair_(slot,ledgerRow,event);
+  if (pair.status==='ALREADY_RECORDED_EXACT') {
+    return {status:'COMMITTED_UNACKNOWLEDGED',acknowledged:false,automaticRetry:false,row:pair.row};
+  }
+  return {status:pair.status,acknowledged:false,automaticRetry:false};
+}
+
+function mantulAuditIdxDesignFakeAtomicApply_(state, plan, fault) {
+  if (fault==='REJECT_BEFORE_APPLY') return {kind:'DEFINITE_NO_WRITE'};
+  const ledgerRequest=plan.requests[0].updateCells;
+  const indexRequest=plan.requests[1].updateCells;
+  const ledgerRow=ledgerRequest.range.startRowIndex+1;
+  const slotIndex=indexRequest.range.startRowIndex-1;
+  const ledgerValues=ledgerRequest.rows[0].values.map(c=>c.userEnteredValue);
+  const indexValues=indexRequest.rows[0].values.map(c=>c.userEnteredValue);
+  state.ledger[ledgerRow]={
+    eventId:ledgerValues[0].stringValue,
+    payloadDigest:indexValues[2].stringValue,
+    envelopeCanonical:ledgerValues[4].stringValue,
+    row:ledgerRow
+  };
+  state.index[slotIndex]={
+    state:indexValues[0].stringValue,eventId:indexValues[1].stringValue,
+    payloadDigest:indexValues[2].stringValue,ledgerRow:indexValues[3].numberValue,
+    schemaVersion:indexValues[4].numberValue
+  };
+  if (fault==='THROW_AFTER_APPLY') return {kind:'AMBIGUOUS_AFTER_APPLY'};
+  return {kind:'APPLIED'};
+}
+
+function testMantulAuditEventIdIndexDesignContractStage1() {
+  let tests=0;
+  const failures=[];
+  const check=(name,condition,detail)=>{
+    tests++;
+    if (!condition) failures.push({name:name,detail:detail||null});
+  };
+  const id=(prefix,tail)=>'MRA1_'+String(prefix).padStart(8,'0')+String(tail||'').padEnd(56,'0').slice(0,56);
+  const digest=n=>String(n).padStart(64,'0');
+  const event=(eventId,n)=>({eventId:eventId,payloadDigest:digest(n),
+    envelopeCanonical:'{"eventId":"'+eventId+'","payload":'+n+'}',
+    actor:'operator@example.invalid',eventType:'RESTORE_TEST',occurredAt:1700000000000});
+  const slot=(e,row)=>({state:MANTUL_AUDIT_IDX_DESIGN_OCCUPIED_V1_,eventId:e.eventId,
+    payloadDigest:e.payloadDigest,ledgerRow:row,schemaVersion:1});
+  const cap=16,max=8;
+  const e1=event(id('00000010','A'),1); // home 0
+  const e2=event(id('00000010','B'),2); // same home; full EVENT_ID differs
+  const slots=new Array(cap).fill(null);
+  slots[0]=slot(e1,2);
+  const collision=mantulAuditIdxDesignInspect_(slots,e2,cap,max);
+  check('full_event_id_not_hash_prefix_identity',collision.status==='INDEX_INSERT_SLOT'&&collision.slotIndex===1);
+  check('deterministic_home_slot',mantulAuditIdxDesignHome_(e1.eventId,cap)===0&&
+    mantulAuditIdxDesignHome_(e1.eventId,cap)===mantulAuditIdxDesignHome_(e1.eventId,cap));
+
+  const wrapSlots=new Array(cap).fill(null);
+  const wrapA=event(id('0000000F','A'),3),wrapB=event(id('0000000F','B'),4);
+  wrapSlots[15]=slot(wrapA,2);
+  const wrap=mantulAuditIdxDesignInspect_(wrapSlots,wrapB,cap,max);
+  check('probe_wraparound',wrap.status==='INDEX_INSERT_SLOT'&&wrap.slotIndex===0);
+
+  const exactSlots=new Array(cap).fill(null);exactSlots[0]=slot(e1,2);
+  const found=mantulAuditIdxDesignInspect_(exactSlots,e1,cap,max);
+  check('index_match_requires_ledger_verification',found.status==='INDEX_MATCH_NEEDS_LEDGER_VERIFY'&&found.match.slot.ledgerRow===2);
+  const exactPair=mantulAuditIdxDesignVerifyPair_(slot(e1,2),
+    {eventId:e1.eventId,payloadDigest:e1.payloadDigest,envelopeCanonical:e1.envelopeCanonical,row:2},e1);
+  check('exact_pair_replay',exactPair.status==='ALREADY_RECORDED_EXACT'&&exactPair.acknowledged);
+
+  const changed=event(e1.eventId,9);
+  check('same_event_id_changed_payload_conflict',
+    mantulAuditIdxDesignInspect_(exactSlots,changed,cap,max).status==='EVENT_ID_PAYLOAD_CONFLICT');
+  check('ledger_canonical_is_authoritative',
+    mantulAuditIdxDesignVerifyPair_(slot(e1,2),
+      {eventId:e1.eventId,payloadDigest:e1.payloadDigest,envelopeCanonical:'{"tampered":true}',row:2},e1)
+      .status==='INDEX_LEDGER_INTEGRITY_FAILURE');
+
+  const duplicateSlots=new Array(cap).fill(null);
+  duplicateSlots[0]=slot(e1,2);duplicateSlots[1]=slot(e1,3);
+  check('duplicate_id_slots_fail_closed',
+    mantulAuditIdxDesignInspect_(duplicateSlots,e1,cap,max).status==='INDEX_DUPLICATE_EVENT_ID');
+  const gapSlots=new Array(cap).fill(null);
+  gapSlots[1]=slot(e1,2);
+  check('same_id_after_empty_slot_is_integrity_failure',
+    mantulAuditIdxDesignInspect_(gapSlots,e1,cap,max).status==='INDEX_CHAIN_CORRUPT');
+  const corruptSlots=new Array(cap).fill(null);
+  corruptSlots[0]={state:'OCCUPIED',eventId:'BROKEN'};
+  check('corrupt_slot_fails_closed',
+    mantulAuditIdxDesignInspect_(corruptSlots,e1,cap,max).status==='INDEX_SLOT_CORRUPT');
+
+  const fullSlots=new Array(cap).fill(null);
+  for(let i=0;i<max;i++) fullSlots[i]=slot(event(id('00000010',String(i)),i+10),i+2);
+  check('probe_limit_exhaustion_fails_closed',
+    mantulAuditIdxDesignInspect_(fullSlots,e1,cap,max).status==='INDEX_PROBE_LIMIT');
+  check('invalid_capacity_rejected',(()=>{
+    try { mantulAuditIdxDesignConfig_(15,4); return false; } catch(e) {
+      return e.message==='MANTUL_AUDIT_IDX_DESIGN_CAPACITY_MUST_BE_POWER_OF_TWO';
+    }
+  })());
+  check('invalid_probe_bound_rejected',(()=>{
+    try { mantulAuditIdxDesignConfig_(16,65); return false; } catch(e) {
+      return e.message==='MANTUL_AUDIT_IDX_DESIGN_MAX_PROBE_INVALID';
+    }
+  })());
+
+  const plan=mantulAuditIdxDesignBuildBatch_({event:e1,ledgerSheetId:10,indexSheetId:11,
+    ledgerRow:7,slotIndex:3,capacity:16});
+  check('one_batch_contains_both_sheet_updates',plan.requests.length===2&&
+    plan.requests[0].updateCells.range.sheetId===10&&plan.requests[1].updateCells.range.sheetId===11);
+  check('ledger_and_index_coordinates_are_exact',
+    plan.requests[0].updateCells.range.startRowIndex===6&&
+    plan.requests[1].updateCells.range.startRowIndex===4&&
+    plan.requests[0].updateCells.range.endColumnIndex===7&&
+    plan.requests[1].updateCells.range.endColumnIndex===5);
+  check('ledger_and_index_values_are_typed',
+    plan.requests[0].updateCells.rows[0].values[5].userEnteredValue.numberValue===1700000000000&&
+    plan.requests[1].updateCells.rows[0].values[3].userEnteredValue.numberValue===7);
+
+  const rejectedState={ledger:{},index:new Array(cap).fill(null)};
+  const rejected=mantulAuditIdxDesignFakeAtomicApply_(rejectedState,plan,'REJECT_BEFORE_APPLY');
+  check('fake_atomic_rejection_changes_neither_side',
+    rejected.kind==='DEFINITE_NO_WRITE'&&!rejectedState.ledger[7]&&!rejectedState.index[3]);
+
+  const ambiguousState={ledger:{},index:new Array(cap).fill(null)};
+  const ambiguous=mantulAuditIdxDesignFakeAtomicApply_(ambiguousState,plan,'THROW_AFTER_APPLY');
+  check('ambiguous_after_dispatch_fake_applies_pair_together',
+    ambiguous.kind==='AMBIGUOUS_AFTER_APPLY'&&!!ambiguousState.ledger[7]&&!!ambiguousState.index[3]);
+  check('ambiguous_pair_reconciles_as_committed_unacknowledged',
+    mantulAuditIdxDesignReconcileAmbiguous_(ambiguousState.index[3],ambiguousState.ledger[7],e1)
+      .status==='COMMITTED_UNACKNOWLEDGED');
+  check('ambiguous_neither_side_remains_unknown',
+    mantulAuditIdxDesignReconcileAmbiguous_(null,null,e1).status==='OUTCOME_UNKNOWN');
+  check('ambiguous_one_side_fails_closed',
+    mantulAuditIdxDesignReconcileAmbiguous_(ambiguousState.index[3],null,e1)
+      .status==='INDEX_LEDGER_INTEGRITY_FAILURE');
+  check('ambiguous_path_never_auto_retries',
+    mantulAuditIdxDesignReconcileAmbiguous_(null,null,e1).automaticRetry===false);
+
+  const result={ok:failures.length===0,testOnly:true,phase:'EVENT_ID_INDEX_DESIGN_FAKE_CONTRACT',
+    tests:tests,failures:failures,
+    spreadsheetAccess:false,advancedSheetsAccess:false,scriptPropertiesAccess:false,
+    realLockAccess:false,sinkCreated:false,productionAccess:false,backupAccess:false,
+    gateAccess:false,factAccess:false,restoreWriterAccess:false,triggerAccess:false,
+    deployment:false,productionMutation:false,exactlyOnceClaimed:false,
+    note:'Pure in-memory design contract only; not proof of real Sheets batch atomicity, Apps Script locks, or performance.'};
+  Logger.log('MANTUL AUDIT EVENT_ID INDEX DESIGN CONTRACT: '+JSON.stringify(result));
+  return result;
+}
