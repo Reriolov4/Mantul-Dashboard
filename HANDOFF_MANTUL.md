@@ -7587,3 +7587,36 @@ Audit source-only `prepareMantulRestoreAuditCandidateA2aShortLockProbesStage4()`
 
 ### Satu langkah berikutnya
 Audit source-only `armMantulRestoreAuditCandidateA2aShortLockProbeStage4()` dan helper `mantulAuditRT4A2aBMArmProbeAttempt_()`. Jangan menjalankan ARM, holder, probe, summary, benchmark, bootstrap, atau runtime/service entrypoint. Tetap di branch yang sama.
+
+
+## 7 Desember 2026 — Audit source-only ARM short-lock probe Candidate A2a
+
+### Scope dan checkpoint
+- Branch tetap `restore-runtime-stage1-isolated`.
+- Source benchmark: `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`, blob SHA `48e50110a7f6b746db8dab31c341aaf9a37be00a`, 1.572 baris, 47 deklarasi fungsi, 121 pemanggilan assertion `check(...)`.
+- Source commit tetap `cd9fb205a9922a894a93f4ea644d3012c89cddf5`; tidak ada source patch.
+- Scope: entrypoint `armMantulRestoreAuditCandidateA2aShortLockProbeStage4()` (baris 778), helper `mantulAuditRT4A2aBMArmProbeAttempt_()` (baris 327), dan dependency lock/fail-stop serta fake contracts yang langsung terkait.
+
+### Hasil audit
+- Entrypoint memanggil project guard, lalu hanya menerima state tepat `LEDGER_PASS_PENDING_SHORT_LOCK_PROBES` dan keberadaan probe aggregate property. Ia memanggil helper ARM dan mengembalikan metadata `spreadsheetIo:false`, `appendAttempted:false`; tidak mengakses Spreadsheet/Sheets API.
+- Helper mengambil ScriptLock melalui `mantulAuditRT4A2aBMWithLock_()`, memeriksa ulang state di dalam lock, memvalidasi counter 0..jumlah sampel-1, dan menolak marker key yang sudah ada sambil mempertahankan bukti lama serta mengubah state ke STOPPED.
+- Untuk attempt baru, helper menulis marker `ARMED` lebih dahulu, exact-readback marker, menulis counter index, lalu exact-readback counter. Holder baru dapat berjalan setelah marker/counter tersedia; holder dan ARM terserialisasi oleh ScriptLock yang sama.
+- Jika terjadi exception setelah index diklaim, termasuk write/readback atau release ScriptLock setelah callback, catch memanggil fail-attempt helper. Marker nonterminal diubah menjadi `FAILED`, state menjadi `PROBE_FAIL_STOPPED`, dan kedua hasil diverifikasi melalui readback. Marker `COMPLETE`/ `FAILED` yang sudah terminal tidak ditimpa.
+- Jika lock acquisition gagal/timeout/throw sebelum callback dan sebelum `claimedIndex` ditetapkan, helper melempar error tanpa membuat marker/counter. Ini kegagalan pra-klaim: tidak ada attempt yang dikonsumsi dan tidak ada operasi callback yang dijalankan. Pada tryLock exception, dependency mencoba best-effort release; hasil real lock tetap belum dibuktikan.
+- Precondition state berubah atau seluruh attempt sudah diklaim ditolak tanpa membuat attempt baru. Collision marker menghentikan run dan mempertahankan marker sebelumnya.
+- Tidak ditemukan cacat konkret atau bypass yang membenarkan patch. Source tidak diubah.
+
+### Cakupan fake contract dan batas bukti
+- Kontrak eksplisit yang terkait ARM: `probe_attempt_is_armed_before_holder_lock`, `arm_collision_preserves_existing_complete_evidence_and_stops_run`, `arm_lock_release_failure_poison_marks_attempt`, `interrupted_armed_probe_fails_audit`, dan `probe_attempt_arm_stops_at_twenty`.
+- Suite source saat ini memiliki 121 pemanggilan assertion; hasil operator terakhir tetap 121/121 PASS pada 14:28:17 WIB. Tidak perlu retest karena source tidak berubah.
+- Tidak ditemukan kontrak khusus untuk lock acquisition false/throw pada ARM atau fault injection terpisah untuk tiap marker/counter write/readback. Ini batas cakupan fake test, bukan bukti source defect; tidak menambah assertion hanya untuk menaikkan angka.
+- Fake lock bukan real Apps Script ScriptLock. Audit ini tidak membuktikan concurrency lintas eksekusi/pengguna, service semantics, hard-timeout recovery, atau performa. Jika eksekusi dihentikan paksa, catch/fail-stop tidak dijamin berjalan.
+
+### Status dan batas keselamatan
+- Source-only review; tidak ada fungsi ARM/holder/probe/summary/benchmark/bootstrap dijalankan.
+- Tidak ada sink, Script Properties runtime, Spreadsheet, Advanced Sheets, production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, atau deployment yang diakses atau dimutasi.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED; Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP; production restore tetap NOT READY.
+- Tidak ada exactly-once guarantee. UserLock tetap same-user only; fingerprint bukan autentikasi; audit ledger bukan immutable/tamper-proof.
+
+### Satu langkah berikutnya
+Audit source-only entrypoint `holdMantulRestoreAuditCandidateA2aShortLockStage4()` beserta helper `mantulAuditRT4A2aBMAcquireHolderLockOrFail_()` dan `mantulAuditRT4A2aBMRunHolderAttempt_()`. Jangan menjalankan holder atau fungsi runtime/service lain. Tetap di branch yang sama; tidak membuat kandidat/strategi baru.
