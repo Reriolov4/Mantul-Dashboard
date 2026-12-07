@@ -622,3 +622,12 @@ This change is pure source logic only. It does not implement a runtime adapter, 
 - Node VM step `Run pure audit index design contract tests`: SUCCESS, log `ok:true`, `tests:79`, `failures:[]`.
 - All external-service and side-effect flags were false; isolated source push step also SUCCESS.
 - This validates only the pure in-memory design contract. It does not test real Apps Script services, Sheets batch atomicity, ScriptLock concurrency, or performance. Phase 5/6 remain unauthorized; Phase 4 remains FAIL_STOP; production restore remains NOT READY.
+
+## Indexed audit runtime adapter V1 — source-only status
+
+Source file `MantulAuditEventIdIndexRuntimeAdapterV1.gs` is present on the isolated branch. Its append and read-only reconciliation entry points are documented in `MANTUL_AUDIT_IDEMPOTENCY_INDEX_DESIGN.md`. The implementation requires explicit caller-supplied workbook/tab IDs, capacities, grid budget and schema version; no target-specific config or wrapper has been installed.
+
+Workflow #473 / run `47823134269` completed SUCCESS: pure contract 79/79, adapter syntax parse PASS, eight static checks PASS, isolated source push SUCCESS. It did not invoke the adapter or access a spreadsheet.
+
+Do not run either entry point. A separate authorization is required for a new disposable sink and runtime proof. Phase 5/6 remain unauthorized, Phase 4 remains FAIL_STOP, and production restore remains NOT READY.
+
