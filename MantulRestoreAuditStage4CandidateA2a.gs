@@ -57,15 +57,29 @@ function mantulAuditRT4A2aValidateResponse_(response, expected, priorLastRow, ex
   const updated = mantulAuditRT4A2aParseRange_(updates.updatedRange);
   if (!updated || updated.startRow !== priorLastRow + 1 || updated.endRow !== priorLastRow + 1)
     return {ok:false,reason:'UPDATED_RANGE_MISMATCH'};
-  if (Number(updates.updatedRows) !== 1 || Number(updates.updatedColumns) !== 7 ||
-      Number(updates.updatedCells) !== 7)
+  if (typeof updates.updatedRows !== 'number' || !Number.isSafeInteger(updates.updatedRows) ||
+      updates.updatedRows !== 1 || typeof updates.updatedColumns !== 'number' ||
+      !Number.isSafeInteger(updates.updatedColumns) || updates.updatedColumns !== 7 ||
+      typeof updates.updatedCells !== 'number' || !Number.isSafeInteger(updates.updatedCells) ||
+      updates.updatedCells !== 7)
     return {ok:false,reason:'UPDATED_DIMENSIONS_MISMATCH'};
   const data = updates.updatedData;
   if (!data || data.range !== updates.updatedRange || data.majorDimension !== 'ROWS' ||
       !Array.isArray(data.values) || data.values.length !== 1 ||
       !Array.isArray(data.values[0]) || data.values[0].length !== 7)
     return {ok:false,reason:'UPDATED_DATA_SHAPE_MISMATCH'};
-  if (!mantulAuditRT4ExactValues_(data.values[0], expected))
+  const returnedRow = data.values[0];
+  // UNFORMATTED_VALUE returns the event's text columns as strings and epoch as a number.
+  // Reject coercible-but-wrong JSON types instead of normalizing them into a match.
+  for (let i=0;i<returnedRow.length;i++) {
+    if (i===5) {
+      if (typeof returnedRow[i] !== 'number' || !Number.isFinite(returnedRow[i]))
+        return {ok:false,reason:'UPDATED_DATA_ENVELOPE_MISMATCH'};
+    } else if (typeof returnedRow[i] !== 'string') {
+      return {ok:false,reason:'UPDATED_DATA_ENVELOPE_MISMATCH'};
+    }
+  }
+  if (!mantulAuditRT4ExactValues_(returnedRow, expected))
     return {ok:false,reason:'UPDATED_DATA_ENVELOPE_MISMATCH'};
   return {ok:true,row:updated.startRow,updatedRange:updates.updatedRange,tableRange:response.tableRange};
 }
