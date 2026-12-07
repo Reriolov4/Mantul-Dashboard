@@ -37,9 +37,10 @@ function check(name, condition, detail) {
 function blankRow(width) { return new Array(width).fill(''); }
 function isBlank(row) { return row.every(v => v === '' || v === null || typeof v === 'undefined'); }
 function rawToValue(cell) {
-  if (Object.prototype.hasOwnProperty.call(cell, 'stringValue')) return cell.stringValue;
-  if (Object.prototype.hasOwnProperty.call(cell, 'numberValue')) return cell.numberValue;
-  if (Object.prototype.hasOwnProperty.call(cell, 'boolValue')) return cell.boolValue;
+  const value = cell && cell.userEnteredValue ? cell.userEnteredValue : cell;
+  if (Object.prototype.hasOwnProperty.call(value, 'stringValue')) return value.stringValue;
+  if (Object.prototype.hasOwnProperty.call(value, 'numberValue')) return value.numberValue;
+  if (Object.prototype.hasOwnProperty.call(value, 'boolValue')) return value.boolValue;
   return '';
 }
 function createHarness(options) {
