@@ -7859,3 +7859,13 @@ Siapkan **satu entrypoint read-only preflight khusus Phase 2** pada branch yang 
 - Fungsi mengembalikan manual review bila budget gagal, method tidak tersedia, atau ada marker A2a sebelumnya (sink/state/bootstrap/attempt/probes/holder/index/raw/probe attempt). Tidak menghapus atau memperbaiki marker.
 - Perlu static review akhir dan isolated source-push workflow SUCCESS sebelum operator diminta menjalankan fungsi ini.
 - Operator hanya menjalankan `preflightMantulRestoreAuditCandidateA2aStage4()`; jangan menjalankan fungsi lain. Phase 2 runtime tetap NOT EXECUTED sampai log diterima dan dinilai.
+
+
+## 7 Desember 2026 — Koreksi output log Phase 2 preflight
+
+- Operator menjalankan `preflightMantulRestoreAuditCandidateA2aStage4()`; Apps Script hanya menampilkan “Eksekusi selesai” tanpa objek hasil. Ini bukan PASS maupun FAIL: Apps Script tidak otomatis mencetak nilai `return`.
+- Ditambahkan wrapper `runMantulRestoreAuditCandidateA2aReadOnlyPreflightAndLogStage4()` pada source yang sama. Wrapper memanggil preflight read-only yang sama dan mencetak objek hasil via `console.log(JSON.stringify(result))`; tidak melakukan operasi tambahan selain logging.
+- Source commit `8f0f949bcf8b42cc601470140414d6c187fa74ef`; isolated source-push workflow #357 / run `47780777978` SUCCESS, termasuk langkah `clasp push --force` ke project isolated.
+- Phase 2 tetap **MENUNGGU HASIL PREFLIGHT YANG DAPAT DIBACA**. Hasil “Eksekusi selesai” sebelumnya tidak boleh dianggap lulus.
+- Operator berikutnya cukup menjalankan satu fungsi: `runMantulRestoreAuditCandidateA2aReadOnlyPreflightAndLogStage4()`, lalu mengirim baris log yang diawali `MANTUL RESTORE AUDIT CANDIDATE A2a PHASE 2 PREFLIGHT:`. Jangan menjalankan bootstrap, runner, ARM/holder/probe, atau summary.
+- Wrapper tetap dalam batas approval Phase 2 read-only. Tidak ada perubahan/akses production, backup, FACT/RAW/INDEX, Gate, cache, restore writer, trigger, atau deployment. Phase 3–6 tetap memerlukan approval terpisah.
