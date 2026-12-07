@@ -4999,3 +4999,38 @@ Lanjutkan audit source-only pada `armMantulRestoreAuditCandidateA2aShortLockProb
 ### Hasil dan next action
 - Handoff commit `f31130e51201cf971859e41e31a0026b882b281f`.
 - Audit source-only berikutnya: `probeMantulRestoreAuditCandidateA2aShortLockStage4()` dan helper `mantulAuditRT4A2aBMStartProbeAttempt_()`, `mantulAuditRT4A2aBMGetProbeLockOrFail_()`, `mantulAuditRT4A2aBMMeasureProbeLock_()`. Jangan menjalankan probe/runtime/service entrypoint.
+
+
+## 7 Desember 2026 — Audit probe short-lock dan hardening completion/fail-stop Candidate A2a
+
+### Source dan scope
+- Source file `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`, branch `restore-runtime-stage1-isolated`.
+- Source commits: `e92f6af89fb6e69188eb381ce2b8dba78e0bbc3c` dan `002f024246899225c39a2b45ac9a37e0a125e7fb`.
+- Blob akhir `bdec99c90fa7cda8274e953a6c7aaf5223c36360`; 1.605 baris, 48 fungsi, 123 pemanggilan assertion.
+- Audit source-only pada `probeMantulRestoreAuditCandidateA2aShortLockStage4()`, StartProbeAttempt, GetProbeLockOrFail, MeasureProbeLock, CompleteProbeAttempt, FailProbeAttempt, overlap validator, dan fail-stop boundary.
+
+### Temuan dan patch
+1. Caller mengabaikan `saved.ok` dari completion helper, sehingga helper dapat fail-stop sementara result probe tetap mengembalikan `ok:true`. Ditambahkan `mantulAuditRT4A2aBMProbeCompletionResult_()` untuk mengharuskan completion sukses, overlap valid, tanpa timeout/release failure; dua fake assertions memeriksa completion sukses/gagal.
+2. Cabang non-overlap sebelumnya menyatakan sample durably recorded tanpa memeriksa hasil completion. Sekarang memeriksa `saved.ok`, dan bila gagal mengembalikan `PROBE_COMPLETION_FAILED` tanpa klaim jumlah sample.
+3. Cabang fail-stop setelah sample COMPLETE sebelumnya memanggil state helper yang reacquire ScriptLock. Jika lock kedua gagal, state dapat tertinggal pending. Sekarang memanggil fail-attempt helper tanpa lock untuk mengubah state ke `PROBE_FAIL_STOPPED`, sambil menjaga marker COMPLETE/aggregate sebagai bukti. Bila completion gagal, caller tidak mencoba lock lagi karena helper sudah fail-stop.
+
+### Audit dependency dan batas
+- UserLock claim dilepas sebelum measured ScriptLock; tidak ada nested lock. UserLock same-user only, bukan global mutex lintas pengguna; tidak ada exactly-once guarantee.
+- TryLock timeout tidak melakukan release yang tidak diperlukan; tryLock exception melakukan best-effort release; release/complete persistence/readback failure diarahkan fail-closed.
+- Completion helper menulis marker COMPLETE dan aggregate sample dengan exact readback; failure setelah marker terminal mempertahankan bukti dan mem-poison state.
+- Hard runtime termination dapat melewati catch/fail-stop. Fake contract tidak membuktikan real Apps Script service, cross-user concurrency, hard-timeout recovery, atau performance.
+
+### Validasi
+- Static validation: 1.605 baris, 48 fungsi, tidak ada duplicate declarations, 123 assertion calls, lexical delimiter/string/comment scan seimbang; bukan full parser/runtime proof.
+- Source workflow #331 / run `47774987683` dan #332 / run `47775152757` SUCCESS, termasuk isolated Apps Script push.
+- Operator 121/121 sebelumnya berlaku untuk revisi sebelum patch ini. Revisi terbaru memiliki 123 assertions dan belum dites operator.
+- Setelah docs workflows dan isolated push selesai SUCCESS, operator hanya diminta menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()`; target 123/123 PASS, fake-only, semua safety flags false. Jangan menjalankan probe/runtime/service function.
+
+### Keselamatan
+- Tidak ada probe/ARM/holder/summary/benchmark/bootstrap/runtime function dijalankan.
+- Tidak ada sink, runtime Script Properties, Spreadsheet, Advanced Sheets, production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, atau deployment yang diakses/dimutasi.
+- Candidate A2a real runtime/API/performance NOT TESTED; Stage 3 dan Candidate A PERFORMANCE FAIL / STOP; production restore NOT READY.
+
+### Hasil dan next action
+- Handoff commit `7f1e2087b914bd99f98f4928038a0888f75eeabf`.
+- Setelah fake-only 123/123 PASS, audit source-only `summarizeMantulRestoreAuditCandidateA2aShortLockProbesStage4()` dan `mantulAuditRT4A2aBMSummaryWithLock_()`; jangan menjalankan summary/runtime.
