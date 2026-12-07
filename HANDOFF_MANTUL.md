@@ -7485,3 +7485,30 @@ Setelah kedua workflow dokumentasi dan isolated push SUCCESS, operator hanya men
 
 ### Next action tunggal
 Lanjutkan source-only audit berurutan pada helper benchmark Candidate A2a berikutnya; patch hanya jika ditemukan gap konkret dan dapat ditutup dengan fake contract. Jangan jalankan ARM, holder, probe, summary, real benchmark, bootstrap, atau entrypoint real-service tanpa approval eksplisit terpisah.
+
+
+## 7 Desember 2026 — Candidate A2a bootstrap recovery candidate ID validation hardened
+
+### Temuan audit source-only
+- Audit berurutan pada `mantulAuditRT4A2aBMClassifyBootstrapRecovery_()` menemukan helper mempercayai `candidate.denied` dari caller dan hanya memeriksa bahwa `candidate.id` tidak kosong.
+- Jika flag `denied:false` keliru diberikan, ID yang sebenarnya ada pada denylist internal berpotensi tetap diklasifikasikan sebagai orphan candidate yang memerlukan konfirmasi manual.
+- Walaupun helper tidak melakukan auto-pin (`safeToPin:false`), klasifikasi kandidat harus tetap fail-closed dan tidak menampilkan ID terlarang sebagai kandidat yang layak dikonfirmasi.
+
+### Patch dan kontrak fake
+- Source commit `cd9fb205a9922a894a93f4ea644d3012c89cddf5` menambahkan validasi tipe/format ID spreadsheet dan pengecekan langsung ke `MANTUL_AUDIT_RT4A2ABM_DENY_IDS_`; keputusan tidak lagi bergantung hanya pada flag `denied` dari caller.
+- Fixture synthetic ID diperbarui menjadi string uji dengan format yang lolos validasi bentuk ID.
+- Ditambahkan dua fake contracts: denylist tetap ditegakkan walau flag caller false, dan ID malformed ditolak.
+- Tidak mengubah alur bootstrap, auto-pin (tetap tidak ada), sink, property, spreadsheet, atau runtime side effects.
+
+### Validasi statis dan workflow
+- Source aktual: blob `48e50110a7f6b746db8dab31c341aaf9a37be00a`, 1.572 baris, 47 deklarasi fungsi, tidak ada duplicate declaration, 122 assertion calls.
+- Guard denylist/format ID dan dua kontrak baru terdeteksi pada source aktual. Ini validasi statis, bukan parser Apps Script penuh atau runtime proof.
+- Source workflow #315 / run `47769298708`: SUCCESS; job `push-test-project` dan step `Push source to isolated test Apps Script project` completed SUCCESS.
+
+### Status dan batas keselamatan
+- Target fake-only suite revisi: **122 assertions**, belum dijalankan operator.
+- Candidate A2a real runtime/API/performance tetap **NOT TESTED**; Stage 3 dan Candidate A tetap **PERFORMANCE FAIL / STOP**; production restore tetap **NOT READY**.
+- Tidak ada akses/mutasi production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, sink, Advanced Sheets, deployment, atau production mutation. Tidak ada exactly-once guarantee; UserLock tetap same-user only.
+
+### Next action tunggal
+Setelah kedua workflow dokumentasi dan isolated push SUCCESS, operator hanya menjalankan `testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4()` dengan target `ok:true`, `tests:122`, `failures:[]`, dan seluruh safety flags false. Jangan jalankan ARM, holder, probe, summary, real benchmark, bootstrap, atau entrypoint real-service.
