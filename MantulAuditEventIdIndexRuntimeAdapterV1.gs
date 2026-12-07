@@ -207,10 +207,17 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
   let acquired=false,acquisitionVerified=false,dispatch='NOT_STARTED',readback='NOT_RUN',result=null,lockAttempted=false;
   try {
     lockAttempted=true;
-    acquired=lock.tryLock(15000);
-    if(!acquired) {
-      result={status:'LOCK_UNAVAILABLE',acknowledged:false,automaticRetry:false,
-        spreadsheetIo:true,dispatchStarted:false};
+    const tryLockResult=lock.tryLock(15000);
+    acquired=tryLockResult===true;
+    if(tryLockResult!==true) {
+      if(tryLockResult===false) {
+        result={status:'LOCK_UNAVAILABLE',acknowledged:false,automaticRetry:false,
+          spreadsheetIo:true,dispatchStarted:false};
+      } else {
+        try { acquired=lock.hasLock()===true; } catch(ownershipErr) { acquired=false; }
+        result={status:'LOCK_ACQUIRE_UNKNOWN',acknowledged:false,automaticRetry:false,
+          dispatchStarted:false,reason:'LOCK_TRY_RESULT_INVALID'};
+      }
     } else {
       const held=lock.hasLock();
       if(held!==true) {
@@ -270,9 +277,16 @@ function reconcileMantulRestoreAuditEventIndexedV1(event,config) {
   let lock,acquired=false,acquisitionVerified=false,result=null;
   try {
     lock=LockService.getScriptLock();
-    acquired=lock.tryLock(15000);
-    if(!acquired) {
-      result={status:'LOCK_UNAVAILABLE',acknowledged:false,automaticRetry:false};
+    const tryLockResult=lock.tryLock(15000);
+    acquired=tryLockResult===true;
+    if(tryLockResult!==true) {
+      if(tryLockResult===false) {
+        result={status:'LOCK_UNAVAILABLE',acknowledged:false,automaticRetry:false};
+      } else {
+        try { acquired=lock.hasLock()===true; } catch(ownershipErr) { acquired=false; }
+        result={status:'LOCK_ACQUIRE_UNKNOWN',acknowledged:false,automaticRetry:false,
+          reason:'LOCK_TRY_RESULT_INVALID'};
+      }
     } else {
       const held=lock.hasLock();
       if(held!==true) {
