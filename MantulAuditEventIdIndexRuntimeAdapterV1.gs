@@ -176,9 +176,9 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
     return {status:'LOCK_ACQUIRE_UNKNOWN',acknowledged:false,automaticRetry:false,
       error:String(err&&err.message||err),dispatchStarted:false};
   }
-  let acquired=false,dispatch='NOT_STARTED',readback='NOT_RUN',result=null;
+  let acquired=false,dispatch='NOT_STARTED',readback='NOT_RUN',result=null,lockAttempted=false;
   try {
-    acquired=lock.tryLock(15000);
+    lockAttempted=true;\n    acquired=lock.tryLock(15000);
     if(!acquired) {
       result={status:'LOCK_UNAVAILABLE',acknowledged:false,automaticRetry:false,
         spreadsheetIo:false,dispatchStarted:false};
@@ -193,7 +193,7 @@ function appendMantulRestoreAuditEventIndexedV1(event,config) {
       delete result._readback;
     }
   } catch(err) {
-    result={status:dispatch==='MAY_HAVE_STARTED'?'OUTCOME_UNKNOWN':'RUNTIME_OPERATION_FAILED',
+    result={status:dispatch==='MAY_HAVE_STARTED'?'OUTCOME_UNKNOWN':(lockAttempted?'LOCK_ACQUIRE_UNKNOWN':'RUNTIME_OPERATION_FAILED'),
       acknowledged:false,automaticRetry:false,appendAttempted:dispatch==='MAY_HAVE_STARTED',
       error:String(err&&err.message||err)};
   }
@@ -281,7 +281,7 @@ function mantulAuditIdxRT1RunLocked_(context,event,cfg,onState) {
   });
   const validPlan=mantulAuditIdxDesignValidateBatchPlan_(plan,{
     spreadsheetId:cfg.spreadsheetId,ledgerSheetId:cfg.ledgerSheetId,indexSheetId:cfg.indexSheetId,
-    ledgerCapacity:cfg.ledgerCapacity,indexCapacity:cfg.indexCapacity,
+    ledgerGridRows:cfg.ledgerCapacity+1,indexGridRows:cfg.indexCapacity+1,
     ledgerRow:ledgerRow,slotIndex:slotIndex
   });
   if(!validPlan.valid)
