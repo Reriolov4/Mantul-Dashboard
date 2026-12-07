@@ -324,6 +324,10 @@ if(typeof sandbox.appendMantulRestoreAuditEventIndexedV1!=='function' ||
   check('exact_replay_acks_only_after_lock_release',
     r.status==='ALREADY_RECORDED_EXACT'&&r.acknowledged===true&&s.batchCalls===0&&s.releaseCalls===1);
 
+  h=makeHarness(); h.seedExactPair(); h.ledgerRows[1][0]=123; r=h.invoke(); s=h.stats();
+  check('numeric_ledger_event_id_cannot_be_coerced_into_exact_replay',
+    r.status==='INDEX_LEDGER_INTEGRITY_FAILURE'&&r.acknowledged===false&&s.batchCalls===0&&s.releaseCalls===1);
+
   h=makeHarness({releaseThrows:true}); h.seedExactPair(); r=h.invoke(); s=h.stats();
   check('exact_replay_release_failure_withholds_ack',
     r.status==='COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===1&&s.batchCalls===0);
