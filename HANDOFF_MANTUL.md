@@ -7917,3 +7917,17 @@ Siapkan **satu entrypoint read-only preflight khusus Phase 2** pada branch yang 
 - **Phase 3 PASS.** Sink header-only sudah ada; jangan rerun bootstrap, menghapus/clear sink, atau mengubah propertinya.
 - Phase 4 benchmark/seed/append belum dijalankan dan belum disetujui. Phase 5/6 dan semua akses production/backup/FACT/RAW/INDEX, Gate, restore writer, trigger, cache, deployment tetap dilarang. Production restore tetap **NOT READY**.
 - Langkah berikutnya hanya setelah persetujuan eksplisit terpisah: review dan otorisasi Phase 4 benchmark pada sink ID di atas. Belum ada tindakan Phase 4.
+
+
+## 7 Desember 2026 — Approval Phase 4 Candidate A2a one-shot ledger benchmark
+
+- Operator menyetujui **Phase 4 saja** untuk sink disposable ID `1B9BV_t0zkY5jjbxCURE_E2el0OMvDVdfcUjv1wJbgZc` pada Apps Script project isolated yang dipin.
+- Satu-satunya entrypoint yang disetujui: `runMantulRestoreAuditCandidateA2aPerformanceStage4()`, dijalankan satu kali setelah workflow dokumentasi/source-push pada checkpoint ini SUCCESS.
+- Static review: runner mengunci state one-shot, mensyaratkan bootstrap `READY` dan sink header-only A:G, seed baseline kumulatif 0/100/500/1.000/5.000, lalu menjalankan hingga 20 append trial per baseline (maksimum 100 append). Total penambahan maksimum 5.100 synthetic rows: 5.000 baseline + 100 event terukur.
+- Setiap trial menyimpan dan readback dispatch marker sebelum append, lalu menyimpan/readback raw tuple setelah respons. Pemeriksaan meliputi respons API, tipe metrik, timing identity, lock release, row boundary, dan side columns.
+- Gate: lock-hold p95 <= 1.000 ms dan maksimum per trial <= 2.000 ms. Setiap kegagalan/ambiguitas/timeout/mismatch/lock-release issue bersifat STOP terminal. Tidak boleh retry, clear, reseed, reuse, atau rerun.
+- Runtime write yang diizinkan hanya Script Properties benchmark A2a dan sink disposable tersebut. Tidak ada source runtime yang perlu diubah pada checkpoint ini; hanya dokumentasi/handoff/jurnal yang dicatat.
+- Setelah semua workflow SUCCESS, operator menjalankan **hanya** fungsi di atas pada project isolated yang benar dan mengirim log lengkap prefix `MANTUL RESTORE AUDIT STAGE 4 CANDIDATE A2a PERFORMANCE:`.
+- Jika throw, timeout, output tidak lengkap/ambigu, atau hard termination: STOP dan simpan bukti; jangan rerun atau memperbaiki state manual.
+- Phase 5 ARM/holder/probes dan Phase 6 summary tetap **BELUM DISETUJUI**. Production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, deployment tetap di luar scope. Production restore tetap NOT READY; tidak ada klaim exactly-once.
+- Status checkpoint: Phase 4 **DISETUJUI, BELUM DIEKSEKUSI**. Sink belum diubah oleh benchmark.
