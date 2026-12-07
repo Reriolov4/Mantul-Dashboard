@@ -136,13 +136,18 @@ function mantulAuditIdxRT1ReadLedger_(ledgerSheet,rowNumber) {
   const values=mantulAuditIdxRT1ReadValues_(ledgerSheet,rowNumber,1,1,7,
     'LEDGER_READ_INCOMPLETE','LEDGER_READ_WIDTH_INVALID')[0];
   if(mantulAuditIdxRT1IsBlankRow_(values)) return null;
+  // Preserve the exact Spreadsheet value types. Coercing a numeric cell
+  // to text here could make a malformed ledger row look like a valid pair.
+  const envelopeCanonical=values[4];
+  let payloadDigest='';
+  if(typeof envelopeCanonical==='string') {
+    try { payloadDigest=JSON.parse(envelopeCanonical).payloadDigest||''; } catch(e) {}
+  }
   return {
-    eventId:String(values[0]),event:String(values[1]),actor:String(values[2]),
-    action:String(values[3]),envelopeCanonical:String(values[4]),
-    occurredAt:values[5],outcome:String(values[6]),row:rowNumber,
-    payloadDigest:(()=>{
-      try{return JSON.parse(String(values[4])).payloadDigest;}catch(e){return '';}
-    })()
+    eventId:values[0],event:values[1],actor:values[2],
+    action:values[3],envelopeCanonical:envelopeCanonical,
+    occurredAt:values[5],outcome:values[6],row:rowNumber,
+    payloadDigest:payloadDigest
   };
 }
 function mantulAuditIdxRT1VerifyExisting_(slot,ledgerSheet,event) {
