@@ -343,3 +343,17 @@ Pada baseline 5.000, protected-body p95 1.199 ms dan lookup p95 1.022 ms juga me
 - Tidak ada source runtime yang diubah pada audit ini. Tidak ada benchmark ulang.
 - Phase 5/6 tetap NOT AUTHORIZED; Phase 5 tidak boleh dilanjutkan dari hasil Phase 4 FAIL_STOP. Production restore tetap **NOT READY**.
 - Next action tunggal: susun desain pengganti lookup/idempotency yang mempertahankan fail-closed semantics, lalu review desain sebelum implementasi atau approval runtime baru.
+
+
+## 7 Desember 2026 — EVENT_ID index redesign: design-only draft
+
+- Added MANTUL_AUDIT_IDEMPOTENCY_INDEX_DESIGN.md (commit ee1b0e3455edfb8dea24f9f5f77559e0e5bc46fd) as a source-only design draft.
+- Preferred direction: fixed-slot open-addressed EVENT_ID index in a dedicated tab within the same spreadsheet as the canonical audit ledger.
+- Intended atomic boundary: one Google Sheets spreadsheets.batchUpdate request writes both the canonical ledger row and its index slot. The request/response contract still requires official API contract verification and static review before implementation.
+- Keep cooperative same-project ScriptLock across bounded index lookup, row allocation, atomic batch dispatch, and exact readback. No global lock/exactly-once claim.
+- Index lookup compares the full EVENT_ID and payload digest, uses bounded collision probing, and fails closed on probe exhaustion, corruption, schema mismatch, or ambiguous outcome.
+- Script Properties map rejected as primary index because PropertiesService and Sheets do not share an atomic transaction. Moving precheck outside lock also rejected because of duplicate race risk.
+- No runtime source files changed. No Apps Script execution, sink/property/spreadsheet access, benchmark, seed, trigger, deployment, or production access occurred.
+- Candidate A2a sink and benchmark evidence remain immutable evidence: do not reuse, clear, delete, reset, reseed, or manually append.
+- Phase 5/6 remain NOT AUTHORIZED; Phase 5 blocked by Phase 4 FAIL_STOP. Production restore NOT READY.
+- Next step: detailed static review of batchUpdate request schema, capacity/load-factor/probe bounds, and crash/reconciliation state machine. Implementation and any new runtime test require separate explicit approval.
