@@ -128,7 +128,7 @@ if(typeof sandbox.appendMantulRestoreAuditEventIndexedV1!=='function' ||
 
   h=makeHarness({incompleteProbe:true}); r=h.invoke(); s=h.stats();
   check('probe_exception_releases_acquired_lock_without_ack',
-    r.acknowledged===false&&s.releaseCalls===1&&!s.lockAcquired&&s.batchCalls===0);
+    r.status==='RUNTIME_OPERATION_FAILED'&&r.acknowledged===false&&r.lockRelease==='RELEASED'&&s.releaseCalls===1&&!s.lockAcquired&&s.batchCalls===0);
 
   h=makeHarness({corruptIndex:true}); r=h.invoke(); s=h.stats();
   check('corrupt_index_early_return_releases_lock',
