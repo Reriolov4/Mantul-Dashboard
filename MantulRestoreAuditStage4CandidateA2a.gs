@@ -94,11 +94,35 @@ function mantulAuditRT4A2aAppendWithDeps_(deps, event) {
       error:'CONTEXT_INVALID',spreadsheetIo:true,lockHoldMs:0,
       protectedBodyMs:0,lockReleaseMs:0,lockReleaseSucceeded:null};
 
-  const lockStarted = Date.now(), lock = deps.lockFactory();
+  const lockStarted = Date.now();
+  let lock;
+  try { lock = deps.lockFactory(); }
+  catch (err) {
+    return {status:'LOCK_UNAVAILABLE',acknowledged:false,appendAttempted:false,
+      error:'LOCK_FACTORY_FAILED:'+String(err && err.message || err),spreadsheetIo:false,
+      lockWaitMs:0,lockHoldMs:0,protectedBodyMs:0,lockReleaseMs:0,lockReleaseSucceeded:null};
+  }
   if (!lock || typeof lock.tryLock !== 'function' || typeof lock.releaseLock !== 'function')
     return {status:'LOCK_UNAVAILABLE',acknowledged:false,appendAttempted:false,spreadsheetIo:false,
       lockHoldMs:0,protectedBodyMs:0,lockReleaseMs:0,lockReleaseSucceeded:null};
-  if (!lock.tryLock(15000))
+  let acquiredLock = false;
+  try { acquiredLock = lock.tryLock(15000); }
+  catch (err) {
+    // A thrown tryLock has an ambiguous acquisition outcome. Best-effort
+    // release before returning; never proceed to precheck or append.
+    const waitMs = Date.now()-lockStarted;
+    const releaseStarted = Date.now();
+    let releaseError = null;
+    try { lock.releaseLock(); }
+    catch (releaseErr) { releaseError = String(releaseErr && releaseErr.message || releaseErr); }
+    const releaseEnded = Date.now();
+    const releaseMs = releaseEnded-releaseStarted;
+    return {status:'LOCK_ACQUIRE_UNKNOWN',acknowledged:false,appendAttempted:false,
+      error:'LOCK_ACQUIRE_EXCEPTION:'+String(err && err.message || err),
+      lockWaitMs:waitMs,protectedBodyMs:0,lockReleaseMs:releaseMs,lockHoldMs:releaseMs,
+      lockReleaseSucceeded:!releaseError,lockReleaseError:releaseError,spreadsheetIo:false};
+  }
+  if (!acquiredLock)
     return {status:'LOCK_UNAVAILABLE',acknowledged:false,appendAttempted:false,
       lockWaitMs:Date.now()-lockStarted,lockHoldMs:0,protectedBodyMs:0,
       lockReleaseMs:0,lockReleaseSucceeded:null,spreadsheetIo:false};
@@ -372,6 +396,34 @@ function testMantulRestoreAuditCandidateA2aContractsStage4() {
   check('release_failure_is_reported_without_retry',releaseFailure.status==='ACKNOWLEDGED'&&
     releaseFailure.lockReleaseSucceeded===false&&releaseFailure.lockReleaseError==='INJECTED_RELEASE_FAILURE'&&
     releaseFailureFake.state.appendCalls.length===1);
+
+  const ambiguousAcquireFake=makeFake([]);
+  ambiguousAcquireFake.deps.lockFactory=function() { return {
+    tryLock:function() { ambiguousAcquireFake.state.lockHeld=true;throw new Error('INJECTED_TRYLOCK_AFTER_ACQUIRE'); },
+    releaseLock:function() { ambiguousAcquireFake.state.lockHeld=false;ambiguousAcquireFake.state.released=true; }
+  };};
+  const ambiguousAcquire=mantulAuditRT4A2aAppendWithDeps_(ambiguousAcquireFake.deps,event('A2A_TRYLOCK_THROW_AFTER_ACQUIRE',1));
+  check('trylock_exception_after_acquire_attempts_best_effort_release',
+    ambiguousAcquire.status==='LOCK_ACQUIRE_UNKNOWN'&&ambiguousAcquire.appendAttempted===false&&
+    ambiguousAcquire.lockReleaseSucceeded===true&&ambiguousAcquireFake.state.released===true&&
+    ambiguousAcquireFake.state.lockHeld===false&&ambiguousAcquireFake.state.appendCalls.length===0);
+  check('ambiguous_trylock_release_metrics_are_finite',
+    Number.isFinite(ambiguousAcquire.lockWaitMs)&&Number.isFinite(ambiguousAcquire.lockReleaseMs)&&
+    Number.isFinite(ambiguousAcquire.lockHoldMs)&&ambiguousAcquire.lockHoldMs===ambiguousAcquire.lockReleaseMs);
+
+  const ambiguousAcquireReleaseFailFake=makeFake([]);
+  ambiguousAcquireReleaseFailFake.deps.lockFactory=function() { return {
+    tryLock:function() { ambiguousAcquireReleaseFailFake.state.lockHeld=true;throw new Error('INJECTED_TRYLOCK_AFTER_ACQUIRE'); },
+    releaseLock:function() { throw new Error('INJECTED_BEST_EFFORT_RELEASE_FAILURE'); }
+  };};
+  const ambiguousAcquireReleaseFail=mantulAuditRT4A2aAppendWithDeps_(
+    ambiguousAcquireReleaseFailFake.deps,event('A2A_TRYLOCK_AND_RELEASE_THROW',1));
+  check('trylock_exception_reports_best_effort_release_failure',
+    ambiguousAcquireReleaseFail.status==='LOCK_ACQUIRE_UNKNOWN'&&
+    ambiguousAcquireReleaseFail.lockReleaseSucceeded===false&&
+    ambiguousAcquireReleaseFail.lockReleaseError==='INJECTED_BEST_EFFORT_RELEASE_FAILURE'&&
+    ambiguousAcquireReleaseFail.appendAttempted===false&&
+    ambiguousAcquireReleaseFailFake.state.appendCalls.length===0);
 
   const contextFake=makeFake([]);
   contextFake.deps.getContext=function() { throw new Error('INJECTED_CONTEXT_FAILURE'); };
