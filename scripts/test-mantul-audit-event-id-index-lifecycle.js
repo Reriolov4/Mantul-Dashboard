@@ -327,6 +327,14 @@ if(typeof sandbox.appendMantulRestoreAuditEventIndexedV1!=='function' ||
   h=makeHarness({releaseThrows:true}); h.seedExactPair(); r=h.invoke(); s=h.stats();
   check('exact_replay_release_failure_withholds_ack',
     r.status==='COMMITTED_UNACKNOWLEDGED_LOCK_RELEASE_UNKNOWN'&&r.acknowledged===false&&s.releaseCalls===1&&s.batchCalls===0);
+
+  const runLocked=sandbox.mantulAuditIdxRT1RunLocked_;
+  sandbox.mantulAuditIdxRT1RunLocked_=()=>({status:'OUTCOME_UNKNOWN',acknowledged:true,automaticRetry:true});
+  h=makeHarness(); r=h.invoke(); s=h.stats();
+  sandbox.mantulAuditIdxRT1RunLocked_=runLocked;
+  check('public_append_boundary_normalizes_ack_on_ambiguous_internal_result',
+    r.status==='OUTCOME_UNKNOWN'&&r.acknowledged===false&&r.automaticRetry===false&&
+    r.lockRelease==='RELEASED'&&s.releaseCalls===1&&s.batchCalls===0);
 }
 module.exports={ok:failures.length===0,tests,failures,testOnly:true,
   realSpreadsheetAccess:false,realAdvancedSheetsAccess:false,realLockAccess:false,
