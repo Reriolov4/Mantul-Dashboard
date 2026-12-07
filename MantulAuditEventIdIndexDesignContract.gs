@@ -349,6 +349,6 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
     gateAccess:false,factAccess:false,restoreWriterAccess:false,triggerAccess:false,
     deployment:false,productionMutation:false,exactlyOnceClaimed:false,
     note:'Pure in-memory design contract only; not proof of real Sheets batch atomicity, Apps Script locks, or performance.'};
-  Logger.log('MANTUL AUDIT EVENT_ID INDEX DESIGN CONTRACT: '+JSON.stringify(result));
+  console.log('MANTUL AUDIT EVENT_ID INDEX DESIGN CONTRACT: '+JSON.stringify(result));
   return result;
 }
