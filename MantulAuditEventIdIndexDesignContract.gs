@@ -413,6 +413,36 @@ function mantulAuditIdxDesignValidateWorkbookMetadata_(meta,expected) {
     ledgerSheetId:ledger.sheetId,indexSheetId:index.sheetId};
 }
 
+/** Validate the exact two-range UpdateCells plan before dispatch. */
+function mantulAuditIdxDesignValidateBatchPlan_(plan,expected) {
+  const x=expected||{};
+  if(!plan||plan.spreadsheetId!==x.spreadsheetId||
+     !Array.isArray(plan.requests)||plan.requests.length!==2)
+    return {status:'BATCH_PLAN_SHAPE_INVALID',valid:false};
+  const a=plan.requests[0]&&plan.requests[0].updateCells;
+  const b=plan.requests[1]&&plan.requests[1].updateCells;
+  if(!a||!b||Object.keys(plan.requests[0]).length!==1||
+     Object.keys(plan.requests[1]).length!==1)
+    return {status:'BATCH_REQUEST_TYPE_INVALID',valid:false};
+  const ar=a.range,br=b.range;
+  if(!ar||!br||ar.sheetId!==x.ledgerSheetId||br.sheetId!==x.indexSheetId||
+     ar.sheetId===br.sheetId)
+    return {status:'BATCH_SHEET_ID_INVALID',valid:false};
+  if(ar.startRowIndex<1||ar.endRowIndex!==ar.startRowIndex+1||
+     ar.endRowIndex>x.ledgerGridRows||ar.startColumnIndex!==0||
+     ar.endColumnIndex!==7||br.startRowIndex<1||
+     br.endRowIndex!==br.startRowIndex+1||br.endRowIndex>x.indexGridRows||
+     br.startColumnIndex!==0||br.endColumnIndex!==5)
+    return {status:'BATCH_RANGE_OUT_OF_BOUNDS',valid:false};
+  if(a.fields!=='userEnteredValue'||b.fields!=='userEnteredValue'||
+     !Array.isArray(a.rows)||a.rows.length!==1||
+     !Array.isArray(a.rows[0].values)||a.rows[0].values.length!==7||
+     !Array.isArray(b.rows)||b.rows.length!==1||
+     !Array.isArray(b.rows[0].values)||b.rows[0].values.length!==5)
+    return {status:'BATCH_CELL_SHAPE_INVALID',valid:false};
+  return {status:'BATCH_PLAN_VALID',valid:true};
+}
+
 function testMantulAuditEventIdIndexDesignContractStage1() {
   let tests=0;
   const failures=[];
@@ -630,6 +660,40 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
   check('workbook_cell_budget_overrun_rejected',(()=>{
     const small=Object.assign({},expectedMeta,{workbookCellLimit:100000});
     return mantulAuditIdxDesignValidateWorkbookMetadata_(validMeta,small).status==='WORKBOOK_CELL_BUDGET_EXCEEDED';
+  })());
+
+
+  const planExpectation={spreadsheetId:'FAKE_SPREADSHEET',ledgerSheetId:10,indexSheetId:11,
+    ledgerGridRows:5001,indexGridRows:16385};
+  check('batch_plan_exact_shape_validated',
+    mantulAuditIdxDesignValidateBatchPlan_(plan,planExpectation).status==='BATCH_PLAN_VALID');
+  check('batch_plan_wrong_spreadsheet_rejected',(()=>{
+    const bad=Object.assign({},plan,{spreadsheetId:'OTHER'});
+    return mantulAuditIdxDesignValidateBatchPlan_(bad,planExpectation).status==='BATCH_PLAN_SHAPE_INVALID';
+  })());
+  check('batch_plan_wrong_sheet_id_rejected',(()=>{
+    const bad=JSON.parse(JSON.stringify(plan));bad.requests[1].updateCells.range.sheetId=10;
+    return mantulAuditIdxDesignValidateBatchPlan_(bad,planExpectation).status==='BATCH_SHEET_ID_INVALID';
+  })());
+  check('batch_plan_extra_request_rejected',(()=>{
+    const bad=JSON.parse(JSON.stringify(plan));bad.requests.push({appendCells:{}});
+    return mantulAuditIdxDesignValidateBatchPlan_(bad,planExpectation).status==='BATCH_PLAN_SHAPE_INVALID';
+  })());
+  check('batch_plan_ledger_out_of_grid_rejected',(()=>{
+    const bad=JSON.parse(JSON.stringify(plan));bad.requests[0].updateCells.range.endRowIndex=5002;
+    return mantulAuditIdxDesignValidateBatchPlan_(bad,planExpectation).status==='BATCH_RANGE_OUT_OF_BOUNDS';
+  })());
+  check('batch_plan_index_out_of_grid_rejected',(()=>{
+    const bad=JSON.parse(JSON.stringify(plan));bad.requests[1].updateCells.range.endRowIndex=16386;
+    return mantulAuditIdxDesignValidateBatchPlan_(bad,planExpectation).status==='BATCH_RANGE_OUT_OF_BOUNDS';
+  })());
+  check('batch_plan_wrong_cell_width_rejected',(()=>{
+    const bad=JSON.parse(JSON.stringify(plan));bad.requests[0].updateCells.rows[0].values.pop();
+    return mantulAuditIdxDesignValidateBatchPlan_(bad,planExpectation).status==='BATCH_CELL_SHAPE_INVALID';
+  })());
+  check('batch_plan_wrong_fields_mask_rejected',(()=>{
+    const bad=JSON.parse(JSON.stringify(plan));bad.requests[1].updateCells.fields='*';
+    return mantulAuditIdxDesignValidateBatchPlan_(bad,planExpectation).status==='BATCH_CELL_SHAPE_INVALID';
   })());
 
   const rejectedState={ledger:{},index:new Array(cap).fill(null)};
