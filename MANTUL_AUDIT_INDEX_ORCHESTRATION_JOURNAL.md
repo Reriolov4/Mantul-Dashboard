@@ -831,3 +831,81 @@ production/backup/FACT/Gate/restore-writer/trigger/cache/deployment access or
 mutation, or runtime permission request. Candidate A2a Phase 4 remains
 FAIL_STOP; Phase 5/6 remain unauthorized; production restore remains
 NOT READY. No exactly-once or production-readiness claim.
+
+## 7 December 2026 — Persisted Stage 2 audit descriptor contract V21
+
+V21 implemented the V20 fake-only bridge as a separate pure contract:
+`FactCompactionProductionRestoreEventDescriptorContract.gs`, with Node
+runner `scripts/test-mantul-restore-persisted-stage2-audit-descriptor.js`.
+The existing audit-index test runner now invokes this suite as part of CI.
+
+The new contract composes only:
+- the pure Stage 2 canonical event builder and fake digest;
+- the in-memory restore persistence envelope/store contract;
+- the in-memory Stage 2 audit sink and append/read-only reconciliation
+  contract.
+
+It does not load or invoke `MantulAuditEventIdIndexRuntimeAdapterV1.gs`,
+does not create a sink, and does not instantiate Apps Script services.
+
+### V21 checks
+
+19 fake-only tests pass:
+1. Pending descriptor uses Stage 2 operationId/sequence/eventType identity.
+2. Pending descriptor is persisted in the restore envelope before dispatch.
+3. Simulated worker restart reloads the exact descriptor.
+4. Replay preserves timestamp, sequence, EVENT_ID and canonical envelope.
+5. Changed payload under the same identity is detected as a digest conflict.
+6. A second event is blocked while a descriptor is pending.
+7. Sequence advances only after explicit acknowledgement.
+8. The next event receives the next monotonic sequence after ACK.
+9. ACK cannot clear a different descriptor.
+10. Writer STARTED ACK gates range I/O.
+11. Ambiguous STARTED preserves descriptor/lease and blocks range I/O.
+12. Ambiguous reconciliation is read-only and reuses the exact descriptor.
+13. An absent event remains OUTCOME_UNKNOWN and is not appended by reconcile.
+14. Terminal ambiguity blocks next sequence and lease release.
+15. Verifier STARTED ACK gates compare I/O.
+16. Acknowledged mismatch remains RECOVERY_REQUIRED.
+17. Operator authorization event types are excluded from this stream.
+18. Descriptor tampering is rejected.
+19. The allowed restore execution event types are explicit and bounded.
+
+### Implementation detail / limitation
+
+The new helper defines a future caller-boundary contract and a proposed
+bounded event vocabulary: WRITER_BATCH_STARTED, WRITER_BATCH_SUCCEEDED,
+VERIFY_BATCH_STARTED, VERIFY_BATCH_SUCCEEDED, VERIFY_BATCH_MISMATCH.
+This vocabulary is only a fake contract proposal and is not approved
+production schema or runtime wiring. Actor input is normalized by the Stage
+2 builder; a future runtime caller must source actor identity from a
+server-owned authorization context. The test does not prove persistence
+atomicity, Apps Script concurrency, real adapter behavior, or production
+readiness.
+
+### Verification
+
+GitHub Actions workflow #636 completed the pure audit-index and V21 tests
+successfully and completed the source push to the isolated Apps Script test
+project. This was source synchronization only; no function/adapter was
+executed in Apps Script. Earlier V21 iterations exposed and corrected two
+test-harness issues (VM realm object prototypes and the duplicate runner
+assertion); the final branch-head workflow is the authoritative pass.
+
+### V21 decision
+
+**Result: FAKE_DESCRIPTOR_CONTRACT_PASS — RUNTIME_CALLER_ABSENT.**
+
+The Stage 2 event identity, descriptor persistence, replay, sequence
+reservation, append-ACK gates, and read-only reconciliation boundaries are
+now represented by fake-only tests. The actual restore coordinator still
+uses its own fake appendAudit() helper; no production caller exists and no
+adapter integration has been performed.
+
+### Boundaries
+
+No EVENT_ID adapter runtime invocation, sink creation, spreadsheet read/write,
+production/backup/FACT/Gate/restore-writer/trigger/cache/deployment access or
+mutation, or runtime permission request. Candidate A2a Phase 4 remains
+FAIL_STOP; Phase 5/6 remain unauthorized; production restore remains
+NOT READY. No exactly-once or production-readiness claim.
