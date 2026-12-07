@@ -17,6 +17,14 @@ function mantulRestoreV22Prepare_(session, eventType, batch, extra) {
   if(session.auditAmbiguous===true || session.persistenceAmbiguous===true) {
     mantulRestoreV22Fail_('UNRESOLVED_COORDINATOR_STATE');
   }
+  if(!session.activeBatch || !batch ||
+     session.activeBatch.batchKey!==batch.batchKey ||
+     session.activeBatch.kind!==batch.kind ||
+     session.activeBatch.sheetName!==batch.sheetName ||
+     session.activeBatch.startRow!==batch.startRow ||
+     session.activeBatch.endRow!==batch.endRow) {
+    mantulRestoreV22Fail_('EVENT_BATCH_BINDING_MISMATCH');
+  }
   const payload=Object.assign({batchKey:batch.batchKey,batchKind:batch.kind,
     sheetName:batch.sheetName,startRow:batch.startRow,endRow:batch.endRow,
     operationId:session.operationId},extra||{});
@@ -47,10 +55,8 @@ function testMantulRestoreV22AdversarialCoordinatorDescriptorContract() {
     const b1=batch('WB-1','WRITE_VALUES'),s=mantulRestoreV22Session_('V22-OP',b1);
     const p=mantulRestoreV22Prepare_(s,'WRITER_BATCH_STARTED',b1),a=ack(s,p);
     a.activeBatch=batch('WB-2','WRITE_VALUES');
-    const terminal=mantulRestoreV22Prepare_(a,'WRITER_BATCH_SUCCEEDED',b1);
-    return terminal.descriptor.payload.batchKey==='WB-1' &&
-      terminal.descriptor.sequence===2 &&
-      terminal.descriptor.payload.batchKey!==a.activeBatch.batchKey;
+    try { mantulRestoreV22Prepare_(a,'WRITER_BATCH_SUCCEEDED',b1); return false; }
+    catch(e) { return e.message==='MANTUL_RESTORE_V22_EVENT_BATCH_BINDING_MISMATCH'; }
   });
   check('MULTI_BATCH_SEQUENCE_ADVANCES_ONLY_AFTER_ACK',()=>{
     const b1=batch('WB-1','WRITE_VALUES'),s=mantulRestoreV22Session_('V22-OP',b1);
