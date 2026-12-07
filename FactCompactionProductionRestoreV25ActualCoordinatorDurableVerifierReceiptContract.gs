@@ -103,6 +103,9 @@ function mantulRestoreV25InstallBridge_(f,opts){
    if(v.activeBatch!==null||!v.pendingBatchReceipt)
     mantulRestoreV25Fail_('TERMINAL_PENDING_RECEIPT_MISSING');
    f.coordinator.verifierSession=mantulRestoreV25FinalizeReceipt_(v,phase,f.v25Clock++);
+   if(o.failTerminalReceiptPersistBeforeApplyOnce&&!o._terminalPersistInjected){
+    o._terminalPersistInjected=true;f.store.state.failBeforeWrite=true;
+   }
    // Persist terminal batch identity before creating/dispatching its audit event.
    mantulProdRestoreCrossLayerPersist_(f,f.v25Clock++);
    payload=mantulRestoreV25TerminalPayload_(f.coordinator.verifierSession);
@@ -111,9 +114,6 @@ function mantulRestoreV25InstallBridge_(f,opts){
     f.v25Sink.state.failAppendAfter=true;
    if(o.absentTerminalAppendOnce&&f.v25Events.every(x=>x.eventType!=='VERIFY_BATCH_SUCCEEDED'&&x.eventType!=='VERIFY_BATCH_MISMATCH'))
     f.v25Sink.state.failAppendBefore=true;
-   if(o.failTerminalReceiptPersistBeforeApplyOnce&&!o._terminalPersistInjected){
-    o._terminalPersistInjected=true;f.store.state.failBeforeWrite=true;
-   }
   }else{
    mantulRestoreV25Fail_('PHASE_NOT_MAPPED_'+phase);
   }
