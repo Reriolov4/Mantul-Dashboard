@@ -93,6 +93,15 @@ check('unsafe_workbook_grid_cell_total_fails_closed',
 r=invokePreflight({getSheetsThrows:true});
 check('get_sheets_exception_fails_closed',r.error==='fake getSheets failure');
 
+const originalMetadataValidator=sandbox.mantulAuditIdxDesignValidateWorkbookMetadata_;
+sandbox.mantulAuditIdxDesignValidateWorkbookMetadata_=()=>({valid:'true',status:'METADATA_VALID'});
+r=invokePreflight({});
+check('truthy_non_boolean_metadata_verdict_is_rejected',r.error==='MANTUL_AUDIT_IDX_RT1_PREFLIGHT_VERDICT_INVALID');
+sandbox.mantulAuditIdxDesignValidateWorkbookMetadata_=()=>({valid:true});
+r=invokePreflight({});
+check('metadata_verdict_without_status_is_rejected',r.error==='MANTUL_AUDIT_IDX_RT1_PREFLIGHT_VERDICT_INVALID');
+sandbox.mantulAuditIdxDesignValidateWorkbookMetadata_=originalMetadataValidator;
+
 module.exports={ok:failures.length===0,tests,failures,testOnly:true,
  realSpreadsheetAccess:false,realAdvancedSheetsAccess:false,realLockAccess:false,
  productionAccess:false,backupAccess:false,sinkCreated:false,productionMutation:false};
