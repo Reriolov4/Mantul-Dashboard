@@ -31,14 +31,26 @@ function mantulAuditIdxDesignConfig_(capacity, maxProbe) {
   return {capacity:capacity,maxProbe:maxProbe,schemaVersion:MANTUL_AUDIT_IDX_DESIGN_SCHEMA_V1_};
 }
 
+function mantulAuditIdxDesignEnvelope_(event) {
+  return event && event.envelope && typeof event.envelope === 'object' ? event.envelope : event;
+}
+function mantulAuditIdxDesignPayloadDigest_(event) {
+  const e=mantulAuditIdxDesignEnvelope_(event);
+  return e && e.payloadDigest;
+}
+function mantulAuditIdxDesignCanonical_(event) {
+  return event && (event.envelopeCanonical || event.canonicalEnvelope);
+}
 function mantulAuditIdxDesignEventId_(event) {
-  if (!event || typeof event.eventId !== 'string' ||
-      !/^MRA1_[A-Fa-f0-9]{64}$/.test(event.eventId)) {
+  const e=mantulAuditIdxDesignEnvelope_(event);
+  if (!e || typeof e.eventId !== 'string' ||
+      !/^MRA1_[A-Fa-f0-9]{64}$/.test(e.eventId)) {
     mantulAuditIdxDesignFail_('EVENT_ID_INVALID');
   }
-  if (typeof event.payloadDigest !== 'string' ||
-      !/^[A-Fa-f0-9]{64}$/.test(event.payloadDigest) ||
-      typeof event.envelopeCanonical !== 'string' || !event.envelopeCanonical) {
+  if (typeof mantulAuditIdxDesignPayloadDigest_(event) !== 'string' ||
+      !/^[A-Fa-f0-9]{64}$/.test(mantulAuditIdxDesignPayloadDigest_(event)) ||
+      typeof mantulAuditIdxDesignCanonical_(event) !== 'string' ||
+      !mantulAuditIdxDesignCanonical_(event)) {
     mantulAuditIdxDesignFail_('EVENT_ENVELOPE_INVALID');
   }
   return event.eventId;
@@ -116,10 +128,10 @@ function mantulAuditIdxDesignVerifyPair_(slot, ledgerRow, event) {
       Number(ledgerRow.row)!==Number(s.ledgerRow)) {
     return {status:'INDEX_LEDGER_INTEGRITY_FAILURE'};
   }
-  if (String(s.payloadDigest)!==String(event.payloadDigest)) {
+  if (String(s.payloadDigest)!==String(mantulAuditIdxDesignPayloadDigest_(event))) {
     return {status:'EVENT_ID_PAYLOAD_CONFLICT'};
   }
-  if (String(ledgerRow.envelopeCanonical)!==String(event.envelopeCanonical)) {
+  if (String(ledgerRow.envelopeCanonical)!==String(mantulAuditIdxDesignCanonical_(event))) {
     return {status:'INDEX_LEDGER_INTEGRITY_FAILURE'};
   }
   return {status:'ALREADY_RECORDED_EXACT',acknowledged:true,row:s.ledgerRow};
@@ -151,20 +163,20 @@ function mantulAuditIdxDesignBuildBatch_(args) {
       typeof a.spreadsheetId!=='string' || !a.spreadsheetId) {
     mantulAuditIdxDesignFail_('BATCH_COORDINATES_INVALID');
   }
-  const e=event.envelope||{};
+  const e=mantulAuditIdxDesignEnvelope_(event)||{};
   const ledgerValues=[
     mantulAuditIdxDesignStringCell_(eventId),
     mantulAuditIdxDesignStringCell_('MANTUL_RESTORE_AUDIT'),
     mantulAuditIdxDesignStringCell_(e.actor||event.actor||''),
     mantulAuditIdxDesignStringCell_(e.eventType||event.eventType||''),
-    mantulAuditIdxDesignStringCell_(event.envelopeCanonical),
+    mantulAuditIdxDesignStringCell_(mantulAuditIdxDesignCanonical_(event)),
     mantulAuditIdxDesignNumberCell_(Number(e.occurredAt||event.occurredAt)),
     mantulAuditIdxDesignStringCell_('RECORDED')
   ];
   const indexValues=[
     mantulAuditIdxDesignStringCell_(MANTUL_AUDIT_IDX_DESIGN_OCCUPIED_V1_),
     mantulAuditIdxDesignStringCell_(eventId),
-    mantulAuditIdxDesignStringCell_(event.payloadDigest),
+    mantulAuditIdxDesignStringCell_(mantulAuditIdxDesignPayloadDigest_(event)),
     mantulAuditIdxDesignNumberCell_(a.ledgerRow),
     mantulAuditIdxDesignNumberCell_(MANTUL_AUDIT_IDX_DESIGN_SCHEMA_V1_)
   ];
@@ -223,7 +235,7 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
     tests++;
     if (!condition) failures.push({name:name,detail:detail||null});
   };
-  const id=(prefix,tail)=>'MRA1_'+String(prefix).padStart(8,'0')+String(tail||'').padEnd(56,'0').slice(0,56);
+  const id=(prefix,tail)=>'MRA1_'+String(prefix).padStart(8,'0')+String(tail||'').toLowerCase().padEnd(56,'0').slice(0,56);
   const digest=n=>String(n).padStart(64,'0');
   const event=(eventId,n)=>({eventId:eventId,payloadDigest:digest(n),
     envelopeCanonical:'{"eventId":"'+eventId+'","payload":'+n+'}',
@@ -289,7 +301,9 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
     }
   })());
 
-  const plan=mantulAuditIdxDesignBuildBatch_({event:e1,spreadsheetId:'FAKE_SPREADSHEET',ledgerSheetId:10,indexSheetId:11,
+  const nestedEvent={envelope:{eventId:e1.eventId,payloadDigest:e1.payloadDigest,
+    actor:e1.actor,eventType:e1.eventType,occurredAt:e1.occurredAt},envelopeCanonical:e1.envelopeCanonical};
+  const plan=mantulAuditIdxDesignBuildBatch_({event:nestedEvent,spreadsheetId:'FAKE_SPREADSHEET',ledgerSheetId:10,indexSheetId:11,
     ledgerRow:7,slotIndex:3,capacity:16,ledgerTargetBlank:true,indexSlotEmpty:true});
   check('one_batch_contains_both_sheet_updates',plan.requests.length===2&&
     plan.requests[0].updateCells.range.sheetId===10&&plan.requests[1].updateCells.range.sheetId===11);
@@ -298,12 +312,17 @@ function testMantulAuditEventIdIndexDesignContractStage1() {
     plan.requests[1].updateCells.range.startRowIndex===4&&
     plan.requests[0].updateCells.range.endColumnIndex===7&&
     plan.requests[1].updateCells.range.endColumnIndex===5);
-  check('ledger_and_index_values_are_typed',
+  check('actual_stage2_event_shape_supported',plan.requests[0].updateCells.rows[0].values[0].userEnteredValue.stringValue===e1.eventId);\n  check('ledger_and_index_values_are_typed',
     plan.requests[0].updateCells.rows[0].values[5].userEnteredValue.numberValue===1700000000000&&
     plan.requests[1].updateCells.rows[0].values[3].userEnteredValue.numberValue===7);
 
   const rejectedState={ledger:{},index:new Array(cap).fill(null)};
   const rejected=mantulAuditIdxDesignFakeAtomicApply_(rejectedState,plan,'REJECT_BEFORE_APPLY');
+  check('nonblank_target_precondition_rejected',(()=>{
+    try { mantulAuditIdxDesignBuildBatch_({event:e1,spreadsheetId:'FAKE_SPREADSHEET',
+      ledgerSheetId:10,indexSheetId:11,ledgerRow:7,slotIndex:3,capacity:16,
+      ledgerTargetBlank:false,indexSlotEmpty:true}); return false; } catch(e) { return true; }
+  })());
   check('fake_atomic_rejection_changes_neither_side',
     rejected.kind==='DEFINITE_NO_WRITE'&&!rejectedState.ledger[7]&&!rejectedState.index[3]);
 
