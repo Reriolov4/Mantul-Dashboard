@@ -49,7 +49,7 @@ function mantulRestoreV32ValidateLoaded_(serialized,operationId){
  return e;
 }
 function testMantulRestoreV32Stage2EnvelopeComposition(){
- let tests=0;const failures=[];
+ let tests=0;const failures=[];let measuredEnvelopeChars=0;
  const check=(n,f)=>{tests++;try{if(f()!==true)failures.push(n);}catch(e){failures.push(n+':'+e.message);}};
  const err=(f,c)=>{try{f();return false;}catch(e){return e.message==='MANTUL_RESTORE_V32_'+c||
   e.message==='MANTUL_RESTORE_EVENT_DESCRIPTOR_'+c||
@@ -64,6 +64,7 @@ function testMantulRestoreV32Stage2EnvelopeComposition(){
   p.session.coordinatorAudit.pendingEventId=p.descriptor.eventId;
   const saved=mantulRestoreV32Build_(p.session,mantulRestoreV32Lease_(),1);
   const loaded=mantulRestoreV32ValidateLoaded_(saved.serialized,'V32-OP');
+  measuredEnvelopeChars=saved.serialized.length;
   return loaded.session.pendingAuditDescriptor.envelopeCanonical===p.descriptor.envelopeCanonical&&
    loaded.workerLease.token==='FAKE-LEASE-32';
  });
@@ -150,12 +151,8 @@ function testMantulRestoreV32Stage2EnvelopeComposition(){
   return loaded.session.coordinatorAudit.pendingTerminalReceipt.receiptDigest==='RECEIPT-001'&&
    loaded.session.writerSession.lastBatchReceipt.receiptDigest==='RECEIPT-001';
  });
- const s=mantulRestoreV32BaseSession_();
- const sample=mantulRestoreV32Descriptor_(s,'WRITER_BATCH_STARTED','BATCH-001');
- sample.session.coordinatorAudit.pendingEventId=sample.descriptor.eventId;
- const size=mantulRestoreV32Build_(sample.session,mantulRestoreV32Lease_(),1).serialized.length;
  return {ok:failures.length===0,testOnly:true,tests,failures,
-  combinedEnvelopeChars:size,persistenceLimit:MANTUL_RESTORE_PERSISTENCE_MAX_CHARS_,
+  combinedEnvelopeChars:measuredEnvelopeChars,persistenceLimit:MANTUL_RESTORE_PERSISTENCE_MAX_CHARS_,
   contractKind:'V32_STAGE2_BUILDER_AND_REAL_ENVELOPE_FAKE_COMPOSITION',
   stage2DescriptorBuilderInvoked:true,stage2DescriptorRebuilderInvoked:true,
   actualPersistenceEnvelopeBuilderAndParserInvoked:true,
