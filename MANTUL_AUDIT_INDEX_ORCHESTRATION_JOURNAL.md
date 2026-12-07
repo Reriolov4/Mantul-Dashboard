@@ -1295,9 +1295,11 @@ useful validation but not proof of real Script Properties atomicity or
 concurrent revision conflict handling.
 
 ### Verification
-V27 runner expects six source-contract checks and five explicit findings.
-CI verification is pending at the time of this journal entry; do not mark V27
-complete until the run covering the runner commit succeeds.
+V27 runner: **6/6 source-contract checks passed** and all five expected gap
+findings were detected. CI #683 (contract), #684 (runner), and #685 (CI hook)
+all completed **SUCCESS**. The workflow's Node test step passed. The workflow
+also synchronized source to the isolated Apps Script test project; it did not
+execute an Apps Script function or deploy the project.
 
 ### Status
 V27 is an audit milestone, not an integration milestone. No source-level
