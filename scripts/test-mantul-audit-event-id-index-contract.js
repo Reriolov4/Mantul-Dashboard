@@ -16,8 +16,10 @@ const staticChecks = [
     adapterSource.includes('Sheets.Spreadsheets.batchUpdate({requests:plan.requests},cfg.spreadsheetId)')],
   ['cooperative_script_lock',
     adapterSource.includes('LockService.getScriptLock()') && adapterSource.includes('lock.tryLock(15000)')],
-  ['controlled_lock_release',
-    adapterSource.includes("lock.releaseLock(); release='RELEASED'")],
+  ['controlled_lock_release_with_haslock_readback',
+    adapterSource.includes('lock.releaseLock();') &&
+    adapterSource.includes("release=lock.hasLock()===false?'RELEASED':'UNKNOWN'") &&
+    adapterSource.includes('lock.hasLock()!==false')],
   ['read_only_reconciliation',
     adapterSource.includes('function reconcileMantulRestoreAuditEventIndexedV1') &&
     !adapterSource.slice(adapterSource.indexOf('function reconcileMantulRestoreAuditEventIndexedV1'), adapterSource.indexOf('function mantulAuditIdxRT1RunLocked_')).includes('batchUpdate(')],
