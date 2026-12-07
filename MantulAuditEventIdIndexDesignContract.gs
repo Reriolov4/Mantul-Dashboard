@@ -47,7 +47,7 @@ function mantulAuditIdxDesignEventId_(event) {
 /** MRA1 event IDs already contain a SHA-256 identity digest. */
 function mantulAuditIdxDesignHome_(eventId, capacity) {
   if (!Number.isSafeInteger(capacity) || capacity < 16 ||
-      (capacity & (capacity - 1)) !== 0) {
+      !Number.isInteger(Math.log2(capacity))) {
     mantulAuditIdxDesignFail_('CAPACITY_MUST_BE_POWER_OF_TWO');
   }
   const m = /^MRA1_([A-Fa-f0-9]{64})$/.exec(String(eventId));
@@ -110,9 +110,9 @@ function mantulAuditIdxDesignVerifyPair_(slot, ledgerRow, event) {
   const checked=mantulAuditIdxDesignValidateSlot_(slot);
   if (checked.empty || !ledgerRow) return {status:'INDEX_LEDGER_PAIR_INCOMPLETE'};
   const s=checked.slot;
-  if (String(s.eventId).toUpperCase()!==eventId ||
-      String(ledgerRow.eventId).toUpperCase()!==String(s.eventId).toUpperCase() ||
-      String(ledgerRow.payloadDigest).toUpperCase()!==String(s.payloadDigest).toUpperCase() ||
+  if (String(s.eventId)!==eventId ||
+      String(ledgerRow.eventId)!==String(s.eventId) ||
+      String(ledgerRow.payloadDigest)!==String(s.payloadDigest) ||
       Number(ledgerRow.row)!==Number(s.ledgerRow)) {
     return {status:'INDEX_LEDGER_INTEGRITY_FAILURE'};
   }
