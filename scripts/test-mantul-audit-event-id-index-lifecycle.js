@@ -44,7 +44,7 @@ function makeHarness(o) {
   let batchCalls=0, probeReads=0, indexSingleReads=0, releaseCalls=0, lockCalls=0, hasLockCalls=0;
   let lockAcquired=false;
   const ledger = {
-    getLastRow() { if(o.failGetLastRow) throw new Error('fake getLastRow failure'); for(let i=ledgerRows.length-1;i>=0;i--) if(!isBlank(ledgerRows[i])) return i+1; return 0; },
+    getLastRow() { if(o.failGetLastRow) throw new Error('fake getLastRow failure'); if(Object.prototype.hasOwnProperty.call(o,'lastRowValue')) return o.lastRowValue; for(let i=ledgerRows.length-1;i>=0;i--) if(!isBlank(ledgerRows[i])) return i+1; return 0; },
     getRange(row,col,nr,nc) { return { getValues() {
       if (o.failLedgerTargetRead && batchCalls===0 && row===2) throw new Error('fake ledger target read failure');
       if (o.failLedgerReadback && batchCalls>0) throw new Error('fake ledger readback failure');
@@ -166,6 +166,13 @@ if(typeof sandbox.appendMantulRestoreAuditEventIndexedV1!=='function' ||
   check('ledger_last_row_exception_releases_acquired_lock',
     r.status==='RUNTIME_OPERATION_FAILED'&&r.acknowledged===false&&r.lockRelease==='RELEASED'&&
     s.releaseCalls===1&&s.batchCalls===0);
+
+  [NaN,-1,1.5,Infinity].forEach((badLastRow,i)=>{
+    h=makeHarness({lastRowValue:badLastRow}); r=h.invoke(); s=h.stats();
+    check('abnormal_ledger_last_row_'+i+'_fails_closed_and_releases_lock',
+      r.status==='RUNTIME_OPERATION_FAILED'&&r.acknowledged===false&&r.lockRelease==='RELEASED'&&
+      /LEDGER_LAST_ROW_INVALID/.test(r.error)&&s.releaseCalls===1&&s.batchCalls===0);
+  });
 
   h=makeHarness({failIndexTargetRead:true}); r=h.invoke(); s=h.stats();
   check('index_target_read_exception_releases_acquired_lock',
