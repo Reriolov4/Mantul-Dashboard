@@ -179,3 +179,37 @@ Observed result:
 **Decision: Phase 2 READ-ONLY RUNTIME PREFLIGHT = PASS.** This proves only project identity, property readability/budget, absence of existing A2a markers, and that the Advanced Sheets append method is exposed. It does not prove API authorization or successful append, real spreadsheet I/O, concurrency, or performance. No sink has been created. Candidate A2a runtime benchmark remains untested; production restore remains NOT READY.
 
 **Next gate:** Phase 3 requires separate explicit operator approval. If approved, restrict it to creating the isolated test sink and verifying its identity/header/denylist controls as specified in the Phase 3 section. Do not run benchmark runner, ARM/holder/probe, or summary under a Phase 3-only approval. Do not access production or backup. No deployment.
+
+
+## 12. Phase 3 approval — 7 December 2026
+
+The operator explicitly approved **Phase 3 only**: create one disposable sink in the pinned isolated Apps Script project. Phase 2 read-only runtime preflight is PASS. The latest branch head before this approval is `3339b96e8502e485b6839adb7fa5b4cd8d4818cc`; isolated source-push workflow #363 / run `47783321282` completed SUCCESS.
+
+### Scope authorized
+Run exactly one function in the isolated Apps Script editor:
+
+`createMantulRestoreAuditCandidateA2aSinkStage4()`
+
+This function is a real side-effect operation. It:
+- verifies the pinned isolated Script ID;
+- checks Script Properties budget and atomically claims the one-time bootstrap with ScriptLock;
+- refuses to proceed if sink/bootstrap/attempt markers already exist;
+- creates one new disposable spreadsheet;
+- creates/renames its only tab to `AUDIT_EVENTS`, writes the seven exact headers A:G, flushes and verifies header-only layout;
+- rejects IDs in the explicit denylist, pins the sink ID in Script Properties, and writes/readbacks bootstrap state `READY`.
+
+The explicit denylist contains production, production backup, and the previously designated test sinks. No production or backup spreadsheet is opened or modified.
+
+### Operator procedure
+1. Confirm the Apps Script editor is still the pinned isolated project ID `1LUz0g6rrtRZYE5ILCuaJU1urwSTZ8w8GMNNpU-S7kmxa0Bs15VLIdAFC`.
+2. Select and run **only** `createMantulRestoreAuditCandidateA2aSinkStage4()`.
+3. Send the complete execution log, especially the line beginning `MANTUL RESTORE AUDIT STAGE 4 CANDIDATE A2a SINK:`, including status, spreadsheet ID, URL, tab names, headers, and safety flags.
+4. Do not run any other function after it.
+
+### Acceptance / stop rule
+PASS requires `ok:true`, `status:A2A_SINK_READY`, exactly one `AUDIT_EVENTS` tab, exactly seven columns A:G, last row 1, last column 7, exact headers `EVENT_ID, EVENT, ACTOR_EMAIL, ACTION, REASON_JSON, AT_EPOCH_MS, OUTCOME`, a non-denylisted new spreadsheet ID, Script Property sink-ID readback, and bootstrap state `READY`.
+
+If the function throws, times out, returns incomplete/ambiguous output, or does not report all acceptance facts, STOP and preserve the complete log. **Do not rerun, clear/reset properties, delete the workbook, search for an orphan, or pin an ID manually.** Manual reconciliation is required.
+
+### Still prohibited
+This approval does not authorize Phase 4 benchmark/seed/append, Phase 5 ARM/holder/probes, Phase 6 summary, production/backup/FACT/RAW/INDEX, Maintenance Gate, restore writer, triggers, cache, or deployment. Candidate A2a performance remains NOT TESTED until a separately approved later phase. Production restore remains NOT READY.
