@@ -4965,3 +4965,37 @@ Lanjutkan audit source-only pada `armMantulRestoreAuditCandidateA2aShortLockProb
 - Audit selesai tanpa patch source.
 - Handoff diperbarui pada commit `63ecec8f0a1e7ff77607b9dfe06f55f19edd560c`.
 - Next action tunggal: audit source-only `holdMantulRestoreAuditCandidateA2aShortLockStage4()` beserta `mantulAuditRT4A2aBMAcquireHolderLockOrFail_()` dan `mantulAuditRT4A2aBMRunHolderAttempt_()`; jangan menjalankan fungsi tersebut.
+
+
+## 7 Desember 2026 — Audit holder short-lock probe dan koreksi timing guidance
+
+### Scope
+- Source aktif `MantulRestoreAuditStage4CandidateA2aBenchmark.gs`, commit `ee5a57183fb14b5a628d07f3cd9d8f71ffd3cb3c`, blob `1a7bd20dfbd4d2f40d6f3771903bcf1aecc1e159`.
+- Ditinjau `holdMantulRestoreAuditCandidateA2aShortLockStage4()`, `mantulAuditRT4A2aBMAcquireHolderLockOrFail_()`, `mantulAuditRT4A2aBMRunHolderAttempt_()), dan failure helper.
+
+### Temuan
+- Entry point memeriksa state pending, aggregate marker, dan attempt ARMED sebelum memperoleh ScriptLock. Tidak ada spreadsheet I/O.
+- Acquire helper memvalidasi lock, timeout 1.000 ms, best-effort release saat tryLock throw, dan fail-stop attempt pada setup/acquisition failure.
+- Run helper menulis ACTIVE timestamp, sleep 1.000 ms sambil memegang ScriptLock, lalu finally menulis DONE dan melepaskan lock. Kegagalan proses, DONE write, atau release memicu marker FAILED dan state PROBE_FAIL_STOPPED.
+- Tidak ditemukan bypass atau cacat pada mekanisme lock yang membenarkan patch.
+
+### Defect guidance yang ditemukan dan diperbaiki
+- Status/log `LOCK_HELD_1000MS` dicetak setelah RunHolderAttempt kembali; pada titik itu holder sudah menulis DONE dan melepas ScriptLock. Instruksi lama menjalankan probe 500 ms setelah log tersebut mustahil menghasilkan overlap.
+- Source patch minimal mengubah `launchWindow` agar probe diluncurkan sekitar 500 ms setelah holder execution dimulai dari execution/window Apps Script terpisah, tanpa menunggu completion log.
+- Status/log sukses diubah menjadi `HOLDER_COMPLETED_AFTER_LOCK_RELEASE` supaya tidak menyiratkan lock masih held.
+- Source commit `ee5a57183fb14b5a628d07f3cd9d8f71ffd3cb3c`; isolated push workflow #328 / run `47774558679` SUCCESS, termasuk push step.
+
+### Static validation dan test coverage
+- 1.572 baris, 47 function declarations, tidak ada duplikat, 121 pemanggilan assertion, lexical delimiter/string/comment scan seimbang.
+- Timing text lama tidak ada; guidance baru dan completion status baru ditemukan.
+- Fake contracts mencakup holder tryLock exception best-effort release dan release failure; satu kontrak holder unavailable menguji fail helper langsung, bukan jalur tryLock(false). Tidak ada success-path fake contract khusus RunHolderAttempt.
+- Hasil 121/121 terakhir adalah source sebelum patch label/guidance. Tidak dilakukan retest; perubahan tidak mengubah fake-tested state/lock logic dan harness tidak memanggil entrypoint runtime/launchWindow. Jangan klaim revisi baru telah dites 121/121.
+
+### Safety boundary
+- Tidak ada holder/probe/ARM/summary/benchmark/bootstrap function dijalankan.
+- Tidak ada sink, runtime Script Properties, Spreadsheet, Advanced Sheets, production, backup, FACT/RAW/INDEX, Gate, restore writer, trigger, cache, atau deployment yang diakses/dimutasi.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED; Stage 3 dan Candidate A PERFORMANCE FAIL / STOP; production restore NOT READY. Fake lock bukan real concurrency proof; hard runtime termination dapat melewati finally/catch.
+
+### Hasil dan next action
+- Handoff commit `f31130e51201cf971859e41e31a0026b882b281f`.
+- Audit source-only berikutnya: `probeMantulRestoreAuditCandidateA2aShortLockStage4()` dan helper `mantulAuditRT4A2aBMStartProbeAttempt_()`, `mantulAuditRT4A2aBMGetProbeLockOrFail_()`, `mantulAuditRT4A2aBMMeasureProbeLock_()`. Jangan menjalankan probe/runtime/service entrypoint.
