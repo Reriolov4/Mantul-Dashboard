@@ -7354,3 +7354,30 @@ Setelah source dan kedua docs workflows SUCCESS termasuk isolated push, minta op
 
 ### Next action tunggal
 Lanjutkan source-only audit Candidate A2a pada fungsi helper dan dependency langsung berikutnya di file benchmark yang sama; patch hanya jika ditemukan gap konkret, tambah fake contract yang relevan, lalu verifikasi source/docs workflow dan isolated push sebelum meminta satu fake-only test. Jangan jalankan ARM, holder, probe, summary, benchmark real-service, bootstrap, atau entrypoint real-service.
+
+
+## 7 Desember 2026 — Candidate A2a raw trial diagnostics retained (source-only; 107 fake assertions)
+
+### Temuan audit lanjutan
+- Review pada helper mantulAuditRT4A2aBMRawTuple_() dan runner performance menemukan raw trial record menyimpan status, metrik, serta sebagian response fields, tetapi membuang reason dan error dari adapter.
+- Untuk OUTCOME_UNKNOWN atau kegagalan sebelum append terkonfirmasi, runner hanya dapat menyimpan stop category generik TRIAL_OUTCOME_NOT_FULLY_ACKNOWLEDGED; sebab spesifik seperti response mismatch atau exception API tidak tersedia pada raw property record. Ini mengurangi kualitas diagnosis setelah run berhenti.
+
+### Patch terarah
+- Source commit c63dc99a798b3d18d129bf4f7266093adb2a9bdf menambahkan field reason, error, dan errorTruncated ke raw tuple.
+- reason disimpan bila bertipe string. Free-form error dibatasi maksimal 512 karakter untuk mencegah satu exception menghabiskan budget satu property value; flag truncation menyatakan bila teks dipotong.
+- Ditambahkan dua fake contracts: raw_tuple_retains_adapter_failure_reason_and_error dan raw_tuple_bounds_long_adapter_error_text.
+- Commit koreksi komentar ruang lingkup evidence: 68c68010707679aab4cc19e5240f443cc8f39cff.
+- Tidak ada perubahan pada append transaction, response validation, lock ordering, runner state machine, sink access, threshold, atau runtime behavior.
+
+### Static validation dan isolated push
+- Benchmark source: 1.524 baris; 47 deklarasi fungsi; tidak ada duplicate function declaration; 107 assertion check(...) terdeteksi.
+- Field diagnostik, batas 512 karakter, flag truncation, dua kontrak baru, dan komentar evidence yang akurat terverifikasi pada source aktual.
+- Source workflow #299 / run 47761916153 dan #300 / run 47761957529: SUCCESS. Pada keduanya job push-test-project dan step Push source to isolated test Apps Script project berstatus completed/success.
+- Ini static/source validation dan isolated source push; bukan Apps Script parser penuh, real runtime/API, atau performance proof.
+
+### Status keselamatan dan next action tunggal
+- Fake suite target sekarang 107 assertions; operator belum menjalankan revisi ini.
+- Candidate A2a real runtime/API/performance tetap NOT TESTED. Stage 3 dan Candidate A tetap PERFORMANCE FAIL / STOP. Production restore tetap NOT READY.
+- Tidak ada sink dibuat, Advanced Sheets diaktifkan, real Apps Script service dijalankan, production/backup/FACT/Gate/restore writer/trigger/cache diakses, deployment, atau production mutation. Tidak ada exactly-once guarantee.
+- Setelah kedua workflow dokumentasi dan isolated push untuk update handoff/jurnal SUCCESS, operator hanya diminta menjalankan testMantulRestoreAuditCandidateA2aBenchmarkContractsStage4() dengan target ok:true, tests:107, failures:[], seluruh safety flags false.
+- Jangan jalankan ARM, holder, probe, summary, benchmark real-service, bootstrap, atau entrypoint real-service.
