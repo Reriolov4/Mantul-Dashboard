@@ -8065,3 +8065,12 @@ Tunggu source/docs workflows dan step `Push source to isolated test Apps Script 
 - Static design review + fake contract validation selesai. Belum ada runtime adapter implementation.
 - Langkah berikutnya: source-only acceptance review untuk implementasi (canonical Stage2 envelope mapping, index capacity/probe sizing, fixed grid provisioning, migration/backfill, batch request/readback contract, ambiguity/recovery behavior, external-writer controls). Setelah itu presentasikan design gate untuk persetujuan user.
 - Tidak ada sink baru atau runtime test yang diotorisasi. Phase 5/6 tetap NOT AUTHORIZED; Phase 5 blocked oleh Phase 4 FAIL_STOP. Production restore tetap NOT READY.
+
+
+### Acceptance review setelah Apps Script PASS
+- Source Stage 2 diperiksa: event authoritative berisi `event.envelope`, `payloadCanonical`, dan `envelopeCanonical`. Implementasi index wajib memakai validator Stage 2 existing, bukan membuat canonicalization/identity baru.
+- Mapping ledger 7 kolom dan index 5 kolom dicatat eksplisit di `MANTUL_AUDIT_IDEMPOTENCY_INDEX_DESIGN.md`.
+- Capacity tidak ditebak. Candidate sizing awal: C >= nextPowerOfTwo(2*N), L >= N, max probe 64; minimal cell tambahan sekitar 5*C + 7*L, harus dihitung terhadap sisa cell budget seluruh workbook.
+- Dua blocker sebelum implementasi: (1) owner menetapkan expected event volume N/planning horizon dan menyetujui C/L/cell budget; (2) status ledger target dipastikan empty atau membutuhkan migration/backfill terverifikasi. Jika belum diketahui, jangan provision index.
+- Design gate sekarang: cukup matang untuk implementation-planning review, tetapi **belum siap runtime implementation / sink provisioning**.
+- Hasil Apps Script V8 24/24 PASS telah diterima pada 16:33. Workflow dokumentasi pasca-hasil masih harus diverifikasi selesai, termasuk isolated source push.
