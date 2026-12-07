@@ -8074,3 +8074,17 @@ Tunggu source/docs workflows dan step `Push source to isolated test Apps Script 
 - Dua blocker sebelum implementasi: (1) owner menetapkan expected event volume N/planning horizon dan menyetujui C/L/cell budget; (2) status ledger target dipastikan empty atau membutuhkan migration/backfill terverifikasi. Jika belum diketahui, jangan provision index.
 - Design gate sekarang: cukup matang untuk implementation-planning review, tetapi **belum siap runtime implementation / sink provisioning**.
 - Hasil Apps Script V8 24/24 PASS telah diterima pada 16:33. Workflow dokumentasi pasca-hasil masih harus diverifikasi selesai, termasuk isolated source push.
+
+
+## 7 Desember 2026 — Provisional EVENT_ID index sizing envelope
+
+- User agreed to continue using the earlier journal/handoff evidence rather than guess a technical capacity independently.
+- Phase 4 evidence provides a tested ledger baseline of 5,000; the 5,020 rows in Candidate A2a are synthetic benchmark rows, not production audit volume.
+- Recorded N=5,000 as a **provisional planning envelope only**. Applying the existing formula gives L=5,000 ledger data rows, C=16,384 index slots, maximum probe=64.
+- Grid estimate including one header row per tab: ledger 7*(5,000+1)=35,007 cells; index 5*(16,384+1)=81,925 cells; combined 116,932 allocated cells before additional reserve and other workbook tabs. Earlier 116,920 shorthand excluded headers.
+- At N=5,000, index load factor is approximately 30.5%. This does not guarantee success within 64 probes; exhaustion remains fail-closed.
+- Candidate A2a Phase 4 sink (5,020 synthetic rows) remains immutable and cannot be reused. Any future disposable runtime-test sink must be new, empty, and separately approved.
+- Actual long-lived audit-ledger target state remains UNKNOWN / NOT VERIFIED; do not infer empty from a disposable sink. Non-empty target requires separately approved verified migration/backfill.
+- Workbook-wide remaining grid-cell budget has not been inspected and must be verified read-only before provisioning.
+- Source-only documentation update only; no runtime code, spreadsheet, sink, properties, lock, trigger, Gate, restore writer, production/backup/FACT, or deployment accessed or changed.
+- Current decision: provisional planning dimensions recorded; implementation and sink provisioning NOT AUTHORIZED; production restore NOT READY.
