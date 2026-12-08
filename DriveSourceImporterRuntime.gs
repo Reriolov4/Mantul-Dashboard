@@ -189,7 +189,7 @@ function previewMantulDriveSourceImport(sourceKeys) {
     });
     var issueCounts={};
     (parsed.issues||[]).forEach(function(it){issueCounts[it.code]=(issueCounts[it.code]||0)+1;});
-    allIssues.push({sourceKey:key,counts:issueCounts});
+    allIssues.push({sourceKey:key,counts:issueCounts,samples:(parsed.issues||[]).slice(0,50)});
     previews.push({sourceKey:key,sourceName:loaded.meta.name,fileId:cfg.fileId,
       modifiedTime:loaded.meta.modifiedTime,md5Checksum:loaded.meta.md5Checksum||'',
       kind:cfg.kind,rows:parsed.totals.rows,groups:Object.keys(groups).map(function(k){return groups[k];}),
