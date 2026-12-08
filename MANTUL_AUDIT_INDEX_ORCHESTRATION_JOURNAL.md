@@ -2637,3 +2637,23 @@ or real sink; no production/backup/FACT/Gate/restore writer; no triggers,
 deployment, or permission changes. Candidate A2a Phase 4 remains FAIL_STOP;
 Phase 5/6 unauthorized; operational integration unauthorized; production
 restore NOT READY; no exactly-once claim.
+
+
+### V53 CI correction and final verification
+
+The first V53 runs (#917–#921) failed because the malformed-ledger fixture
+attempted to mutate `evidence[0]` before an evidence entry had been issued.
+The contract's other restart and fencing assertions passed; the failure was
+isolated to fixture setup. The fixture now issues one audit report before
+changing the persisted ledger entry to an invalid type.
+
+Workflow #922 / run `47960918726` on
+`634b89009bdda7d3809c9bd204e09f38f8d456da`: **SUCCESS**. The complete wired
+Node audit passed, `clasp` setup completed, and source push to the isolated
+Apps Script test project succeeded. The V53 test executed 15 assertions with
+zero failures. Branch and main were independently checked; main remained
+`40f4e4d4eabfefb9474772d0c8627be9e913443a`.
+
+This is JSON round-trip fake persistence only. It does not prove real Apps
+Script durability, cryptographic integrity, external sink truth, or exactly-once.
+No Apps Script function was executed.
