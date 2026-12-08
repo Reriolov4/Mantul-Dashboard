@@ -5,11 +5,35 @@
  * Uses actual pure envelope builder/parser and V40 owner normalization.
  */
 function mantulRestoreV42Clone_(x){return JSON.parse(JSON.stringify(x));}
+function mantulRestoreV42Stage2DescriptorProjection_(descriptor){
+ if(descriptor===null)return null;
+ const out=mantulRestoreV42Clone_(descriptor);
+ // batchKey binds the coordinator event to the writer batch; it is not a
+ // Stage2 descriptor field and remains only in the canonical audit owner.
+ delete out.batchKey;
+ return out;
+}
+function mantulRestoreV42AssertProjections_(session,audit){
+ if(session.pendingAuditDescriptor!==undefined&&
+  JSON.stringify(session.pendingAuditDescriptor)!==JSON.stringify(
+   mantulRestoreV42Stage2DescriptorProjection_(audit.pendingDescriptor)))
+  throw new Error('MANTUL_RESTORE_V42_STAGE2_DESCRIPTOR_PROJECTION_MISMATCH');
+ if(session.nextAuditSequence!==undefined&&session.nextAuditSequence!==audit.nextSequence)
+  throw new Error('MANTUL_RESTORE_V42_STAGE2_SEQUENCE_PROJECTION_MISMATCH');
+ if(session.auditAmbiguous!==undefined&&session.auditAmbiguous!==audit.auditAmbiguous)
+  throw new Error('MANTUL_RESTORE_V42_STAGE2_AMBIGUITY_PROJECTION_MISMATCH');
+ return true;
+}
 function mantulRestoreV42PersistableSession_(session,audit){
- const normalized=mantulRestoreV40Normalize_(Object.assign({},mantulRestoreV42Clone_(session),
-  {coordinatorAuditState:mantulRestoreV42Clone_(audit)}));
- delete normalized.activeBatch;
- return normalized;
+ mantulRestoreV42AssertProjections_(session,audit);
+ const source=mantulRestoreV42Clone_(session);
+ delete source.pendingAuditDescriptor;
+ delete source.nextAuditSequence;
+ delete source.auditAmbiguous;
+ delete source.persistenceAmbiguous;
+ delete source.activeBatch;
+ source.coordinatorAuditState=mantulRestoreV42Clone_(audit);
+ return mantulRestoreV40Normalize_(source);
 }
 function mantulRestoreV42Build_(loaded){
  const session=mantulRestoreV42PersistableSession_(loaded.snapshot.session,loaded.snapshot.coordinatorAudit);
@@ -30,8 +54,10 @@ function mantulRestoreV42Reload_(loaded){
  const saved=mantulRestoreV42Build_(loaded);
  const parsed=mantulRestoreParseEnvelope_(saved.serialized,loaded.operationId,mantulRestoreFakeDigest_);
  const normalized=mantulRestoreV40Normalize_(parsed.session);
- return {saved:saved,parsed:parsed,normalized:normalized,
-  stage2:mantulRestoreV40ProjectStage2_(normalized)};
+ const stage2=mantulRestoreV40ProjectStage2_(normalized);
+ stage2.pendingAuditDescriptor=mantulRestoreV42Stage2DescriptorProjection_(
+  stage2.pendingAuditDescriptor);
+ return {saved:saved,parsed:parsed,normalized:normalized,stage2:stage2};
 }
 function testMantulRestoreV42CanonicalOnlyEnvelopeSizeReconciliation(){
  let tests=0;const failures=[],sizes={};
