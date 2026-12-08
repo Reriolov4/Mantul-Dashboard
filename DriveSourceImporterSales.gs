@@ -64,7 +64,7 @@ function mantulDriveBuildRawRow_(x, masters, issues) {
   if (!x.customerCode) issues.push({code:'MISSING_CUSTOMER_CODE'});
   var customerKey = x.subdist+'|'+mantulDriveCode_(x.customerCode);
   var cust = masters.customers[customerKey];
-  if (x.requireCustomerMap && !cust) issues.push({code:'UNMAPPED_CUSTOMER',subdist:x.subdist,customerCode:x.customerCode});
+  if (x.requireCustomerMap && !cust) issues.push({code:'UNMAPPED_CUSTOMER',subdist:x.subdist,customerCode:x.customerCode,customerName:x.customerName||''});
   var route = x.routeOverride || (x.routeKey && masters.routeComposite
     ? masters.routeComposite[x.routeKey] : null) || masters.routes[x.subdist+'|'+x.salesType];
   if (!route) issues.push({code:'MISSING_ROUTE_MAPPING',subdist:x.subdist,salesType:x.salesType,routeKey:x.routeKey||''});
