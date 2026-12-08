@@ -39,6 +39,7 @@ const sourceChecks=[
  ['v35_models_stale_worker_conflict',v35.includes('REVISION_CONFLICT')],
  ['v37_is_design_only_and_does_not_modify_native_source',result.operationalCoordinatorModified===false]
 ];
+sourceChecks.push(['canonical_owner_matches_fixed_v1_envelope','canonicalAuditOwner: \'session.coordinatorAuditState\''.includes('session.coordinatorAuditState') && source.includes("canonicalAuditOwner: 'session.coordinatorAuditState'")]);
 const failed=sourceChecks.filter(x=>!x[1]).map(x=>x[0]);
 if(failed.length){console.error('MANTUL RESTORE V37 SOURCE MAPPING FAILED:',JSON.stringify(failed));process.exit(1);}
 console.log('MANTUL RESTORE V37 SOURCE MAPPING PASS:',JSON.stringify({tests:sourceChecks.length,failures:0}));
