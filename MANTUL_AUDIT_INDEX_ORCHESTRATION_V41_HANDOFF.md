@@ -48,7 +48,7 @@ The fake CAS is an in-memory compare-and-set simulation. It does not prove Apps 
 
 ## Verification
 
-The first V41 CI attempt exposed the 8,000-character envelope cap. The full nested native writer session plus audit state exceeds that cap, so V41 was changed to assert and report this blocker rather than bypass it. Other envelope roundtrip/CAS/normalization checks use a clearly labeled compact fixture. The corrected V41 run is awaiting CI; do not call it passed until the Node suite and isolated source synchronization complete.
+The first V41 CI attempt exposed the 8,000-character envelope cap. The full nested native writer session plus audit state exceeds that cap, so V41 was changed to assert and report this blocker rather than bypass it. Other envelope roundtrip/CAS/normalization checks use a clearly labeled compact fixture. Workflow #817 / run `47952694686` concluded **SUCCESS**. V41 passed 12/12 fake-only composition assertions, the full Node contract suite passed, and source synchronization to the isolated Apps Script test project succeeded. The measured full native envelope is **8,152 characters** against the **8,000-character** cap (152 over). This is a confirmed blocking storage-design finding, not a successful full-envelope roundtrip.
 
 ## Boundaries
 
