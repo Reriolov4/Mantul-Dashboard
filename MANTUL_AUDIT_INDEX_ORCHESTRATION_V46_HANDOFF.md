@@ -28,7 +28,7 @@ The contract binary-searches each lifecycle stage independently. It reports fixt
 
 ## Verification
 
-V46 is awaiting CI.
+Workflow #857 / run `47954139817` concluded **SUCCESS**. V46 passed 9/9 fake-only assertions, the complete Node suite passed, and source synchronization to the isolated Apps Script test project succeeded. Measured maximum fitting payloads: later writer batch after prior ACK/readback = **850 canonical characters** (839 raw blob; envelope exactly 8,000); verifier batch after writer completion = **600 canonical characters** (589 raw blob; envelope 7,998). Both are below the declared 12,000-character Stage2 limit. These thresholds are fixture-specific and not production configuration.
 
 ## Boundaries
 
