@@ -43,9 +43,11 @@ The fake store models revision compare-and-swap and injected fail-before-write/w
 
 ## Validation
 
-- 12 adversarial assertions in `scripts/test-mantul-restore-v49-adversarial-revision-fencing.js`.
+- 12/12 adversarial assertions passed in `scripts/test-mantul-restore-v49-adversarial-revision-fencing.js`.
 - Uses actual V30 transition preparation/commit validation with a V49 in-memory fake CAS/token boundary.
 - Wired into the existing isolated Node audit runner.
+- Workflow #884 / run 47956172641 concluded SUCCESS; full Node audit suite passed and all 112 source files synchronized to the isolated Apps Script test project.
+- The first wired run failed two assertions because non-strict JavaScript silently ignores writes to frozen objects rather than throwing. Assertions were corrected to verify the immutable values remain unchanged; no operational source behavior was modified.
 - CI source synchronization is not Apps Script function execution.
 
 ## Boundaries
