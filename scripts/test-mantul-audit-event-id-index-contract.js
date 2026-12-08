@@ -238,3 +238,6 @@ require('./test-mantul-restore-v38-single-owner-envelope-adversarial.js');
 
 // V39 static mapping of native session/audit/receipt ownership gaps.
 require('./test-mantul-restore-v39-native-state-shape-mapping.js');
+
+// V40 native-shape single-owner refinement; pure design-only contract.
+require('./test-mantul-restore-v40-native-shape-single-owner-refinement.js');
