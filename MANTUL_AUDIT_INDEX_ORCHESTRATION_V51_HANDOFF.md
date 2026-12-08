@@ -67,3 +67,14 @@ ScriptLock or real sink; no production/backup/FACT/Gate/restore writer;
 no triggers, deployment or permission changes. Candidate A2a Phase 4 remains
 `FAIL_STOP`; Phase 5/6 unauthorized; operational integration unauthorized;
 production restore `NOT READY`; no exactly-once claim.
+
+
+## Initial CI finding and correction
+
+Run #899 reached V51 after all prior suites, including V49 and V50, passed.
+One V51 assertion failed because its unknown-phase fixture retained ACK and
+terminal receipt fields, so the classifier correctly returned the earlier
+terminal-evidence contradiction instead of the expected unknown-phase reason.
+The fixture now isolates the unknown-phase case by clearing those fields.
+This changes only the test fixture; classifier and operational source remain
+unchanged. Corrected CI is pending.
