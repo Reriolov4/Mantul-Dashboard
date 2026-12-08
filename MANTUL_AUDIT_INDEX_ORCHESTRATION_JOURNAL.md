@@ -3022,3 +3022,47 @@ main tree SHA is verified identical to the pre-incident main tree
 `25e91be97ec89b6911504626ca00e785caadcc33`; V60 artifacts and journal
 remain on the isolated branch.
 
+
+
+## 8 December 2026 — V61 trusted policy high-water anchor and rollback recovery
+
+Added a fake-only policy anchor model on top of V60 governance. An anchor binds
+its monotonic version, policy epoch/digest, and prior anchor ID/digest.
+Advancement first checks that the current policy matches the currently pinned
+anchor, then requires a V60-approved next policy transition under the old
+governance quorum. The new anchor increments by exactly one and links to the
+previous anchor.
+
+Recovery resolves anchor replicas under an explicit quorum. It rejects
+same-version split brain, duplicate authority identities, insufficient latest
+version quorum, invalid/tampered anchors, broken prior-anchor links, and gaps
+in observed anchor history. A policy candidate must match the independently
+resolved high-water epoch and digest. Older policies, even if internally
+valid, cannot roll back the latest trusted policy.
+
+Artifacts:
+- `FactCompactionProductionRestoreV61PolicyHighWaterAnchorContract.gs`
+- `scripts/test-mantul-restore-v61-policy-high-water-anchor.js`
+- Uses V60 policy governance helpers
+- Wired into the integrated audit runner
+- `MANTUL_AUDIT_INDEX_ORCHESTRATION_V61_HANDOFF.md`
+
+The suite contains 29 deterministic fake assertions. CI validation is pending;
+do not mark V61 complete until the integrated audit and isolated source-sync
+workflow pass.
+
+Limits: anchor replicas, authority identities, quorum, and the initial trusted
+anchor are assumed fake inputs. Digests are JSON fingerprints, not
+cryptographic hashes/signatures. No real external monotonic anchor, durable
+policy store, key management, Apps Script atomicity/durability, real lock/CAS,
+sink truth, exactly-once, or production readiness is established. Missing
+trusted high-water evidence must fail closed.
+
+All work remains isolated-branch, source/documentation-only, fake-only. No
+Apps Script adapter/runtime execution; no Apps Script services,
+spreadsheet/range I/O, Script Properties, real ScriptLock, real sink,
+production/backup/FACT/Gate/restore writer, triggers, deployment, or
+permission changes. Candidate A2a Phase 4 remains FAIL_STOP; Phase 5/6
+unauthorized; operational integration unauthorized; production restore
+NOT READY; no exactly-once claim.
+
