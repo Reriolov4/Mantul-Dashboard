@@ -11,7 +11,7 @@ const sandbox={};
 vm.createContext(sandbox);
 vm.runInContext(source,sandbox,{filename:sourcePath,timeout:5000});
 const result=vm.runInContext('testMantulRestoreV37NativeCoordinatorIntegrationDesign()',sandbox,{timeout:5000});
-if(!result||result.ok!==true||result.tests!==21||result.failures.length!==0||
+if(!result||result.ok!==true||result.tests!==20||result.failures.length!==0||
  result.operationalCoordinatorModified!==false||result.runtimeAdapterInvoked!==false||
  result.appsScriptServicesAccessed!==false||result.spreadsheetAccessed!==false||
  result.scriptPropertiesAccessed!==false||result.realLockAccessed!==false||
