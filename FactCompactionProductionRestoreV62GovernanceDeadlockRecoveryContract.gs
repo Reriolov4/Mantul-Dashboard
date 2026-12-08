@@ -4,6 +4,7 @@
  * No real break-glass mechanism is created or authorized by this model.
  */
 function mantulV62Fail_(c){throw new Error('MANTUL_V62_'+c);}
+function mantulV62Clone_(x){return JSON.parse(JSON.stringify(x));}
 function mantulV62Root_(rootId,authorities,quorum,pinnedAnchorDigest){
  const r={schema:'MANTUL_V62_RECOVERY_ROOT_V1',rootId,epoch:1,
   authorities:authorities.slice().sort(),quorum,pinnedAnchorDigest};
@@ -97,10 +98,10 @@ function testMantulRestoreV62GovernanceDeadlockRecovery(){
  check('RECOVERY_APPROVALS_CANNOT_BE_REUSED_FOR_DIFFERENT_CURRENT_ANCHOR',()=>{const other=mantulV61Anchor_(p1,2,'PREV','DIGEST');return err(()=>mantulV62EmergencyTransition_(p1,other,target,root,recovery,[],incident,[]),'RECOVERY_ROOT_ANCHOR_MISMATCH');});
  check('RECOVERY_TRANSITION_IS_READ_ONLY',()=>{const a=JSON.stringify(p1),b=JSON.stringify(a1),c=JSON.stringify(target),d=JSON.stringify(root),e=JSON.stringify(recovery);mantulV62EmergencyTransition_(p1,a1,target,root,recovery,[],incident,[]);return JSON.stringify(p1)===a&&JSON.stringify(a1)===b&&JSON.stringify(target)===c&&JSON.stringify(root)===d&&JSON.stringify(recovery)===e;});
  check('RECOVERY_ROOT_POLICY_IS_NOT_MUTATED',()=>{const before=JSON.stringify(root);mantulV62EmergencyTransition_(p1,a1,target,root,recovery,[],incident,[]);return JSON.stringify(root)===before;});
- check('EMERGENCY_PATH_REQUIRES_CURRENT_POLICY_ANCHOR',()=>{const bad=mantulV61Anchor_(p1,2,'OLD','OLD');return err(()=>mantulV62EmergencyTransition_(p1,bad,target,root,recovery,[],incident,[]),'POLICY_ANCHOR_MISMATCH');});
+ check('EMERGENCY_PATH_REQUIRES_CURRENT_POLICY_ANCHOR',()=>{const otherPolicy=mantulV60Policy_(1,['A','B','C'],1,2,null),bad=mantulV61Anchor_(otherPolicy,2,'OLD','OLD');return err(()=>mantulV62EmergencyTransition_(p1,bad,target,root,recovery,[],incident,[]),'POLICY_ANCHOR_MISMATCH');});
  check('NEW_POLICY_CANNOT_KEEP_RECOVERY_ROOT_AS_ACTIVE_AUTHORITY',()=>{const bad=mantulV60Policy_(2,['A','R1','E'],2,2,mantulV60PolicyDigest_(p1));const digest=mantulV62AuthorizationDigest_(root,p1,a1,bad,incident);const votes=[{authority:'R1',authorizationDigest:digest},{authority:'R2',authorizationDigest:digest}];return err(()=>mantulV62EmergencyTransition_(p1,a1,bad,root,votes,[],incident,[]),'TARGET_POLICY_OVERLAPS_RECOVERY_ROOT');});
  check('RECOVERY_APPROVER_THRESHOLD_IS_EXPLICIT',()=>accepted.recoveryApprovers.length===2&&root.quorum===2);
- check('NORMAL_GOVERNANCE_APPROVALS_BELOW_THRESHOLD_ALLOW_RECOVERY_REVIEW',()=>mantulV62EmergencyTransition_(p1,a1,target,root,recovery,[{authority:'A'}],'INC-2026-003',[]).accepted===true);
+ check('NORMAL_GOVERNANCE_APPROVALS_BELOW_THRESHOLD_ALLOW_RECOVERY_REVIEW',()=>{const id='INC-2026-003',d=mantulV62AuthorizationDigest_(root,p1,a1,target,id),votes=[{authority:'R1',authorizationDigest:d},{authority:'R2',authorizationDigest:d}];return mantulV62EmergencyTransition_(p1,a1,target,root,votes,[{authority:'A'}],id,[]).accepted===true;});
  check('EMERGENCY_TRANSITION_BINDS_PRIOR_POLICY_DIGEST',()=>accepted.policy.previousPolicyDigest===mantulV60PolicyDigest_(p1));
  check('EMERGENCY_TRANSITION_RETURNS_CONSUMABLE_INCIDENT_ID',()=>accepted.consumedIncidentId===incident);
  check('RECOVERY_ROOT_EPOCH_IS_FIXED',()=>{const bad=mantulV62Clone_(root);bad.epoch=2;return err(()=>mantulV62EmergencyTransition_(p1,a1,target,bad,recovery,[],incident,[]),'RECOVERY_ROOT_INVALID');});
