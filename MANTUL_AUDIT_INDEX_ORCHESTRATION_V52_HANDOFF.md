@@ -39,14 +39,14 @@ cryptographic digest, durable receipt, or external truth proof.
 
 ## Assertions
 
-13 assertions cover report binding, current report validation, stale report rejection,
+14 assertions cover report binding, current report validation, stale report rejection,
 append/ACK/retry denial after state change, fresh report non-authorization, digest and
 identity separation, one-shot replay, stale-check immutability, monotonic revision,
 and protection of a newer winning state from an old worker.
 
 ## Validation
 
-V52 CI pending. Require the wired Node test and isolated source-sync workflow to pass.
+The initial Node wrapper expected 13 checks while the contract correctly executed 14; the wrapper count is corrected. Same-revision snapshot tampering and identity-conflict cases are explicitly covered. V52 CI pending. Require the wired Node test and isolated source-sync workflow to pass.
 Verify branch and main heads independently after commits. Do not infer success from
 a Node sub-step alone.
 
