@@ -250,3 +250,6 @@ require('./test-mantul-restore-v42-canonical-only-envelope-size-reconciliation.j
 
 // V43 adversarial restart and commit cut-points over canonical-only envelope storage.
 require('./test-mantul-restore-v43-canonical-only-restart-cutpoints.js');
+
+// V44 static source-to-contract map of remaining native integration call sites.
+require('./test-mantul-restore-v44-native-integration-delta.js');
