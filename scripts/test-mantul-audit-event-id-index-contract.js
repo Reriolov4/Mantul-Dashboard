@@ -308,3 +308,6 @@ require('./test-mantul-restore-v61-policy-high-water-anchor.js');
 
 // V62 fake-only governance deadlock and independent recovery-root comparison.
 require('./test-mantul-restore-v62-governance-deadlock-recovery.js');
+
+// V63 adopts permanent fail-closed governance: no emergency override or recovery-root bypass.
+require('./test-mantul-restore-v63-permanent-fail-closed.js');
