@@ -43,7 +43,7 @@ A pass confirms the expected gaps are still present; it is not an integration-re
 
 ## Verification
 
-V44 is awaiting CI. Static source assertions do not execute the coordinator or adapter.
+Workflow #843 / run `47953631629` concluded **SUCCESS**. V44 passed 20/20 static source assertions, the complete Node suite passed, and 98 files synchronized to the isolated Apps Script test project. The seven findings are confirmed gaps; no operational coordinator or adapter was modified or executed.
 
 ## Boundaries
 
