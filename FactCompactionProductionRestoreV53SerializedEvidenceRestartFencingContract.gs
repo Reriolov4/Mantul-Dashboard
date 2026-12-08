@@ -137,7 +137,7 @@ function testMantulRestoreV53SerializedEvidenceRestartFencing(){
   return err(()=>mantulRestoreV53Store_(raw),'ENVELOPE_SCHEMA_INVALID');
  });
  check('INVALID_LEDGER_SHAPE_FAILS_CLOSED',()=>{
-  const s=boot(),raw=JSON.parse(s.persist());raw.evidence[0].consumed='false';
+  const s=boot();s.audit();const raw=JSON.parse(s.persist());raw.evidence[0].consumed='false';
   return err(()=>mantulRestoreV53Store_(raw),'EVIDENCE_LEDGER_INVALID');
  });
  check('REVISION_TRANSITION_MUST_BE_EXACT_PLUS_ONE',()=>{
