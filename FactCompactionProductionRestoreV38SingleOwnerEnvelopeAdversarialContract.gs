@@ -64,7 +64,7 @@ function testMantulRestoreV38SingleOwnerEnvelopeAdversarial(){
   const b=boot(),l=b.store.read(),p=mantulRestoreV37Stage2Projection_(l);
   const n={...l,session:p},saved=mantulRestoreV37BuildEnvelope_(n,2,digest);
   const r=mantulRestoreV37LoadEnvelope_(saved.serialized,'V38-OP',digest);
-  const env=JSON.parse(saved.serialized);
+  const env=JSON.parse(saved.serialized).body;
   return !!r.coordinatorAudit&&env.session.coordinatorAuditState.pendingDescriptor===null&&
    env.session.pendingAuditDescriptor===undefined&&env.session.nextAuditSequence===undefined;
  });
