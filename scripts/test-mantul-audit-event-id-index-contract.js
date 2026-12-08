@@ -247,3 +247,6 @@ require('./test-mantul-restore-v41-native-core-fake-composition.js');
 
 // V42 persists canonical audit state once and measures envelope size across native lifecycle stages.
 require('./test-mantul-restore-v42-canonical-only-envelope-size-reconciliation.js');
+
+// V43 adversarial restart and commit cut-points over canonical-only envelope storage.
+require('./test-mantul-restore-v43-canonical-only-restart-cutpoints.js');
