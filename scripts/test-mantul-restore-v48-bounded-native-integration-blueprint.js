@@ -19,14 +19,14 @@ const checks=[
  ['v42_serializer_is_not_native_caller',v42.includes('function mantulRestoreV42PersistableSession_')&&!native.includes('mantulRestoreV42PersistableSession_')],
  ['v43_store_is_fake_only',v43.includes('function mantulRestoreV43Store_')&&!native.includes('mantulRestoreV43Store_')],
  ['v47_overflow_fails_before_dispatch',v47.includes('oversizedEventNeverDispatched:true')],
- ['plan_requires_observed_revision',plan.includes('observedRevision')&&plan.includes('never fresh-read/rebase')],
- ['plan_requires_exact_revision_step',plan.includes('exact observedRevision + 1')],
- ['plan_requires_single_canonical_owner',plan.includes('coordinatorAuditState')&&plan.includes('sole durable audit owner')],
- ['plan_orders_descriptor_dispatch_ack',plan.includes('descriptor persistence')&&plan.includes('explicit ACK observation')],
- ['plan_uses_envelope_guard_not_fixture_cap',plan.includes('actual envelope builder')&&plan.includes('not production caps')],
+ ['plan_requires_observed_revision',plan.includes('worker-observed revision is not retained')&&plan.includes('immutable token {operationId, observedRevision}')],
+ ['plan_requires_exact_revision_step',plan.includes('exactly observedRevision + 1')],
+ ['plan_requires_single_canonical_owner',plan.includes('coordinatorAuditState')&&plan.includes('is canonical')],
+ ['plan_orders_descriptor_dispatch_ack',plan.includes('persist descriptor (')&&plan.includes('observe explicit ACK')&&plan.includes('persist ACK')],
+ ['plan_uses_envelope_guard_not_fixture_cap',plan.includes('call the real envelope builder')&&plan.includes('into production caps')],
  ['plan_interlocks_protected_actions',plan.includes('shared audit interlock')],
- ['plan_separates_receipt_owners',plan.includes('separate from writer readback receipt')],
- ['plan_requires_read_only_reconciliation',plan.includes('read-only reconcile')&&plan.includes('no automatic retry/rebase')],
+ ['plan_separates_receipt_owners',plan.includes('Never alias it into writer')],
+ ['plan_requires_read_only_reconciliation',plan.includes('read-only reconcile')&&plan.includes('No automatic retry/rebase')],
  ['plan_keeps_phase5_phase6_unauthorized',plan.includes('Phase 5/6 unauthorized')&&plan.includes('not authorized by V48')]
 ];
 const failures=checks.filter(x=>!x[1]).map(x=>x[0]);
