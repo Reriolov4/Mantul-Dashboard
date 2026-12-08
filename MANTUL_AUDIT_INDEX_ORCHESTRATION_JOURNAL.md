@@ -2337,3 +2337,36 @@ spreadsheet/range I/O; no Script Properties, real ScriptLock or real sink;
 no production/backup/FACT/Gate/restore writer; no triggers, deployment, or
 permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
 unauthorized; production restore `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V47 payload overflow fail-closed before dispatch
+
+### Objective
+Verify that a descriptor accepted by Stage2 but too large for the 8,000
+character canonical-only envelope is rejected before dispatch or sink append.
+
+### Method
+- Prepare a maximum 12,000-character Stage2 payload and bind it to a writer
+  batch using actual descriptor and V30 prepare functions.
+- Attempt canonical-only fake-store persistence through V43/V42/V1 builder.
+- Confirm size rejection leaves revision, pending descriptor and append state
+  unchanged; dispatch and fake sink append are not reached.
+- Run a small-payload control through descriptor persistence, durable dispatch
+  intent, one fake append, explicit ACK observation and ACK persistence.
+
+### Artifacts
+- Added `FactCompactionProductionRestoreV47PayloadOverflowFailClosedContract.gs`.
+- Added `scripts/test-mantul-restore-v47-payload-overflow-fail-closed.js`.
+- Wired V47 into the audit index CI runner.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V47_HANDOFF.md`.
+
+### Verification
+V47 awaits CI. Fake sink counter is not a real sink or concurrency guarantee.
+
+### Boundaries
+Fake-only and pure serialization. No operational coordinator/adapter
+modifications or execution; no Apps Script function/service execution; no
+spreadsheet/range I/O; no Script Properties, real ScriptLock or real sink;
+no production/backup/FACT/Gate/restore writer; no triggers, deployment, or
+permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
+unauthorized; production restore `NOT READY`; no exactly-once claim.
