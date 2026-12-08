@@ -10,7 +10,7 @@
  */
 const MANTUL_RESTORE_V37_DESIGN_ = Object.freeze({
   schemaVersion: 1,
-  canonicalAuditOwner: 'coordinatorAuditState',
+  canonicalAuditOwner: 'session.coordinatorAuditState',
   revisionOwner: 'envelope.revision',
   workerTokenFields: ['operationId','observedRevision'],
   commitRule: 'expectedRevision === loaded.observedRevision',
