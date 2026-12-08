@@ -59,10 +59,12 @@ This resolves the V34 duplication: V34 embedded coordinator audit state in the s
 
 - `FactCompactionProductionRestoreV37SingleOwnerAggregateDesignContract.gs`
 - `scripts/test-mantul-restore-v37-single-owner-aggregate-design.js`
+- `FactCompactionProductionRestoreV37NativeCoordinatorIntegrationDesignContract.gs` (companion lifecycle-order/interlock invariant model)
+- `scripts/test-mantul-restore-v37-native-coordinator-integration-design.js`
 - V37 hook in `scripts/test-mantul-audit-event-id-index-contract.js`
 - This handoff and the work-journal entry.
 
-The V37 pure contract contains 12 assertions; the Node runner adds 7 static source assertions. Treat these counts as expected until the CI run is inspected.
+The single-owner aggregate contract contains 12 pure assertions plus 7 static source assertions. The companion lifecycle-order/interlock design contract contains 20 invariant assertions plus 10 static source assertions. The companion's canonical owner is explicitly `session.coordinatorAuditState`, matching the fixed V1 envelope builder; no unsupported top-level envelope property is introduced. CI results must be inspected before calling the checkpoint complete.
 
 ## Boundaries
 
