@@ -2722,3 +2722,52 @@ ScriptLock or real sink; no production/backup/FACT/Gate/restore writer;
 no triggers, deployment, or permission changes. Candidate A2a Phase 4 remains
 `FAIL_STOP`; Phase 5/6 unauthorized; operational integration unauthorized;
 production restore **NOT READY**; no exactly-once claim.
+
+
+## 8 December 2026 — V55 competing writers across restart and commit-marker races
+
+### Scope
+Added a pure in-memory fake contract for two or more workers preparing from the
+same committed generation, racing to advance the generation, and resuming with
+serialized worker tokens after a simulated process restart. The suite is
+deterministic and does not invoke the Apps Script adapter or any operational
+coordinator.
+
+### Changes
+- Added `FactCompactionProductionRestoreV55CompetingWritersContract.gs`.
+- Added `scripts/test-mantul-restore-v55-competing-writers.js`.
+- Wired the V55 runner into `scripts/test-mantul-audit-event-id-index-contract.js`.
+- The fake store binds each worker token to worker ID, commit ID, expected
+  generation/revision, candidate parent generation, payload digest, and
+  revision. A single modeled marker replacement advances the visible state.
+- The fake history checks monotonic generations, parent links, unique commit
+  IDs, and agreement with the current marker. Same commit ID + same digest is
+  treated as an idempotent observation; reuse of an ID for another candidate
+  fails closed.
+
+### Assertions
+20 cases cover same-parent competing preparation, first-writer-wins CAS,
+stale worker restart rejection, lost-response readback, identical retry,
+commit-ID reuse, marker replay, forked candidate, worker-token restart,
+candidate/parent/identity tampering, exact revision advance, pre-marker and
+post-marker crash cut-points, duplicate/gapped history, marker digest mismatch,
+generation regression, read-only restart, and monotonic multi-generation history.
+
+### Validation status
+The contract and runner have been added and wired. CI validation is pending;
+do not mark V55 passed until the integrated workflow for the final handoff
+commit succeeds and the branch/main refs are independently checked.
+
+### Interpretation and boundaries
+The marker swap, CAS, history, and restart token are deterministic fake
+semantics only. They do not establish that Apps Script properties, Sheets,
+ScriptLock, or any production persistence mechanism provides atomicity,
+durability, or cross-execution compare-and-set. No cryptographic guarantee,
+external sink truth, exactly-once behavior, or production readiness is claimed.
+
+No Apps Script adapter execution; no Apps Script service, spreadsheet/range,
+Script Properties, real ScriptLock, or sink access; no production, backup,
+FACT, Gate, restore writer, trigger, deployment, or permission changes.
+Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 remain unauthorized;
+operational integration remains unauthorized; production restore remains
+`NOT READY`.
