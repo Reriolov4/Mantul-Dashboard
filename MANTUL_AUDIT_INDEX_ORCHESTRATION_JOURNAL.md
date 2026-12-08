@@ -2597,3 +2597,43 @@ source push to the isolated Apps Script test project. V52 executed 14 assertions
 with zero failures. The final result remains fake-only; no Apps Script function
 was executed. Branch head and main head were independently verified, with main
 unchanged at `40f4e4d4eabfefb9474772d0c8627be9e913443a`.
+
+
+## 8 December 2026 — V53 serialized evidence / restart fencing
+
+V52 final validation was completed by workflow #916 / run `47959349341` on
+`65a53427520f8e666ebfe3e9e6e7bbdef55f6e96`: SUCCESS. The full wired Node
+audit, `clasp` setup, and isolated source push passed. V52 had 14 assertions
+with zero failures. No Apps Script function was executed.
+
+Added V53 JSON round-trip fake persistence contract:
+- `FactCompactionProductionRestoreV53SerializedEvidenceRestartFencingContract.gs`
+- `scripts/test-mantul-restore-v53-serialized-evidence-restart-fencing.js`
+- Wired into `scripts/test-mantul-audit-event-id-index-contract.js`
+- `MANTUL_AUDIT_INDEX_ORCHESTRATION_V53_HANDOFF.md`
+
+The versioned fake envelope serializes state, evidence ledger, consumed marker,
+and sequence counter. Re-instantiation simulates a process restart. Evidence
+must match the persisted ledger, identity, revision, and current state. Consumed
+and stale reports remain rejected after further JSON round trips. Unknown
+envelope schema, duplicate evidence IDs, malformed ledger entries, and invalid
+revision transitions fail closed.
+
+15 assertions cover successful evidence validation after restart; stale evidence
+after transition/restart; replay rejection after restart; persisted consumption
+of stale reports; unconsumed ledger survival; same-revision snapshot tampering;
+identity/revision/digest tampering; foreign operation; duplicate ledger IDs;
+unknown schema; malformed ledger; exact +1 revision; and read-only behavior.
+
+The JSON round trip is an in-memory fake only. It does not establish real
+durability, cryptographic integrity, Apps Script persistence, or sink truth.
+V53 CI pending until the complete wired Node audit and isolated source-sync
+workflow pass.
+
+All V53 work remains source/documentation-only and fake-only. No operational
+coordinator/adapter change or execution; no Apps Script function/service
+execution; no spreadsheet/range I/O; no Script Properties, real ScriptLock,
+or real sink; no production/backup/FACT/Gate/restore writer; no triggers,
+deployment, or permission changes. Candidate A2a Phase 4 remains FAIL_STOP;
+Phase 5/6 unauthorized; operational integration unauthorized; production
+restore NOT READY; no exactly-once claim.
