@@ -230,3 +230,5 @@ require('./test-mantul-restore-v36-native-integration-gap-audit.js');
 
 // V37 single-owner persisted aggregate design; pure/fake-only, no runtime integration.
 require('./test-mantul-restore-v37-single-owner-aggregate-design.js');
+// V37 single-owner native coordinator integration design; design/static only.
+require('./test-mantul-restore-v37-native-coordinator-integration-design.js');
