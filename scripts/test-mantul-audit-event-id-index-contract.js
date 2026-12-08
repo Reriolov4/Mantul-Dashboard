@@ -299,3 +299,6 @@ require('./test-mantul-restore-v58-checkpoint-compaction-rotation.js');
 
 // V59 fake-only checkpoint witness loss, corruption and disaster recovery.
 require('./test-mantul-restore-v59-witness-disaster-recovery.js');
+
+// V60 fake-only authority governance and quorum-policy transition.
+require('./test-mantul-restore-v60-authority-governance.js');
