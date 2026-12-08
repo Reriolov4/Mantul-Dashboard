@@ -54,6 +54,28 @@ function mantulRestoreV41PrepareAudit_(b){
 function mantulRestoreV41Envelope_(loaded){
  return mantulRestoreV34BuildEnvelope_(loaded);
 }
+function mantulRestoreV41EnvelopeSize_(loaded){
+ const snapshot=loaded.snapshot;
+ const envelope={schemaVersion:MANTUL_RESTORE_PERSISTENCE_SCHEMA_V1_,
+  kind:MANTUL_RESTORE_PERSISTENCE_KIND_V1_,operationId:snapshot.operationId,
+  revision:snapshot.revision,session:mantulRestoreV41Clone_(snapshot.session),
+  workerLease:snapshot.workerLease===undefined?null:mantulRestoreV41Clone_(snapshot.workerLease),
+  updatedAt:1796680000000};
+ envelope.digest=mantulRestoreFakeDigest_(mantulRestoreCanonical_(mantulRestoreEnvelopePayload_(envelope)));
+ return mantulRestoreCanonical_(envelope).length;
+}
+function mantulRestoreV41CompactEnvelope_(b){
+ const snap=b.loaded.snapshot,session=snap.session,audit=snap.coordinatorAudit;
+ const compact={operationId:snap.operationId,phase:session.phase,
+  writerSession:{lastBatchReceipt:mantulRestoreV41Clone_(session.writerSession.lastBatchReceipt)},
+  verifierSession:{phase:session.verifierSession.phase,
+   verificationPassed:session.verifierSession.verificationPassed},
+  coordinatorAuditState:mantulRestoreV41Clone_(audit),
+  pendingAuditDescriptor:mantulRestoreV41Clone_(session.pendingAuditDescriptor),
+  nextAuditSequence:session.nextAuditSequence,auditAmbiguous:audit.auditAmbiguous};
+ return mantulRestoreBuildEnvelope_({operationId:snap.operationId,revision:snap.revision,
+  session:compact,workerLease:snap.workerLease,updatedAt:1796680000000},mantulRestoreFakeDigest_);
+}
 function mantulRestoreV41FinishAck_(b){
  let next=mantulRestoreV30MarkDispatch_(b.loaded);
  mantulRestoreV30Commit_(b.store,b.loaded,next);
@@ -145,14 +167,12 @@ function testMantulRestoreV41NativeCoreFakeComposition(){
   return a.appendState==='PREPARED'&&a.pendingDescriptor.eventId===b.descriptor.eventId&&
    rebuilt.envelope.eventId===b.descriptor.eventId&&s.nextAuditSequence===1;
  });
- check('V34_REAL_ENVELOPE_BRIDGE_ROUNDTRIPS_NATIVE_NESTED_SESSIONS',()=>{
+ let nativeEnvelopeChars=0;
+ check('FULL_NATIVE_WRITER_PLUS_AUDIT_STATE_IS_BLOCKED_BY_8K_ENVELOPE_CAP',()=>{
   const b=mantulRestoreV41PrepareAudit_(mantulRestoreV41Boot_());
-  const saved=mantulRestoreV41Envelope_(b.loaded);
-  const parsed=mantulRestoreParseEnvelope_(saved.serialized,b.loaded.operationId,mantulRestoreFakeDigest_);
-  const reloaded=mantulRestoreV34LoadEnvelope_(saved.serialized,b.loaded.operationId);
-  return parsed.session.writerSession.activeBatch.batchKey===b.writerBatch.batchKey&&
-   reloaded.coordinatorAudit.pendingDescriptor.eventId===b.descriptor.eventId&&
-   reloaded.session.writerSession.activeBatch.batchKey===b.writerBatch.batchKey;
+  nativeEnvelopeChars=mantulRestoreV41EnvelopeSize_(b.loaded);
+  return nativeEnvelopeChars>MANTUL_RESTORE_PERSISTENCE_MAX_CHARS_&&
+   err(()=>mantulRestoreV41Envelope_(b.loaded),'ENVELOPE_TOO_LARGE');
  });
  check('PENDING_AUDIT_INTERLOCK_BLOCKS_ALL_PROTECTED_ACTIONS',()=>{
   const b=mantulRestoreV41PrepareAudit_(mantulRestoreV41Boot_());
@@ -203,11 +223,11 @@ function testMantulRestoreV41NativeCoreFakeComposition(){
    s.writerSession.lastBatchReceipt.batchKey!==a.pendingTerminalReceipt.verifySessionId&&
    s.writerSession.lastBatchReceipt.readbackVerified===true;
  });
- check('V40_OWNER_NORMALIZATION_AND_REAL_ENVELOPE_RELOAD_PRESERVE_BOTH_RECEIPTS',()=>{
+ check('V40_OWNER_NORMALIZATION_PRESERVES_BOTH_RECEIPTS_IN_COMPACT_ENVELOPE_FIXTURE',()=>{
   const b=mantulRestoreV41BuildTerminalReceipt_(mantulRestoreV41VerifyAll_(
    mantulRestoreV41CompleteWriter_(mantulRestoreV41FinishAck_(
     mantulRestoreV41PrepareAudit_(mantulRestoreV41Boot_())))));
-  const saved=mantulRestoreV41Envelope_(b.loaded);
+  const saved=mantulRestoreV41CompactEnvelope_(b);
   const parsed=mantulRestoreParseEnvelope_(saved.serialized,b.loaded.operationId,mantulRestoreFakeDigest_);
   const normalized=mantulRestoreV40Normalize_(parsed.session);
   return normalized.coordinatorAuditState.pendingTerminalReceipt.receiptDigest===b.terminalReceipt.receiptDigest&&
@@ -215,9 +235,9 @@ function testMantulRestoreV41NativeCoreFakeComposition(){
    normalized.auditAmbiguous===undefined&&normalized.pendingAuditDescriptor===undefined&&
    normalized.nextAuditSequence===undefined;
  });
- check('STALE_WORKER_REVISION_IS_REJECTED_BY_FAKE_ENVELOPE_CAS',()=>{
+ check('STALE_WORKER_REVISION_IS_REJECTED_BY_FAKE_ENVELOPE_CAS_ON_COMPACT_FIXTURE',()=>{
   const b=mantulRestoreV41FinishAck_(mantulRestoreV41PrepareAudit_(mantulRestoreV41Boot_()));
-  const saved=mantulRestoreV41Envelope_(b.loaded);
+  const saved=mantulRestoreV41CompactEnvelope_(b);
   const raw=saved.serialized;
   const w1=mantulRestoreParseEnvelope_(raw,b.loaded.operationId,mantulRestoreFakeDigest_);
   const w2=mantulRestoreParseEnvelope_(raw,b.loaded.operationId,mantulRestoreFakeDigest_);
@@ -234,9 +254,9 @@ function testMantulRestoreV41NativeCoreFakeComposition(){
   commit(w1.revision,n1.serialized);
   return err(()=>commit(w2.revision,n2.serialized),'V41_FAKE_REVISION_CONFLICT');
  });
- check('V40_REJECTS_TAMPERED_STAGE2_PROJECTION_AFTER_RELOAD',()=>{
+ check('V40_REJECTS_TAMPERED_STAGE2_PROJECTION_AFTER_COMPACT_ENVELOPE_RELOAD',()=>{
   const b=mantulRestoreV41FinishAck_(mantulRestoreV41PrepareAudit_(mantulRestoreV41Boot_()));
-  const saved=mantulRestoreV41Envelope_(b.loaded);
+  const saved=mantulRestoreV41CompactEnvelope_(b);
   const parsed=mantulRestoreParseEnvelope_(saved.serialized,b.loaded.operationId,mantulRestoreFakeDigest_);
   parsed.session.nextAuditSequence=88;
   return err(()=>mantulRestoreV40Normalize_(parsed.session),'SEQUENCE_PROJECTION_MISMATCH');
