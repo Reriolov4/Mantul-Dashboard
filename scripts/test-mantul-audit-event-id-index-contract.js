@@ -287,3 +287,6 @@ require('./test-mantul-restore-v54-crash-consistent-envelope.js');
 // V55 fake-only competing-writer CAS races across restart and commit-marker visibility.
 require('./test-mantul-restore-v55-competing-writers-restart-races.js');
 
+// V56 fake-only three-way contention and ABA generation identity fencing.
+require('./test-mantul-restore-v56-three-way-aba-generation-identity.js');
+
