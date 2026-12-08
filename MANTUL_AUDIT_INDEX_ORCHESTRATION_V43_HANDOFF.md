@@ -37,7 +37,7 @@ V42 shows the canonical-only state shape fits within the V1 envelope cap across 
 
 ## Verification
 
-V43 is awaiting CI. A fake store cut-point pass is not proof of Apps Script Properties atomicity, ScriptLock concurrency or real cross-execution CAS.
+Workflow #838 / run `47953418329` concluded **SUCCESS**. V43 passed 9/9 fake-only adversarial assertions, the full Node contract suite passed, and source synchronization to the isolated Apps Script test project succeeded. The first V43 attempt exposed a stale root `auditAmbiguous` projection after V30 dispatch transition; the corrected fake store now regenerates Stage2 and ambiguity projections from canonical state before serialization, while direct serialization still rejects tampered projections. A fake store cut-point pass is not proof of Apps Script Properties atomicity, ScriptLock concurrency or real cross-execution CAS.
 
 ## Boundaries
 
