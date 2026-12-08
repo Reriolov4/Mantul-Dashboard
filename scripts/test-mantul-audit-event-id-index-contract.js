@@ -259,3 +259,6 @@ require('./test-mantul-restore-v45-payload-envelope-boundary.js');
 
 // V46 measures event payload capacity after prior ACK/readback and during verifier batches.
 require('./test-mantul-restore-v46-later-lifecycle-payload-capacity.js');
+
+// V47 proves oversized Stage2-valid descriptors fail before dispatch or fake sink append.
+require('./test-mantul-restore-v47-payload-overflow-fail-closed.js');
