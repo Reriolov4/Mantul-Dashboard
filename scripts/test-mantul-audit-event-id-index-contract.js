@@ -296,3 +296,6 @@ require('./test-mantul-restore-v57-history-truncation-recovery-fork.js');
 // V58 fake-only checkpoint compaction and trusted anchor rotation.
 require('./test-mantul-restore-v58-checkpoint-compaction-rotation.js');
 
+
+// V59 fake-only checkpoint witness loss, corruption and disaster recovery.
+require('./test-mantul-restore-v59-witness-disaster-recovery.js');
