@@ -18,7 +18,7 @@ const files=[
 const sandbox={console};vm.createContext(sandbox);
 for(const file of files)vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),sandbox,{filename:file,timeout:10000});
 const r=vm.runInContext('testMantulRestoreV41NativeCoreFakeComposition()',sandbox,{timeout:30000});
-if(!r||r.ok!==true||r.tests!==11||r.failures.length||
+if(!r||r.ok!==true||r.tests!==12||r.failures.length||
  r.actualWriterCoreInvoked!==true||r.actualVerifierCoreInvoked!==true||
  r.actualStage2PrepareRebuildAcknowledgeInvoked!==true||
  r.actualV30CoordinatorTransitionsInvoked!==true||r.actualV34EnvelopeBridgeInvoked!==true||
@@ -30,4 +30,4 @@ if(!r||r.ok!==true||r.tests!==11||r.failures.length||
  r.phase5Allowed!==false||r.phase6Allowed!==false||r.exactlyOnceClaimed!==false||r.safeToIntegrate!==false){
  console.error('MANTUL RESTORE V41 FAILED:',JSON.stringify(r));process.exit(1);
 }
-console.log('MANTUL RESTORE V41 PASS:',JSON.stringify(r));module.exports=r;
+console.log('MANTUL RESTORE V41 PASS WITH BLOCKER:',JSON.stringify(r));module.exports=r;
