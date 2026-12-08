@@ -280,3 +280,6 @@ require('./test-mantul-restore-v52-stale-evidence-fencing.js');
 
 // V53 JSON round-trip restart fencing for persisted stale evidence; fake persistence only.
 require('./test-mantul-restore-v53-serialized-evidence-restart-fencing.js');
+
+// V54 fake-only crash-consistent envelope cutpoints and restart recovery.
+require('./test-mantul-restore-v54-crash-consistent-envelope.js');
