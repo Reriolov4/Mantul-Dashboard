@@ -49,8 +49,12 @@ and verifier progress, missing-owner rejection, and authorization boundaries.
 
 ## Verification
 
-V40 is awaiting CI. A passing pure design contract does not prove operational
-integration, Apps Script persistence semantics, or runtime interlocks.
+Workflow #802 / run `47951757740` concluded **SUCCESS**. V40 passed
+12/12 pure assertions, the complete Node contract suite passed, and 92 files
+synchronized to the isolated Apps Script test project. No Apps Script function
+was executed and no deployment occurred. A passing pure design contract does
+not prove operational integration, Apps Script persistence semantics, or
+runtime interlocks.
 
 ## Boundaries
 
