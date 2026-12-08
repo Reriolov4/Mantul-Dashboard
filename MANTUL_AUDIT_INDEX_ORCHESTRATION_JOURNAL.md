@@ -2057,11 +2057,17 @@ the operational coordinator.
 - In-memory fake CAS using actual next-envelope revision helper.
 
 ### Assertions
-11 tests cover writer batch preparation, descriptor persistence, envelope
-roundtrip, four protected action interlocks, durable ACK sequence advancement,
-writer receipt preservation, fake writer completion, fake verifier completion,
-terminal receipt separation, normalized envelope reload, stale revision
-rejection, and tampered projection rejection.
+12 tests cover writer batch preparation, descriptor persistence, full native
+envelope size measurement, four protected action interlocks, durable ACK
+sequence advancement, writer receipt preservation, fake writer completion,
+fake verifier completion, terminal receipt separation, compact-envelope owner
+normalization, stale revision rejection, and tampered projection rejection.
+
+The first V41 CI run failed because the full native writer session plus audit
+state exceeds the actual 8,000-character V1 envelope cap. The size guard is
+not bypassed. V41 now records this as an explicit blocking finding and uses a
+separately labeled compact fixture only for isolated envelope/CAS/normalizer
+checks; this does not prove the full native session is persistable.
 
 The terminal verifier receipt is synthesized by the fake test wrapper after
 the actual pure verifier core reaches VERIFIED. The native verifier core does
@@ -2076,8 +2082,10 @@ atomicity or real cross-execution behavior.
 - Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V41_HANDOFF.md`.
 
 ### Verification
-V41 awaits CI. Do not call it passed until the complete Node suite and isolated
-Apps Script source synchronization have both succeeded.
+The corrected V41 run awaits CI. Do not call it passed until the complete
+Node suite and isolated Apps Script source synchronization have both
+succeeded. Even if the test suite passes, the measured full-session envelope
+size remains a blocker requiring a separate storage design.
 
 ### Boundaries
 No operational coordinator or adapter changes/execution; no Apps Script
