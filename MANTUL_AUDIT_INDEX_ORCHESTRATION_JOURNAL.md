@@ -2540,3 +2540,39 @@ the classifier correctly stopped earlier at the contradictory terminal
 evidence guard. The test now clears those fields before asserting the
 unknown-phase branch. No classifier logic or operational source changed.
 Corrected CI is pending.
+
+
+## 8 December 2026 — V52 stale evidence fencing
+
+V51 CI correction and source synchronization completed successfully:
+- Workflow #901 / run `47957479683`: **SUCCESS**.
+- Workflow #902 / run `47957496764`: **SUCCESS**.
+- Workflow #903 / run `47957504885`: **SUCCESS**.
+The three runs include the corrected V51 test and isolated source-sync workflow.
+
+Added V52 pure in-memory fake contract:
+- `FactCompactionProductionRestoreV52StaleEvidenceFencingContract.gs`
+- `scripts/test-mantul-restore-v52-stale-evidence-fencing.js`
+- Wired into `scripts/test-mantul-audit-event-id-index-contract.js`.
+
+V52 models an audit report bound to operation/batch/event identity, observed revision,
+and a deterministic snapshot representation. Validation rejects an old report after
+a later revision, rejects identity/digest conflicts, and consumes report tokens once.
+Even a fresh report is explicitly read-only and cannot authorize append, ACK, or retry.
+Revision transitions require exact monotonic +1 and preserve operation/batch/event identity.
+
+Thirteen assertions cover report binding, current-snapshot acceptance, stale revision
+rejection, stale append/ACK/retry denial, fresh-report non-authorization, digest/identity
+separation, one-shot replay denial, immutability during stale checks, monotonic revision,
+and stale-worker protection of a newer winner.
+
+CI verification for V52 is pending; do not call V52 complete until the wired Node audit
+and isolated source-sync workflow pass. The digest is a deterministic fake snapshot
+binding, not a cryptographic integrity proof or external durable receipt.
+
+All V52 work remains source/documentation-only and fake-only. No Apps Script adapter
+execution, Apps Script service execution, spreadsheet/range I/O, Script Properties,
+real ScriptLock or real sink, production/backup/FACT/Gate/restore writer, trigger,
+deployment, or permission change. Candidate A2a Phase 4 remains `FAIL_STOP`;
+Phase 5/6 unauthorized; operational integration unauthorized; production restore
+**NOT READY**; no exactly-once claim.
