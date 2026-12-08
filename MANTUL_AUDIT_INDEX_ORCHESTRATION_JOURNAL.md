@@ -2413,3 +2413,24 @@ Workflow #876 / run 47955410585 concluded SUCCESS:
 https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47955410585
 
 All 18 V48 static source-to-plan assertions passed, the full Node audit suite passed, and source synchronization to the isolated Apps Script test project succeeded. An initial assertion-only failure was corrected by aligning the plan checks to the actual handoff wording; no operational code changed. This result validates the blueprint only, not native integration or production readiness.
+
+ 
+## 8 December 2026 — V49 adversarial immutable revision fencing
+
+### Objective
+Strengthen the basic V30 stale-worker CAS checks with adversarial fake-only tests for competing workers, token immutability, fail-before-write, write-then-throw, replay, revision-step validation and operation/store binding.
+
+### Design
+V49 adds a proposed reference fake store that issues immutable, deeply frozen, store-local one-shot worker tokens. Commit requires the original observed revision and exact +1 candidate revision. A failed or uncertain attempt consumes the token; reload is mandatory. This is not yet native coordinator behavior.
+
+### Adversarial coverage
+12 assertions cover immutable token/snapshot, two workers at same revision, winner retention, attempted rebase mutation, fail-before-write reload, write-then-throw reload, revision skip, operation mismatch, foreign-store token, successful token replay and stale-worker reload requirement.
+
+### Artifacts
+- Added FactCompactionProductionRestoreV49AdversarialRevisionFencingContract.gs.
+- Added scripts/test-mantul-restore-v49-adversarial-revision-fencing.js.
+- Added MANTUL_AUDIT_INDEX_ORCHESTRATION_V49_HANDOFF.md.
+- Wired V49 into the isolated audit-index Node runner.
+
+### Boundaries
+Only in-memory fake CAS and pure V30 transition functions. No operational coordinator/adapter changes or execution; no Apps Script function/service execution; no spreadsheet/range I/O; no Script Properties, real ScriptLock or real sink; no production/backup/FACT/Gate/restore writer; no triggers, deployment or permission changes. Candidate A2a Phase 4 remains FAIL_STOP; Phase 5/6 unauthorized; operational integration unauthorized; production restore NOT READY; no exactly-once claim. CI pending.
