@@ -2317,8 +2317,18 @@ bypass.
 - Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V46_HANDOFF.md`.
 
 ### Verification
-V46 awaits CI. The per-stage thresholds are fixture-specific; they must not
-be adopted as production settings without broader maximum-case review.
+Workflow #857 / run `47954139817` concluded **SUCCESS**: 9/9 fake-only
+assertions passed, the complete Node suite passed, and source synchronization
+to the isolated Apps Script test project succeeded.
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47954139817
+
+Measured thresholds: later writer batch after prior ACK/readback fits at 850
+payload canonical characters (839 raw blob; envelope 8,000 exactly); verifier
+batch after writer completion fits at 600 payload canonical characters (589
+raw blob; envelope 7,998). Both are below the declared 12,000 Stage2 cap.
+These are fixture-specific and not production settings. They demonstrate
+that later lifecycle metadata reduces payload capacity compared with V45's
+initial-pending fixture (1,276 canonical characters).
 
 ### Boundaries
 Fake-only and pure serialization. No operational coordinator/adapter
