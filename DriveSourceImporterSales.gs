@@ -26,17 +26,16 @@ function mantulDriveBuildMasters_() {
   mapValues.slice(1).forEach(function(r) {
     var sub = mantulDriveCode_(r[1]), cust = mantulDriveCode_(r[2]);
     if (sub && cust) customers[sub+'|'+cust] = {name:r[3] || '',code:cust,subdist:sub};
-    // KODE_BUATAN is the stable composite key. In the current master the
-    // displayed SUBDIST/SUB_DIST columns are reversed on some SOO rows
-    // (notably GMP LGS); derive the source entity from the key prefix and
-    // take the mapped SUB_DIST/PIC from the mapping row.
+    // KODE_BUATAN is the canonical composite: source SUBDIST + SALES_TYPE + target SUB_DIST.
+    // Some displayed SUBDIST/SUB_DIST cells are inconsistent (notably GMP LGS);
+    // use the key prefix for source entity and its suffix for target SUB_DIST.
     var routeKey = mantulDriveCode_(r[6]), type = mantulDriveCode_(r[8]);
     var marker = type === 'SOO' ? 'SOO' : (type === 'SO' ? 'SO' : '');
     var markerAt = marker ? routeKey.indexOf(marker) : -1;
     var routeSub = markerAt > 0 ? routeKey.slice(0,markerAt) : '';
     if (routeSub && type) {
       var suffix = routeKey.slice(markerAt+marker.length);
-      var route = {subDist:(suffix && suffix!=='0')?suffix:mantulDriveCode_(r[9]),
+      var route = {subDist:suffix || '0',
         pic:mantulDriveCode_(r[10]),mappingKey:routeKey,displaySubdist:mantulDriveCode_(r[7])};
       routeComposite[routeKey]=route;
       if (type==='SOO' && !routes[routeSub+'|'+type]) routes[routeSub+'|'+type]=route;
