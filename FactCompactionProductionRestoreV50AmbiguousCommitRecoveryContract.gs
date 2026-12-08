@@ -92,7 +92,8 @@ function testMantulRestoreV50AmbiguousCommitRecovery(){
    s.effectCount()===0&&s.read().receipt===null&&s.read().revision===1;
  });
  check('FAIL_BEFORE_WRITE_RETRY_REQUIRES_FRESH_LOAD',()=>{
-  const s=store(),t=s.load();s.applyEffectAndReceipt(t,'BEFORE');
+  const s=store(),t=s.load();
+  if(!err(()=>s.applyEffectAndReceipt(t,'BEFORE'),'FAIL_BEFORE_WRITE'))return false;
   if(!err(()=>s.applyEffectAndReceipt(t),'TOKEN_USED_OR_UNKNOWN'))return false;
   const fresh=s.load();s.applyEffectAndReceipt(fresh);
   return s.effectCount()===1&&s.read().phase==='WRITE_APPLIED';
