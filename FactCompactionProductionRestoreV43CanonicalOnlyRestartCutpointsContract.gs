@@ -5,10 +5,22 @@
  * or Apps Script persistence service is present.
  */
 function mantulRestoreV43Clone_(x){return JSON.parse(JSON.stringify(x));}
+function mantulRestoreV43RefreshProjections_(snapshot){
+ const next=mantulRestoreV43Clone_(snapshot),s=next.session,a=next.coordinatorAudit;
+ s.pendingAuditDescriptor=mantulRestoreV42Stage2DescriptorProjection_(a.pendingDescriptor);
+ s.nextAuditSequence=a.nextSequence;
+ s.auditAmbiguous=a.auditAmbiguous;
+ s.activeBatch=s.writerSession&&s.writerSession.activeBatch?
+  mantulRestoreV43Clone_(s.writerSession.activeBatch):
+  (s.verifierSession&&s.verifierSession.activeBatch?
+   mantulRestoreV43Clone_(s.verifierSession.activeBatch):null);
+ return next;
+}
 function mantulRestoreV43Build_(snapshot){
- const session=mantulRestoreV42PersistableSession_(snapshot.session,snapshot.coordinatorAudit);
- return mantulRestoreBuildEnvelope_({operationId:snapshot.operationId,
-  revision:snapshot.revision,session:session,workerLease:snapshot.workerLease||null,
+ const refreshed=mantulRestoreV43RefreshProjections_(snapshot);
+ const session=mantulRestoreV42PersistableSession_(refreshed.session,refreshed.coordinatorAudit);
+ return mantulRestoreBuildEnvelope_({operationId:refreshed.operationId,
+  revision:refreshed.revision,session:session,workerLease:refreshed.workerLease||null,
   updatedAt:1796680000000},mantulRestoreFakeDigest_);
 }
 function mantulRestoreV43Hydrate_(raw,operationId){
