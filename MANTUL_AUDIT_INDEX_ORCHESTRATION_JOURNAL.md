@@ -2933,3 +2933,49 @@ sink, production/backup/FACT/Gate/restore writer, triggers, deployment, or
 permission changes. Candidate A2a Phase 4 remains FAIL_STOP; Phase 5/6
 unauthorized; operational integration unauthorized; production restore
 NOT READY.
+
+
+## 8 December 2026 — V59 checkpoint witness loss, corruption and disaster recovery
+
+Added a deterministic fake-only witness resolution and backup recovery contract.
+Witnesses are independent test inputs with explicit authority IDs and a quorum
+policy. Invalid records do not count; duplicate authority IDs fail closed.
+Conflicting checkpoint claims at the same epoch are rejected independent of
+input order. When adjacent epochs are present, the newer witness must link to
+the prior checkpoint ID and digest. The highest observed epoch must itself
+meet quorum, preventing a stale majority from overriding a newer minority
+claim.
+
+Backup recovery requires exact agreement with the resolved high-water
+checkpoint, including checkpoint ID, epoch, generation, generation identity,
+digest, history root, prior checkpoint linkage and head identity. Missing
+primary storage may fall back to backup only when the backup matches the
+independently resolved witness. Missing quorum, stale backup, same-epoch
+split brain, corrupt descriptors, or broken witness continuity fail closed.
+Recovery paths are read-only.
+
+Artifacts:
+- `FactCompactionProductionRestoreV59WitnessDisasterRecoveryContract.gs`
+- `scripts/test-mantul-restore-v59-witness-disaster-recovery.js`
+- Wired into `scripts/test-mantul-audit-event-id-index-contract.js`
+- `MANTUL_AUDIT_INDEX_ORCHESTRATION_V59_HANDOFF.md`
+
+The suite has 31 deterministic fake assertions. CI validation for the final
+V59 commit is pending; do not mark V59 complete until the integrated Node
+audit and isolated source-sync workflow pass.
+
+Critical limitations: witness quorum members, independence, authenticity and
+monotonicity are assumed inputs in this fake. Digests are deterministic JSON
+fingerprints, not cryptographic hashes or signatures. No real external trust
+store, high-water persistence, Apps Script atomicity/durability, real lock/CAS,
+sink truth, exactly-once behavior, or production readiness is established.
+If a newer checkpoint cannot be established by an independently trusted
+high-water witness, an older backup must not be accepted.
+
+All work remains source/documentation-only and fake-only. No Apps Script
+adapter execution/change; no Apps Script service execution; no spreadsheet or
+range I/O; no Script Properties, real ScriptLock or real sink; no
+production/backup/FACT/Gate/restore writer; no triggers, deployment or
+permission changes. Candidate A2a Phase 4 remains FAIL_STOP; Phase 5/6
+unauthorized; operational integration unauthorized; production restore
+NOT READY; no exactly-once claim.
