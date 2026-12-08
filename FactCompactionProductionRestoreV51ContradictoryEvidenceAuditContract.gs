@@ -60,7 +60,7 @@ function testMantulRestoreV51ContradictoryEvidence(){
  check('COMMIT_INTENT_WITH_NO_EFFECT_REMAINS_AMBIGUOUS_NO_RETRY',()=>{const x=fixture();x.state.phase='COMMIT_INTENT';x.state.terminalReceipt=null;x.state.ackObservation=null;x.state.receipt=null;x.state.activeBatch={batchId:'BATCH-V51'};x.effects=[];const r=audit(x);return r.classification==='CONSISTENT_NO_EFFECT_AMBIGUOUS'&&r.writes===0&&r.acks===0;});
  check('INVALID_RECEIPT_REVISION_STOPS',()=>{const x=fixture();x.state.receipt.revision=0;return stopped(x,'RECEIPT_REVISION_INVALID');});
  check('READ_ONLY_AUDIT_DOES_NOT_MUTATE_INPUTS',()=>{const x=fixture(),before=JSON.stringify(x);audit(x);return JSON.stringify(x)===before;});
- check('UNKNOWN_PHASE_FAILS_CLOSED',()=>{const x=fixture();x.state.phase='MYSTERY';return stopped(x,'UNRECOGNIZED_PHASE');});
+ check('UNKNOWN_PHASE_FAILS_CLOSED',()=>{const x=fixture();x.state.phase='MYSTERY';x.state.terminalReceipt=null;x.state.ackObservation=null;return stopped(x,'UNRECOGNIZED_PHASE');});
  return {ok:failures.length===0,testOnly:true,tests,failures,contractKind:'V51_CONTRADICTORY_EVIDENCE_READ_ONLY_AUDIT',classificationOnly:true,
  realSinkAppendAttempted:false,operationalCoordinatorModified:false,runtimeAdapterInvoked:false,appsScriptServicesAccessed:false,
  spreadsheetAccessed:false,scriptPropertiesAccessed:false,realLockAccessed:false,realSinkCreated:false,productionAccessed:false,
