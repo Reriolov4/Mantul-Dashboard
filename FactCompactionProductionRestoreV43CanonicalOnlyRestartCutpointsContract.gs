@@ -17,10 +17,9 @@ function mantulRestoreV43RefreshProjections_(snapshot){
  return next;
 }
 function mantulRestoreV43Build_(snapshot){
- const refreshed=mantulRestoreV43RefreshProjections_(snapshot);
- const session=mantulRestoreV42PersistableSession_(refreshed.session,refreshed.coordinatorAudit);
- return mantulRestoreBuildEnvelope_({operationId:refreshed.operationId,
-  revision:refreshed.revision,session:session,workerLease:refreshed.workerLease||null,
+ const session=mantulRestoreV42PersistableSession_(snapshot.session,snapshot.coordinatorAudit);
+ return mantulRestoreBuildEnvelope_({operationId:snapshot.operationId,
+  revision:snapshot.revision,session:session,workerLease:snapshot.workerLease||null,
   updatedAt:1796680000000},mantulRestoreFakeDigest_);
 }
 function mantulRestoreV43Hydrate_(raw,operationId){
@@ -45,7 +44,8 @@ function mantulRestoreV43Store_(initial){
    const current=mantulRestoreParseEnvelope_(raw,initial.operationId,mantulRestoreFakeDigest_);
    if(current.revision!==expected)throw new Error('MANTUL_RESTORE_V43_REVISION_CONFLICT');
    if(next.revision!==expected+1)throw new Error('MANTUL_RESTORE_V43_REVISION_STEP_INVALID');
-   const built=mantulRestoreV43Build_(next);
+   const refreshed=mantulRestoreV43RefreshProjections_(next);
+   const built=mantulRestoreV43Build_(refreshed);
    if(cut==='BEFORE'){cut=null;throw new Error('MANTUL_RESTORE_V43_FAIL_BEFORE_WRITE');}
    raw=built.serialized;
    if(cut==='AFTER'){cut=null;throw new Error('MANTUL_RESTORE_V43_WRITE_THEN_THROW');}
