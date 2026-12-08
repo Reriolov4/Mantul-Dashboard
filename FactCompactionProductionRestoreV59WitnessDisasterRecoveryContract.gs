@@ -34,6 +34,9 @@ function mantulV59Resolve_(witnesses,quorum){
  const byEpoch={};
  for(const w of valid){const k=String(w.epoch);(byEpoch[k]||(byEpoch[k]=new Set())).add(mantulV59Key_(w));}
  Object.keys(byEpoch).forEach(k=>{if(byEpoch[k].size>1)mantulV59Fail_('SAME_EPOCH_CONFLICT');});
+ const epochs=valid.map(w=>w.epoch).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b);
+ for(let i=1;i<epochs.length;i++){if(epochs[i]===epochs[i-1]+1){const prior=valid.find(w=>w.epoch===epochs[i-1]),next=valid.find(w=>w.epoch===epochs[i]);
+  if(next.previousCheckpointId!==prior.checkpointId||next.previousCheckpointDigest!==prior.digest)mantulV59Fail_('WITNESS_CHAIN_BROKEN');}}
  const highest=Math.max.apply(null,valid.map(w=>w.epoch));
  const latest=valid.filter(w=>w.epoch===highest),keys=new Set(latest.map(mantulV59Key_));
  if(keys.size!==1||latest.length<quorum)mantulV59Fail_('LATEST_WITNESS_QUORUM_UNAVAILABLE');
@@ -94,7 +97,7 @@ function testMantulRestoreV59WitnessDisasterRecovery(){
  check('PRIMARY_PREFERRED_WHEN_VALID',()=>mantulV59RecoverWithFallback_(backupNew,backupNew,quorum,2).source==='PRIMARY');
  check('FALLBACK_BACKUP_CANNOT_ROLL_BACK_HIGH_WATER',()=>err(()=>mantulV59RecoverWithFallback_(null,backupOld,quorum,2),'BACKUP_WITNESS_MISMATCH'));
  check('FALLBACK_REQUIRES_QUORUM',()=>err(()=>mantulV59RecoverWithFallback_(null,backupNew,[newA],2),'TRUST_QUORUM_UNAVAILABLE'));
- check('STALE_WITNESS_ALONE_CANNOT_AUTHORIZE_OLD_BACKUP',()=>{const newer=mantulV59Witness_('C',3,30,'D30');return err(()=>mantulV59Recover_(backupNew,[newA,newB,newer],2),'BACKUP_WITNESS_MISMATCH');});
+ check('STALE_WITNESS_ALONE_CANNOT_AUTHORIZE_OLD_BACKUP',()=>{const newer=mantulV59Witness_('C',3,30,'D30');return err(()=>mantulV59Recover_(backupNew,[newA,newB,newer],2),'LATEST_WITNESS_QUORUM_UNAVAILABLE');});
  check('LATEST_EPOCH_WITHOUT_QUORUM_FAILS_CLOSED',()=>{const c=mantulV59Witness_('C',3,30,'D30');return err(()=>mantulV59Resolve_([newA,newB,c],2),'LATEST_WITNESS_QUORUM_UNAVAILABLE');});
  check('CONFLICTING_EPOCHS_FAIL_REGARDLESS_OF_ORDER',()=>{const f=mantulV59Clone_(newB);f.digest='X';return err(()=>mantulV59Resolve_([f,newA],2),'SAME_EPOCH_CONFLICT');});
  check('ORDERING_DOES_NOT_CHANGE_RESOLUTION',()=>mantulV59Resolve_([newB,old,newA],2).checkpointId===mantulV59Resolve_([old,newA,newB],2).checkpointId);
@@ -103,7 +106,8 @@ function testMantulRestoreV59WitnessDisasterRecovery(){
  check('WITNESS_SCHEMA_CORRUPTION_FAILS_CLOSED',()=>{const b=mantulV59Clone_(newA);b.schema='BAD';return err(()=>mantulV59Resolve_([b],1),'TRUST_QUORUM_UNAVAILABLE');});
  check('RECOVERY_IS_READ_ONLY',()=>{const before=JSON.stringify(backupNew),w=JSON.stringify(quorum);mantulV59Recover_(backupNew,quorum,2);return JSON.stringify(backupNew)===before&&JSON.stringify(quorum)===w;});
  check('FALLBACK_IS_READ_ONLY',()=>{const before=JSON.stringify(backupNew);mantulV59RecoverWithFallback_(null,backupNew,quorum,2);return JSON.stringify(backupNew)===before;});
- check('WITNESS_CHAIN_PREVIOUS_LINK_IS_BOUND',()=>{const wrong=mantulV59Clone_(newA);wrong.previousCheckpointId='OTHER';return err(()=>mantulV59Recover_(backupNew,[wrong,newB],2),'SAME_EPOCH_CONFLICT')||mantulV59Recover_(backupNew,[wrong,mantulV59Clone_(wrong)],1).accepted===true;});
+ check('WITNESS_CHAIN_VALIDATES_PRIOR_CHECKPOINT_DIGEST',()=>{const a=mantulV59Clone_(newA),b=mantulV59Clone_(newB);a.previousCheckpointDigest='BAD';b.previousCheckpointDigest='BAD';return err(()=>mantulV59Resolve_([old,a,b],2),'WITNESS_CHAIN_BROKEN');});
+ check('WITNESS_CHAIN_PREVIOUS_LINK_IS_BOUND',()=>{const wrong=mantulV59Clone_(newA),wrongB=mantulV59Clone_(newB);wrong.previousCheckpointId='OTHER';wrongB.previousCheckpointId='OTHER';return err(()=>mantulV59Resolve_([old,wrong,wrongB],2),'WITNESS_CHAIN_BROKEN');});
  return {ok:failures.length===0,testOnly:true,tests,failures,contractKind:'V59_WITNESS_LOSS_CORRUPTION_DISASTER_RECOVERY',
   runtimeAdapterInvoked:false,appsScriptServicesAccessed:false,spreadsheetAccessed:false,scriptPropertiesAccessed:false,
   realLockAccessed:false,realSinkCreated:false,productionAccessed:false,backupAccessed:false,
