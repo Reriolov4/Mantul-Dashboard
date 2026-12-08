@@ -274,3 +274,6 @@ require('./test-mantul-restore-v50-ambiguous-commit-recovery.js');
 
 // V51 read-only adversarial classification of contradictory durable evidence.
 require('./test-mantul-restore-v51-contradictory-evidence-audit.js');
+
+// V52 stale audit evidence is revision/identity/digest fenced and never authorizes actions.
+require('./test-mantul-restore-v52-stale-evidence-fencing.js');
