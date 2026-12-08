@@ -2380,3 +2380,30 @@ spreadsheet/range I/O; no Script Properties, real ScriptLock or real sink;
 no production/backup/FACT/Gate/restore writer; no triggers, deployment, or
 permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
 unauthorized; production restore `NOT READY`; no exactly-once claim.
+
+ 
+## 8 December 2026 — V48 bounded native integration blueprint
+
+### Objective
+Translate V44 native call-site gaps and V42/V43 canonical persistence plus V45/V46/V47 payload findings into an ordered, reviewable integration blueprint. Static design only; no operational source changes.
+
+### Required invariants
+- Preserve immutable worker observedRevision; commit only against that exact revision and exact +1. Never fresh-read/rebase stale work.
+- coordinatorAuditState is the sole durable audit owner. Derive and validate compatibility projections before persistence.
+- Order descriptor persistence → dispatch-intent persistence → sink invocation → explicit ACK observation → ACK persistence.
+- Actual envelope builder is the authoritative size guard. V45/V46 fixture measurements (1,276 / 850 / 600 chars) are not production caps; overflow fails before dispatch and is never truncated.
+- Apply shared audit interlocks to writer/verifier protected actions, lease release and terminal readiness.
+- Persist verifier terminal receipt independently before terminal audit/activeBatch clear; keep it separate from writer readback receipt.
+- Reconciliation stays read-only until explicit ACK observation/persistence. Stale revision or unknown outcome stops for reload/reconciliation; no automatic retry/rebase.
+
+### Artifacts
+- Added FactCompactionProductionRestoreV48BoundedNativeIntegrationBlueprintContract.gs.
+- Added scripts/test-mantul-restore-v48-bounded-native-integration-blueprint.js.
+- Added MANTUL_AUDIT_INDEX_ORCHESTRATION_V48_HANDOFF.md.
+- Wired V48 into the isolated audit-index Node runner.
+
+### Validation
+V48 contains 18 static source-to-plan assertions. They confirm the previously observed native gaps and required blueprint invariants. CI is pending. A pass validates plan consistency only, not operational integration or readiness.
+
+### Boundaries
+No operational coordinator/adapter edits or execution; no Apps Script function/service execution; no spreadsheet/range I/O; no Script Properties, real ScriptLock or real sink; no production/backup/FACT/Gate/restore writer; no triggers, deployment, or permission changes. Candidate A2a Phase 4 remains FAIL_STOP; Phase 5/6 unauthorized; operational integration unauthorized; production restore NOT READY; no exactly-once claim.
