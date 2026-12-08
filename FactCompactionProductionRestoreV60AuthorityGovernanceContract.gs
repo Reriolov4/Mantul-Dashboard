@@ -108,8 +108,8 @@ function testMantulRestoreV60AuthorityGovernance(){
  check('ZERO_WITNESS_QUORUM_REJECTED',()=>{const q=mantulV60Proposal_(p1,['A','B'],0,2);return err(()=>mantulV60Approve_(p1,q,approvals),'POLICY_INVALID');});
  check('WITNESS_QUORUM_ABOVE_MEMBERS_REJECTED',()=>{const q=mantulV60Proposal_(p1,['A','B'],3,2);return err(()=>mantulV60Approve_(p1,q,approvals),'POLICY_INVALID');});
  check('GOVERNANCE_QUORUM_ABOVE_MEMBERS_REJECTED',()=>{const q=mantulV60Proposal_(p1,['A','B'],2,3);return err(()=>mantulV60Approve_(p1,q,approvals),'POLICY_INVALID');});
- check('NEW_POLICY_THRESHOLD_CHANGE_REQUIRES_OLD_POLICY_QUORUM',()=>{const q=mantulV60Proposal_(p1,['A','B','D'],1,1);return err(()=>mantulV60Approve_(p1,q,[approvals[0]]),'GOVERNANCE_QUORUM_UNAVAILABLE');});
- check('APPROVED_THRESHOLD_CHANGE_IS_BOUND_TO_PROPOSAL',()=>{const q=mantulV60Proposal_(p1,['A','B','D'],1,1);return mantulV60Approve_(p1,q,[approvals[0],approvals[1]]).policy.witnessQuorum===1;});
+ check('NEW_POLICY_THRESHOLD_CHANGE_REQUIRES_OLD_POLICY_QUORUM',()=>{const q=mantulV60Proposal_(p1,['A','B','D'],1,1);return err(()=>mantulV60Approve_(p1,q,[{authority:'A',proposalDigest:q.digest}]),'GOVERNANCE_QUORUM_UNAVAILABLE');});
+ check('APPROVED_THRESHOLD_CHANGE_IS_BOUND_TO_PROPOSAL',()=>{const q=mantulV60Proposal_(p1,['A','B','D'],1,1);return mantulV60Approve_(p1,q,[{authority:'A',proposalDigest:q.digest},{authority:'B',proposalDigest:q.digest}]).policy.witnessQuorum===1;});
  check('SAME_EPOCH_WITNESS_CONFLICT_REJECTED',()=>{const f=mantulV60Clone_(good[1]);f.checkpointId='FORK';return err(()=>mantulV60ResolveWitnesses_([good[0],f],p2),'WITNESS_SPLIT_BRAIN');});
  check('DUPLICATE_WITNESS_AUTHORITY_REJECTED',()=>err(()=>mantulV60ResolveWitnesses_([good[0],good[0]],p2),'WITNESS_DUPLICATE_AUTHORITY'));
  check('WITNESS_BELOW_NEW_QUORUM_REJECTED',()=>err(()=>mantulV60ResolveWitnesses_([good[0]],p2),'WITNESS_QUORUM_UNAVAILABLE'));
