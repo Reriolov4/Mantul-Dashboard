@@ -15,6 +15,8 @@ const checks=[
   persistence.includes('session:envelope.session')&&persistence.includes('workerLease:envelope.workerLease')],
  ['NATIVE_COORDINATOR_HAS_SEPARATE_AUDIT_AMBIGUITY_FLAG',
   coordinator.includes('auditAmbiguous:false,persistenceAmbiguous:false')],
+ ['V37_SESSION_AUDIT_AMBIGUITY_PROJECTION_IS_NOT_NORMALIZED',
+  coordinator.includes('auditAmbiguous:false')&&v37.includes('delete session.pendingAuditDescriptor;')&&!v37.includes('delete session.auditAmbiguous;')],
  ['WRITER_BATCH_RECEIPT_IS_NESTED_IN_WRITER_SESSION',
   writer.includes('next.lastBatchReceipt={')&&coordinator.includes('writerSession:writerSession')],
  ['V37_PROJECTION_PLACES_LEGACY_RECEIPT_AT_COORDINATOR_SESSION_ROOT',
@@ -39,7 +41,7 @@ const sandbox={};
 vm.createContext(sandbox);
 vm.runInContext(read('FactCompactionProductionRestoreV39NativeStateShapeMappingContract.gs'),sandbox,{timeout:5000});
 const result=vm.runInContext('testMantulRestoreV39NativeStateShapeMapping()',sandbox,{timeout:5000});
-if(failures.length||!result||result.ok!==true||result.checks!==10||
+if(failures.length||!result||result.ok!==true||result.checks!==11||
  result.failures.length||result.nativeIntegrationComplete!==false||
  result.safeToIntegrate!==false||result.runtimeAdapterInvoked!==false||
  result.appsScriptServicesAccessed!==false||result.spreadsheetAccessed!==false||
