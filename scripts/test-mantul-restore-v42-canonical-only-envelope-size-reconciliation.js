@@ -19,7 +19,7 @@ const files=[
 const sandbox={console};vm.createContext(sandbox);
 for(const file of files)vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),sandbox,{filename:file,timeout:10000});
 const r=vm.runInContext('testMantulRestoreV42CanonicalOnlyEnvelopeSizeReconciliation()',sandbox,{timeout:60000});
-if(!r||r.ok!==true||r.tests!==10||r.failures.length||
+if(!r||r.ok!==true||r.tests!==11||r.failures.length||
  r.actualPersistenceEnvelopeBuilderParserInvoked!==true||r.actualV40NormalizerInvoked!==true||
  r.actualStage2RebuilderInvoked!==true||r.actualV41NativeWriterVerifierFakesInvoked!==true||
  r.actualV30AuditTransitionsInvoked!==true||
