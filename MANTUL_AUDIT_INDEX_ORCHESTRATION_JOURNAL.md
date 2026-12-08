@@ -1990,3 +1990,45 @@ spreadsheet/range I/O, Script Properties, real ScriptLock, real sink,
 production/backup/FACT/Gate/restore writer, trigger, deployment, or permission
 changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
 production restore `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V40 native-shape single-owner refinement
+
+### Rationale
+V39 found that the generic V37 design did not fully distinguish the current
+native coordinator's top-level audit ambiguity projection, nested writer
+readback receipt, terminal verifier receipt, and transient persistence
+uncertainty. V40 refines the proposed state mapping before any operational
+integration.
+
+### Refined rules
+- Canonical EVENT_ID lifecycle owner remains
+  `session.coordinatorAuditState`.
+- Root-level `pendingAuditDescriptor`, `nextAuditSequence`, and
+  `auditAmbiguous` are transient Stage2/compatibility projections and are
+  validated then stripped before persistence.
+- `writerSession.lastBatchReceipt` remains an independent writer range
+  readback receipt. It is not a terminal verifier receipt.
+- `coordinatorAuditState.pendingTerminalReceipt` is the terminal verifier
+  receipt owner.
+- `persistenceAmbiguous` is an execution-local stop guard for uncertain
+  storage outcomes, not a second sink-audit state owner.
+- Writer and verifier progress remain nested in their respective sessions;
+  lease and CAS revision remain in envelope fields.
+
+### Artifacts
+- Added `FactCompactionProductionRestoreV40NativeShapeSingleOwnerRefinementContract.gs`.
+- Added `scripts/test-mantul-restore-v40-native-shape-single-owner-refinement.js`.
+- Wired V40 into the audit index CI runner.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V40_HANDOFF.md`.
+
+### Verification
+V40 is awaiting CI verification. Its 12 assertions are pure design tests;
+they do not execute the operational coordinator or Apps Script services.
+
+### Boundaries
+No operational coordinator/adapter changes or execution, Apps Script
+function/service execution, spreadsheet/range I/O, Script Properties, real
+ScriptLock, real sink, production/backup/FACT/Gate/restore writer, trigger,
+deployment, or permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`;
+Phase 5/6 unauthorized; production restore `NOT READY`; no exactly-once claim.
