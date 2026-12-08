@@ -42,9 +42,15 @@ They are not encryption, cryptographic integrity, durable storage guarantees,
 or proof of external sink truth.
 
 ## Validation
-V53 CI pending. Require the wired Node audit and isolated source-sync workflow
-to pass; independently verify branch and main heads. Do not treat a Node
-sub-step as full workflow success.
+Workflow #922 / run `47960918726` on commit
+`634b89009bdda7d3809c9bd204e09f38f8d456da`: **SUCCESS**. The complete wired Node
+audit passed, `clasp` setup completed, and source push to the isolated Apps Script
+test project succeeded. Branch head was independently verified at that SHA;
+`main` remained `40f4e4d4eabfefb9474772d0c8627be9e913443a`.
+
+Initial V53 runs #917–#921 failed because the malformed-ledger fixture mutated
+an entry before issuing a report. The fixture now issues evidence first and then
+corrupts the ledger shape; the corrected full workflow passed.
 
 ## Boundaries
 No operational coordinator/adapter changes or execution; no Apps Script function
