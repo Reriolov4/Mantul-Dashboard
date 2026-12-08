@@ -11,7 +11,7 @@ function mantulDriveMonthCode_(v) {
 
 function mantulDriveSalesTargetKey_(row) {
   return String(Number(row[0]))+'|'+mantulDriveMonthCode_(row[1])+'|'+
-    mantulDriveCode_(row[8])+'|'+mantulDriveCode_(row[14]);
+    mantulDriveCode_(row[8])+'|'+mantulDriveCode_(row[14])+'|'+mantulDriveCode_(row[15]);
 }
 
 function mantulDriveSalesRowKey_(row, includeCustomer) {
@@ -20,7 +20,7 @@ function mantulDriveSalesRowKey_(row, includeCustomer) {
   if (includeCustomer) parts.push(mantulDriveCode_(row[9]));
   parts.push(String(Math.round((mantulDriveNum_(row[13])||0)*10000)/10000));
   parts.push(String(Math.round((mantulDriveNum_(row[12])||0)*100)/100));
-  parts.push(mantulDriveCode_(row[8]),mantulDriveCode_(row[14]));
+  parts.push(mantulDriveCode_(row[8]),mantulDriveCode_(row[14]),mantulDriveCode_(row[15]));
   return parts.join('|');
 }
 
