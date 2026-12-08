@@ -2144,3 +2144,45 @@ spreadsheet/range I/O; no Script Properties, real ScriptLock, or real sink;
 no production/backup/FACT/Gate/restore writer; no triggers, deployment, or
 permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
 unauthorized; production restore `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V43 canonical-only restart / commit cut-point audit
+
+### Objective
+Test canonical-only envelope reload and uncertain commit outcomes after V42
+demonstrated that the normalized state fits within the 8,000-character cap.
+
+### Composition
+- Actual V1 envelope builder/parser.
+- V40 canonical owner normalization and Stage2 projection hydration.
+- V42 projection validation/stripping, preserving coordinator-only `batchKey`
+  in the canonical owner.
+- V30 prepare/dispatch/ACK observation/ACK persistence and action interlocks.
+- In-memory fake serialized-envelope store with fail-before-write and
+  write-then-throw outcomes.
+
+### 9 adversarial assertions
+Exact pending descriptor survives restart; fail-before-write preserves PREPARED;
+write-then-throw reloads ambiguous dispatch state; all protected actions remain
+blocked while ambiguous; explicit ACK observation and persistence advance
+sequence; stale worker is rejected; terminal verifier receipt survives reload
+separately from writer readback receipt; tampered projections fail closed; no
+sink append/runtime service exists in the harness.
+
+### Artifacts
+- Added `FactCompactionProductionRestoreV43CanonicalOnlyRestartCutpointsContract.gs`.
+- Added `scripts/test-mantul-restore-v43-canonical-only-restart-cutpoints.js`.
+- Wired V43 into the audit index CI runner.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V43_HANDOFF.md`.
+
+### Verification
+V43 awaits CI. Fake-store cut-point coverage does not prove Apps Script
+Properties atomicity, real ScriptLock behavior, or cross-execution CAS.
+
+### Boundaries
+Fake-only and pure serialization. No operational coordinator/adapter
+modification or execution; no Apps Script function/service execution; no
+spreadsheet/range I/O; no Script Properties, real ScriptLock, or real sink;
+no production/backup/FACT/Gate/restore writer; no triggers, deployment, or
+permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
+unauthorized; production restore `NOT READY`; no exactly-once claim.
