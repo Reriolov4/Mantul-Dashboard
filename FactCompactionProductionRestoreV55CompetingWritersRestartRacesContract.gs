@@ -104,7 +104,7 @@ function testMantulRestoreV55CompetingWritersRestartRace(){
  check('DUPLICATE_PERSISTED_COMMIT_IDS_FAIL_CLOSED',()=>{const s=boot(),d=s.snapshot();d.consumedCommitIds.push('GENESIS');return err(()=>restart(mantulRestoreV55Store_(d)).read(),'DUPLICATE_CONSUMED_ID');});
  check('COMMITTED_MARKER_PAYLOAD_SPLIT_FAILS_CLOSED',()=>{const s=boot(),d=s.snapshot();d.marker.generation=2;return err(()=>restart(mantulRestoreV55Store_(d)).read(),'DISK_INVALID');});
  check('RESTART_READ_IS_READ_ONLY',()=>{const s=boot(),before=JSON.stringify(s.snapshot());const r=restart(s).read();return r.generation===1&&JSON.stringify(s.snapshot())===before;});
- check('COMMIT_MARKER_WINNER_IS_MONOTONIC',()=>{const s=boot();s.commit(s.prepare('A','A-18',{phase:'A'}));const first=s.read();return err(()=>s.commit(s.prepare('B','B-18',{phase:'B'})),'CAS_CONFLICT')&&s.read().generation===first.generation;});
+ check('COMMIT_MARKER_WINNER_IS_MONOTONIC',()=>{const s=boot(),a=s.prepare('A','A-18',{phase:'A'}),b=s.prepare('B','B-18',{phase:'B'});s.commit(a);const first=s.read();return err(()=>s.commit(b),'CAS_CONFLICT')&&s.read().generation===first.generation&&s.read().state.phase==='A';});
  return {ok:failures.length===0,testOnly:true,tests,failures,contractKind:'V55_COMPETING_WRITERS_RESTART_MARKER_RACES',
   raceModel:'TWO_WORKERS_SAME_PARENT_FAKE_CAS',commitMarkerRaceCovered:true,restartFencing:true,
   realSinkAppendAttempted:false,operationalCoordinatorModified:false,runtimeAdapterInvoked:false,
