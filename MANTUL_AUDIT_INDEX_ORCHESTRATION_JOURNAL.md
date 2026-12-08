@@ -1915,3 +1915,26 @@ durability, operational coordinator behavior, or real sink behavior. No
 operational coordinator/adapter source was modified or executed. Candidate
 A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
 `NOT READY`; no exactly-once claim.
+
+
+### Final verification
+V38 passed **12/12** fake-only assertions in workflow #788 / run
+`47951159900`: **SUCCESS**. The complete Node contract suite passed and
+88-file source synchronization to the isolated Apps Script test project
+completed successfully. No Apps Script function was executed; no deployment
+occurred.
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47951159900
+
+The first integrated V38 run #785 failed on a test assertion that read
+`session` from the wrapper root rather than `body.session`. The fake
+serializer's envelope shape was clarified in the assertion; #788 is the
+passing checkpoint. No operational source change was required.
+
+### Status and limitations
+V38's serializer/parser are fake V1-shaped stubs, not the production
+persistence implementation. The tests do not prove Apps Script Properties
+atomicity, real ScriptLock semantics, cross-execution CAS, crash durability,
+operational coordinator behavior, or real sink behavior. Operational
+integration remains unauthorized. Candidate A2a Phase 4 remains `FAIL_STOP`;
+Phase 5/6 unauthorized; production restore `NOT READY`; no exactly-once
+claim.
