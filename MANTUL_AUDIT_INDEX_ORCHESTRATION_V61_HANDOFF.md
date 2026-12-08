@@ -26,6 +26,14 @@ V60 governed who may approve a policy transition. V61 adds an independently supp
 ## Assertions
 29 deterministic fake assertions cover initial pinning, approved anchor advance, previous-anchor continuity, stale policy rollback, high-water policy recovery, missing/insufficient quorum, duplicate authorities, split brain, latest-version quorum, anchor/policy tampering, stale transition input, old-governance quorum enforcement, skipped anchor versions, candidate ambiguity, order independence, and read-only behavior.
 
+## CI
+Workflow **#999** / run `47969383828` on contract commit
+`9ddb724d18771d05be5c74c9f78e0283fdabb859`: **SUCCESS**. V61 passed
+**29/29** with zero failures; the integrated Node audit passed, clasp setup
+succeeded, and source synchronization to the isolated Apps Script test
+project succeeded. This was source push only; no Apps Script function ran.
+Final handoff/journal commit validation is required to close V61.
+
 ## Critical limitations
 Anchor replicas and quorum membership are fake input records; their independence, authentication, durable monotonicity, and protection from rollback are not established. Anchor and policy digests are deterministic JSON strings, not cryptographic hashes or signatures. The trusted initial anchor is an assumed external input. This does not create a real external policy authority, durable anchor store, key management, Apps Script atomicity/durability, real lock/CAS, sink truth, exactly-once behavior, or production readiness. If the external high-water anchor is unavailable, recovery must fail closed.
 
