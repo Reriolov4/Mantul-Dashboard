@@ -2102,3 +2102,40 @@ real ScriptLock, or real sink; no production/backup/FACT/Gate/restore writer;
 no triggers, deployment, or permission changes. Candidate A2a Phase 4 remains
 `FAIL_STOP`; Phase 5/6 unauthorized; production restore `NOT READY`; no
 exactly-once claim.
+
+
+## 8 December 2026 — V42 canonical-only envelope size reconciliation
+
+### Rationale
+V41 found the full native writer-plus-audit envelope at 8,152 characters,
+152 over the V1 limit of 8,000. V42 tests the canonical-owner rule from V40:
+persist the coordinator audit state once, strip root compatibility projections
+and derived root activeBatch, then rehydrate Stage2 projections in memory.
+
+### Method
+- Use actual V40 normalizer to validate and strip duplicate projections.
+- Use actual V1 envelope builder/parser with the 8,000-character limit intact.
+- Rehydrate Stage2 projections from canonical coordinatorAuditState after reload.
+- Measure pending, acknowledged, writer-complete, verifier-complete and
+  terminal-receipt lifecycle states.
+- If a stage exceeds the cap, assert the builder rejects it and record it as
+  a blocker; never truncate state or bypass the size check.
+- Exercise stale-worker revision rejection on the canonical-only fake envelope.
+
+### Artifacts
+- Added `FactCompactionProductionRestoreV42CanonicalOnlyEnvelopeSizeReconciliationContract.gs`.
+- Added `scripts/test-mantul-restore-v42-canonical-only-envelope-size-reconciliation.js`.
+- Wired V42 into the audit index CI runner.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V42_HANDOFF.md`.
+
+### Verification
+V42 awaits CI. Even if all 10 test assertions pass, any lifecycle stage
+reported in `blockingStages` remains a storage-design blocker.
+
+### Boundaries
+Fake-only and pure serialization. No operational coordinator/adapter
+modification or execution; no Apps Script function/service execution; no
+spreadsheet/range I/O; no Script Properties, real ScriptLock, or real sink;
+no production/backup/FACT/Gate/restore writer; no triggers, deployment, or
+permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
+unauthorized; production restore `NOT READY`; no exactly-once claim.
