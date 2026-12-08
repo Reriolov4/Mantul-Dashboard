@@ -235,3 +235,6 @@ require('./test-mantul-restore-v37-native-coordinator-integration-design.js');
 
 // V38 adversarial single-owner envelope composition; fake-only serialized store.
 require('./test-mantul-restore-v38-single-owner-envelope-adversarial.js');
+
+// V39 static mapping of native session/audit/receipt ownership gaps.
+require('./test-mantul-restore-v39-native-state-shape-mapping.js');
