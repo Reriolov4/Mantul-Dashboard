@@ -79,7 +79,23 @@ Core-only candidate values:
 
 Important mapping rule: KODE_BUATAN prefix identifies source SUBDIST; suffix is canonical SUB_DIST. For SO, target SUB_DIST is part of the partition. For SOO, suffix may be 0 (e.g. GMP LGS) or the EPM entity. Do not infer SUB_DIST from inconsistent displayed cells in MAPPING TEAM.
 
-EPM's 292 CARTON mismatch candidates span 11 SKU codes. The older UOM audit has candidate implied UOM values, but approval columns are blank. Do not activate inferred overrides. DB/GMP CARTON matches current RAW after 3-decimal rounding using SKU.UOM.
+EPM's 292 CARTON mismatch candidates span these 11 SKU codes. The observed RAW implied UOM is only a candidate, not an approved override:
+
+| SKU | Current master UOM | Observed RAW implied UOM candidate | Mismatch rows |
+|---|---:|---:|---:|
+| CKPXB | 216 | 48 | 84 |
+| CKPXG | 12 | unresolved (RAW CARTON is 0) | 12 |
+| LCRSA | 40 | unresolved (RAW CARTON is 0) | 34 |
+| LNKOE | 300 | 250 | 8 |
+| LPRGU | 72 | unresolved (RAW CARTON is 0) | 2 |
+| LSAAF | 24 | unresolved (RAW CARTON is 0) | 31 |
+| PEBJE | 120 | 60 | 2 |
+| TCRFF | 480 | 48 | 36 |
+| TCRFG | 480 | 48 | 19 |
+| TCRFH | 480 | 48 | 17 |
+| TCRFJ | 480 | 48 | 47 |
+
+The old audit's UOM approval columns are blank, so do not activate these candidates automatically. DB/GMP CARTON matches current RAW after 3-decimal rounding using SKU.UOM.
 
 These are diagnostic results, not approved import totals.
 
