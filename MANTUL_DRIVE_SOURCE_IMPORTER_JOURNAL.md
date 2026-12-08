@@ -6,7 +6,7 @@
 3. Created isolated branch feature/drive-source-importer-safe from perf/page2-single-pass.
 4. Implemented four Apps Script source modules for property-based Drive ID configuration, native parsing, SKU/customer/PIC/team enrichment, stable source-line identity, Stock parsing, and read-only reconciliation preview.
 5. Added Advanced Drive Service v3 to appsscript.json.
-6. Added a Node contract suite and isolated GitHub Actions workflow. Local suite: 84 assertions PASS.
+6. Added a Node contract suite and isolated GitHub Actions workflow. Local suite: 86 assertions PASS.
 7. Parsed actual DB/GMP/EPM Monthly and six Stock files locally. Source-line identities were unique for the parsed DB/GMP/EPM Monthly sales rows, with no row-number identity fallback.
 8. Corrected source-specific rules:
    - EPM Monthly special subdistributor rows are SO; other TENDER rows are SOO.
