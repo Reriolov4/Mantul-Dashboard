@@ -1,18 +1,18 @@
 # MANTUL DRIVE SOURCE IMPORTER — HANDOFF 8 DECEMBER 2026
 
 ## Goal
-Restore the original objective: read the fixed Daily, Monthly, and Stock files from Google Drive; parse native formats; normalize sales into RAW_DATA_SALES A:Y; reconcile; then publish only approved entity-period partitions and refresh Page 1–4.
+Restore the original Mantul objective: read fixed Daily/Monthly/Stock source files from Google Drive, parse native formats, normalize sales to RAW_DATA_SALES A:Y, reconcile against current RAW, then publish only approved entity-period partitions and refresh Page 1–4.
 
 ## Branch and safety
 - Repository: Reriolov4/Mantul-Dashboard
 - Base: perf/page2-single-pass
-- Isolated work: feature/drive-source-importer
-- No Apps Script execution, production/backup writes, RAW/P1/INDEX/FACT writes, trigger creation, source-file changes, or deployment has occurred.
-- Do not merge to perf/page2-single-pass without operator approval; its source-sync workflow is separate.
-- V-Series remains parked. No V64.
+- Isolated branch: feature/drive-source-importer
+- No Apps Script execution, source sync, production/backup write, RAW/P1/INDEX/FACT/Stock write, trigger creation, or deployment.
+- Do not merge without operator approval; base branch has a separate Apps Script source-sync workflow.
+- V-Series stays parked. No V64.
 
 ## Fixed Drive IDs
-The source folder ID recovered from the older handoff is 1QGkja3fEuTvFVn5C1Yw09JlfmqsuCCjU.
+Source folder ID recovered from older handoff: 1QGkja3fEuTvFVn5C1Yw09JlfmqsuCCjU.
 
 | Key | Fixed file ID |
 |---|---|
@@ -27,26 +27,26 @@ The source folder ID recovered from the older handoff is 1QGkja3fEuTvFVn5C1Yw09J
 | STOCK_DB_MBO | 1IzTzEVoBAnzCG5JyG_pz8djTX7vWlPgH |
 | STOCK_DB_BAC | 1u82ESakbNt0kzGVtM6nlTmSE7QPU6LMr |
 
-Replace contents in these existing Drive IDs; do not create new source files/IDs. EPM Monthly replaces EPM Daily for the same period/subdist; never add both together.
+Replace contents in these existing IDs; do not create new source IDs. EPM Monthly replaces EPM Daily for the same period/subdist; never sum both.
 
-## Implemented source-only code
-- DriveSourceImporter.gs: fixed registry, Drive reader, UTF-16LE TSV and Excel conversion.
-- DriveSourceImporterSales.gs: EPM Daily/Monthly, DB, GMP parsers; SKU/customer/PIC/team mapping; stable source-line identity candidates; exact duplicate detection without deduplication.
+## Implemented source-only modules
+- DriveSourceImporter.gs: fixed registry, Drive metadata, UTF-16LE TSV parsing, temporary Excel-to-Sheets conversion.
+- DriveSourceImporterSales.gs: EPM Daily/Monthly, DB and GMP parsers; SKU/customer/PIC/team mapping; stable source-line identity candidates; exact duplicate detection without deduplication.
 - DriveSourceImporterStock.gs: six Stock parsers.
-- DriveSourceImporterRuntime.gs: metadata inspection and read-only reconciliation preview.
+- DriveSourceImporterRuntime.gs: read-only metadata inspection and RAW reconciliation preview.
 - appsscript.json enables Advanced Drive Service v3.
-- scripts/test-drive-source-importer.js: 64/64 local contract assertions PASS.
+- scripts/test-drive-source-importer.js: **70/70 local contract assertions PASS**.
 - .github/workflows/test-drive-source-importer.yml: isolated Node test workflow.
 
-Excel files are converted into temporary Google Sheets in the operator's Drive, read, then removed. The original source file is unchanged. The source folder itself only needs read permission; the operator must authorize Drive scope and enable the Drive API/Advanced Drive service.
+Excel files are converted into temporary Google Sheets in the operator's Drive, read, then removed. Original source files are unchanged. The operator must enable/authorize Drive API v3. The source folder itself only needs read permission.
 
-Functions available after source review/sync:
+Functions after source review/sync:
 - inspectMantulDriveSourceRegistryReadOnly()
 - previewMantulDriveSourceImport()
 
-Preview does not write RAW, P1_FACT, INDEX, FACT, Stock, or source files. It creates/deletes temporary conversion files for Excel inputs and reads existing RAW A:O for reconciliation. There is no publisher or automatic trigger yet.
+Preview does not write RAW, P1_FACT, INDEX, FACT, Stock, or source files. It does create/delete temporary conversion files for Excel inputs and reads existing RAW A:O. No publisher or automatic trigger exists yet.
 
-## Actual files inspected from DATA SALES DAN STOCK CLOSING NOVEMBER.zip
+## Actual source facts from uploaded DATA SALES DAN STOCK CLOSING NOVEMBER.zip
 
 | Source | Parsed rows | VAL | QTY |
 |---|---:|---:|---:|
@@ -54,51 +54,51 @@ Preview does not write RAW, P1_FACT, INDEX, FACT, Stock, or source files. It cre
 | GMP Daily | 1,717 | Rp772,593,224.76 | 47,939 |
 | EPM Monthly TENDER | 6,004 | Rp4,238,333,354.00 | 322,254 |
 
-EPM Monthly has 251 non-TENDER rows excluded, 803 negative VAL rows retained, and 287 special SO rows (232 EPM BAC, 55 EPM LSE); remaining 5,717 TENDER rows are SOO. Six Stock reports all represent 30 Nov 2026.
+EPM Monthly has 251 non-TENDER rows excluded, 803 negative VAL rows retained, 287 special SO rows (232 EPM BAC, 55 EPM LSE), and 5,717 SOO rows. It has 16 unmapped TENDER customer rows (7 distinct SHIP_TO_IDs; Rp1,338,002 and QTY 110). GMP has one exact duplicate return row; both copies are retained with distinct line identities.
 
-### Reconciliation against the 8 Dec RAW snapshot
+All six Stock files report 30 Nov 2026:
+- EPM 250 rows (BAC 150, LSE 100); 2 unknown SKU codes (TXONH, TPRCN) in BAC.
+- GMP BAC 35; GMP LGS 19; GMP LSE 164 (87 unknown SKU codes).
+- DB MBO 21; DB BAC 1.
+- No exact duplicate Stock rows. DOI/Saran PO are not calculated; EPM GOOD and BDP remain separate.
 
-Core matching ignores customer code only as a diagnostic; it does not authorize merging customer identities.
+## Reconciliation against 8 Dec RAW snapshot
 
-| Source | Exact matches | Customer-key mismatch candidates | New core candidates | Existing core rows absent from source | CARTON mismatch |
+Reconciliation includes SUB_DIST in addition to period/day/item/customer/QTY/VAL/SUBDIST/SALES_TYPE. Core matching ignores customer code only as a diagnostic; it never authorizes merging customer identities.
+
+| Source | Exact matches | Customer-key mismatch candidates | New core candidates | Existing core rows absent from source | CARTON mismatches |
 |---|---:|---:|---:|---:|---:|
 | DB Daily | 1,204 | 5 | 159 | 0 | 0 |
 | GMP Daily | 1,584 | 35 | 98 | 0 | 0 |
-| EPM Monthly | 2,866 | 226 | 2,912 | 8 | 292 |
+| EPM Monthly | 2,826 | 226 | 2,952 | 48 | 292 |
 
-EPM Monthly has 16 unmapped customer rows (7 distinct SHIP_TO_ID values; Rp1,338,002 and QTY 110). Its 292 CARTON mismatch candidates span 11 SKU codes. The older UOM audit has candidate implied UOM values for some codes, but approval columns are blank. Do not activate inferred overrides.
+Core-only candidate values:
+- DB: source-only Rp132,236,688.37; no existing core-only RAW value.
+- GMP: source-only Rp98,094,998.00; no existing core-only RAW value.
+- EPM Monthly: source-only Rp2,851,065,309.00; existing core-only RAW value absent from source Rp632,713,638.00.
 
-GMP Daily contains one exact duplicate negative return row. Both copies are retained with distinct occurrence-based source-line identities. Do not deduplicate without a business decision.
+Important mapping rule: KODE_BUATAN prefix identifies source SUBDIST; suffix is canonical SUB_DIST. For SO, target SUB_DIST is part of the partition. For SOO, suffix may be 0 (e.g. GMP LGS) or the EPM entity. Do not infer SUB_DIST from inconsistent displayed cells in MAPPING TEAM.
 
-### Stock coverage
+EPM's 292 CARTON mismatch candidates span 11 SKU codes. The older UOM audit has candidate implied UOM values, but approval columns are blank. Do not activate inferred overrides. DB/GMP CARTON matches current RAW after 3-decimal rounding using SKU.UOM.
 
-| Stock source | Rows | Codes missing from current SKU master |
-|---|---:|---:|
-| EPM combined (BAC 150, LSE 100) | 250 | 2 (TXONH, TPRCN; both BAC) |
-| GMP BAC | 35 | 0 |
-| GMP LGS | 19 | 0 |
-| GMP LSE | 164 | 87 |
-| DB MBO | 21 | 0 |
-| DB BAC | 1 | 0 |
+These are diagnostic results, not approved import totals.
 
-No exact duplicate Stock lines found. DOI/Saran PO are not calculated; EPM GOOD and BDP remain separate.
-
-## Blockers before publishing
-1. Resolve 16 unmapped EPM customers and 226 customer-key mismatch candidates; confirm SHIP_TO_ID identity/crosswalk.
-2. Approve SKU_UOM_BY_ENTITY with effective periods for the 292 EPM CARTON mismatches.
-3. Confirm the historical KODE SALUR 666 default for DB/GMP.
+## Blockers before publish
+1. Resolve 16 unmapped EPM customer rows and 226 customer-key mismatch candidates; confirm SHIP_TO_ID identity/crosswalk.
+2. Approve SKU_UOM_BY_ENTITY with effective periods for 292 EPM CARTON mismatches.
+3. Confirm historical KODE SALUR 666 default for DB/GMP.
 4. Add or explicitly exclude 89 Stock SKU codes absent from SKU master.
-5. Persist source-line identities in IMPORT_LINE_LEDGER before replay/correction/publish.
+5. Persist generated source-line identities in IMPORT_LINE_LEDGER before replay/correction/publish.
 6. Update P1_FACT actuals without overwriting TARGET or BE.
 7. Fix/verify cross-batch duplicate aggregation before rebuilding P2/P34 FACT (previous audit: 47 P2 and 21 P34 duplicate visible keys).
-8. EPM Daily is registered by fixed ID but is not in the uploaded ZIP; its actual file still needs a live preview.
-9. Implement source revision polling, staging/approval, entity-period publisher, P1 preservation, and post-publish FACT refresh.
+8. EPM Daily fixed ID is registered but the file is not in the uploaded ZIP; its actual file still needs a live preview.
+9. Implement Drive revision polling, staging/approval, entity-period publisher, P1 preservation, and post-publish FACT refresh.
 
-## Next steps
-1. Review this branch and its CI; do not merge until ready for the separate Apps Script source-sync workflow.
+## Next
+1. Review branch and CI; do not merge until ready for separate Apps Script source sync.
 2. Enable/authorize Drive Advanced Service v3.
-3. Run metadata inspection, then the source preview in the isolated Apps Script project.
-4. Resolve the blockers above.
-5. Implement ledger + approval + publisher + P1 update + derived fact refresh, then request separate production approval.
+3. Run metadata inspection, then preview in isolated Apps Script project.
+4. Resolve blockers, then implement ledger + approval + publisher + P1 update + derived FACT refresh.
+5. Only after separate approval, publish November and verify Page 1–4.
 
-No user re-upload is required for the ten registered Drive sources. Replace their contents in place.
+No user re-upload is needed for the ten registered Drive sources. Replace their contents in place.
