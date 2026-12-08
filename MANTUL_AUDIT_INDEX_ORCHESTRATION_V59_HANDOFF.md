@@ -27,6 +27,15 @@ Determine when a backup can be accepted if the primary checkpoint or its witness
 ## Assertions
 31 deterministic fake assertions cover valid and unavailable quorum, corrupted witnesses, duplicate authorities, same-epoch split brain, stale witness rejection, backup descriptor/head tampering, missing anchor, primary preference, backup fallback, rollback rejection, high-water quorum, ordering independence, chain-link continuity, and read-only recovery.
 
+## CI
+Workflow **#980** / run `47967015476` on final V59 contract commit
+`e74194b5095f80bbb7757eade1409c6c73525ce7`: **SUCCESS**. The integrated
+Node audit passed, V59 passed **31/31** with zero failures, clasp setup
+succeeded, and source synchronization to the isolated Apps Script test
+project succeeded. This is source push only; no Apps Script function was
+executed. Final documentation commit validation is tracked by the subsequent
+workflow run.
+
 ## Critical limitations
 The quorum members and trust policy are inputs to the fake test. The model does not establish that real authorities are independent, authenticated, uncompromised, or durably monotonic. Witness and payload fingerprints are deterministic JSON strings, not cryptographic hashes or signatures. It does not prove that an external witness service exists or that it cannot roll back. If the newest witness is missing and no independently trusted high-water mechanism can establish the latest epoch, recovery must fail closed rather than silently restore an older backup.
 
