@@ -30,7 +30,7 @@ V45 uses the actual Stage2 descriptor builder/rebuilder, V30 pending descriptor 
 
 ## Verification
 
-V45 is awaiting CI. The measured maximum fitting payload is a fixture-specific boundary under the current native session shape; it is not yet a production-safe configurable limit.
+Workflow #851 / run `47953889175` concluded **SUCCESS**. V45 passed 8/8 fake-only assertions, the complete Node suite passed, and source synchronization to the isolated Apps Script test project succeeded. The declared Stage2 payload maximum is 12,000 canonical characters, but a payload at that limit produces a 40,171-character canonical-only envelope and is rejected by the 8,000-character envelope guard. Binary search found a maximum fitting payload of 1,276 canonical characters (1,265 raw blob characters) in the initial writer-pending fixture; its envelope is 7,999 characters. This is a fixture-specific upper boundary, not a production-safe configurable limit.
 
 ## Boundaries
 
