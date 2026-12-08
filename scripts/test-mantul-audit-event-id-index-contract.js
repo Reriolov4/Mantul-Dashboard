@@ -286,3 +286,6 @@ require('./test-mantul-restore-v54-crash-consistent-envelope.js');
 
 // V55 fake-only competing-writer CAS races across restart and commit-marker visibility.
 require('./test-mantul-restore-v55-competing-writers-restart-races.js');
+
+// V55 competing writers across restart, CAS fencing, and commit-marker race contract; fake-only.
+require('./test-mantul-restore-v55-competing-writers.js');
