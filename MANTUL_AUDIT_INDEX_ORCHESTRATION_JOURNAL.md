@@ -2492,3 +2492,42 @@ correct; the assertion now explicitly verifies FAIL_BEFORE_WRITE, then checks
 that the consumed token cannot be replayed and that a fresh token can proceed.
 This is a test-harness correction, not an operational source change. Re-run
 pending.
+
+
+## 8 December 2026 — V51 contradictory durable-evidence audit
+
+### Objective
+Audit contradictions among coordinator phase, effect evidence, write receipt,
+ACK observation, terminal receipt, active-batch marker, and revision linkage.
+This is a read-only classifier over cloned in-memory inputs; it does not
+repair, append, acknowledge, or mutate source state.
+
+### Artifacts
+- `FactCompactionProductionRestoreV51ContradictoryEvidenceAuditContract.gs`
+- `scripts/test-mantul-restore-v51-contradictory-evidence-audit.js`
+- Wired into `scripts/test-mantul-audit-event-id-index-contract.js`
+- `MANTUL_AUDIT_INDEX_ORCHESTRATION_V51_HANDOFF.md`
+
+### Adversarial coverage
+17 cases: consistent terminal state; missing effect; duplicate effect;
+foreign effect identity; receipt identity conflict; terminal receipt identity
+conflict; ACK identity conflict; ACK revision-chain conflict; active batch
+remaining after terminal ACK; missing terminal receipt; consistent
+WRITE_APPLIED pending ACK; WRITE_APPLIED without effect; COMMIT_INTENT with
+write evidence; COMMIT_INTENT without evidence (still ambiguous, no retry
+authorization); invalid receipt revision; input immutability; unknown phase.
+
+### Interpretation
+V51 classifies consistency only. `CONSISTENT_COMPLETE` is a statement about
+the supplied fake snapshot, not external sink truth. `CONSISTENT_NO_EFFECT_AMBIGUOUS`
+does not authorize retry. Any contradiction returns `AMBIGUOUS_STOP` and
+performs zero writes and zero ACKs. No exactly-once or production-readiness
+claim follows.
+
+### Boundaries
+Fake-only / pure read-only audit. No operational coordinator/adapter changes
+or execution; no Apps Script services, spreadsheet/range I/O, Script Properties,
+real ScriptLock, real sink, production/backup/FACT/Gate/restore writer,
+triggers, deployment, or permissions. Candidate A2a Phase 4 remains
+`FAIL_STOP`; Phase 5/6 unauthorized; operational integration unauthorized;
+production restore `NOT READY`; no exactly-once claim. CI pending.
