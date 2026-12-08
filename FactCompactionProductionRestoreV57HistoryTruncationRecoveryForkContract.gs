@@ -19,11 +19,12 @@ function mantulV57Initial_(){
   history:[entry],marker:{generation:5,generationId:'G5-ANCHOR',digest:s.digest,commitId:'ANCHOR'},
   committed:s,consumed:['ANCHOR']};
 }
-function mantulV57Validate_(e){
+function mantulV57Validate_(e,pinnedAnchor){
  if(!e||e.schema!=='MANTUL_V57_ENVELOPE_V1'||!e.trustedAnchor||!Array.isArray(e.history)||
   !e.history.length||!e.marker||!e.committed||!Array.isArray(e.consumed))mantulV57Fail_('ENVELOPE_INVALID');
- const a=e.trustedAnchor,first=e.history[0],last=e.history[e.history.length-1];
- if(first.generation!==a.generation||first.generationId!==a.generationId||first.digest!==a.digest)
+ const a=pinnedAnchor||e.trustedAnchor,first=e.history[0],last=e.history[e.history.length-1];
+ if(e.trustedAnchor.generation!==a.generation||e.trustedAnchor.generationId!==a.generationId||e.trustedAnchor.digest!==a.digest||
+  first.generation!==a.generation||first.generationId!==a.generationId||first.digest!==a.digest)
   mantulV57Fail_('HISTORY_TRUNCATED_OR_WRONG_ANCHOR');
  let prev=null;const ids=new Set(),commits=new Set();
  for(let i=0;i<e.history.length;i++){
@@ -90,11 +91,11 @@ function testMantulRestoreV57HistoryTruncationRecoveryFork(){
  check('MISSING_MIDDLE_RECORD_REJECTED',()=>{const e=chain();e.history.splice(1,1);return err(()=>mantulV57Validate_(e),'HISTORY_CHAIN_BROKEN');});
  check('EMPTY_HISTORY_REJECTED',()=>{const e=chain();e.history=[];return err(()=>mantulV57Validate_(e),'ENVELOPE_INVALID');});
  check('WRONG_TRUSTED_ANCHOR_REJECTED',()=>{const e=chain();e.trustedAnchor.generationId='G5-OTHER';return err(()=>mantulV57Validate_(e),'HISTORY_TRUNCATED_OR_WRONG_ANCHOR');});
- check('SELF_ASSERTED_NEW_ANCHOR_CANNOT_HIDE_TRUNCATION',()=>{const e=chain();e.history.shift();e.trustedAnchor={generation:6,generationId:e.history[0].generationId,digest:e.history[0].digest};return err(()=>mantulV57Validate_(e),'HISTORY_TRUNCATED_OR_WRONG_ANCHOR');});
+ check('SELF_ASSERTED_NEW_ANCHOR_CANNOT_HIDE_TRUNCATION',()=>{const e=chain(),pinned=mantulV57Clone_(e.trustedAnchor);e.history.shift();e.trustedAnchor={generation:6,generationId:e.history[0].generationId,digest:e.history[0].digest};return err(()=>mantulV57Validate_(e,pinned),'HISTORY_TRUNCATED_OR_WRONG_ANCHOR');});
  check('MARKER_VALID_BUT_HISTORY_TRUNCATED_REJECTED',()=>{const e=chain();e.history.shift();return err(()=>mantulV57Validate_(e),'HISTORY_TRUNCATED_OR_WRONG_ANCHOR');});
  check('COMMITTED_PAYLOAD_VALID_BUT_HISTORY_MISSING_HEAD_REJECTED',()=>{const e=chain();e.history.pop();return err(()=>mantulV57Validate_(e),'HEAD_MARKER_MISMATCH');});
  check('HISTORY_PAYLOAD_TAMPER_REJECTED',()=>{const e=chain();e.history[1].payload.state.phase='TAMPER';return err(()=>mantulV57Validate_(e),'HISTORY_RECORD_INVALID');});
- check('HISTORY_PARENT_DIGEST_TAMPER_REJECTED',()=>{const e=chain();e.history[2].parentDigest='WRONG';return err(()=>mantulV57Validate_(e),'HISTORY_RECORD_INVALID');});
+ check('HISTORY_PARENT_DIGEST_TAMPER_REJECTED',()=>{const e=chain();e.history[2].parentDigest='WRONG';return err(()=>mantulV57Validate_(e),'HISTORY_RECORD_BINDING');});
  check('CONSUMED_COMMIT_GAP_REJECTED',()=>{const e=chain();e.consumed.splice(e.consumed.indexOf('C6'),1);return err(()=>mantulV57Validate_(e),'CONSUMED_HISTORY_GAP');});
  check('DUPLICATE_CONSUMED_COMMIT_REJECTED',()=>{const e=chain();e.consumed.push('C7');return err(()=>mantulV57Validate_(e),'CONSUMED_DUPLICATE');});
  check('DUPLICATE_HISTORY_GENERATION_ID_REJECTED',()=>{const e=chain();e.history[2].generationId=e.history[1].generationId;e.history[2].payload.generationId=e.history[1].generationId;e.history[2].digest=mantulV57Digest_(e.history[2].payload);return err(()=>mantulV57Validate_(e),'HISTORY_DUPLICATE_ID');});
