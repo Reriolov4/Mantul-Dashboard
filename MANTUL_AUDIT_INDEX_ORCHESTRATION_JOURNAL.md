@@ -2775,33 +2775,46 @@ operational integration remains unauthorized; production restore remains
 
 ## 8 December 2026 — V55 competing writers across restart and commit-marker races
 
-Added a pure in-memory fake CAS contract for two workers that prepare candidates
-from the same committed parent generation. A winner advances the fake commit
-marker; a stale candidate must fail CAS even after a simulated restart. The
-candidate is bound to operation/event identity, parent generation and digest,
-next generation, exact +1 state revision, and unique commit ID.
+### Scope and canonical implementation
+Audited two workers preparing candidates from the same committed generation,
+then racing to advance the commit marker. The canonical pre-existing V55
+contract and runner were retained after repository review; a redundant second
+V55 implementation was removed to avoid duplicate contracts and conflicting
+runner counts.
 
-Artifacts:
+Canonical artifacts:
 - `FactCompactionProductionRestoreV55CompetingWritersRestartRacesContract.gs`
 - `scripts/test-mantul-restore-v55-competing-writers-restart-races.js`
-- Wired into `scripts/test-mantul-audit-event-id-index-contract.js`
-- `MANTUL_AUDIT_INDEX_ORCHESTRATION_V55_HANDOFF.md`
+- Wired once into `scripts/test-mantul-audit-event-id-index-contract.js`
+- Handoff: `MANTUL_AUDIT_INDEX_ORCHESTRATION_V55_HANDOFF.md`
 
-V55 has 22 assertions covering same-parent worker reads, winner/loser CAS,
-stale worker restart, replay and lost-response recovery, staged candidate
-visibility, parent digest/fork fencing, generation/revision monotonicity,
-identity/digest tampering, duplicate consumed IDs, marker/payload split, and
-read-only restart.
+### Coverage
+The canonical contract covers 22 fake assertions: two workers observe the
+same parent; first-writer-wins CAS; loser rejection after process restart;
+stale candidate non-rebase; winner retention across loser restart/retry;
+commit-ID consumption and replay rejection; lost-response readback and retry;
+old candidate with a changed commit ID; uncommitted staging visibility;
+parent-digest and generation/revision fencing; operation/event identity;
+candidate digest tampering; duplicate consumed IDs; split marker/payload;
+read-only restart; and monotonic marker winner.
 
-Initial CI runs correctly executed the V55 contract but the wrapper expected
-21 assertions while the contract returned 22; the wrapper count is corrected.
-Final CI for the latest branch head is pending. Do not mark V55 complete until
-the full wired audit and isolated source-sync workflow succeed.
+### CI correction
+The first integrated run exposed a stale runner expectation: the contract
+returned 22 assertions while its runner expected 21. The contract assertions
+themselves reported zero failures. The runner expectation was corrected to
+22. A redundant second V55 suite briefly added during continuation was
+removed, leaving exactly one canonical V55 runner in the audit orchestrator.
+Final CI must pass on the final handoff commit before V55 is marked complete.
 
-All work remains fake-only and source/documentation-only. No operational
-coordinator/adapter change or execution; no Apps Script function/service
-execution; no spreadsheet/range I/O; no Script Properties, real ScriptLock,
-or real sink; no production/backup/FACT/Gate/restore writer; no triggers,
-deployment, or permission changes. Candidate A2a Phase 4 remains FAIL_STOP;
-Phase 5/6 unauthorized; operational integration unauthorized; production
-restore NOT READY; no exactly-once claim.
+### Interpretation and boundaries
+All state, marker, staging, CAS, and restart behavior remains deterministic
+in-memory fake semantics. It does not prove real Apps Script atomicity,
+durability, cross-execution CAS, external sink truth, cryptographic integrity,
+exactly-once behavior, or production readiness.
+
+No Apps Script adapter execution; no Apps Script service, spreadsheet/range,
+Script Properties, real ScriptLock, or sink access; no production, backup,
+FACT, Gate, restore writer, trigger, deployment, or permission changes.
+Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 remain unauthorized;
+operational integration remains unauthorized; production restore remains
+`NOT READY`.
