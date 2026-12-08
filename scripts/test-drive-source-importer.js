@@ -31,8 +31,8 @@ const masters = {
   },
   routes: {
     'EPM BAC|SOO': {subDist:'EPM BAC',pic:'RIFQI'},
-    'GMP BAC|SOO': {subDist:'EPM BAC',pic:'DEDDY'},
-    'DB MBO|SOO': {subDist:'EPM BAC',pic:'TEGUH'}
+    'GMP BAC|SOO': {subDist:'0',pic:'DEDDY'},
+    'DB MBO|SOO': {subDist:'0',pic:'TEGUH'}
   },
   routeComposite: {
     'EPM BACSODB BAC': {subDist:'DB BAC',pic:'MAKRUF'}
@@ -75,6 +75,7 @@ assert.strictEqual(epmD.rows[0][11],111);
 assert.strictEqual(epmD.rows[0][12],50000);
 assert.strictEqual(epmD.rows[0][13],5);
 assert.strictEqual(epmD.rows[0][7],0.5);
+assert.strictEqual(epmD.rows[0][15],'EPM BAC');
 
 // EPM Monthly: TENDER is sales; OTHERSB excluded; use GROSS_SALES_AMOUNT, not DPP.
 const epmMonthly = [
@@ -88,6 +89,7 @@ assert.strictEqual(epmM.nonSalesRows,1);
 assert.strictEqual(epmM.rows[0][12],100000);
 assert.strictEqual(epmM.rows[0][11],111);
 assert.strictEqual(epmM.rows[0][8],'EPM BAC');
+assert.strictEqual(epmM.rows[0][15],'EPM BAC');
 
 // GMP Daily: strip KBO, Total(MU) not Subtot Net Pjk(Mu), preserve negative returns.
 const gmp = [
@@ -103,6 +105,7 @@ assert.strictEqual(g.rows[0][3],'ABC01');
 assert.strictEqual(g.rows[0][12],-200);
 assert.strictEqual(g.rows[0][13],-2);
 assert.strictEqual(g.rows[0][11],666);
+assert.strictEqual(g.rows[0][15],'0');
 assert.strictEqual(g.totals.negative,1);
 
 // DB Daily: Total, not Jumlah; mixed day-first dates.
@@ -117,6 +120,7 @@ assert.strictEqual(d.rows[0][1],'Nov');
 assert.strictEqual(d.rows[0][2],25);
 assert.strictEqual(d.rows[0][12],50000);
 assert.strictEqual(d.rows[0][11],666);
+assert.strictEqual(d.rows[0][15],'0');
 assert.strictEqual(d.lineIdentities[0].documentNo,'INV001');
 assert.strictEqual(d.lineIdentities[0].identityQuality,'DOCUMENT_COMPOSITE');
 
@@ -183,7 +187,6 @@ const dupRec = context.mantulDriveReconcileSalesRows_([sourceRow,sourceRow],[sou
 assert.strictEqual(dupRec.exactMatches,1);
 assert.strictEqual(dupRec.sourceOnly,1);
 
-
 // EPM Monthly special subdistributor customer is SO, not default SOO.
 const epmMonthlySO = [
  ['Day of TRX_DATE','BRANCH_CODE','SHIP_TO_ID','ITEM_CODE','GROSS_SALES_AMOUNT','SALES_QTY','TRANS_TYPE_GROUP','CUSTOMER_NAME','Kode Salur'],
@@ -193,7 +196,6 @@ const epmSO = context.mantulDriveParseSales_('EPM_MONTHLY',epmMonthlySO,masters)
 assert.strictEqual(epmSO.rows[0][14],'SO');
 assert.strictEqual(epmSO.rows[0][15],'DB BAC');
 assert.strictEqual(epmSO.rows[0][16],'MAKRUF');
-
 
 // Exact duplicate source lines are reported but both rows are retained.
 const gmpDuplicate = gmp.concat([gmp[gmp.length-1].slice()]);
@@ -220,10 +222,9 @@ specialRow[6]='EPM BACSODB BAC';specialRow[7]='DB BAC';specialRow[8]='SO';specia
 specialRow[22]='EPM BAC';specialRow[23]=2540939;specialRow[24]=111;specialRow[26]='CV. DISTRIBUSINDO BINTANG';specialRow[27]='DB BAC';
 context.getDatabase_ = () => ({getSheetByName:(name)=>({getDataRange:()=>({getValues:()=>name==='SKU'?skuMasterRows:[mapHeader,mapRow,specialRow]})})});
 const built = context.mantulDriveBuildMasters_();
-assert.strictEqual(built.routes['GMP LGS|SOO'].subDist,'EPM LSE');
+assert.strictEqual(built.routes['GMP LGS|SOO'].subDist,'0');
 assert.strictEqual(built.routeComposite['EPM BACSODB BAC'].pic,'MAKRUF');
 assert.strictEqual(built.specialSubdist['EPM BAC|2540939'].subDist,'DB BAC');
-
 
 // Source identity remains stable when business mappings (customer code / SALES_TYPE) change.
 const identityA = context.mantulDriveMakeLineIdentity_('EPM_MONTHLY',{
@@ -235,5 +236,16 @@ const identityB = context.mantulDriveMakeLineIdentity_('EPM_MONTHLY',{
   sourceEntityRef:'BAC',sourceCustomerRef:'EPM_123456',sourceItemRef:'ABC01'
 },'TRX-1',12,{});
 assert.strictEqual(identityA.sourceLineKey,identityB.sourceLineKey);
+
+// SUB_DIST is part of the partition/reconciliation key; SO entities cannot cross-match.
+const wrongSubdist = sourceRow.slice();
+wrongSubdist[15] = 'DB BAC';
+const correctSubdist = sourceRow.slice();
+correctSubdist[15] = 'DB MBO';
+assert.notStrictEqual(context.mantulDriveSalesTargetKey_(wrongSubdist),context.mantulDriveSalesTargetKey_(correctSubdist));
+const subdistRec = context.mantulDriveReconcileSalesRows_([wrongSubdist],[correctSubdist]);
+assert.strictEqual(subdistRec.coreMatchesIgnoringCustomer,0);
+assert.strictEqual(subdistRec.coreSourceOnly,1);
+assert.strictEqual(subdistRec.coreRawOnly,1);
 
 console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length}));
