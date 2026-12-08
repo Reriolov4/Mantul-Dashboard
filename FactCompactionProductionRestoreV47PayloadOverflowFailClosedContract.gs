@@ -49,7 +49,7 @@ function mantulRestoreV47DispatchAfterPersist_(prepared){
   reloaded:mantulRestoreV30Load_(prepared.store)};
 }
 function testMantulRestoreV47PayloadOverflowFailsBeforeDispatch(){
- let tests=0;const failures=[];
+ let tests=0;const failures=[];let smallDispatch=null;
  const check=(n,f)=>{tests++;try{if(f()!==true)failures.push(n);}catch(e){failures.push(n+':'+String(e&&e.message||e));}};
  const maxBlob=MANTUL_AUDIT_RECON_MAX_CANONICAL_CHARS_-
   mantulAuditReconCanonical_({blob:''}).length;
@@ -75,14 +75,13 @@ function testMantulRestoreV47PayloadOverflowFailsBeforeDispatch(){
    small.loaded.snapshot.coordinatorAudit.pendingDescriptor.eventId===small.descriptor.eventId;
  });
  check('DISPATCH_INTENT_IS_DURABLE_BEFORE_FAKE_SINK_APPEND',()=>{
-  const out=mantulRestoreV47DispatchAfterPersist_(small);
-  return out.dispatched===true&&out.appendCount===1&&out.ack.ok===true;
+  smallDispatch=mantulRestoreV47DispatchAfterPersist_(small);
+  return smallDispatch.dispatched===true&&smallDispatch.appendCount===1&&smallDispatch.ack.ok===true;
  });
  check('EXPLICIT_ACK_PERSISTENCE_ADVANCES_SEQUENCE_AFTER_APPEND',()=>{
-  const out=mantulRestoreV47DispatchAfterPersist_(small);
-  return out.reloaded.snapshot.coordinatorAudit.appendState==='ACK_PERSISTED'&&
-   out.reloaded.snapshot.coordinatorAudit.nextSequence===2&&
-   out.reloaded.snapshot.coordinatorAudit.pendingDescriptor===null;
+  return smallDispatch.reloaded.snapshot.coordinatorAudit.appendState==='ACK_PERSISTED'&&
+   smallDispatch.reloaded.snapshot.coordinatorAudit.nextSequence===2&&
+   smallDispatch.reloaded.snapshot.coordinatorAudit.pendingDescriptor===null;
  });
  check('SMALL_DESCRIPTOR_REBUILDS_EXACT_CANONICAL_EVENT',()=>{
   const d=mantulRestoreEventDescriptorRebuild_(small.descriptor);
