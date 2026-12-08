@@ -253,3 +253,6 @@ require('./test-mantul-restore-v43-canonical-only-restart-cutpoints.js');
 
 // V44 static source-to-contract map of remaining native integration call sites.
 require('./test-mantul-restore-v44-native-integration-delta.js');
+
+// V45 measures the maximum Stage2 payload that fits the canonical-only V1 envelope.
+require('./test-mantul-restore-v45-payload-envelope-boundary.js');
