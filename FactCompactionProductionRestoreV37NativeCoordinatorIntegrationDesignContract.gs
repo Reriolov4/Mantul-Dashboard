@@ -44,7 +44,7 @@ function testMantulRestoreV37NativeCoordinatorIntegrationDesign() {
   const d=MANTUL_RESTORE_V37_DESIGN_;
   const failures=[];
   const check=(name,ok)=>{if(!ok)failures.push(name);};
-  check('ONE_CANONICAL_AUDIT_OWNER',d.canonicalAuditOwner==='coordinatorAuditState');
+  check('ONE_CANONICAL_AUDIT_OWNER',d.canonicalAuditOwner==='session.coordinatorAuditState');
   check('REVISION_LIVES_IN_ENVELOPE',d.revisionOwner==='envelope.revision');
   check('WORKER_TOKEN_CARRIES_OPERATION_AND_OBSERVED_REVISION',
     d.workerTokenFields.join('|')==='operationId|observedRevision');
