@@ -2561,7 +2561,7 @@ a later revision, rejects identity/digest conflicts, and consumes report tokens 
 Even a fresh report is explicitly read-only and cannot authorize append, ACK, or retry.
 Revision transitions require exact monotonic +1 and preserve operation/batch/event identity.
 
-Thirteen assertions cover report binding, current-snapshot acceptance, stale revision
+Fourteen assertions cover report binding, current-snapshot acceptance, stale revision
 rejection, stale append/ACK/retry denial, fresh-report non-authorization, digest/identity
 separation, one-shot replay denial, immutability during stale checks, monotonic revision,
 and stale-worker protection of a newer winner.
@@ -2576,3 +2576,14 @@ real ScriptLock or real sink, production/backup/FACT/Gate/restore writer, trigge
 deployment, or permission change. Candidate A2a Phase 4 remains `FAIL_STOP`;
 Phase 5/6 unauthorized; operational integration unauthorized; production restore
 **NOT READY**; no exactly-once claim.
+
+
+### V52 CI correction
+
+Initial workflows #904–#909 were red because the Node wrapper expected 13 tests,
+while the contract executed 14 checks. The detailed job log confirms V52 itself
+returned `ok:true`, `tests:14`, and `failures:[]`; the wrapper count mismatch
+caused the workflow failure before source synchronization. The wrapper count is
+corrected, and same-revision digest tampering plus identity-conflict fixtures
+are included in the latest isolated branch. Require the corrected wired audit
+and isolated source-sync workflow to pass before marking V52 complete.
