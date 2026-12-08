@@ -50,7 +50,7 @@ check('CROSS_LAYER_PERSISTENCE_REBASES_TO_FRESH_STORE_REVISION',
  /mantulRestoreParseEnvelope_\(store\.state\.raw/.test(persist),
  'Persist reads latest envelope then uses that revision, rather than a revision token captured by the worker before its state transition.');
 check('V30_REVISION_TOKEN_MODEL_BINDS_CALLER_OBSERVED_REVISION',
- /observedRevision/.test(v30Load)&&/expectedRevision\s*:\s*token\.observedRevision/.test(v30Commit),
+ /observedRevision/.test(v30Load)&&/loaded\.observedRevision/.test(v30Commit)&&/store\.commit\(loaded\.observedRevision,next\)/.test(v30Commit),
  'V30 model requires a caller-observed revision token; verify this is not yet used by the cross-layer coordinator.');
 check('STAGE1_SAVE_ADAPTER_HAS_LOCKED_EXPECTED_REVISION_CAS',
  /mantulRestoreStage1WithScriptLock_/.test(stage1Save)&&
