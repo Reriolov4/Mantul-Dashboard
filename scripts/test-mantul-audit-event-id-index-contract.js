@@ -271,3 +271,6 @@ require('./test-mantul-restore-v49-adversarial-revision-fencing.js');
 
 // V50 adversarial ambiguous-commit recovery with in-memory fake effect evidence.
 require('./test-mantul-restore-v50-ambiguous-commit-recovery.js');
+
+// V51 read-only adversarial classification of contradictory durable evidence.
+require('./test-mantul-restore-v51-contradictory-evidence-audit.js');
