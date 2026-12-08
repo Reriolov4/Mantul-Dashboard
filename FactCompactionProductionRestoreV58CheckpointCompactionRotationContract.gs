@@ -14,7 +14,8 @@ function mantulV58Entry_(g,id,pg,pid,pd,rev,phase,commitId){
 function mantulV58Witness_(checkpoint){
  return {schema:'MANTUL_V58_WITNESS_V1',checkpointId:checkpoint.checkpointId,
   generation:checkpoint.generation,generationId:checkpoint.generationId,digest:checkpoint.digest,
-  historyRoot:checkpoint.historyRoot,coveredThrough:checkpoint.coveredThrough,epoch:checkpoint.epoch};
+  historyRoot:checkpoint.historyRoot,coveredThrough:checkpoint.coveredThrough,epoch:checkpoint.epoch,
+  previousCheckpointId:checkpoint.previousCheckpointId,previousCheckpointDigest:checkpoint.previousCheckpointDigest};
 }
 function mantulV58Initial_(){
  const e=mantulV58Entry_(1,'G1-ROOT',0,'GENESIS','ROOT',1,'GENESIS','ROOT-COMMIT');
