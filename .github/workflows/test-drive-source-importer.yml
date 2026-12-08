@@ -1,0 +1,23 @@
+name: Mantul Drive Source Importer Tests
+
+on:
+  push:
+    branches:
+      - feature/drive-source-importer
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parser-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run parser contract tests
+        run: node scripts/test-drive-source-importer.js
