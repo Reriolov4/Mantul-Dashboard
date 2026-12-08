@@ -54,7 +54,7 @@ function mantulDriveReconcileSalesRows_(sourceRows, rawRows) {
     sourceOnlyValue=0,sourceOnlyQty=0,rawOnly=0,rawOnlyValue=0,rawOnlyQty=0,
     coreMatched=0,coreSourceOnly=0,coreRawOnly=0,coreSourceOnlyValue=0,coreRawOnlyValue=0,
     coreSourceOnlyQty=0,coreRawOnlyQty=0,cartonMismatchRows=0,cartonMismatchExamples=[],
-    cartonMismatchBySku={},customerKeyMismatchExamples=[];
+    cartonMismatchBySku={},customerKeyMismatchExamples=[],customerKeyMismatchByCode={};
   function push(map,key,item){if(!map[key])map[key]=[];map[key].push(item);}
   (rawRows||[]).forEach(function(r,i){
     var item={row:r,index:i};
@@ -81,8 +81,15 @@ function mantulDriveReconcileSalesRows_(sourceRows, rawRows) {
     if(coreQueue&&coreQueue.length){
       var core=coreQueue.shift(),rawCarton=mantulDriveNum_(core.row[7]),sourceCarton=mantulDriveNum_(r[7]);
       coreMatched++;
-      if(!exactMatched&&mantulDriveCode_(core.row[9])!==mantulDriveCode_(r[9])&&customerKeyMismatchExamples.length<8){
-        customerKeyMismatchExamples.push({subdist:r[8],salesType:r[14],subDist:r[15],itemCode:r[3],
+      if(!exactMatched&&mantulDriveCode_(core.row[9])!==mantulDriveCode_(r[9])){
+        var sourceCust=mantulDriveCode_(r[9]),rawCust=mantulDriveCode_(core.row[9]);
+        var custPair=sourceCust+'|'+rawCust;
+        if(!customerKeyMismatchByCode[custPair])customerKeyMismatchByCode[custPair]={rows:0,sourceCustomerName:r[10],rawCustomerName:core.row[10],examples:[]};
+        customerKeyMismatchByCode[custPair].rows++;
+        if(customerKeyMismatchByCode[custPair].examples.length<3)customerKeyMismatchByCode[custPair].examples.push({
+          subdist:r[8],salesType:r[14],subDist:r[15],itemCode:r[3],qty:r[13],value:r[12]
+        });
+        if(customerKeyMismatchExamples.length<8)customerKeyMismatchExamples.push({subdist:r[8],salesType:r[14],subDist:r[15],itemCode:r[3],
           sourceCustomerCode:r[9],rawCustomerCode:core.row[9],sourceCustomerName:r[10],rawCustomerName:core.row[10]});
       }
       if(rawCarton!==null&&sourceCarton!==null&&Math.abs(rawCarton-sourceCarton)>0.0005){
@@ -127,6 +134,7 @@ function mantulDriveReconcileSalesRows_(sourceRows, rawRows) {
     coreSourceOnlyQty:coreSourceOnlyQty,coreRawOnlyQty:coreRawOnlyQty,
     customerKeyMismatchCandidates:Math.max(0,coreMatched-matched),
     customerKeyMismatchExamples:customerKeyMismatchExamples,
+    customerKeyMismatchByCode:customerKeyMismatchByCode,
     cartonMismatchRows:cartonMismatchRows,cartonMismatchBySku:cartonMismatchBySku,
     cartonMismatchExamples:cartonMismatchExamples};
 }
