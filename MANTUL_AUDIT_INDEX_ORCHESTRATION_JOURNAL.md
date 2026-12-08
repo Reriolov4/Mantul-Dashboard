@@ -2243,3 +2243,39 @@ spreadsheet/range I/O; no Script Properties, real ScriptLock or real sink; no
 production/backup/FACT/Gate/restore writer; no triggers, deployment, or
 permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
 unauthorized; production restore `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V45 payload / envelope boundary compatibility
+
+### Rationale
+Stage2 accepts event payload canonical text up to 12,000 characters, while
+the persistence envelope is capped at 8,000 characters. A persisted descriptor
+duplicates payload information across payload, payloadCanonical and
+envelopeCanonical. The event-level cap may therefore exceed what the
+coordinator envelope can persist.
+
+### Method
+Use actual Stage2 descriptor prepare/rebuild, V30 pending descriptor
+transition, V42 canonical-only session normalization, and actual V1 envelope
+builder/parser. Binary-search the maximum payload that fits the complete fake
+native writer session. Assert the declared Stage2 maximum is accepted by the
+event builder but rejected by the envelope cap, and that one character above
+the measured fitting threshold is rejected without truncation.
+
+### Artifacts
+- Added `FactCompactionProductionRestoreV45PayloadEnvelopeBoundaryContract.gs`.
+- Added `scripts/test-mantul-restore-v45-payload-envelope-boundary.js`.
+- Wired V45 into the audit index CI runner.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V45_HANDOFF.md`.
+
+### Verification
+V45 awaits CI. The fit threshold is fixture-specific and must not be adopted
+as a production limit without broader maximum-case review.
+
+### Boundaries
+Fake-only and pure serialization. No operational coordinator/adapter
+modifications or execution; no Apps Script function/service execution; no
+spreadsheet/range I/O; no Script Properties, real ScriptLock or real sink; no
+production/backup/FACT/Gate/restore writer; no triggers, deployment, or
+permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
+unauthorized; production restore `NOT READY`; no exactly-once claim.
