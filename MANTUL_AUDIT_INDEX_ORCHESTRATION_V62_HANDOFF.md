@@ -28,6 +28,14 @@ V60/V61 assume that the active governance quorum and policy high-water anchor re
 ## Assertions
 32 deterministic fake assertions cover normal-governance precedence, independent recovery quorum, authority-set separation, current-anchor pinning, target binding, replay guard, invalid/duplicate approvals, quorum loss, read-only behavior, and fail-closed cases.
 
+## CI
+Workflow **#1009** / run `47970094515` on contract commit
+`e8c37d5c91b5edbeedcc52a7029b4709f88e71c5`: **SUCCESS**. V62 passed
+**32/32** with zero failures; the integrated Node audit passed, clasp setup
+succeeded, and source synchronization to the isolated Apps Script test
+project succeeded. This was source push only; no Apps Script function ran.
+The final handoff/journal commit must also pass CI before V62 is closed.
+
 ## Critical limitations and decision boundary
 The recovery root, its authority identities, independence, quorum, and initial anchor pin are assumed fake inputs. Approval records are not signatures. Root and policy digests are deterministic JSON strings, not cryptographic hashes. The incident ledger is a caller-supplied fake list, not durable storage. No real break-glass service, external key custody, governance availability proof, durable replay prevention, Apps Script atomicity/durability, real lock/CAS, sink truth, exactly-once behavior, or production readiness is established.
 
