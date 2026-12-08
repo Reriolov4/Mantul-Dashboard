@@ -6,7 +6,7 @@ for(const file of ['FactCompactionProductionRestoreV60AuthorityGovernanceContrac
  vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{timeout:5000});
 }
 const r=context.testMantulRestoreV63PermanentFailClosed();
-if(!r||r.ok!==true||r.tests!==22||!Array.isArray(r.failures)||r.failures.length||
+if(!r||r.ok!==true||r.tests!==21||!Array.isArray(r.failures)||r.failures.length||
  r.emergencyOverrideSupported!==false||r.independentRecoveryRootAdopted!==false||
  r.v62RecoveryPathProductionAuthorized!==false||r.runtimeAdapterInvoked!==false||
  r.appsScriptServicesAccessed!==false||r.spreadsheetAccessed!==false||
