@@ -11,7 +11,7 @@ function mantulV56Initial_(){
   parentGeneration:6,parentGenerationId:'GEN-6-A',parentDigest:'PARENT-6',state};
  const digest=mantulV56Digest_(payload);
  return {committed:{payload,digest},marker:{generation:7,generationId:'GEN-7-A',digest,commitId:'GENESIS'},
-  consumed:['GENESIS'],history:[{generation:7,generationId:'GEN-7-A',digest,commitId:'GENESIS'}]};
+  consumed:['GENESIS'],history:[{generation:7,generationId:'GEN-7-A',parentGeneration:6,parentGenerationId:'GEN-6-A',digest,commitId:'GENESIS'}]};
 }
 function mantulV56Validate_(d){
  if(!d||!d.committed||!d.committed.payload||!d.marker||!Array.isArray(d.consumed)||!Array.isArray(d.history))
@@ -55,7 +55,7 @@ function mantulV56Store_(disk){
    parentGeneration:c.parentGeneration,parentGenerationId:c.parentGenerationId,parentDigest:c.parentDigest,state:mantulV56Clone_(c.state)};
   const digest=mantulV56Digest_(payload);
   d.committed={payload,digest};d.marker={generation:c.generation,generationId:c.generationId,digest,commitId:c.commitId};
-  d.consumed.push(c.commitId);d.history.push({generation:c.generation,generationId:c.generationId,digest,commitId:c.commitId});
+  d.consumed.push(c.commitId);d.history.push({generation:c.generation,generationId:c.generationId,parentGeneration:c.parentGeneration,parentGenerationId:c.parentGenerationId,digest,commitId:c.commitId});
   return {committed:true,generation:c.generation,generationId:c.generationId};
  }
  return {read,prepare,commit,snapshot};
@@ -87,7 +87,7 @@ function testMantulRestoreV56ThreeWayABA(){
  check('CANDIDATE_DIGEST_TAMPER_FAILS',()=>{const s=boot(),a=s.prepare('A','A20',{});a.digest='bad';return err(()=>s.commit(a),'CANDIDATE_INVALID');});
  check('MARKER_PAYLOAD_GENERATION_ID_SPLIT_FAILS',()=>{const d=mantulV56Initial_();d.marker.generationId='GEN-7-B';return err(()=>mantulV56Store_(d).read(),'MARKER_MISMATCH');});
  check('RESTART_READ_DOES_NOT_MUTATE_HISTORY',()=>{const s=boot(),before=JSON.stringify(s.snapshot());restart(s).read();return JSON.stringify(s.snapshot())===before;});
- check('THREE_WAY_WINNER_HISTORY_MONOTONIC',()=>{const s=boot(),a=s.prepare('A','A21',{}),b=s.prepare('B','B21',{}),c=s.prepare('C','C21',{});s.commit(b);const h=s.snapshot().history;return err(()=>s.commit(a),'CAS_CONFLICT')&&err(()=>s.commit(c),'CAS_CONFLICT')&&h.map(x=>x.generation).join(',')==='7,8'&&h[1].parentGeneration===undefined;});
+ check('THREE_WAY_WINNER_HISTORY_MONOTONIC',()=>{const s=boot(),a=s.prepare('A','A21',{}),b=s.prepare('B','B21',{}),c=s.prepare('C','C21',{});s.commit(b);const h=s.snapshot().history;return err(()=>s.commit(a),'CAS_CONFLICT')&&err(()=>s.commit(c),'CAS_CONFLICT')&&h.map(x=>x.generation).join(',')==='7,8'&&h[1].parentGeneration===7&&h[1].parentGenerationId==='GEN-7-A';});
  check('STALE_TOKEN_CANNOT_CROSS_RESEEDED_BRANCH',()=>{const s=boot(),old=s.prepare('OLD','OLD22',{}),d=s.snapshot();d.committed.payload.generationId='GEN-7-RESEED';d.marker.generationId='GEN-7-RESEED';d.committed.digest=mantulV56Digest_(d.committed.payload);d.marker.digest=d.committed.digest;d.history[0]={generation:7,generationId:'GEN-7-RESEED',digest:d.committed.digest,commitId:'RESEED'};d.consumed.push('RESEED');return err(()=>mantulV56Store_(d).commit(old),'CAS_CONFLICT');});
  return {ok:failures.length===0,testOnly:true,tests,failures,contractKind:'V56_THREE_WAY_CONTENTION_ABA_GENERATION_IDENTITY',
   runtimeAdapterInvoked:false,appsScriptServicesAccessed:false,spreadsheetAccessed:false,scriptPropertiesAccessed:false,
