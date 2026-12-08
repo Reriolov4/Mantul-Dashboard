@@ -53,7 +53,8 @@ function mantulDriveReconcileSalesRows_(sourceRows, rawRows) {
   var rawFullQueues={},rawCoreQueues={},rawUsed=[],matched=0,sourceOnly=0,
     sourceOnlyValue=0,sourceOnlyQty=0,rawOnly=0,rawOnlyValue=0,rawOnlyQty=0,
     coreMatched=0,coreSourceOnly=0,coreRawOnly=0,coreSourceOnlyValue=0,coreRawOnlyValue=0,
-    coreSourceOnlyQty=0,coreRawOnlyQty=0,cartonMismatchRows=0,cartonMismatchExamples=[];
+    coreSourceOnlyQty=0,coreRawOnlyQty=0,cartonMismatchRows=0,cartonMismatchExamples=[],
+    cartonMismatchBySku={},customerKeyMismatchExamples=[];
   function push(map,key,item){if(!map[key])map[key]=[];map[key].push(item);}
   (rawRows||[]).forEach(function(r,i){
     var item={row:r,index:i};
@@ -63,10 +64,12 @@ function mantulDriveReconcileSalesRows_(sourceRows, rawRows) {
   });
   (sourceRows||[]).forEach(function(r){
     var fullKey=mantulDriveSalesRowKey_(r,true),fullQueue=rawFullQueues[fullKey];
+    var exactMatched=false;
     if(fullQueue&&fullQueue.length){
       var exact=fullQueue.shift();
       rawUsed[exact.index]=true;
       matched++;
+      exactMatched=true;
     }else{
       sourceOnly++;
       sourceOnlyValue+=Number(r[12])||0;
@@ -78,8 +81,18 @@ function mantulDriveReconcileSalesRows_(sourceRows, rawRows) {
     if(coreQueue&&coreQueue.length){
       var core=coreQueue.shift(),rawCarton=mantulDriveNum_(core.row[7]),sourceCarton=mantulDriveNum_(r[7]);
       coreMatched++;
+      if(!exactMatched&&mantulDriveCode_(core.row[9])!==mantulDriveCode_(r[9])&&customerKeyMismatchExamples.length<8){
+        customerKeyMismatchExamples.push({subdist:r[8],salesType:r[14],subDist:r[15],itemCode:r[3],
+          sourceCustomerCode:r[9],rawCustomerCode:core.row[9],sourceCustomerName:r[10],rawCustomerName:core.row[10]});
+      }
       if(rawCarton!==null&&sourceCarton!==null&&Math.abs(rawCarton-sourceCarton)>0.0005){
         cartonMismatchRows++;
+        var skuKey=mantulDriveCode_(r[3]);
+        if(!cartonMismatchBySku[skuKey])cartonMismatchBySku[skuKey]={rows:0,examples:[]};
+        cartonMismatchBySku[skuKey].rows++;
+        if(cartonMismatchBySku[skuKey].examples.length<3)cartonMismatchBySku[skuKey].examples.push({
+          subdist:r[8],qty:r[13],rawCarton:rawCarton,sourceCarton:sourceCarton
+        });
         if(cartonMismatchExamples.length<8)cartonMismatchExamples.push({
           subdist:r[8],itemCode:r[3],qty:r[13],rawCarton:rawCarton,sourceCarton:sourceCarton
         });
@@ -113,7 +126,9 @@ function mantulDriveReconcileSalesRows_(sourceRows, rawRows) {
     coreSourceOnlyValue:coreSourceOnlyValue,coreRawOnlyValue:coreRawOnlyValue,
     coreSourceOnlyQty:coreSourceOnlyQty,coreRawOnlyQty:coreRawOnlyQty,
     customerKeyMismatchCandidates:Math.max(0,coreMatched-matched),
-    cartonMismatchRows:cartonMismatchRows,cartonMismatchExamples:cartonMismatchExamples};
+    customerKeyMismatchExamples:customerKeyMismatchExamples,
+    cartonMismatchRows:cartonMismatchRows,cartonMismatchBySku:cartonMismatchBySku,
+    cartonMismatchExamples:cartonMismatchExamples};
 }
 
 function inspectMantulDriveSourceRegistryReadOnly() {
