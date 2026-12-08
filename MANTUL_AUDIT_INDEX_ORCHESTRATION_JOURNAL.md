@@ -1842,11 +1842,11 @@ this design is not wired into it.
 ### Artifacts
 - `FactCompactionProductionRestoreV37SingleOwnerAggregateDesignContract.gs`
 - `scripts/test-mantul-restore-v37-single-owner-aggregate-design.js`
+- Companion lifecycle-order/interlock design contract and Node source-mapping runner
 - V37 hook in `scripts/test-mantul-audit-event-id-index-contract.js`
 - `MANTUL_AUDIT_INDEX_ORCHESTRATION_V37_HANDOFF.md`
 
-The V37 contract expects 12 pure assertions and the Node runner includes 7
-static source assertions. Final CI status must be recorded after inspection.
+The V37 single-owner contract has 12 pure assertions and 7 static source assertions. A companion lifecycle-order/interlock contract adds 20 invariant assertions and 10 static source assertions. Its canonical owner was aligned to `session.coordinatorAuditState`, because the existing V1 builder does not serialize arbitrary top-level fields. Final CI status must be recorded after inspection.
 
 ### Boundaries
 Design/fake-only. No operational source modification, Apps Script execution,
