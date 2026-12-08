@@ -2481,3 +2481,14 @@ real ScriptLock or real sink; no production/backup/FACT/Gate/restore writer;
 no triggers, deployment or permission changes. Candidate A2a Phase 4 remains
 FAIL_STOP; Phase 5/6 unauthorized; operational integration unauthorized;
 production restore NOT READY; no exactly-once claim. CI pending.
+
+
+### V50 initial test correction
+The first wired run (#890) exposed a fixture mistake in the fresh-load
+assertion: the test called the intentionally failing BEFORE cut-point without
+wrapping it in the expected-error assertion, so the test exited before it
+could verify token consumption and reload. The contract's fake behavior was
+correct; the assertion now explicitly verifies FAIL_BEFORE_WRITE, then checks
+that the consumed token cannot be replayed and that a fresh token can proceed.
+This is a test-harness correction, not an operational source change. Re-run
+pending.
