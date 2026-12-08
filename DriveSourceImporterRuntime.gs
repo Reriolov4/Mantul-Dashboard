@@ -115,33 +115,45 @@ function inspectMantulDriveSourceRegistryReadOnly() {
 
 function previewMantulDriveSourceImport(sourceKeys) {
   var keys=Array.isArray(sourceKeys)&&sourceKeys.length?sourceKeys:Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_);
-  var masters=mantulDriveBuildMasters_(),previews=[],allIssues=[],salesRowsByKey={};
+  var masters=mantulDriveBuildMasters_(),previews=[],allIssues=[],salesRowsByKey={},sourceErrors=[];
   keys.forEach(function(key){
     var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key];
     if(!cfg)throw new Error('Source key tidak terdaftar: '+key);
-    var fileId=mantulDriveSourceFileId_(key),loaded=mantulDriveReadMatrix_(fileId),parsed;
-    if(cfg.kind==='sales'){parsed=mantulDriveParseSales_(key,loaded.sheets[0].rows,masters);salesRowsByKey[key]=parsed.rows;}
-    else{
-      parsed=mantulDriveParseStock_(key,loaded.sheets);parsed.issues=[];
-      (parsed.rows||[]).forEach(function(r){if(!masters.sku[mantulDriveCode_(r.itemCode)])
-        parsed.issues.push({code:'UNKNOWN_STOCK_SKU',itemCode:r.itemCode,entity:r.entity});});
+    try{
+      var fileId=mantulDriveSourceFileId_(key),loaded=mantulDriveReadMatrix_(fileId),parsed;
+      if(cfg.kind==='sales'){
+        parsed=mantulDriveParseSales_(key,loaded.sheets[0].rows,masters);
+        salesRowsByKey[key]=parsed.rows;
+      }else{
+        parsed=mantulDriveParseStock_(key,loaded.sheets);parsed.issues=[];
+        (parsed.rows||[]).forEach(function(r){
+          if(!masters.sku[mantulDriveCode_(r.itemCode)])parsed.issues.push({code:'UNKNOWN_STOCK_SKU',itemCode:r.itemCode,entity:r.entity});
+        });
+      }
+      var groups={};
+      (parsed.rows||[]).forEach(function(r){
+        var entity=cfg.kind==='sales'?r[8]:r.entity,period=cfg.kind==='sales'?String(r[0])+'-'+String(r[1]):'SNAPSHOT',k=entity+'|'+period;
+        if(!groups[k])groups[k]={entity:entity,period:period,rows:0,value:0,qty:0};
+        groups[k].rows++;
+        if(cfg.kind==='sales'){groups[k].value+=Number(r[12])||0;groups[k].qty+=Number(r[13])||0;}
+      });
+      var issueCounts={};
+      (parsed.issues||[]).forEach(function(it){issueCounts[it.code]=(issueCounts[it.code]||0)+1;});
+      allIssues.push({sourceKey:key,counts:issueCounts,samples:(parsed.issues||[]).slice(0,50)});
+      previews.push({sourceKey:key,sourceName:loaded.meta.name,fileId:fileId,modifiedTime:loaded.meta.modifiedTime,
+        md5Checksum:loaded.meta.md5Checksum||'',kind:cfg.kind,rows:parsed.totals.rows,
+        groups:Object.keys(groups).map(function(k){return groups[k];}),nonSalesRows:parsed.nonSalesRows||0,
+        negativeRows:parsed.totals.negative||0,exactDuplicateSourceRows:parsed.exactDuplicateSourceRows||0,
+        identityFallbackRows:parsed.identityFallbackRows||0,uniqueLineIdentityCount:parsed.uniqueLineIdentityCount||0,
+        value:parsed.totals.value||0,qty:parsed.totals.qty||0,issueCounts:issueCounts,
+        assumptions:parsed.assumptions||[],sample:(parsed.rows||[]).slice(0,3),
+        lineIdentitySamples:(parsed.lineIdentities||[]).slice(0,3)});
+    }catch(err){
+      var error=String(err.message||err);
+      sourceErrors.push({sourceKey:key,error:error});
+      previews.push({sourceKey:key,accessible:false,parseOk:false,error:error});
+      allIssues.push({sourceKey:key,counts:{SOURCE_READ_OR_PARSE_ERROR:1},samples:[{code:'SOURCE_READ_OR_PARSE_ERROR',message:error}]});
     }
-    var groups={};
-    (parsed.rows||[]).forEach(function(r){
-      var entity=cfg.kind==='sales'?r[8]:r.entity,period=cfg.kind==='sales'?String(r[0])+'-'+String(r[1]):'SNAPSHOT',k=entity+'|'+period;
-      if(!groups[k])groups[k]={entity:entity,period:period,rows:0,value:0,qty:0};
-      groups[k].rows++;if(cfg.kind==='sales'){groups[k].value+=Number(r[12])||0;groups[k].qty+=Number(r[13])||0;}
-    });
-    var issueCounts={};(parsed.issues||[]).forEach(function(it){issueCounts[it.code]=(issueCounts[it.code]||0)+1;});
-    allIssues.push({sourceKey:key,counts:issueCounts,samples:(parsed.issues||[]).slice(0,50)});
-    previews.push({sourceKey:key,sourceName:loaded.meta.name,fileId:fileId,modifiedTime:loaded.meta.modifiedTime,
-      md5Checksum:loaded.meta.md5Checksum||'',kind:cfg.kind,rows:parsed.totals.rows,
-      groups:Object.keys(groups).map(function(k){return groups[k];}),nonSalesRows:parsed.nonSalesRows||0,
-      negativeRows:parsed.totals.negative||0,exactDuplicateSourceRows:parsed.exactDuplicateSourceRows||0,
-      identityFallbackRows:parsed.identityFallbackRows||0,uniqueLineIdentityCount:parsed.uniqueLineIdentityCount||0,
-      value:parsed.totals.value||0,qty:parsed.totals.qty||0,issueCounts:issueCounts,
-      assumptions:parsed.assumptions||[],sample:(parsed.rows||[]).slice(0,3),
-      lineIdentitySamples:(parsed.lineIdentities||[]).slice(0,3)});
   });
   var allSalesRows=Object.keys(salesRowsByKey).reduce(function(a,k){return a.concat(salesRowsByKey[k]||[]);},[]);
   var sourcePrecedenceWarnings=[];
@@ -153,10 +165,13 @@ function previewMantulDriveSourceImport(sourceKeys) {
       if(!salesRowsByKey[p.sourceKey])return;
       var source=salesRowsByKey[p.sourceKey],recs={};
       source.forEach(function(r){var k=mantulDriveSalesTargetKey_(r);if(!recs[k])recs[k]=[];recs[k].push(r);});
-      p.reconciliation=Object.keys(recs).map(function(k){return {partition:k,metrics:mantulDriveReconcileSalesRows_(recs[k],rawTargets[k]||[])};});
+      p.reconciliation=Object.keys(recs).map(function(k){
+        return {partition:k,metrics:mantulDriveReconcileSalesRows_(recs[k],rawTargets[k]||[])};
+      });
     });
   }
-  return {ok:true,sourceFilesUnchanged:true,databaseWrites:false,temporaryDriveConversions:true,
-    publishAllowed:false,sourcePrecedenceWarnings:sourcePrecedenceWarnings,previews:previews,issues:allIssues,
-    message:'Preview selesai. File sumber tidak diubah dan database tidak ditulis. File Excel dikonversi sementara di Drive operator lalu dihapus. Publish belum tersedia sampai ledger, UOM/crosswalk, source precedence, dan P1 TARGET/BE preservation tervalidasi.'};
+  return {ok:sourceErrors.length===0,partial:sourceErrors.length>0,sourceErrors:sourceErrors,
+    sourceFilesUnchanged:true,databaseWrites:false,temporaryDriveConversions:true,publishAllowed:false,
+    sourcePrecedenceWarnings:sourcePrecedenceWarnings,previews:previews,issues:allIssues,
+    message:'Preview selesai. Kegagalan satu file tidak menghentikan preview file lain. File sumber tidak diubah dan database tidak ditulis. Excel dikonversi sementara lalu dihapus. Publish belum tersedia sampai ledger, UOM/crosswalk, source precedence, dan P1 TARGET/BE preservation tervalidasi.'};
 }
