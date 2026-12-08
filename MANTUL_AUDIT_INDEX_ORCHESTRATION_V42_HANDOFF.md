@@ -23,7 +23,7 @@ For each stage, if size is within 8,000 chars, the actual envelope builder/parse
 
 ## Assertions
 
-10 fake-only assertions cover:
+11 fake-only assertions cover:
 1. canonical-only prepared envelope fit/roundtrip;
 2. Stage2 descriptor rehydration and exact rebuild;
 3. absence of duplicated root compatibility projections in serialized envelope;
@@ -33,7 +33,8 @@ For each stage, if size is within 8,000 chars, the actual envelope builder/parse
 7. terminal-receipt-stage size and roundtrip/rejection;
 8. independent writer and terminal receipt preservation;
 9. stale worker CAS rejection on canonical-only envelope;
-10. one canonical audit ambiguity owner after reload.
+10. one canonical audit ambiguity owner after reload;
+11. divergent Stage2 descriptor projection rejected before serialization.
 
 ## Artifacts
 
@@ -44,7 +45,7 @@ For each stage, if size is within 8,000 chars, the actual envelope builder/parse
 
 ## Verification
 
-V42 is awaiting CI. A passing test suite may still report lifecycle stages that exceed the envelope limit; those remain blocking findings, not success claims.
+The first V42 run exposed a projection mismatch: the canonical coordinator descriptor includes an extra writer `batchKey`, while the Stage2 descriptor projection does not. V42 now preserves `batchKey` in the canonical owner, removes it only from the derived Stage2 projection, validates the projection before stripping it, and adds a tamper-rejection assertion. The corrected run awaits CI.
 
 ## Boundaries
 
