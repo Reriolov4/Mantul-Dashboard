@@ -2361,7 +2361,17 @@ character canonical-only envelope is rejected before dispatch or sink append.
 - Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V47_HANDOFF.md`.
 
 ### Verification
-V47 awaits CI. Fake sink counter is not a real sink or concurrency guarantee.
+Workflow #866 / run `47954417009` concluded **SUCCESS**: 8/8 fake-only
+assertions passed, the complete Node suite passed, and source synchronization
+to the isolated Apps Script test project succeeded.
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47954417009
+
+The maximum 12,000-character Stage2-valid payload was rejected by the actual
+8,000-character envelope builder before dispatch; revision and pending audit
+state remained unchanged and fake append count stayed zero. A small control
+with 511-character payload canonical form followed persisted dispatch intent,
+one fake append, explicit ACK observation and ACK persistence. The fake sink
+is not a real sink or concurrency guarantee.
 
 ### Boundaries
 Fake-only and pure serialization. No operational coordinator/adapter
