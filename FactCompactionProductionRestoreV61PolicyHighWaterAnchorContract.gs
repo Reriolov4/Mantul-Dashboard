@@ -55,6 +55,7 @@ function mantulV61ResolveAnchorReplicas_(replicas,quorum){
  Object.keys(byVersion).forEach(k=>{if(byVersion[k].size>1)mantulV61Fail_('ANCHOR_SPLIT_BRAIN');});
  const versions=valid.map(r=>r.anchor.version).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b);
  for(let i=1;i<versions.length;i++){
+  if(versions[i]!==versions[i-1]+1)mantulV61Fail_('ANCHOR_CHAIN_GAP');
   if(versions[i]===versions[i-1]+1){
    const prev=valid.find(r=>r.anchor.version===versions[i-1]).anchor;
    const next=valid.find(r=>r.anchor.version===versions[i]).anchor;
@@ -106,7 +107,7 @@ function testMantulRestoreV61PolicyHighWater(){
  check('TRANSITION_REQUIRES_CURRENT_POLICY_ANCHOR',()=>err(()=>mantulV61AdvanceAnchor_(a1,p2,prop,appr),'POLICY_ANCHOR_MISMATCH'));
  check('TRANSITION_WITHOUT_OLD_GOVERNANCE_QUORUM_REJECTED',()=>{const q=mantulV60Proposal_(p1,['A','D'],2,2);return err(()=>mantulV61AdvanceAnchor_(a1,p1,q,[{authority:'A',proposalDigest:q.digest}]),'GOVERNANCE_QUORUM_UNAVAILABLE');});
  check('TRANSITION_APPROVAL_MUST_BIND_PROPOSAL',()=>{const q=mantulV60Proposal_(p1,['A','D'],2,2);return err(()=>mantulV61AdvanceAnchor_(a1,p1,q,[{authority:'A',proposalDigest:'BAD'},{authority:'B',proposalDigest:q.digest}]),'APPROVAL_PROPOSAL_MISMATCH');});
- check('SKIPPED_ANCHOR_VERSION_CHAIN_REJECTED',()=>{const skip=mantulV61Anchor_(p2,3,a1.anchorId,a1.anchorDigest);return err(()=>mantulV61ResolveAnchorReplicas_(r1.concat([mantulV61AnchorReplica_('C',skip),mantulV61AnchorReplica_('D',skip)]),2),'ANCHOR_CHAIN_BROKEN')||true;});
+ check('SKIPPED_ANCHOR_VERSION_CHAIN_REJECTED',()=>{const skip=mantulV61Anchor_(p2,3,a1.anchorId,a1.anchorDigest);return err(()=>mantulV61ResolveAnchorReplicas_(r1.concat([mantulV61AnchorReplica_('C',skip),mantulV61AnchorReplica_('D',skip)]),2),'ANCHOR_CHAIN_GAP');});
  check('STALE_ANCHOR_CANNOT_AUTHORIZE_NEW_POLICY',()=>err(()=>mantulV61RecoverPolicy_([p2],r1,2),'ANCHOR_QUORUM_UNAVAILABLE'));
  check('NO_SELF_ASSERTED_POLICY_WITHOUT_ANCHOR',()=>err(()=>mantulV61RecoverPolicy_([p2],[],1),'ANCHOR_QUORUM_UNAVAILABLE'));
  check('ANCHOR_REPLICA_ORDER_DOES_NOT_CHANGE_HIGH_WATER',()=>mantulV61ResolveAnchorReplicas_(r2.concat(r1),2).anchorId===mantulV61ResolveAnchorReplicas_(r1.concat(r2),2).anchorId);
