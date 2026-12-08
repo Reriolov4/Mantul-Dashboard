@@ -98,7 +98,7 @@ function testMantulRestoreV59WitnessDisasterRecovery(){
  check('FALLBACK_BACKUP_CANNOT_ROLL_BACK_HIGH_WATER',()=>err(()=>mantulV59RecoverWithFallback_(null,backupOld,quorum,2),'BACKUP_WITNESS_MISMATCH'));
  check('FALLBACK_REQUIRES_QUORUM',()=>err(()=>mantulV59RecoverWithFallback_(null,backupNew,[newA],2),'TRUST_QUORUM_UNAVAILABLE'));
  check('STALE_WITNESS_ALONE_CANNOT_AUTHORIZE_OLD_BACKUP',()=>{const newer=mantulV59Witness_('C',3,30,'D30','CP-20-2','D20');return err(()=>mantulV59Recover_(backupNew,[newA,newB,newer],2),'LATEST_WITNESS_QUORUM_UNAVAILABLE');});
- check('LATEST_EPOCH_WITHOUT_QUORUM_FAILS_CLOSED',()=>{const c=mantulV59Witness_('C',3,30,'D30');return err(()=>mantulV59Resolve_([newA,newB,c],2),'LATEST_WITNESS_QUORUM_UNAVAILABLE');});
+ check('LATEST_EPOCH_WITHOUT_QUORUM_FAILS_CLOSED',()=>{const c=mantulV59Witness_('C',3,30,'D30','CP-20-2','D20');return err(()=>mantulV59Resolve_([newA,newB,c],2),'LATEST_WITNESS_QUORUM_UNAVAILABLE');});
  check('CONFLICTING_EPOCHS_FAIL_REGARDLESS_OF_ORDER',()=>{const f=mantulV59Clone_(newB);f.digest='X';return err(()=>mantulV59Resolve_([f,newA],2),'SAME_EPOCH_CONFLICT');});
  check('ORDERING_DOES_NOT_CHANGE_RESOLUTION',()=>mantulV59Resolve_([newB,old,newA],2).checkpointId===mantulV59Resolve_([old,newA,newB],2).checkpointId);
  check('QUORUM_ONE_ACCEPTS_SINGLE_AUTHORITY_POLICY',()=>mantulV59Resolve_([newA],1).authority==='A');
