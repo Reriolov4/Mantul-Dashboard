@@ -56,9 +56,11 @@ function mantulRestoreV41Envelope_(loaded){
 }
 function mantulRestoreV41EnvelopeSize_(loaded){
  const snapshot=loaded.snapshot;
+ const session=mantulRestoreV41Clone_(snapshot.session);
+ session.coordinatorAuditState=mantulRestoreV41Clone_(snapshot.coordinatorAudit);
  const envelope={schemaVersion:MANTUL_RESTORE_PERSISTENCE_SCHEMA_V1_,
   kind:MANTUL_RESTORE_PERSISTENCE_KIND_V1_,operationId:snapshot.operationId,
-  revision:snapshot.revision,session:mantulRestoreV41Clone_(snapshot.session),
+  revision:snapshot.revision,session:session,
   workerLease:snapshot.workerLease===undefined?null:mantulRestoreV41Clone_(snapshot.workerLease),
   updatedAt:1796680000000};
  envelope.digest=mantulRestoreFakeDigest_(mantulRestoreCanonical_(mantulRestoreEnvelopePayload_(envelope)));
@@ -262,6 +264,9 @@ function testMantulRestoreV41NativeCoreFakeComposition(){
   return err(()=>mantulRestoreV40Normalize_(parsed.session),'SEQUENCE_PROJECTION_MISMATCH');
  });
  return {ok:failures.length===0,testOnly:true,tests,failures,
+  nativeEnvelopeChars:nativeEnvelopeChars,envelopeMaxChars:MANTUL_RESTORE_PERSISTENCE_MAX_CHARS_,
+  blockingFindings:nativeEnvelopeChars>MANTUL_RESTORE_PERSISTENCE_MAX_CHARS_?
+   ['FULL_NATIVE_WRITER_PLUS_AUDIT_STATE_EXCEEDS_8K_ENVELOPE_CAP']:[],
   contractKind:'V41_NATIVE_CORE_FAKE_ONLY_COMPOSITION',
   actualWriterCoreInvoked:true,actualVerifierCoreInvoked:true,
   actualStage2PrepareRebuildAcknowledgeInvoked:true,
