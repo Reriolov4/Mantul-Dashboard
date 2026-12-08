@@ -3153,3 +3153,42 @@ the integrated audit passed, clasp setup completed, and isolated Apps Script
 test-project source synchronization succeeded. No Apps Script function was
 executed. Final handoff/journal commit validation remains required.
 
+
+
+## 8 December 2026 — V63 permanent fail-closed governance decision
+
+The architecture decision is now explicit: the isolated design adopts permanent
+fail-closed behavior when normal governance loses quorum. No independent
+recovery root, break-glass quorum, emergency transition, or automatic bypass is
+supported. Recovery must be handled by a separately governed manual process
+outside this system; V63 does not implement or authorize that external process.
+
+V62 remains a comparison experiment only. Its recovery-root route is not
+adopted for production and V63 never calls the V62 emergency transition.
+
+Added:
+- `FactCompactionProductionRestoreV63PermanentFailClosedContract.gs`
+- `scripts/test-mantul-restore-v63-permanent-fail-closed.js`
+- Integrated the V63 suite into `scripts/test-mantul-audit-event-id-index-contract.js`
+- `MANTUL_AUDIT_INDEX_ORCHESTRATION_V63_HANDOFF.md`
+
+The 21 fake assertions cover normal governance quorum success and failure,
+emergency/recovery request rejection (including empty and disabled-looking
+objects), recovery-root substitution, malformed/duplicate/outsider approvals,
+stale and tampered proposals, input immutability, and absence of a V62 fallback.
+
+CI validation for the final V63 commit is pending. V63 is not complete until
+the integrated audit and isolated source-sync workflow pass.
+
+This remains a pure fake policy contract. It does not implement a real
+out-of-band manual recovery process, human custody, identity verification,
+signatures, cryptographic integrity, durable storage, Apps Script
+atomicity/durability, real lock/CAS, sink truth, exactly-once, or production
+readiness.
+
+No Apps Script adapter execution/change, Apps Script service execution,
+spreadsheet/range I/O, Script Properties, real ScriptLock, real sink,
+production/backup/FACT/Gate/restore writer, trigger, deployment, or permission
+change. Candidate A2a Phase 4 remains FAIL_STOP; Phase 5/6 unauthorized;
+operational integration unauthorized; production restore NOT READY; no
+exactly-once claim.
