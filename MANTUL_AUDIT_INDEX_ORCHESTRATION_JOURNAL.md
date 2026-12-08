@@ -2082,10 +2082,18 @@ atomicity or real cross-execution behavior.
 - Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V41_HANDOFF.md`.
 
 ### Verification
-The corrected V41 run awaits CI. Do not call it passed until the complete
-Node suite and isolated Apps Script source synchronization have both
-succeeded. Even if the test suite passes, the measured full-session envelope
-size remains a blocker requiring a separate storage design.
+Workflow #817 / run `47952694686` concluded **SUCCESS**: 12/12 V41
+fake-only assertions passed, the complete Node suite passed, and source
+synchronization to the isolated Apps Script test project succeeded. The full
+native writer-plus-audit envelope measured **8,152 characters**, exceeding
+the V1 **8,000-character** cap by **152 characters**. The actual V34 builder
+rejects this envelope; the guard was not bypassed. Separate compact fixtures
+are used only for isolated CAS and owner-normalizer roundtrip checks.
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47952694686
+
+This is a concrete blocking storage-design finding. It must be resolved before
+native integration; do not shrink/remove required native state or disable the
+size cap merely to force a roundtrip.
 
 ### Boundaries
 No operational coordinator or adapter changes/execution; no Apps Script
