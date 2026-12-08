@@ -2443,3 +2443,41 @@ Workflow #884 / run 47956172641 concluded SUCCESS:
 https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47956172641
 
 V49 passed 12/12 adversarial assertions. The full Node audit suite passed and all 112 source files synchronized to the isolated Apps Script test project. The initial mutation-assertion failure was corrected by checking the unchanged frozen values rather than expecting a thrown exception in non-strict JavaScript. This validates only the proposed fake token/CAS contract; it does not prove native coordinator integration, Apps Script lock semantics, sink behavior, or production readiness.
+
+
+## 8 December 2026 — V50 adversarial recovery after ambiguous commit
+
+### Objective
+Exercise the recovery boundary after a commit whose caller-visible outcome is
+uncertain. Distinguish fail-before-write, write-then-throw, lost ACK response,
+and durable terminal state. Keep all effects and persistence in memory.
+
+### Artifacts
+- Added FactCompactionProductionRestoreV50AmbiguousCommitRecoveryContract.gs.
+- Added scripts/test-mantul-restore-v50-ambiguous-commit-recovery.js.
+- Wired V50 into scripts/test-mantul-audit-event-id-index-contract.js.
+- Added MANTUL_AUDIT_INDEX_ORCHESTRATION_V50_HANDOFF.md.
+
+### Adversarial assertions
+15 cases cover: no effect on fail-before-write; fresh-load requirement after
+failed attempt; durable evidence after write-then-throw; no duplicate effect
+during recovery; discovery of lost response after ACK persistence; ambiguous
+stop when evidence is absent; competing recovery CAS; stale recovery fencing;
+strictly read-only reconciliation; explicit ACK observation; matching receipt
+and effect evidence; terminal receipt retention after active-batch clear;
+one-shot recovery token; operation/batch/event identity binding; and exact
++1 revision transitions.
+
+### Interpretation
+The fake model demonstrates recovery rules under its own in-memory contract
+only. It does not prove native coordinator persistence, external sink behavior,
+Apps Script concurrency, or exactly-once delivery. A read-only reconcile result
+is evidence for a human/authorized next step, not permission to append again.
+
+### Boundaries
+No operational coordinator/adapter modifications or execution; no Apps Script
+function/service execution; no spreadsheet/range I/O; no Script Properties,
+real ScriptLock or real sink; no production/backup/FACT/Gate/restore writer;
+no triggers, deployment or permission changes. Candidate A2a Phase 4 remains
+FAIL_STOP; Phase 5/6 unauthorized; operational integration unauthorized;
+production restore NOT READY; no exactly-once claim. CI pending.
