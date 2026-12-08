@@ -2290,3 +2290,40 @@ spreadsheet/range I/O; no Script Properties, real ScriptLock or real sink; no
 production/backup/FACT/Gate/restore writer; no triggers, deployment, or
 permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
 unauthorized; production restore `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V46 later-lifecycle payload capacity
+
+### Rationale
+V45 measured a 1,276-character maximum fitting payload in the initial
+writer-pending fixture. This is not a global safe cap: later states can retain
+prior ACK data, writer readback receipt, completed writer state and verifier
+batch state.
+
+### Method
+Binary-search actual Stage2 payload size separately for:
+- a later writer batch after a prior event ACK and writer readback receipt;
+- a verifier batch after writer completion.
+
+For each state, round-trip the maximum fitting payload with the actual
+canonical-only envelope builder/parser and assert one character above the
+threshold is rejected by the 8,000-character guard. No truncation or digest
+bypass.
+
+### Artifacts
+- Added `FactCompactionProductionRestoreV46LaterLifecyclePayloadCapacityContract.gs`.
+- Added `scripts/test-mantul-restore-v46-later-lifecycle-payload-capacity.js`.
+- Wired V46 into the audit index CI runner.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V46_HANDOFF.md`.
+
+### Verification
+V46 awaits CI. The per-stage thresholds are fixture-specific; they must not
+be adopted as production settings without broader maximum-case review.
+
+### Boundaries
+Fake-only and pure serialization. No operational coordinator/adapter
+modifications or execution; no Apps Script function/service execution; no
+spreadsheet/range I/O; no Script Properties, real ScriptLock or real sink;
+no production/backup/FACT/Gate/restore writer; no triggers, deployment, or
+permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
+unauthorized; production restore `NOT READY`; no exactly-once claim.
