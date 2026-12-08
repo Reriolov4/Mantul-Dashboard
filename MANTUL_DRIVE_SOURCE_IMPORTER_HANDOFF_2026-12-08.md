@@ -56,6 +56,8 @@ Preview does not write RAW, P1_FACT, INDEX, FACT, Stock, or source files. It doe
 
 EPM Monthly has 251 non-TENDER rows excluded, 803 negative VAL rows retained, 287 special SO rows (232 EPM BAC, 55 EPM LSE), and 5,717 SOO rows. It has 16 unmapped TENDER customer rows (7 distinct SHIP_TO_IDs; Rp1,338,002 and QTY 110). GMP has one exact duplicate return row; both copies are retained with distinct line identities.
 
+Customer identity field check: the SHIP_TO_ID suffix maps to MAPPING TEAM for 5,988/6,004 TENDER rows; CUSTOMER_NUMBER suffix maps to only 48 rows. The parser therefore uses SHIP_TO_ID as CUSTOMER_CODE and also uses it for the special SO crosswalk. The remaining 226 candidate transaction matches are 75 source-code-to-RAW-code pairs. Some names look like aliases (e.g. 3579273 → 2812048, PT. SURIATAMA MAHKOTA KENCANA, 21 rows; 5337621 → 3045176, AP. BINTANG, 13 rows), but other pairs map to different names. Do not auto-merge by name; review the returned customerKeyMismatchByCode table.
+
 All six Stock files report 30 Nov 2026:
 - EPM 250 rows (BAC 150, LSE 100); 2 unknown SKU codes (TXONH, TPRCN) in BAC.
 - GMP BAC 35; GMP LGS 19; GMP LSE 164 (87 unknown SKU codes).
