@@ -262,3 +262,6 @@ require('./test-mantul-restore-v46-later-lifecycle-payload-capacity.js');
 
 // V47 proves oversized Stage2-valid descriptors fail before dispatch or fake sink append.
 require('./test-mantul-restore-v47-payload-overflow-fail-closed.js');
+
+// V48 bounded native integration blueprint; static mapping only.
+require('./test-mantul-restore-v48-bounded-native-integration-blueprint.js');
