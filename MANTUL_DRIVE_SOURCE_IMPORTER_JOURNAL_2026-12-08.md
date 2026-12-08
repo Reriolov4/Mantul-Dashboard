@@ -7,7 +7,7 @@
 4. Created isolated branch feature/drive-source-importer from perf/page2-single-pass.
 5. Implemented four source-only Apps Script modules for fixed-ID reading, native parsing, SKU/customer/PIC/team enrichment, stable source-line identities, Stock parsing, and read-only reconciliation preview.
 6. Added Advanced Drive Service v3 to appsscript.json.
-7. Added a local Node contract suite and isolated GitHub Actions workflow: 75/75 assertions PASS.
+7. Added a local Node contract suite and isolated GitHub Actions workflow: 77/77 assertions PASS.
 8. Parsed actual DB/GMP/EPM Monthly and six Stock files locally. Source-line IDs were unique for all 1,368 DB, 1,717 GMP, and 6,004 EPM Monthly rows; no row-number identity fallbacks.
 9. Corrected source-specific issues:
    - EPM Monthly special subdistributor customers are SO; remaining TENDER rows are SOO.
@@ -19,7 +19,7 @@
 10. Added importer handoff and journal. Opened draft PR #9; no merge or deployment.
 
 ## Evidence and status
-- Synthetic contract tests: 75/75 PASS.
+- Synthetic contract tests: 77/77 PASS.
 - Actual local parsing: DB 1,368 rows; GMP 1,717; EPM Monthly 6,004 TENDER; six Stock files.
 - Actual row-level reconciliation and blockers are in MANTUL_DRIVE_SOURCE_IMPORTER_HANDOFF_2026-12-08.md.
 - No Apps Script function executed.
