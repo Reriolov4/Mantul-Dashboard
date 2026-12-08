@@ -28,7 +28,7 @@ V62 remains a comparison experiment only. Its independent recovery-root path is 
 21 deterministic fake assertions cover normal quorum success/failure, emergency request rejection, recovery-root bypass rejection, approval integrity, stale/tampered proposals, immutability, and absence of a V62 fallback.
 
 ## Verification
-CI validation for the final V63 commit is pending. Do not mark V63 complete until the integrated audit and isolated source-sync workflow pass.
+Workflow #1016 / run `47971108120` on commit `fa951f066033d86e9f48ac05d9fd1453adef79e9`: **SUCCESS**. V63 passed 21/21; the integrated audit passed; clasp setup and source synchronization to the isolated Apps Script test project succeeded. No Apps Script function was executed.
 
 ## Limitations and safety boundary
 This is a pure fake governance policy contract. It does not implement a real external manual recovery process, identify human custodians, establish real identity, signatures, cryptographic integrity, durable policy storage, governance availability, Apps Script atomicity/durability, real lock/CAS, sink truth, or exactly-once behavior.
