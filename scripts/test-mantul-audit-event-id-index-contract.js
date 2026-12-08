@@ -232,3 +232,6 @@ require('./test-mantul-restore-v36-native-integration-gap-audit.js');
 require('./test-mantul-restore-v37-single-owner-aggregate-design.js');
 // V37 single-owner native coordinator integration design; design/static only.
 require('./test-mantul-restore-v37-native-coordinator-integration-design.js');
+
+// V38 adversarial single-owner envelope composition; fake-only serialized store.
+require('./test-mantul-restore-v38-single-owner-envelope-adversarial.js');
