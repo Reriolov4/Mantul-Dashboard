@@ -4,7 +4,7 @@ const root=path.join(__dirname,'..'),context={JSON,Number,Error,Object,Array,Str
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(root,'FactCompactionProductionRestoreV55CompetingWritersRestartRacesContract.gs'),'utf8'),context,{timeout:5000});
 const r=context.testMantulRestoreV55CompetingWritersRestartRace();
-if(!r||r.ok!==true||r.tests!==21||!Array.isArray(r.failures)||r.failures.length||
+if(!r||r.ok!==true||r.tests!==22||!Array.isArray(r.failures)||r.failures.length||
  r.realSinkAppendAttempted!==false||r.operationalCoordinatorModified!==false||r.runtimeAdapterInvoked!==false||
  r.appsScriptServicesAccessed!==false||r.spreadsheetAccessed!==false||r.scriptPropertiesAccessed!==false||
  r.realLockAccessed!==false||r.realSinkCreated!==false||r.productionAccessed!==false||r.backupAccessed!==false||
