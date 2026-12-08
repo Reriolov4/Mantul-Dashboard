@@ -20,7 +20,7 @@ const checks=[
  ['crosslayer_current_code_rebases_from_fresh_revision',
   cross.includes('expectedRevision:current.revision')],
  ['v34_nested_audit_but_keeps_stage2_owner_fields',
-  v34.includes('session.coordinatorAuditState=')&&v34.includes('session.pendingAuditDescriptor')===false],
+  v34.includes('session.coordinatorAuditState=')&&v34.includes('session.pendingAuditDescriptor')],
  ['v37_contract_declares_transient_stage2_projection',
   v37.includes('pendingAuditDescriptor / nextAuditSequence')&&v37.includes('delete session.pendingAuditDescriptor')],
  ['v37_contract_never_changes_operational_sources',
