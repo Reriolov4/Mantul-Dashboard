@@ -49,3 +49,12 @@ CI status: pending at handoff creation. Do not mark complete until the wired Nod
 ## Boundaries
 
 No operational coordinator/adapter modifications or execution; no Apps Script function/service execution; no spreadsheet/range I/O; no Script Properties, real ScriptLock or real sink; no production/backup/FACT/Gate/restore writer; no triggers, deployment or permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; operational integration unauthorized; production restore `NOT READY`; no exactly-once claim.
+
+
+## Initial CI finding and correction
+
+The first wired test run (#890) failed one assertion because the test fixture
+did not catch the expected `FAIL_BEFORE_WRITE` exception before testing token
+consumption. The fixture was corrected to assert that cut-point explicitly,
+then verify that the consumed token is rejected and a fresh load can proceed.
+No operational source was changed. The corrected CI run is pending.
