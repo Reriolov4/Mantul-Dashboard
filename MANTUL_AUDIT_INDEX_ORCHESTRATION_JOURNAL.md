@@ -2818,3 +2818,36 @@ FACT, Gate, restore writer, trigger, deployment, or permission changes.
 Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 remain unauthorized;
 operational integration remains unauthorized; production restore remains
 `NOT READY`.
+
+
+## 8 December 2026 — V56 three-way contention and ABA generation identity
+
+Added a fake-only contract with three competing workers and explicit generation
+identity in addition to the numeric generation. Candidate tokens bind parent
+generation number, parent generation ID, and parent digest. History records
+parent links and rejects duplicate generation IDs.
+
+Artifacts:
+- `FactCompactionProductionRestoreV56ThreeWayABAGenerationIdentityContract.gs`
+- `scripts/test-mantul-restore-v56-three-way-aba-generation-identity.js`
+- Wired into the integrated audit runner
+- `MANTUL_AUDIT_INDEX_ORCHESTRATION_V56_HANDOFF.md`
+
+The contract has 24 assertions covering three-way first-writer-wins, stale
+worker restart rejection, same-number/different-identity ABA reseed, fresh
+candidate acceptance against the reseeded identity, history uniqueness,
+parent identity/digest fencing, replay, revision, identity and digest tamper,
+and read-only restart.
+
+Initial CI executed the contract successfully with 24 assertions and zero
+contract failures, but the runner expected 23. The runner expectation is
+corrected to 24. Final CI on the final handoff commit remains required.
+
+All behavior is deterministic in-memory fake semantics only. No Apps Script
+atomicity, durability, real lock/CAS, sink truth, exactly-once, or production
+readiness is established. No operational coordinator/adapter change or
+execution; no Apps Script services, spreadsheet/range I/O, Script Properties,
+real ScriptLock, real sink, production/backup/FACT/Gate/restore writer,
+triggers, deployment, or permission changes. Candidate A2a Phase 4 remains
+FAIL_STOP; Phase 5/6 unauthorized; operational integration unauthorized;
+production restore NOT READY.
