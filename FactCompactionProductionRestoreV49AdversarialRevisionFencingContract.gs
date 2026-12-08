@@ -74,13 +74,13 @@ function testMantulRestoreV49AdversarialRevisionFencing(){
  });
  check('CALLER_CANNOT_REBASE_TOKEN_BY_MUTATING_REVISION',()=>{
   const st=boot(),t=st.load();
-  let blocked=false;try{t.observedRevision=99;}catch(e){blocked=true;}
-  return blocked&&t.observedRevision===1&&t.snapshot.revision===1;
+  try{t.observedRevision=99;}catch(e){}
+  return Object.isFrozen(t)&&t.observedRevision===1&&t.snapshot.revision===1;
  });
  check('NESTED_SNAPSHOT_CANNOT_BE_REWRITTEN_TO_CURRENT_REVISION',()=>{
   const st=boot(),t=st.load();
-  let blocked=false;try{t.snapshot.revision=2;}catch(e){blocked=true;}
-  return blocked&&t.snapshot.revision===1;
+  try{t.snapshot.revision=2;}catch(e){}
+  return Object.isFrozen(t.snapshot)&&t.snapshot.revision===1;
  });
  check('FAIL_BEFORE_WRITE_REQUIRES_RELOAD_AND_FRESH_TOKEN',()=>{
   const st=boot(),t=st.load(),next=mantulRestoreV49Prepare_(t,'BEFORE');
