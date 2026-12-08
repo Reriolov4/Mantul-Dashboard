@@ -51,9 +51,10 @@ The Stage2 event payload limit is 12,000 canonical characters while the persiste
 
 ## V48 validation
 
-- 18 static plan/source mapping assertions.
-- Full Node audit suite via existing isolated CI runner.
-- No Apps Script function execution; CI source sync only to the isolated test project.
+- 18 static source-to-plan assertions passed.
+- Workflow #876 / run 47955410585 concluded SUCCESS: full Node audit suite passed and all source files synchronized to the isolated Apps Script test project.
+- The first V48 assertion attempt failed because seven documentation string checks did not match the handoff's exact wording; the assertions were corrected to check the actual invariant statements. No native source behavior was changed.
+- CI source synchronization only; no Apps Script function was executed.
 - No operational coordinator/adapter edits, spreadsheet or range I/O, Script Properties, real ScriptLock, real sink, production/backup access, triggers, deployment or permissions changes.
 
 ## Status / boundaries
