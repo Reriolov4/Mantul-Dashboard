@@ -2851,3 +2851,43 @@ real ScriptLock, real sink, production/backup/FACT/Gate/restore writer,
 triggers, deployment, or permission changes. Candidate A2a Phase 4 remains
 FAIL_STOP; Phase 5/6 unauthorized; operational integration unauthorized;
 production restore NOT READY.
+
+
+## 8 December 2026 — V57 history truncation and recovery fork audit
+
+Added a fake-only history validator and recovery comparator. The validator can
+receive an independently pinned trusted anchor and requires the envelope anchor
+and first history record to match it. Each later record must link to the
+previous generation number, generation ID, digest, and exact +1 state revision.
+It also checks record fingerprints, consumed commit IDs, and final
+marker/payload agreement.
+
+Recovery rejects rollback, same-generation identity conflicts, and competing
+same-parent branch heads; identical copies reconcile and a verified descendant
+can outrank its ancestor.
+
+Artifacts:
+- `FactCompactionProductionRestoreV57HistoryTruncationRecoveryForkContract.gs`
+- `scripts/test-mantul-restore-v57-history-truncation-recovery-fork.js`
+- Wired into integrated audit runner
+- `MANTUL_AUDIT_INDEX_ORCHESTRATION_V57_HANDOFF.md`
+
+The contract contains 26 assertions. Initial test runs exposed two issues:
+the first model trusted an envelope-local anchor, and one assertion expected
+the wrong error category for a parent metadata/payload binding mismatch.
+The validator now accepts an independently pinned anchor; the test confirms
+that a self-asserted replacement anchor cannot hide truncation. Parent
+metadata mismatch is asserted as a binding failure.
+
+Workflow #959 passed: V57 26/26, integrated EVENT_ID audit 79/79, clasp setup
+and isolated test-project source sync succeeded. The final documentation
+commit still requires its own CI pass.
+
+Limits: deterministic in-memory fake only; no cryptographic trust anchor,
+Apps Script atomicity/durability, real CAS/lock, sink truth, exactly-once, or
+production readiness is established. No adapter/operational coordinator
+execution or change; no Apps Script services, spreadsheet/range I/O, Script
+Properties, real ScriptLock, real sink, production/backup/FACT/Gate/restore
+writer, triggers, deployment, or permission changes. Candidate A2a Phase 4
+remains FAIL_STOP; Phase 5/6 unauthorized; operational integration
+unauthorized; production restore NOT READY.
