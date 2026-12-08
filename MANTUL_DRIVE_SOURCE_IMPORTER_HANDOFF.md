@@ -35,7 +35,7 @@ The owner runs configureMantulDriveSourceRegistry_(config) once, supplying the p
 - DriveSourceImporterStock.gs: six Stock parsers.
 - DriveSourceImporterRuntime.gs: read-only metadata inspection and RAW reconciliation preview, including grouped customer-key mismatch diagnostics and per-SKU CARTON mismatch counts.
 - appsscript.json enables Advanced Drive Service v3.
-- scripts/test-drive-source-importer.js: 84 local contract assertions.
+- scripts/test-drive-source-importer.js: 86 local contract assertions.
 - .github/workflows/test-drive-source-importer.yml: isolated Node test workflow.
 
 Functions after source review/sync:
