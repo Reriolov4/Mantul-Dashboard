@@ -46,7 +46,11 @@ function mantulRestoreV52Store_(seed){
   state=mantulRestoreV52Clone_(next);
   return mantulRestoreV52Clone_(state);
  }
- function tamperSameRevisionForTest(next){\n  if(!next||next.revision!==state.revision)mantulRestoreV52Fail_('TEST_TAMPER_REVISION_INVALID');\n  state=mantulRestoreV52Clone_(next);\n }\n function attemptAction(result,kind){
+ function tamperSameRevisionForTest(next){
+  if(!next||next.revision!==state.revision)mantulRestoreV52Fail_('TEST_TAMPER_REVISION_INVALID');
+  state=mantulRestoreV52Clone_(next);
+ }
+ function attemptAction(result,kind){
   if(!['append','ack','retry'].includes(kind))mantulRestoreV52Fail_('ACTION_UNKNOWN');
   verify(result);
   // Fresh audit evidence is still not an action authorization.
