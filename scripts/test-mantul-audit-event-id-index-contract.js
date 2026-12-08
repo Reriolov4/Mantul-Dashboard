@@ -265,3 +265,6 @@ require('./test-mantul-restore-v47-payload-overflow-fail-closed.js');
 
 // V48 bounded native integration blueprint; static mapping only.
 require('./test-mantul-restore-v48-bounded-native-integration-blueprint.js');
+
+// V49 adversarial immutable worker-token and revision-fencing fake CAS.
+require('./test-mantul-restore-v49-adversarial-revision-fencing.js');
