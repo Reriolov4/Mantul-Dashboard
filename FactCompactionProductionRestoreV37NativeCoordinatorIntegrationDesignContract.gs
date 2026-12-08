@@ -77,7 +77,7 @@ function testMantulRestoreV37NativeCoordinatorIntegrationDesign() {
   check('PHASE_5_6_REMAIN_UNAUTHORIZED',
     d.phase5Authorized===false&&d.phase6Authorized===false);
   check('NO_EXACTLY_ONCE_CLAIM',d.exactlyOnceClaimed===false);
-  return {ok:failures.length===0,testOnly:true,tests:21,failures,
+  return {ok:failures.length===0,testOnly:true,tests:20,failures,
     contractKind:'V37_NATIVE_COORDINATOR_INTEGRATION_DESIGN_ONLY',
     operationalCoordinatorModified:false,runtimeAdapterInvoked:false,
     appsScriptServicesAccessed:false,spreadsheetAccessed:false,
