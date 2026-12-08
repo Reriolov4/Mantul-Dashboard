@@ -68,8 +68,8 @@ function mantulRestoreV41CompactEnvelope_(b){
  const snap=b.loaded.snapshot,session=snap.session,audit=snap.coordinatorAudit;
  const compact={operationId:snap.operationId,phase:session.phase,
   writerSession:{lastBatchReceipt:mantulRestoreV41Clone_(session.writerSession.lastBatchReceipt)},
-  verifierSession:{phase:session.verifierSession.phase,
-   verificationPassed:session.verifierSession.verificationPassed},
+  verifierSession:session.verifierSession?{phase:session.verifierSession.phase,
+   verificationPassed:session.verifierSession.verificationPassed}:null,
   coordinatorAuditState:mantulRestoreV41Clone_(audit),
   pendingAuditDescriptor:mantulRestoreV41Clone_(session.pendingAuditDescriptor),
   nextAuditSequence:session.nextAuditSequence,auditAmbiguous:audit.auditAmbiguous};
