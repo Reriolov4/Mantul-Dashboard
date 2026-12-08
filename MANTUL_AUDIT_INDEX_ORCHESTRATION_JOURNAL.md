@@ -1854,3 +1854,28 @@ Script Properties, real ScriptLock, spreadsheet/range I/O, real sink,
 production/backup/FACT/Gate/restore writer, triggers, deployment or permission
 changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
 production restore `NOT READY`; no exactly-once claim.
+
+## 8 December 2026 — V37 single-owner native coordinator integration design
+
+### Decision
+Defined one canonical persisted audit owner: `coordinatorAuditState` in the existing persistence envelope session. The envelope revision is the CAS revision. Stage2 session fields `pendingAuditDescriptor` and `nextAuditSequence` remain compatibility projections because existing pure Stage2 descriptor functions consume them; they must be derived from the canonical owner on load/before Stage2 calls and regenerated before serialization. They are not independently mutable owners.
+
+Every worker load carries `{operationId, observedRevision}`. Candidate revision must be exactly observedRevision + 1, and durable commit must compare the original observedRevision. No read-latest/rebase, implicit reload, or automatic retry is permitted.
+
+### Lifecycle and interlocks
+Specified persist-prepared-descriptor -> persist-dispatch-intent -> dispatch once -> explicit sink ACK observation -> persist ACK/sequence advance. Unknown outcomes remain blocked until reload and read-only reconciliation; reconciliation never appends or ACKs by itself. Writer prepare/range I/O, verifier prepare/compare I/O, next batch, lease release, and verifier readiness all consume canonical audit state. Verifier terminal receipt must be durable before terminal audit and retained after activeBatch clear.
+
+### Artifacts
+- Added `FactCompactionProductionRestoreV37NativeCoordinatorIntegrationDesignContract.gs`.
+- Added `scripts/test-mantul-restore-v37-native-coordinator-integration-design.js`.
+- Wired V37 into `scripts/test-mantul-audit-event-id-index-contract.js`.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V37_HANDOFF.md`.
+
+### Verification scope
+V37 contains 21 design invariants and 9 static source-mapping assertions. These verify the design contract and confirm the currently observed native gaps; they do not test operational behavior. The native coordinator was not modified or invoked.
+
+### Next gate
+V38 should compose a fake-only single-owner envelope contract: projection round-trip/tamper rejection, stale-worker CAS, before-write and write-then-throw commit outcomes, all writer/verifier/lease interlocks, restart/read-only reconciliation, and terminal receipt retention. Do not integrate operational source before that contract and a separate authorization decision.
+
+### Boundaries
+No EVENT_ID adapter invocation, Apps Script function/service execution, spreadsheet/range I/O, Script Properties, real ScriptLock, real sink, production/backup/FACT/Gate/restore writer, trigger, deployment, or permission change. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore `NOT READY`; no exactly-once claim.
