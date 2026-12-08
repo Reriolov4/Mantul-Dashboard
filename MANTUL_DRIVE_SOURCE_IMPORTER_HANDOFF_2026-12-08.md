@@ -35,7 +35,7 @@ Replace contents in these existing IDs; do not create new source IDs. EPM Monthl
 - DriveSourceImporterStock.gs: six Stock parsers.
 - DriveSourceImporterRuntime.gs: read-only metadata inspection and RAW reconciliation preview.
 - appsscript.json enables Advanced Drive Service v3.
-- scripts/test-drive-source-importer.js: **74/74 local contract assertions PASS**.
+- scripts/test-drive-source-importer.js: **75/75 local contract assertions PASS**.
 - .github/workflows/test-drive-source-importer.yml: isolated Node test workflow.
 
 Excel files are converted into temporary Google Sheets in the operator's Drive, read, then removed. Original source files are unchanged. The operator must enable/authorize Drive API v3. The source folder itself only needs read permission.
