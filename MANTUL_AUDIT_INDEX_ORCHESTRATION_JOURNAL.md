@@ -2771,3 +2771,37 @@ FACT, Gate, restore writer, trigger, deployment, or permission changes.
 Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 remain unauthorized;
 operational integration remains unauthorized; production restore remains
 `NOT READY`.
+
+
+## 8 December 2026 — V55 competing writers across restart and commit-marker races
+
+Added a pure in-memory fake CAS contract for two workers that prepare candidates
+from the same committed parent generation. A winner advances the fake commit
+marker; a stale candidate must fail CAS even after a simulated restart. The
+candidate is bound to operation/event identity, parent generation and digest,
+next generation, exact +1 state revision, and unique commit ID.
+
+Artifacts:
+- `FactCompactionProductionRestoreV55CompetingWritersRestartRacesContract.gs`
+- `scripts/test-mantul-restore-v55-competing-writers-restart-races.js`
+- Wired into `scripts/test-mantul-audit-event-id-index-contract.js`
+- `MANTUL_AUDIT_INDEX_ORCHESTRATION_V55_HANDOFF.md`
+
+V55 has 22 assertions covering same-parent worker reads, winner/loser CAS,
+stale worker restart, replay and lost-response recovery, staged candidate
+visibility, parent digest/fork fencing, generation/revision monotonicity,
+identity/digest tampering, duplicate consumed IDs, marker/payload split, and
+read-only restart.
+
+Initial CI runs correctly executed the V55 contract but the wrapper expected
+21 assertions while the contract returned 22; the wrapper count is corrected.
+Final CI for the latest branch head is pending. Do not mark V55 complete until
+the full wired audit and isolated source-sync workflow succeed.
+
+All work remains fake-only and source/documentation-only. No operational
+coordinator/adapter change or execution; no Apps Script function/service
+execution; no spreadsheet/range I/O; no Script Properties, real ScriptLock,
+or real sink; no production/backup/FACT/Gate/restore writer; no triggers,
+deployment, or permission changes. Candidate A2a Phase 4 remains FAIL_STOP;
+Phase 5/6 unauthorized; operational integration unauthorized; production
+restore NOT READY; no exactly-once claim.
