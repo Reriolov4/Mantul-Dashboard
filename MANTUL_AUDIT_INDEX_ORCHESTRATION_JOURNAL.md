@@ -1846,7 +1846,7 @@ this design is not wired into it.
 - V37 hook in `scripts/test-mantul-audit-event-id-index-contract.js`
 - `MANTUL_AUDIT_INDEX_ORCHESTRATION_V37_HANDOFF.md`
 
-The V37 single-owner contract has 12 pure assertions and 7 static source assertions. A companion lifecycle-order/interlock contract adds 20 invariant assertions and 10 static source assertions. Its canonical owner was aligned to `session.coordinatorAuditState`, because the existing V1 builder does not serialize arbitrary top-level fields. Final CI status must be recorded after inspection.
+The V37 single-owner contract has 12 pure assertions and 7 static source assertions. A companion lifecycle-order/interlock contract adds 20 invariant assertions and 10 static source assertions. Its canonical owner was aligned to `session.coordinatorAuditState`, because the existing V1 builder does not serialize arbitrary top-level fields. Workflow #782 / run `47950862995` concluded **SUCCESS**, including all V37 assertions and source synchronization of 88 files to the isolated Apps Script test project. No Apps Script function was executed; no deployment occurred.
 
 ### Boundaries
 Design/fake-only. No operational source modification, Apps Script execution,
@@ -1872,10 +1872,46 @@ Specified persist-prepared-descriptor -> persist-dispatch-intent -> dispatch onc
 - Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V37_HANDOFF.md`.
 
 ### Verification scope
-V37 contains 21 design invariants and 9 static source-mapping assertions. These verify the design contract and confirm the currently observed native gaps; they do not test operational behavior. The native coordinator was not modified or invoked.
+V37 contains 20 design invariants and 10 static source-mapping assertions. These verify the design contract and confirm the currently observed native gaps; they do not test operational behavior. Workflow #782 / run `47950862995` passed the full Node suite and isolated source synchronization. The native coordinator was not modified or invoked.
 
 ### Next gate
 V38 should compose a fake-only single-owner envelope contract: projection round-trip/tamper rejection, stale-worker CAS, before-write and write-then-throw commit outcomes, all writer/verifier/lease interlocks, restart/read-only reconciliation, and terminal receipt retention. Do not integrate operational source before that contract and a separate authorization decision.
 
 ### Boundaries
 No EVENT_ID adapter invocation, Apps Script function/service execution, spreadsheet/range I/O, Script Properties, real ScriptLock, real sink, production/backup/FACT/Gate/restore writer, trigger, deployment, or permission change. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V38 single-owner envelope adversarial composition
+
+### Scope
+Added a serialized in-memory fake envelope store around the V37 single-owner
+normalization/projection/commit guard. The fake uses a minimal V1-shaped
+serializer/parser stub; it does not call Apps Script services or the production
+persistence implementation.
+
+### Assertions
+The 12 V38 cases cover canonical-owner round-trip and projection stripping,
+projection tamper rejection, stale-worker CAS, fail-before-write, write-then-throw
+and reload, writer/verifier/next-batch/lease-release interlocks, durable
+dispatch intent before fake append, separate ACK observation and ACK
+persistence commits, read-only reconciliation, terminal receipt retention
+after activeBatch clear, unknown-outcome lease-release blocking, and
+authorization boundaries.
+
+### Artifacts
+- Added `FactCompactionProductionRestoreV38SingleOwnerEnvelopeAdversarialContract.gs`.
+- Added `scripts/test-mantul-restore-v38-single-owner-envelope-adversarial.js`.
+- Wired V38 into `scripts/test-mantul-audit-event-id-index-contract.js`.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V38_HANDOFF.md`.
+
+### Verification
+V38 is awaiting CI verification. Do not mark it passed until the full Node
+suite and isolated Apps Script source synchronization complete successfully.
+
+### Boundaries and limitations
+This is a fake-only serialized-store model. It does not prove Apps Script
+Properties atomicity, real ScriptLock semantics, cross-execution CAS, crash
+durability, operational coordinator behavior, or real sink behavior. No
+operational coordinator/adapter source was modified or executed. Candidate
+A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
+`NOT READY`; no exactly-once claim.
