@@ -27,7 +27,7 @@ function mantulV59Resolve_(witnesses,quorum){
  if(!Array.isArray(witnesses)||!Number.isInteger(quorum)||quorum<1)mantulV59Fail_('TRUST_POLICY_INVALID');
  const valid=[],seen=new Set();
  for(const w of witnesses){
-  try{mantulV59ValidWitness_(w);if(seen.has(w.authority))mantulV59Fail_('DUPLICATE_AUTHORITY');seen.add(w.authority);valid.push(w);}
+  try{mantulV59ValidWitness_(w);const authorityEpoch=w.authority+'#'+w.epoch;if(seen.has(authorityEpoch))mantulV59Fail_('DUPLICATE_AUTHORITY');seen.add(authorityEpoch);valid.push(w);}
   catch(e){if(String(e.message||e).includes('DUPLICATE_AUTHORITY'))throw e;}
  }
  if(valid.length<quorum)mantulV59Fail_('TRUST_QUORUM_UNAVAILABLE');
@@ -83,8 +83,8 @@ function testMantulRestoreV59WitnessDisasterRecovery(){
  check('CORRUPT_WITNESS_IGNORED_WHEN_QUORUM_REMAINS',()=>{const bad=mantulV59Clone_(newA);bad.digest='';return mantulV59Resolve_([bad,newA,newB],2).epoch===2;});
  check('CORRUPT_WITNESS_CANNOT_SATISFY_QUORUM',()=>{const bad=mantulV59Clone_(newA);bad.digest='';return err(()=>mantulV59Resolve_([bad,newB],2),'TRUST_QUORUM_UNAVAILABLE');});
  check('DUPLICATE_AUTHORITY_REJECTED',()=>err(()=>mantulV59Resolve_([newA,mantulV59Clone_(newA)],2),'DUPLICATE_AUTHORITY'));
- check('SAME_EPOCH_CONFLICT_REJECTED',()=>{const fork=mantulV59Clone_(newB);fork.digest='FORK';return err(()=>mantulV59Resolve_([newA,newB,fork],2),'SAME_EPOCH_CONFLICT');});
- check('SAME_EPOCH_CHECKPOINT_ID_CONFLICT_REJECTED',()=>{const fork=mantulV59Clone_(newB);fork.checkpointId='OTHER';return err(()=>mantulV59Resolve_([newA,newB,fork],2),'SAME_EPOCH_CONFLICT');});
+ check('SAME_EPOCH_CONFLICT_REJECTED',()=>{const fork=mantulV59Clone_(newB);fork.authority='C';fork.digest='FORK';return err(()=>mantulV59Resolve_([newA,newB,fork],2),'SAME_EPOCH_CONFLICT');});
+ check('SAME_EPOCH_CHECKPOINT_ID_CONFLICT_REJECTED',()=>{const fork=mantulV59Clone_(newB);fork.authority='C';fork.checkpointId='OTHER';return err(()=>mantulV59Resolve_([newA,newB,fork],2),'SAME_EPOCH_CONFLICT');});
  check('OLDER_WITNESS_DOES_NOT_OVERRIDE_HIGH_WATER',()=>mantulV59Resolve_([old,newA,newB],2).epoch===2);
  check('BACKUP_MATCHING_TRUSTED_WITNESS_ACCEPTED',()=>mantulV59Recover_(backupNew,quorum,2).accepted===true);
  check('STALE_BACKUP_REJECTED_AGAINST_NEWER_WITNESS',()=>err(()=>mantulV59Recover_(backupOld,quorum,2),'BACKUP_WITNESS_MISMATCH'));
