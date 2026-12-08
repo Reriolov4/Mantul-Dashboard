@@ -2196,3 +2196,44 @@ spreadsheet/range I/O; no Script Properties, real ScriptLock, or real sink;
 no production/backup/FACT/Gate/restore writer; no triggers, deployment, or
 permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
 unauthorized; production restore `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V44 native integration delta mapping
+
+### Purpose
+Map exact native cross-layer coordinator call-site gaps after V42 canonical-only
+envelope size reconciliation and V43 canonical-only restart/cut-point tests.
+Static source mapping only; no operational source edits.
+
+### Findings to verify
+- Native persistence helper still rebases against a fresh revision instead of
+  the original worker-observed revision.
+- Native audit callback still uses fixture-local sequence and legacy
+  `store.appendAudit`.
+- Writer and verifier batch cores are called, but audit lifecycle callbacks
+  remain legacy and do not consume the canonical V30/Stage2 owner.
+- Writer lease release only checks activeBatch.
+- Verifier compare clears activeBatch without native durable terminal receipt
+  linkage.
+- V30 terminal receipt helper aliases terminal receipt into generic
+  `session.lastBatchReceipt`, contrary to V40's separate writer/terminal owners.
+- V42 canonical-only serializer and V43 fake restart store are not native
+  coordinator callers.
+
+### Artifacts
+- Added `FactCompactionProductionRestoreV44NativeIntegrationDeltaContract.gs`.
+- Added `scripts/test-mantul-restore-v44-native-integration-delta.js`.
+- Wired V44 into the audit index CI runner.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V44_HANDOFF.md`.
+
+### Verification
+V44 awaits CI. A passing static map confirms the integration gaps remain; it
+does not authorize operational changes.
+
+### Boundaries
+Static source inspection only. No operational coordinator/adapter
+modifications or execution; no Apps Script function/service execution; no
+spreadsheet/range I/O; no Script Properties, real ScriptLock or real sink; no
+production/backup/FACT/Gate/restore writer; no triggers, deployment, or
+permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6
+unauthorized; production restore `NOT READY`; no exactly-once claim.
