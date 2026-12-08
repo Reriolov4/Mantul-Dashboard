@@ -183,6 +183,7 @@ const rec = context.mantulDriveReconcileSalesRows_([sourceRow],[sameCoreDifferen
 assert.strictEqual(rec.exactMatches,0);
 assert.strictEqual(rec.coreMatchesIgnoringCustomer,1);
 assert.strictEqual(rec.customerKeyMismatchCandidates,1);
+assert.strictEqual(rec.customerKeyMismatchByCode['123456|999999'].rows,1);
 const dupRec = context.mantulDriveReconcileSalesRows_([sourceRow,sourceRow],[sourceRow]);
 assert.strictEqual(dupRec.exactMatches,1);
 assert.strictEqual(dupRec.sourceOnly,1);
