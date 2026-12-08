@@ -4,7 +4,7 @@ const root=path.join(__dirname,'..'),context={JSON,Number,Error,Object,Array,Str
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(root,'FactCompactionProductionRestoreV52StaleEvidenceFencingContract.gs'),'utf8'),context,{timeout:5000});
 const r=context.testMantulRestoreV52StaleEvidenceFencing();
-if(!r||r.ok!==true||r.tests!==13||r.failures.length||
+if(!r||r.ok!==true||r.tests!==14||r.failures.length||
  r.realSinkAppendAttempted!==false||r.operationalCoordinatorModified!==false||
  r.runtimeAdapterInvoked!==false||r.appsScriptServicesAccessed!==false||
  r.spreadsheetAccessed!==false||r.scriptPropertiesAccessed!==false||
