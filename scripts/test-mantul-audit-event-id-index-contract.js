@@ -283,3 +283,6 @@ require('./test-mantul-restore-v53-serialized-evidence-restart-fencing.js');
 
 // V54 fake-only crash-consistent envelope cutpoints and restart recovery.
 require('./test-mantul-restore-v54-crash-consistent-envelope.js');
+
+// V55 fake-only competing-writer CAS races across restart and commit-marker visibility.
+require('./test-mantul-restore-v55-competing-writers-restart-races.js');
