@@ -3133,3 +3133,23 @@ permission changes. Candidate A2a Phase 4 remains FAIL_STOP; Phase 5/6
 unauthorized; operational integration unauthorized; production restore
 NOT READY; no exactly-once claim.
 
+
+
+### V62 CI corrections and contract verification
+
+Initial CI surfaced fixture and model gaps, corrected before the passing run:
+- Added the missing fake clone helper used by tamper cases.
+- Distinguished policy-anchor mismatch from recovery-root pin mismatch.
+- Bound the below-normal-quorum recovery approvals to their own incident ID.
+- Explicitly prohibited recovery-root authorities from entering the target active
+  policy, preserving root separation after transition.
+- Validated normal-governance approval records for active membership and
+  uniqueness before treating the governance path as unavailable. Invalid or
+  duplicate records cannot be used to manufacture a deadlock condition.
+
+Workflow #1009 / run `47970094515` on
+`e8c37d5c91b5edbeedcc52a7029b4709f88e71c5`: **SUCCESS**. V62 passed 32/32,
+the integrated audit passed, clasp setup completed, and isolated Apps Script
+test-project source synchronization succeeded. No Apps Script function was
+executed. Final handoff/journal commit validation remains required.
+
