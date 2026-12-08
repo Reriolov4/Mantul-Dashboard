@@ -2269,8 +2269,19 @@ the measured fitting threshold is rejected without truncation.
 - Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V45_HANDOFF.md`.
 
 ### Verification
-V45 awaits CI. The fit threshold is fixture-specific and must not be adopted
-as a production limit without broader maximum-case review.
+Workflow #851 / run `47953889175` concluded **SUCCESS**: 8/8 fake-only
+assertions passed, the complete Node suite passed, and source synchronization
+to the isolated Apps Script test project succeeded.
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47953889175
+
+The Stage2 payload builder accepts up to 12,000 canonical characters, but a
+maximum-sized event yields a 40,171-character canonical-only envelope and is
+rejected by the 8,000-character cap. Binary search found the maximum fitting
+payload in the initial writer-pending fixture at 1,276 canonical characters
+(1,265 raw blob characters), producing a 7,999-character envelope. This is
+fixture-specific and not a production-safe limit; later lifecycle stages may
+have less available capacity. Do not change the declared limit without a
+broader lifecycle-boundary study.
 
 ### Boundaries
 Fake-only and pure serialization. No operational coordinator/adapter
