@@ -24,7 +24,7 @@ V38 proves a fake serialized store can preserve one canonical audit owner throug
 - V39 hook in `scripts/test-mantul-audit-event-id-index-contract.js`
 - This handoff and journal entry.
 
-The runner performs 11 static source assertions and reports the above mismatches as findings. A passing result means the expected source shapes/gaps were reproduced, not that the integration is safe.
+The runner performs 11 static source assertions and reports the above mismatches as findings. Workflow #796 / run `47951462755` concluded **SUCCESS**: all 11 source assertions passed, the complete Node contract suite passed, and 92 files synchronized to the isolated Apps Script test project. No Apps Script function was executed; no deployment occurred. A passing result means the expected source shapes/gaps were reproduced, not that the integration is safe.
 
 ## Required design correction before integration
 
