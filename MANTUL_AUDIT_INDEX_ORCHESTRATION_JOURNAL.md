@@ -1742,3 +1742,72 @@ spreadsheet/range I/O, Script Properties, real locks, production/backup/FACT/
 Gate/restore writer, trigger, deployment, or permission changes. Candidate
 A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized; production restore
 `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V36 static native coordinator integration gap audit
+
+### Scope
+Static source-to-contract mapping only. Inspected the cross-layer coordinator,
+writer session core, independent verifier, persistence contract, Stage2 event
+descriptor, V25 test bridge, V30 transition model, V34 envelope bridge,
+Stage1 isolated persistence smoke adapter, indexed audit adapter, Stage2 sink
+adapter, Stage4 Candidate A2a, and restore entry/core. No operational source
+was modified or invoked.
+
+### Main findings
+1. V30 pure transition model captures `observedRevision` and commits against
+   that exact worker-observed revision. Stage1 isolated smoke adapter also
+   has a ScriptLock-protected expected-revision check.
+2. The actual cross-layer coordinator persistence helper instead reads the
+   latest envelope immediately before save and derives its expected revision
+   from that fresh read. This rebases worker state and does not preserve the
+   original worker-observed revision token; V30 CAS semantics are not
+   integrated.
+3. Native writer and verifier continue calling the legacy
+   `mantulProdRestoreCrossLayerAudit_`, which increments a fixture-local
+   counter and appends to a fake store. V25 installs Stage2 descriptor lifecycle
+   only by replacing that callback in a fake test fixture.
+4. Writer prepare, verifier prepare/compare, and lease release do not consume
+   V30 pending-descriptor / audit-ambiguity interlocks. Verifier compare clears
+   `activeBatch` without native terminal audit-receipt linkage.
+5. V34 envelope bridge is not called by the native coordinator.
+6. No native cross-layer coordinator read-only reconcile/resume/recover-audit
+   entrypoint is declared.
+7. Stage1 persistence helper is an isolated Script Properties/ScriptLock
+   smoke test using namespaced temporary keys; it is not the native
+   coordinator persistence adapter.
+8. Event-ID Index V1 is source-only and not invoked by existing workflows;
+   Stage2 real sink adapter is pinned to its dedicated isolated test sink;
+   A2a remains a separate isolated candidate. Restore entry remains preflight
+   and isolated rehearsal only; restore core remains a read-only planner.
+
+### Artifacts
+- Added `scripts/test-mantul-restore-v36-native-integration-gap-audit.js`
+  with 24 static source assertions.
+- Wired V36 into `scripts/test-mantul-audit-event-id-index-contract.js`.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V36_HANDOFF.md`.
+
+### Verification
+V36 passed **24/24** static assertions. Workflow #762 / run
+`47949637512` concluded **SUCCESS**, including the complete Node contract
+suite and source synchronization to the isolated Apps Script test project.
+No Apps Script function was executed; no deployment occurred.
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47949637512
+
+Intermediate V36 runs #759–#761 failed due to test assertion mismatches against
+actual source names/shapes. These were corrected; only #762 is the passing
+verification checkpoint.
+
+### Next gate
+V37 should specify the minimum native coordinator integration contract and
+single source of truth for persisted audit state. It must resolve how the
+existing cross-layer persistence envelope will carry a worker-observed
+revision token and V30 audit state, without maintaining duplicate independent
+copies. Continue static/fake-only; do not wire runtime yet.
+
+### Boundaries
+No adapter invocation, Apps Script function/service execution, spreadsheet/
+range I/O, Script Properties, real ScriptLock, real sink, production/backup/
+FACT/Gate/restore writer, trigger, deployment, or permission changes.
+Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
+production restore `NOT READY`; no exactly-once claim.
