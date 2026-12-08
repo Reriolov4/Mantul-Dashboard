@@ -2129,7 +2129,12 @@ and derived root activeBatch, then rehydrate Stage2 projections in memory.
 - Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V42_HANDOFF.md`.
 
 ### Verification
-V42 awaits CI. Even if all 10 test assertions pass, any lifecycle stage
+The first V42 run found that the coordinator's canonical descriptor has an
+additional `batchKey` binding field not present in the Stage2 projection. The
+corrected V42 model keeps that field in the canonical owner, strips it only
+when deriving the Stage2 projection, validates the projection before
+serialization, and tests tamper rejection. The corrected run awaits CI. Even
+if all 11 test assertions pass, any lifecycle stage
 reported in `blockingStages` remains a storage-design blocker.
 
 ### Boundaries
