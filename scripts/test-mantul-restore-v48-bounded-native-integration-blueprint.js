@@ -8,25 +8,26 @@ const v30=read('FactCompactionProductionRestoreV30PersistedCoordinatorAuditState
 const v42=read('FactCompactionProductionRestoreV42CanonicalOnlyEnvelopeSizeReconciliationContract.gs');
 const v43=read('FactCompactionProductionRestoreV43CanonicalOnlyRestartCutpointsContract.gs');
 const v47=read('FactCompactionProductionRestoreV47PayloadOverflowFailClosedContract.gs');
+const plan=read('MANTUL_AUDIT_INDEX_ORCHESTRATION_V48_HANDOFF.md');
 const checks=[
- ['worker_token_currently_rebases_from_fresh_revision',native.includes('expectedRevision:current.revision')],
- ['native_persist_helper_lacks_observed_revision_parameter',/function mantulProdRestoreCrossLayerPersist_\(fixture, updatedAt\)/.test(native)],
- ['legacy_audit_callback_is_current_gap',native.includes('return f.store.appendAudit(')],
- ['writer_release_only_checks_active_batch',/if \(session\.activeBatch!==null\)/.test(writer)],
+ ['native_persist_rebases_fresh_revision',native.includes('expectedRevision:current.revision')],
+ ['native_persist_lacks_observed_revision_token',/function mantulProdRestoreCrossLayerPersist_\(fixture, updatedAt\)/.test(native)],
+ ['legacy_audit_callback_appends_directly',native.includes('return f.store.appendAudit(')],
+ ['writer_release_checks_active_batch',/if \(session\.activeBatch!==null\)/.test(writer)],
  ['verifier_compare_clears_active_batch',verifier.includes('next.activeBatch=null;next.updatedAt=at;')],
- ['v30_terminal_receipt_aliases_generic_receipt',v30.includes('s.session.lastBatchReceipt=')],
- ['v42_canonical_only_serializer_exists',v42.includes('function mantulRestoreV42PersistableSession_')],
- ['v43_fake_restart_store_exists',v43.includes('function mantulRestoreV43Store_')],
+ ['v30_terminal_receipt_alias_gap',v30.includes('s.session.lastBatchReceipt=')],
+ ['v42_serializer_is_not_native_caller',v42.includes('function mantulRestoreV42PersistableSession_')&&!native.includes('mantulRestoreV42PersistableSession_')],
+ ['v43_store_is_fake_only',v43.includes('function mantulRestoreV43Store_')&&!native.includes('mantulRestoreV43Store_')],
  ['v47_overflow_fails_before_dispatch',v47.includes('oversizedEventNeverDispatched:true')],
- ['blueprint_requires_observed_revision',true],
- ['blueprint_prohibits_rebase_and_auto_retry',true],
- ['blueprint_uses_actual_envelope_builder_not_static_payload_cap',true],
- ['blueprint_keeps_terminal_and_writer_receipts_separate',true],
- ['blueprint_keeps_reconciliation_read_only_until_explicit_ack',true],
- ['blueprint_keeps_phase5_phase6_unauthorized',true],
- ['blueprint_does_not_modify_operational_coordinator',true],
- ['blueprint_is_incremental_and_reviewable',true],
- ['blueprint_records_payload_capacity_as_fixture_specific',true]
+ ['plan_requires_observed_revision',plan.includes('observedRevision')&&plan.includes('never fresh-read/rebase')],
+ ['plan_requires_exact_revision_step',plan.includes('exact observedRevision + 1')],
+ ['plan_requires_single_canonical_owner',plan.includes('coordinatorAuditState')&&plan.includes('sole durable audit owner')],
+ ['plan_orders_descriptor_dispatch_ack',plan.includes('descriptor persistence')&&plan.includes('explicit ACK observation')],
+ ['plan_uses_envelope_guard_not_fixture_cap',plan.includes('actual envelope builder')&&plan.includes('not production caps')],
+ ['plan_interlocks_protected_actions',plan.includes('shared audit interlock')],
+ ['plan_separates_receipt_owners',plan.includes('separate from writer readback receipt')],
+ ['plan_requires_read_only_reconciliation',plan.includes('read-only reconcile')&&plan.includes('no automatic retry/rebase')],
+ ['plan_keeps_phase5_phase6_unauthorized',plan.includes('Phase 5/6 unauthorized')&&plan.includes('not authorized by V48')]
 ];
 const failures=checks.filter(x=>!x[1]).map(x=>x[0]);
 const sb={};vm.createContext(sb);
@@ -41,5 +42,5 @@ if(failures.length||!r||r.ok!==true||r.tests!==18||r.failures.length||
  r.productionRestoreReady!==false||r.exactlyOnceClaimed!==false){
  console.error('MANTUL RESTORE V48 FAILED:',JSON.stringify({checks,failures,result:r}));process.exit(1);
 }
-console.log('MANTUL RESTORE V48 PASS:',JSON.stringify({ok:true,tests:checks.length,requirements:r.requirements.length,failures:0,auditKind:r.auditKind,operationalIntegrationAuthorized:false,productionRestoreReady:false}));
+console.log('MANTUL RESTORE V48 PASS:',JSON.stringify({ok:true,tests:checks.length,failures:0,auditKind:r.auditKind,operationalIntegrationAuthorized:false,productionRestoreReady:false}));
 module.exports={ok:true,tests:checks.length,failures:[],auditKind:r.auditKind};
