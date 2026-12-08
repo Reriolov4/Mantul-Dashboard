@@ -268,3 +268,6 @@ require('./test-mantul-restore-v48-bounded-native-integration-blueprint.js');
 
 // V49 adversarial immutable worker-token and revision-fencing fake CAS.
 require('./test-mantul-restore-v49-adversarial-revision-fencing.js');
+
+// V50 adversarial ambiguous-commit recovery with in-memory fake effect evidence.
+require('./test-mantul-restore-v50-ambiguous-commit-recovery.js');
