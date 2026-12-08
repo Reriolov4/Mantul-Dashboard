@@ -2531,3 +2531,12 @@ real ScriptLock, real sink, production/backup/FACT/Gate/restore writer,
 triggers, deployment, or permissions. Candidate A2a Phase 4 remains
 `FAIL_STOP`; Phase 5/6 unauthorized; operational integration unauthorized;
 production restore `NOT READY`; no exactly-once claim. CI pending.
+
+
+### V51 initial CI finding and fixture correction
+The first wired run (#899) failed only the unknown-phase assertion: the
+fixture retained terminal/ACK evidence from the completed-state fixture, so
+the classifier correctly stopped earlier at the contradictory terminal
+evidence guard. The test now clears those fields before asserting the
+unknown-phase branch. No classifier logic or operational source changed.
+Corrected CI is pending.
