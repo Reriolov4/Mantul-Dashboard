@@ -3177,8 +3177,11 @@ emergency/recovery request rejection (including empty and disabled-looking
 objects), recovery-root substitution, malformed/duplicate/outsider approvals,
 stale and tampered proposals, input immutability, and absence of a V62 fallback.
 
-CI validation for the final V63 commit is pending. V63 is not complete until
-the integrated audit and isolated source-sync workflow pass.
+Workflow #1016 / run `47971108120` on commit
+`fa951f066033d86e9f48ac05d9fd1453adef79e9`: **SUCCESS**. V63 passed 21/21;
+the integrated audit passed; clasp setup and source synchronization to the
+isolated Apps Script test project succeeded. No Apps Script function was
+executed.
 
 This remains a pure fake policy contract. It does not implement a real
 out-of-band manual recovery process, human custody, identity verification,
