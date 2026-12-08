@@ -44,7 +44,7 @@ V38 composes the V37 normalization, transient Stage2 projection, and observed-re
 
 V38's envelope serializer/parser are test stubs, not the production persistence implementation. V38 reuses V37 pure normalization/projection/commit-guard functions, but does not prove actual Apps Script Properties atomicity, real ScriptLock behavior, cross-execution CAS, crash durability, or operational coordinator call ordering. The fake append counter is not a real sink.
 
-V38 CI must pass all Node tests and isolated source synchronization before this checkpoint is called complete. A passing fake contract does not authorize operational integration.
+Workflow #788 / run `47951159900` concluded **SUCCESS**. V38 passed 12/12 fake-only assertions, the full Node contract suite passed, and source synchronization to the isolated Apps Script test project succeeded. No Apps Script function was executed and no deployment occurred. A passing fake contract does not authorize operational integration.
 
 ## Boundaries
 
