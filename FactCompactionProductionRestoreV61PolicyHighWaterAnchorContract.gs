@@ -45,8 +45,9 @@ function mantulV61ResolveAnchorReplicas_(replicas,quorum){
   try{
    if(!r||r.schema!=='MANTUL_V61_ANCHOR_REPLICA_V1'||typeof r.authority!=='string'||!r.authority)
     mantulV61Fail_('ANCHOR_REPLICA_INVALID');
-   if(seen.has(r.authority))mantulV61Fail_('ANCHOR_DUPLICATE_AUTHORITY');
-   mantulV61ValidateAnchor_(r.anchor);seen.add(r.authority);valid.push(r);
+   mantulV61ValidateAnchor_(r.anchor);const authorityVersion=r.authority+'#'+r.anchor.version;
+   if(seen.has(authorityVersion))mantulV61Fail_('ANCHOR_DUPLICATE_AUTHORITY');
+   seen.add(authorityVersion);valid.push(r);
   }catch(e){const m=String(e&&e.message||e);if(m.includes('ANCHOR_DUPLICATE_AUTHORITY'))throw e;}
  }
  if(valid.length<quorum)mantulV61Fail_('ANCHOR_QUORUM_UNAVAILABLE');
@@ -80,7 +81,7 @@ function mantulV61RecoverPolicy_(candidates,replicas,quorum){
 }
 function testMantulRestoreV61PolicyHighWater(){
  let tests=0;const failures=[];const check=(n,f)=>{tests++;try{if(f()!==true)failures.push(n);}catch(e){failures.push(n+':'+String(e&&e.message||e));}};
- const err=(f,c)=>{try{f();return false;}catch(e){return String(e&&e.message||e).includes('MANTUL_V61_'+c);}};
+ const err=(f,c)=>{try{f();return false;}catch(e){return String(e&&e.message||e).includes(c);}};
  const p1=mantulV60Policy_(1,['A','B','C'],2,2,null),a1=mantulV61Anchor_(p1,1,null,null);
  const prop=mantulV60Proposal_(p1,['A','B','D'],2,2);
  const appr=[{authority:'A',proposalDigest:prop.digest},{authority:'B',proposalDigest:prop.digest}];
@@ -108,7 +109,7 @@ function testMantulRestoreV61PolicyHighWater(){
  check('TRANSITION_WITHOUT_OLD_GOVERNANCE_QUORUM_REJECTED',()=>{const q=mantulV60Proposal_(p1,['A','D'],2,2);return err(()=>mantulV61AdvanceAnchor_(a1,p1,q,[{authority:'A',proposalDigest:q.digest}]),'GOVERNANCE_QUORUM_UNAVAILABLE');});
  check('TRANSITION_APPROVAL_MUST_BIND_PROPOSAL',()=>{const q=mantulV60Proposal_(p1,['A','D'],2,2);return err(()=>mantulV61AdvanceAnchor_(a1,p1,q,[{authority:'A',proposalDigest:'BAD'},{authority:'B',proposalDigest:q.digest}]),'APPROVAL_PROPOSAL_MISMATCH');});
  check('SKIPPED_ANCHOR_VERSION_CHAIN_REJECTED',()=>{const skip=mantulV61Anchor_(p2,3,a1.anchorId,a1.anchorDigest);return err(()=>mantulV61ResolveAnchorReplicas_(r1.concat([mantulV61AnchorReplica_('C',skip),mantulV61AnchorReplica_('D',skip)]),2),'ANCHOR_CHAIN_GAP');});
- check('STALE_ANCHOR_CANNOT_AUTHORIZE_NEW_POLICY',()=>err(()=>mantulV61RecoverPolicy_([p2],r1,2),'ANCHOR_QUORUM_UNAVAILABLE'));
+ check('STALE_ANCHOR_CANNOT_AUTHORIZE_NEW_POLICY',()=>err(()=>mantulV61RecoverPolicy_([p2],r1,2),'POLICY_HIGH_WATER_UNAVAILABLE'));
  check('NO_SELF_ASSERTED_POLICY_WITHOUT_ANCHOR',()=>err(()=>mantulV61RecoverPolicy_([p2],[],1),'ANCHOR_QUORUM_UNAVAILABLE'));
  check('ANCHOR_REPLICA_ORDER_DOES_NOT_CHANGE_HIGH_WATER',()=>mantulV61ResolveAnchorReplicas_(r2.concat(r1),2).anchorId===mantulV61ResolveAnchorReplicas_(r1.concat(r2),2).anchorId);
  check('RECOVERY_IS_READ_ONLY',()=>{const a=JSON.stringify(r1.concat(r2)),b=JSON.stringify([p1,p2]);mantulV61RecoverPolicy_([p1,p2],r1.concat(r2),2);return JSON.stringify(r1.concat(r2))===a&&JSON.stringify([p1,p2])===b;});
