@@ -3066,3 +3066,26 @@ permission changes. Candidate A2a Phase 4 remains FAIL_STOP; Phase 5/6
 unauthorized; operational integration unauthorized; production restore
 NOT READY; no exactly-once claim.
 
+
+
+### V61 CI corrections and contract verification
+
+The first integrated runs exposed three fake-test issues, which were corrected
+before the passing run:
+- Anchor authority uniqueness is scoped to an anchor version, allowing the
+  same authority to publish successive monotonic anchor versions while still
+  rejecting duplicate authority records for one version.
+- A stale anchor with enough replicas but no matching current policy is
+  correctly reported as `POLICY_HIGH_WATER_UNAVAILABLE`, not as a missing
+  anchor quorum.
+- The split-brain fixture now recomputes the anchor digest over the canonical
+  descriptor fields, excluding the digest field itself. This ensures the test
+  reaches the same-version conflicting-anchor check rather than failing
+  earlier on malformed test data.
+
+Workflow #999 / run `47969383828` on
+`9ddb724d18771d05be5c74c9f78e0283fdabb859`: **SUCCESS**. V61 passed 29/29,
+the integrated audit passed, clasp setup completed, and isolated Apps Script
+test-project source synchronization succeeded. No Apps Script function was
+executed. Final handoff/journal commit validation remains required.
+
