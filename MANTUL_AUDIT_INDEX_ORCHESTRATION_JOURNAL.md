@@ -1972,9 +1972,17 @@ source was changed or invoked.
 - Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V39_HANDOFF.md`.
 
 ### Verification
-V39 is awaiting CI verification. Its 11 checks are static source assertions
-that reproduce expected field-shape and integration gaps; they are not runtime
-tests and a pass will not imply safe integration.
+V39 passed **11/11** static source assertions in workflow #796 / run
+`47951462755`: **SUCCESS**. The complete Node contract suite passed and 92
+files synchronized to the isolated Apps Script test project. No Apps Script
+function was executed; no deployment occurred.
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47951462755
+
+The audit reproduces six important findings: duplicate top-level versus
+canonical audit ambiguity state; distinct writer-batch and terminal verifier
+receipts; root-level Stage2 projections; writer/verifier/lease functions not
+consuming the canonical audit owner; and fresh-read revision rebasing. A pass
+means these source shapes were confirmed, not that integration is safe.
 
 ### Boundaries
 No operational coordinator or adapter changes, no Apps Script execution,
