@@ -290,3 +290,6 @@ require('./test-mantul-restore-v55-competing-writers-restart-races.js');
 // V56 fake-only three-way contention and ABA generation identity fencing.
 require('./test-mantul-restore-v56-three-way-aba-generation-identity.js');
 
+// V57 fake-only history truncation and recovery fork fencing.
+require('./test-mantul-restore-v57-history-truncation-recovery-fork.js');
+
