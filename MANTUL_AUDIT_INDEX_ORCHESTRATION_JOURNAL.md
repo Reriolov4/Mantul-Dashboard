@@ -2035,3 +2035,54 @@ function/service execution, spreadsheet/range I/O, Script Properties, real
 ScriptLock, real sink, production/backup/FACT/Gate/restore writer, trigger,
 deployment, or permission changes. Candidate A2a Phase 4 remains `FAIL_STOP`;
 Phase 5/6 unauthorized; production restore `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V41 native core fake-only composition
+
+### Objective
+Compose existing pure writer/verifier cores with Stage2 descriptor lifecycle,
+V30 persisted audit transitions, V34 envelope bridge, V40 owner normalization,
+and the actual V1 persistence envelope builder/parser. The goal is to test
+native nested writer/verifier session shapes without modifying or executing
+the operational coordinator.
+
+### Composition
+- Native writer prepare/confirm and writer session validation.
+- Native verifier create/prepare/compare using in-memory mirrored matrices.
+- Stage2 descriptor prepare/rebuild/acknowledge.
+- V30 descriptor persistence, dispatch intent, explicit sink ACK observation,
+  ACK persistence, and action interlocks.
+- V34 envelope bridge and actual persistence envelope builder/parser.
+- V40 canonical owner normalization and projection stripping.
+- In-memory fake CAS using actual next-envelope revision helper.
+
+### Assertions
+11 tests cover writer batch preparation, descriptor persistence, envelope
+roundtrip, four protected action interlocks, durable ACK sequence advancement,
+writer receipt preservation, fake writer completion, fake verifier completion,
+terminal receipt separation, normalized envelope reload, stale revision
+rejection, and tampered projection rejection.
+
+The terminal verifier receipt is synthesized by the fake test wrapper after
+the actual pure verifier core reaches VERIFIED. The native verifier core does
+not currently create or durably link that receipt; this remains an operational
+integration gap. Fake CAS is not evidence of Apps Script Properties/ScriptLock
+atomicity or real cross-execution behavior.
+
+### Artifacts
+- Added `FactCompactionProductionRestoreV41NativeCoreFakeCompositionContract.gs`.
+- Added `scripts/test-mantul-restore-v41-native-core-fake-composition.js`.
+- Wired V41 into the audit index CI runner.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V41_HANDOFF.md`.
+
+### Verification
+V41 awaits CI. Do not call it passed until the complete Node suite and isolated
+Apps Script source synchronization have both succeeded.
+
+### Boundaries
+No operational coordinator or adapter changes/execution; no Apps Script
+function/service execution; no spreadsheet/range I/O; no Script Properties,
+real ScriptLock, or real sink; no production/backup/FACT/Gate/restore writer;
+no triggers, deployment, or permission changes. Candidate A2a Phase 4 remains
+`FAIL_STOP`; Phase 5/6 unauthorized; production restore `NOT READY`; no
+exactly-once claim.
