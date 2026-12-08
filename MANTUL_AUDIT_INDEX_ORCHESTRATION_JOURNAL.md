@@ -2434,3 +2434,6 @@ V49 adds a proposed reference fake store that issues immutable, deeply frozen, s
 
 ### Boundaries
 Only in-memory fake CAS and pure V30 transition functions. No operational coordinator/adapter changes or execution; no Apps Script function/service execution; no spreadsheet/range I/O; no Script Properties, real ScriptLock or real sink; no production/backup/FACT/Gate/restore writer; no triggers, deployment or permission changes. Candidate A2a Phase 4 remains FAIL_STOP; Phase 5/6 unauthorized; operational integration unauthorized; production restore NOT READY; no exactly-once claim. CI pending.
+
+### V49 assertion correction
+The first wired run (#882) failed two mutation assertions because the test expected a thrown exception when assigning to frozen objects. The contract executes in non-strict JavaScript, where writes to frozen objects may be silently ignored. The assertions now verify the actual invariant directly: token and nested snapshot remain frozen and their revision values remain unchanged after attempted mutation. This is a test expectation correction, not a change to the fake store's revision protocol. Re-run pending.
