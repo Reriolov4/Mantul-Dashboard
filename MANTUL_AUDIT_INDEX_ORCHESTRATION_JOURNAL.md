@@ -2979,3 +2979,23 @@ production/backup/FACT/Gate/restore writer; no triggers, deployment or
 permission changes. Candidate A2a Phase 4 remains FAIL_STOP; Phase 5/6
 unauthorized; operational integration unauthorized; production restore
 NOT READY; no exactly-once claim.
+
+
+### V59 CI corrections and final contract verification
+
+Initial integrated runs exposed fixture/model issues rather than failures in
+older suites. Duplicate authority detection was refined to reject duplicate
+authority records within the same epoch while allowing the same authority to
+publish successive epochs. Conflict fixtures were given distinct authority
+identities so split-brain checks are reached. Higher-epoch fixtures were
+completed with their prior-checkpoint linkage so the intended quorum failure
+is evaluated after chain validation. The tests now independently exercise
+same-epoch conflict, authority duplication, epoch-chain continuity, and
+latest-epoch quorum.
+
+Workflow #980 / run `47967015476` on
+`e74194b5095f80bbb7757eade1409c6c73525ce7`: **SUCCESS**. V59 passed 31/31,
+the integrated Node audit passed, clasp setup completed, and source push to
+the isolated Apps Script test project succeeded. No Apps Script function was
+executed. Final handoff/journal commit validation remains required.
+
