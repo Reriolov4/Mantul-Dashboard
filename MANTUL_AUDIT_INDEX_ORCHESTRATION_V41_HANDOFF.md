@@ -18,23 +18,24 @@ V40 clarified the state owner shapes. V41 tests whether the existing pure compon
 - V40: native-shape single-owner normalizer.
 - Persistence: actual pure V1 envelope builder, parser, and next-envelope revision helper.
 
-## 11 fake-only composition assertions
+## 12 fake-only composition assertions
 
 1. Native writer prepare creates a bound batch.
 2. Stage2 descriptor preparation and V30 transition persist the pending event.
-3. V34 bridge round-trips nested writer/verifier session shape and pending audit descriptor.
+3. Measures the full native writer-plus-audit envelope and confirms the actual 8,000-character cap rejects it (the guard is not bypassed).
 4. Pending audit blocks range I/O, compare I/O, next batch, and lease release.
 5. Stage2 ACK persistence clears pending state and advances sequence; protected range action is no longer blocked by the audit descriptor.
 6. Native writer confirm preserves its nested readback receipt independently of the audit ACK.
 7. Native writer core reaches COMPLETE using fake receipts only.
 8. Native verifier core reaches VERIFIED using in-memory mirrored matrices only.
 9. Terminal verifier receipt remains distinct from the writer readback receipt.
-10. V40 normalization and actual envelope reload preserve both receipt owners and strip compatibility projections.
-11. Stale worker revision is rejected by a fake envelope CAS; tampered Stage2 sequence projection is rejected.
+10. V40 normalization preserves both receipt owners in a compact envelope fixture; this fixture is deliberately not represented as the complete native session.
+11. Stale worker revision is rejected by a fake envelope CAS on the compact fixture.
+12. Tampered Stage2 sequence projection is rejected after compact-envelope reload.
 
 ## Important limitation
 
-The terminal verifier receipt in this composition is created by the test wrapper after the actual verifier core reports VERIFIED. The current native verifier core does not itself create or durably link that receipt. V41 demonstrates how the two receipt owners can coexist in the proposed envelope; it does not close the native operational receipt integration gap.
+The terminal verifier receipt in this composition is created by the test wrapper after the actual verifier core reports VERIFIED. The current native verifier core does not itself create or durably link that receipt. V41 demonstrates how the two receipt owners coexist in a compact envelope fixture; the complete native writer session does not currently fit the V1 envelope cap. This is a blocking storage-design issue, not a reason to disable the size guard.
 
 The fake CAS is an in-memory compare-and-set simulation. It does not prove Apps Script Properties atomicity, real ScriptLock behavior, or cross-execution concurrency. Fake mirrored matrices and fake writer receipts do not exercise range I/O.
 
@@ -47,7 +48,7 @@ The fake CAS is an in-memory compare-and-set simulation. It does not prove Apps 
 
 ## Verification
 
-V41 is awaiting CI. Do not call the composition passed until the Node contract suite and isolated source synchronization complete successfully.
+The first V41 CI attempt exposed the 8,000-character envelope cap. The full nested native writer session plus audit state exceeds that cap, so V41 was changed to assert and report this blocker rather than bypass it. Other envelope roundtrip/CAS/normalization checks use a clearly labeled compact fixture. The corrected V41 run is awaiting CI; do not call it passed until the Node suite and isolated source synchronization complete.
 
 ## Boundaries
 
