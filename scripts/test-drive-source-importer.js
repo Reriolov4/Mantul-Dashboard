@@ -248,4 +248,12 @@ assert.strictEqual(subdistRec.coreMatchesIgnoringCustomer,0);
 assert.strictEqual(subdistRec.coreSourceOnly,1);
 assert.strictEqual(subdistRec.coreRawOnly,1);
 
+const cartonDifferent = sourceRow.slice();
+cartonDifferent[7] = 1;
+const cartonRec = context.mantulDriveReconcileSalesRows_([sourceRow],[cartonDifferent]);
+assert.strictEqual(cartonRec.cartonMismatchRows,1);
+assert.strictEqual(cartonRec.cartonMismatchBySku.ABC01.rows,1);
+assert.strictEqual(cartonRec.cartonMismatchBySku.ABC01.examples.length,1);
+assert.strictEqual(cartonRec.customerKeyMismatchExamples.length,0);
+
 console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length}));
