@@ -241,3 +241,6 @@ require('./test-mantul-restore-v39-native-state-shape-mapping.js');
 
 // V40 native-shape single-owner refinement; pure design-only contract.
 require('./test-mantul-restore-v40-native-shape-single-owner-refinement.js');
+
+// V41 composes actual pure writer/verifier cores and audit/envelope contracts against in-memory fakes.
+require('./test-mantul-restore-v41-native-core-fake-composition.js');
