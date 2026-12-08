@@ -2891,3 +2891,45 @@ Properties, real ScriptLock, real sink, production/backup/FACT/Gate/restore
 writer, triggers, deployment, or permission changes. Candidate A2a Phase 4
 remains FAIL_STOP; Phase 5/6 unauthorized; operational integration
 unauthorized; production restore NOT READY.
+
+
+## 8 December 2026 — V58 checkpoint compaction and trusted anchor rotation
+
+Added a fake-only checkpoint model for compacting a validated history while
+retaining a checkpoint record and a deterministic fingerprint of the complete
+pre-compaction history. The checkpoint binds the covered-through generation,
+generation identity, digest, epoch, and prior checkpoint identity/digest.
+Compaction returns a new witness; subsequent events extend from the checkpoint
+using parent generation, parent identity, parent digest, and revision links.
+
+Validation compares the checkpoint and envelope against an independently
+pinned witness. Witness rotation requires the next epoch and a direct link to
+the previous checkpoint. Stale pre-compaction snapshots fail when checked
+against the rotated witness. The model also exercises post-checkpoint recovery,
+fork detection, and repeated compaction.
+
+Artifacts:
+- `FactCompactionProductionRestoreV58CheckpointCompactionRotationContract.gs`
+- `scripts/test-mantul-restore-v58-checkpoint-compaction-rotation.js`
+- Wired into integrated audit runner
+- `MANTUL_AUDIT_INDEX_ORCHESTRATION_V58_HANDOFF.md`
+
+V58 has 26 fake assertions. Initial CI exposed a witness-rotation linkage
+mismatch; the witness descriptor was extended to carry the prior checkpoint
+ID and digest. The final V58 contract run passed 26/26 in workflow #965.
+Temporary diagnostic detail was removed after the successful run; the final
+documentation commit requires its own CI pass.
+
+Critical limit: after compaction the removed prefix is not independently
+reconstructed. Its deterministic JSON fingerprint is only useful because a
+separately trusted witness binds it. This fake witness is not a secure,
+durable, cryptographic external trust store. The tests do not prove real Apps
+Script durability, atomicity, secure anchor storage, cross-execution CAS,
+real lock behavior, sink truth, exactly-once, or production readiness.
+
+No adapter/operational coordinator execution or change; no Apps Script
+services, spreadsheet/range I/O, Script Properties, real ScriptLock, real
+sink, production/backup/FACT/Gate/restore writer, triggers, deployment, or
+permission changes. Candidate A2a Phase 4 remains FAIL_STOP; Phase 5/6
+unauthorized; operational integration unauthorized; production restore
+NOT READY.
