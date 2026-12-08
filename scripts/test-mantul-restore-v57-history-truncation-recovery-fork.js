@@ -4,7 +4,7 @@ const root=path.join(__dirname,'..'),context={JSON,Number,Error,Object,Array,Str
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(root,'FactCompactionProductionRestoreV57HistoryTruncationRecoveryForkContract.gs'),'utf8'),context,{timeout:5000});
 const r=context.testMantulRestoreV57HistoryTruncationRecoveryFork();
-if(!r||r.ok!==true||r.tests!==25||!Array.isArray(r.failures)||r.failures.length||
+if(!r||r.ok!==true||r.tests!==26||!Array.isArray(r.failures)||r.failures.length||
  r.runtimeAdapterInvoked!==false||r.appsScriptServicesAccessed!==false||r.spreadsheetAccessed!==false||
  r.scriptPropertiesAccessed!==false||r.realLockAccessed!==false||r.realSinkCreated!==false||
  r.realSinkAppendAttempted!==false||r.productionAccessed!==false||r.backupAccessed!==false||
