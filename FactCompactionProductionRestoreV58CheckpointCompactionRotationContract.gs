@@ -99,7 +99,7 @@ function mantulV58RotateWitness_(current,next){
  mantulV58ValidateWitness_(current);mantulV58ValidateWitness_(next);
  if(next.epoch!==current.epoch+1||next.generation<current.generation||
   next.previousCheckpointId!==current.checkpointId||next.previousCheckpointDigest!==current.digest)
-  mantulV58Fail_('WITNESS_ROTATION_NOT_CONTIGUOUS_'+JSON.stringify({currentEpoch:current.epoch,nextEpoch:next.epoch,currentId:current.checkpointId,nextParentId:next.previousCheckpointId,currentDigest:current.digest,nextParentDigest:next.previousCheckpointDigest,nextGeneration:next.generation,currentGeneration:current.generation}));
+  mantulV58Fail_('WITNESS_ROTATION_NOT_CONTIGUOUS');
  return mantulV58Clone_(next);
 }
 function mantulV58Recover_(candidate,accepted,pinnedWitness){
