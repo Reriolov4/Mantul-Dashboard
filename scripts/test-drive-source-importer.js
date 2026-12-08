@@ -257,4 +257,13 @@ assert.strictEqual(cartonRec.cartonMismatchBySku.ABC01.rows,1);
 assert.strictEqual(cartonRec.cartonMismatchBySku.ABC01.examples.length,1);
 assert.strictEqual(cartonRec.customerKeyMismatchExamples.length,0);
 
+const epmUnknown = [
+ ['Day of TRX_DATE','BRANCH_CODE','SHIP_TO_ID','ITEM_CODE','GROSS_SALES_AMOUNT','SALES_QTY','TRANS_TYPE_GROUP','CUSTOMER_NAME','Kode Salur'],
+ ['2-Nov-26','BAC','EPM_999999','ABC01',100000,10,'TENDER','APOTEK UNKNOWN','EPM_111 - Grosir']
+];
+const unknownResult = context.mantulDriveParseSales_('EPM_MONTHLY',epmUnknown,masters);
+const unmappedIssue = unknownResult.issues.find(x=>x.code==='UNMAPPED_CUSTOMER');
+assert.strictEqual(unmappedIssue.customerCode,'999999');
+assert.strictEqual(unmappedIssue.customerName,'APOTEK UNKNOWN');
+
 console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length}));
