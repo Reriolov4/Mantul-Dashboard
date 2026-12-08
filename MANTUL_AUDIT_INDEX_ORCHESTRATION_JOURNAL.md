@@ -1811,3 +1811,46 @@ range I/O, Script Properties, real ScriptLock, real sink, production/backup/
 FACT/Gate/restore writer, trigger, deployment, or permission changes.
 Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
 production restore `NOT READY`; no exactly-once claim.
+
+
+## 8 December 2026 — V37 single-owner persisted coordinator aggregate design
+
+### Scope
+Defined a single-owner persisted aggregate and added pure/fake-only tests. No
+operational coordinator or adapter source was changed or invoked.
+
+### Design decision
+Keep the existing V1 envelope shape. Its builder serializes a fixed set of
+fields, so audit state remains nested exactly once in
+`session.coordinatorAuditState`. The envelope revision is the only concurrency
+revision; envelope workerLease is the only persisted lease record; session
+holds writer/verifier progress. EVENT_ID descriptor, sequence, append state,
+ambiguity, last ACK and terminal receipt have one canonical owner in the
+coordinator audit state.
+
+Stage2-compatible `pendingAuditDescriptor`, `nextAuditSequence`, and legacy
+`lastBatchReceipt` are transient projections. They are checked against the
+canonical owner, stripped before serialization, and reconstructed after reload.
+Divergence fails closed. This avoids the V34 pattern of storing both
+coordinatorAuditState and duplicate Stage2 pending/sequence fields.
+
+The worker's exact observed revision must flow from load to commit. A conflict
+or unknown outcome cannot trigger read-latest/rebase/retry. The cross-layer
+harness's current persistence helper still rebases from a fresh revision, so
+this design is not wired into it.
+
+### Artifacts
+- `FactCompactionProductionRestoreV37SingleOwnerAggregateDesignContract.gs`
+- `scripts/test-mantul-restore-v37-single-owner-aggregate-design.js`
+- V37 hook in `scripts/test-mantul-audit-event-id-index-contract.js`
+- `MANTUL_AUDIT_INDEX_ORCHESTRATION_V37_HANDOFF.md`
+
+The V37 contract expects 12 pure assertions and the Node runner includes 7
+static source assertions. Final CI status must be recorded after inspection.
+
+### Boundaries
+Design/fake-only. No operational source modification, Apps Script execution,
+Script Properties, real ScriptLock, spreadsheet/range I/O, real sink,
+production/backup/FACT/Gate/restore writer, triggers, deployment or permission
+changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
+production restore `NOT READY`; no exactly-once claim.
