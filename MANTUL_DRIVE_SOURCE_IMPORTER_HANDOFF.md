@@ -43,7 +43,7 @@ Functions after source review/sync:
 - inspectMantulDriveSourceRegistryReadOnly() — Drive metadata only.
 - previewMantulDriveSourceImport() — source parsing and read-only RAW A:O reconciliation.
 
-Preview does not write RAW, P1_FACT, INDEX, FACT, Stock, or source files. Excel inputs are converted to temporary Google Sheets in the operator's Drive and removed after reading. The operator must enable/authorize Drive Advanced Service v3. No publisher or automatic trigger exists yet.
+Preview does not write RAW, P1_FACT, INDEX, FACT, Stock, or source files. Excel inputs are converted to temporary Google Sheets in the operator's Drive and removed after reading. A failed/malformed source is reported in sourceErrors without stopping the other source previews. The operator must enable/authorize Drive Advanced Service v3. No publisher or automatic trigger exists yet.
 
 ## Actual source inspection
 The uploaded November ZIP was parsed locally:
