@@ -227,3 +227,6 @@ require('./test-mantul-restore-v35-ack-failure-restart-adversarial.js');
 
 // V36 static mapping of native coordinator integration gaps.
 require('./test-mantul-restore-v36-native-integration-gap-audit.js');
+
+// V37 single-owner persisted aggregate design; pure/fake-only, no runtime integration.
+require('./test-mantul-restore-v37-single-owner-aggregate-design.js');
