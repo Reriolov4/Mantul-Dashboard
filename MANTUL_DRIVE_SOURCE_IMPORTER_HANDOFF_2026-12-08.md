@@ -58,6 +58,20 @@ EPM Monthly has 251 non-TENDER rows excluded, 803 negative VAL rows retained, 28
 
 Customer identity field check: the SHIP_TO_ID suffix maps to MAPPING TEAM for 5,988/6,004 TENDER rows; CUSTOMER_NUMBER suffix maps to only 48 rows. The parser therefore uses SHIP_TO_ID as CUSTOMER_CODE and also uses it for the special SO crosswalk. The remaining 226 candidate transaction matches are 75 source-code-to-RAW-code pairs. Some names look like aliases (e.g. 3579273 → 2812048, PT. SURIATAMA MAHKOTA KENCANA, 21 rows; 5337621 → 3045176, AP. BINTANG, 13 rows), but other pairs map to different names. Do not auto-merge by name; review the returned customerKeyMismatchByCode table.
 
+The 16 unmapped EPM BAC TENDER rows are concentrated in seven SHIP_TO_IDs:
+
+| SHIP_TO_ID | Customer name | Rows | VAL | QTY |
+|---|---|---:|---:|---:|
+| 2557773 | CV SUMBER SEHAT | 4 | Rp0 | 0 |
+| 2559397 | PT CUT MEUTIA FARMA | 1 | Rp82,560 | 2 |
+| 2559427 | PT CUT MEUTIA FARMA | 2 | Rp197,562 | 5 |
+| 2559446 | PT CUT MEUTIA FARMA | 3 | Rp225,960 | 6 |
+| 2559448 | PT CUT MEUTIA FARMA | 3 | Rp225,960 | 6 |
+| 2559462 | PT CUT MEUTIA FARMA | 2 | Rp225,960 | 6 |
+| 2576596 | PT CUT MEUTIA FARMA | 1 | Rp380,000 | 10 |
+
+The preview now returns up to 50 issue samples, including unmapped customer code and name, plus grouped customer-code mismatch pairs and per-SKU CARTON mismatch counts.
+
 All six Stock files report 30 Nov 2026:
 - EPM 250 rows (BAC 150, LSE 100); 2 unknown SKU codes (TXONH, TPRCN) in BAC.
 - GMP BAC 35; GMP LGS 19; GMP LSE 164 (87 unknown SKU codes).
