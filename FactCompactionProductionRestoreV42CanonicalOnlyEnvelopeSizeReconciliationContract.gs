@@ -137,6 +137,12 @@ function testMantulRestoreV42CanonicalOnlyEnvelopeSizeReconciliation(){
   return r.parsed.session.coordinatorAuditState.auditAmbiguous===false&&
    r.parsed.session.auditAmbiguous===undefined&&r.normalized.auditAmbiguous===undefined;
  });
+ check('STAGE2_PROJECTION_DIVERGENCE_IS_REJECTED_BEFORE_SERIALIZATION',()=>{
+  const b=prepared();
+  b.loaded.snapshot.session.pendingAuditDescriptor.eventId='TAMPERED';
+  try{mantulRestoreV42Build_(b.loaded);return false;}
+  catch(e){return String(e.message||e).indexOf('STAGE2_DESCRIPTOR_PROJECTION_MISMATCH')>=0;}
+ });
  const blocking=Object.keys(sizes).filter(k=>sizes[k]>MANTUL_RESTORE_PERSISTENCE_MAX_CHARS_);
  return {ok:failures.length===0,testOnly:true,tests,failures,sizes,
   envelopeMaxChars:MANTUL_RESTORE_PERSISTENCE_MAX_CHARS_,blockingStages:blocking,
