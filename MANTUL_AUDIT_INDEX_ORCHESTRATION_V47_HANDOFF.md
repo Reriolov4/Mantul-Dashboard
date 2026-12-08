@@ -30,7 +30,7 @@ The fake sink is a local counter/object only. This is ordering proof in an in-me
 
 ## Verification
 
-V47 is awaiting CI.
+Workflow #866 / run `47954417009` concluded **SUCCESS**. V47 passed 8/8 fake-only assertions, the complete Node suite passed, and source synchronization to the isolated Apps Script test project succeeded. The 12,000-character Stage2-valid descriptor was rejected by the 8,000-character envelope builder before dispatch; revision and pending state remained unchanged and fake append count stayed zero. The small control used a 511-character payload canonical form and followed persisted dispatch intent → one fake append → explicit ACK observation/persistence.
 
 ## Boundaries
 
