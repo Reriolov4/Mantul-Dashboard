@@ -27,6 +27,14 @@ Audit how the set of authorities and quorum thresholds may change without allowi
 ## Assertions
 30 deterministic fake assertions cover successful rotation, authority removal/admission, post-rotation revocation, stale-policy rejection, unauthorized/duplicate/mismatched approvals, below-threshold approval, stale/skipped epochs, proposal tampering, invalid membership/thresholds, threshold change authorization, witness quorum, split-brain, duplicate witness, policy digest binding, and read-only behavior.
 
+## CI
+Workflow **#988** / run `47968644834` on contract commit
+`18d1511900f409baa0be08d95d5be35676615f45`: **SUCCESS**. The integrated
+Node audit passed, V60 passed **30/30** with zero failures, clasp setup
+succeeded, and source synchronization to the isolated Apps Script test
+project succeeded. This was source push only; no Apps Script function ran.
+The final documentation commit must also pass CI before V60 is closed.
+
 ## Critical limitations
 The current policy supplied to the fake is assumed to be independently trusted. Authority IDs are labels, not authenticated identities; approvals are fake records, not signatures. Policy fingerprints are deterministic JSON strings, not cryptographic hashes. No real key management, revocation registry, external governance authority, durable policy store, anti-rollback mechanism, Apps Script atomicity/durability, real lock/CAS, sink truth, exactly-once behavior, or production readiness is established. A compromised majority of the currently trusted governance authorities cannot be made safe by this model alone.
 
