@@ -2176,8 +2176,18 @@ sink append/runtime service exists in the harness.
 - Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V43_HANDOFF.md`.
 
 ### Verification
-V43 awaits CI. Fake-store cut-point coverage does not prove Apps Script
-Properties atomicity, real ScriptLock behavior, or cross-execution CAS.
+Workflow #838 / run `47953418329` concluded **SUCCESS**: 9/9 V43
+fake-only adversarial assertions passed, the complete Node suite passed, and
+source synchronization to the isolated Apps Script test project succeeded.
+https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/47953418329
+
+The first V43 attempt found that V30 dispatch transitions updated canonical
+`auditAmbiguous` but left the root projection stale. The corrected fake store
+re-derives `pendingAuditDescriptor`, `nextAuditSequence`, `auditAmbiguous`, and
+root `activeBatch` from canonical/nested owners before serializing a transition.
+A direct build still validates projections and rejects tampering. This does
+not prove Apps Script Properties atomicity, real ScriptLock behavior, or
+cross-execution CAS.
 
 ### Boundaries
 Fake-only and pure serialization. No operational coordinator/adapter
