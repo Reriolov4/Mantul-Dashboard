@@ -305,3 +305,6 @@ require('./test-mantul-restore-v60-authority-governance.js');
 
 // V61 fake-only trusted policy high-water anchor and rollback recovery.
 require('./test-mantul-restore-v61-policy-high-water-anchor.js');
+
+// V62 fake-only governance deadlock and independent recovery-root comparison.
+require('./test-mantul-restore-v62-governance-deadlock-recovery.js');
