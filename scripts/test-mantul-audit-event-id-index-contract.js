@@ -244,3 +244,6 @@ require('./test-mantul-restore-v40-native-shape-single-owner-refinement.js');
 
 // V41 composes actual pure writer/verifier cores and audit/envelope contracts against in-memory fakes.
 require('./test-mantul-restore-v41-native-core-fake-composition.js');
+
+// V42 persists canonical audit state once and measures envelope size across native lifecycle stages.
+require('./test-mantul-restore-v42-canonical-only-envelope-size-reconciliation.js');
