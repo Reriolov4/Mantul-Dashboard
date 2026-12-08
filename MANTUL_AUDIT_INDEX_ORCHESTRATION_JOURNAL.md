@@ -2999,3 +2999,26 @@ the integrated Node audit passed, clasp setup completed, and source push to
 the isolated Apps Script test project succeeded. No Apps Script function was
 executed. Final handoff/journal commit validation remains required.
 
+
+
+### V60 CI correction and contract verification
+
+The first integrated run exposed two fixture errors in the threshold-change
+tests: the approval records reused a digest from a different proposal. The
+governance implementation correctly rejected those approvals as
+`APPROVAL_PROPOSAL_MISMATCH`. The fixtures now bind each approval to the
+exact digest of the threshold-change proposal, allowing the intended
+below-old-quorum rejection and successful old-quorum authorization to be
+tested independently.
+
+Workflow #988 / run `47968644834` on
+`18d1511900f409baa0be08d95d5be35676615f45`: **SUCCESS**. V60 passed 30/30,
+the integrated audit passed, clasp setup completed, and isolated Apps Script
+test-project source synchronization succeeded. No Apps Script function was
+executed. Final handoff/journal commit validation remains required.
+
+The accidental main-branch journal-file addition was deleted. The current
+main tree SHA is verified identical to the pre-incident main tree
+`25e91be97ec89b6911504626ca00e785caadcc33`; V60 artifacts and journal
+remain on the isolated branch.
+
