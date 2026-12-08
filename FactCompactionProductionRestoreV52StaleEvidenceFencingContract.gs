@@ -46,13 +46,13 @@ function mantulRestoreV52Store_(seed){
   state=mantulRestoreV52Clone_(next);
   return mantulRestoreV52Clone_(state);
  }
- function attemptAction(result,kind){
+ function tamperSameRevisionForTest(next){\n  if(!next||next.revision!==state.revision)mantulRestoreV52Fail_('TEST_TAMPER_REVISION_INVALID');\n  state=mantulRestoreV52Clone_(next);\n }\n function attemptAction(result,kind){
   if(!['append','ack','retry'].includes(kind))mantulRestoreV52Fail_('ACTION_UNKNOWN');
   verify(result);
   // Fresh audit evidence is still not an action authorization.
   mantulRestoreV52Fail_('READ_ONLY_EVIDENCE_NOT_AUTHORIZATION');
  }
- return {audit,verify,advance,attemptAction,read:()=>mantulRestoreV52Clone_(state),
+ return {audit,verify,advance,attemptAction,tamperSameRevisionForTest,read:()=>mantulRestoreV52Clone_(state),
   actionCounts:()=>mantulRestoreV52Clone_(actions)};
 }
 function mantulRestoreV52Seed_(){
