@@ -2657,3 +2657,68 @@ zero failures. Branch and main were independently checked; main remained
 This is JSON round-trip fake persistence only. It does not prove real Apps
 Script durability, cryptographic integrity, external sink truth, or exactly-once.
 No Apps Script function was executed.
+
+
+## 8 December 2026 — V54 crash-consistent envelope persistence
+
+### Objective
+Audit restart behavior across persistence cut-points using a pure in-memory
+fake store. The commit marker is modelled as the single atomic visibility
+boundary; staged payload bytes are not committed merely because a write began
+or completed.
+
+### Changes
+- Added `FactCompactionProductionRestoreV54CrashConsistentEnvelopeContract.gs`.
+- Added `scripts/test-mantul-restore-v54-crash-consistent-envelope.js`.
+- Wired V54 into `scripts/test-mantul-audit-event-id-index-contract.js`.
+- Four cut-points are exercised: before write, during a partial write, after a
+  complete staged write but before commit marker, and after commit marker but
+  before the caller receives a response.
+- Recovery validates schema, generation/parent relation, deterministic
+  payload digest, and commit-marker generation/digest. A stale worker is
+  fenced by expected-generation compare-and-set.
+
+### Assertions
+V54 contains 20 fake-only assertions:
+1. Before-write crash retains old committed generation.
+2. Partial-write crash ignores incomplete staging on restart.
+3. Complete staging without commit marker retains old generation.
+4. Lost response after commit recovers the new generation.
+5. Normal commit exposes the next generation.
+6. Uncommitted staging remains separate from committed record.
+7. Torn staging never exposes hybrid state.
+8. Committed payload digest mismatch fails closed.
+9. Commit-marker generation mismatch fails closed.
+10. Commit-marker digest mismatch fails closed.
+11. Missing commit marker fails closed.
+12. Parent-generation mismatch fails closed.
+13. Generation regression is rejected by CAS.
+14. Stale worker cannot overwrite the winning generation.
+15. State revision must advance exactly once.
+16. Forked parent generation fails closed.
+17. Retrying blindly after lost response is rejected by CAS.
+18. Unknown schema fails closed.
+19. Partial envelope cannot replace the committed record.
+20. Restart read is observation-only.
+
+### Validation
+Workflow #928 / run `47962402328` on commit
+`5d33b3c5f9a578dd8d2a20c9910da8dece71d239`: **SUCCESS**. The complete wired
+Node audit passed, `clasp` setup completed, and source synchronization to the
+isolated Apps Script test project succeeded. This is source push only; no
+Apps Script function was executed.
+
+### Interpretation and limits
+The fake store models a single atomic commit-marker visibility point. It does
+not prove that Apps Script Properties, Drive, Sheets, or any real storage
+provider offers that atomicity or durability. The digest is deterministic
+test data, not cryptographic integrity. Recovery only proves the fake
+committed record selected by this model; it does not establish external sink
+truth, exactly-once behavior, or production restore readiness.
+
+No operational coordinator/adapter changes or execution; no Apps Script
+service execution; no spreadsheet/range I/O; no Script Properties, real
+ScriptLock or real sink; no production/backup/FACT/Gate/restore writer;
+no triggers, deployment, or permission changes. Candidate A2a Phase 4 remains
+`FAIL_STOP`; Phase 5/6 unauthorized; operational integration unauthorized;
+production restore **NOT READY**; no exactly-once claim.
