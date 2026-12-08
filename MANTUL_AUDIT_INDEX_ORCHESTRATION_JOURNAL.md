@@ -1938,3 +1938,47 @@ operational coordinator behavior, or real sink behavior. Operational
 integration remains unauthorized. Candidate A2a Phase 4 remains `FAIL_STOP`;
 Phase 5/6 unauthorized; production restore `NOT READY`; no exactly-once
 claim.
+
+
+## 8 December 2026 — V39 native state shape and owner mapping audit
+
+### Scope
+Static source inspection only. Mapped the fixed V1 envelope, native cross-layer
+coordinator session, writer session, verifier session, Stage2 descriptor API,
+V37 single-owner projection, and current persistence helper. No operational
+source was changed or invoked.
+
+### Findings
+1. The native coordinator already persists top-level `auditAmbiguous`, while
+   V37 proposes `coordinatorAuditState.auditAmbiguous`. The former must be a
+   derived transient projection or be stripped before serialization; it cannot
+   remain a second independently mutable owner. `persistenceAmbiguous` is a
+   distinct commit-outcome state.
+2. `writerSession.lastBatchReceipt` is a per-writer-batch range readback
+   receipt. It is not the terminal verifier receipt under
+   `coordinatorAuditState.pendingTerminalReceipt`; the two records must remain
+   distinct.
+3. Stage2 descriptor functions consume root-level
+   `pendingAuditDescriptor` and `nextAuditSequence` projections.
+4. Writer prepare/confirm, verifier prepare/compare, and lease release do not
+   currently consume the canonical coordinator audit state.
+5. The native cross-layer persistence helper still derives expected revision
+   from a fresh read instead of the original worker-observed revision.
+
+### Artifacts
+- Added `FactCompactionProductionRestoreV39NativeStateShapeMappingContract.gs`.
+- Added `scripts/test-mantul-restore-v39-native-state-shape-mapping.js`.
+- Wired V39 into the audit index CI runner.
+- Added `MANTUL_AUDIT_INDEX_ORCHESTRATION_V39_HANDOFF.md`.
+
+### Verification
+V39 is awaiting CI verification. Its 11 checks are static source assertions
+that reproduce expected field-shape and integration gaps; they are not runtime
+tests and a pass will not imply safe integration.
+
+### Boundaries
+No operational coordinator or adapter changes, no Apps Script execution,
+spreadsheet/range I/O, Script Properties, real ScriptLock, real sink,
+production/backup/FACT/Gate/restore writer, trigger, deployment, or permission
+changes. Candidate A2a Phase 4 remains `FAIL_STOP`; Phase 5/6 unauthorized;
+production restore `NOT READY`; no exactly-once claim.
