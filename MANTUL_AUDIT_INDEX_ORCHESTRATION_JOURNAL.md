@@ -3089,3 +3089,47 @@ the integrated audit passed, clasp setup completed, and isolated Apps Script
 test-project source synchronization succeeded. No Apps Script function was
 executed. Final handoff/journal commit validation remains required.
 
+
+
+## 8 December 2026 — V62 governance deadlock and independent recovery-root comparison
+
+Added a fake-only governance-deadlock model. Normal governance approvals are
+validated against the current active authority set; malformed, duplicate, or
+outsider records do not count as proof of deadlock. If the normal governance
+quorum is already available, the emergency route is blocked.
+
+An alternative emergency transition requires a separately pinned recovery
+root with its own fixed quorum and authority set. Root authorities must be
+disjoint from both current and target policy membership. Recovery approvals
+bind the root identity/digest, current policy and anchor digests, exact target
+policy digest/epoch, and incident ID. The transition also requires a caller
+supplied consumed-incident ledger to reject replay. All failure paths are
+fail-closed and read-only.
+
+Artifacts:
+- `FactCompactionProductionRestoreV62GovernanceDeadlockRecoveryContract.gs`
+- `scripts/test-mantul-restore-v62-governance-deadlock-recovery.js`
+- Uses V60/V61 fake policy helpers
+- Wired into integrated audit runner
+- `MANTUL_AUDIT_INDEX_ORCHESTRATION_V62_HANDOFF.md`
+
+The suite contains 32 deterministic fake assertions. CI validation is pending;
+do not mark V62 complete until integrated audit and isolated source-sync
+workflow pass.
+
+Important open decision: whether the future production architecture should
+remain fail-closed with no emergency override, or support an independent,
+separately administered recovery root. V62 compares the semantics but does
+not choose or authorize either production design. All trust inputs, identities,
+approvals, and incident-ledger state remain fake. No real break-glass service,
+key custody, durable replay prevention, Apps Script atomicity/durability,
+real lock/CAS, sink truth, exactly-once, or production readiness is established.
+
+All work remains isolated-branch, source/documentation-only, fake-only. No
+Apps Script adapter/runtime execution; no Apps Script services,
+spreadsheet/range I/O, Script Properties, real ScriptLock, real sink,
+production/backup/FACT/Gate/restore writer, triggers, deployment, or
+permission changes. Candidate A2a Phase 4 remains FAIL_STOP; Phase 5/6
+unauthorized; operational integration unauthorized; production restore
+NOT READY; no exactly-once claim.
+
