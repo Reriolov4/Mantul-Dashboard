@@ -277,3 +277,6 @@ require('./test-mantul-restore-v51-contradictory-evidence-audit.js');
 
 // V52 stale audit evidence is revision/identity/digest fenced and never authorizes actions.
 require('./test-mantul-restore-v52-stale-evidence-fencing.js');
+
+// V53 JSON round-trip restart fencing for persisted stale evidence; fake persistence only.
+require('./test-mantul-restore-v53-serialized-evidence-restart-fencing.js');
