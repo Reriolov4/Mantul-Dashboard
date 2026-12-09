@@ -406,11 +406,12 @@ function runMantulDriveNovember2026Import() {
       blockers:blocked.blockers,warnings:blocked.warnings,
       message:'Batch berhasil distaging tetapi masih memiliki blocker keras. Tidak ada data produksi yang diubah.'};
   }
+  var plan=previewMantulDriveImportPublishPlan(staged.batchId);
   var approval=approveMantulDriveImportBatch(staged.batchId,
     'Owner authorization provided for the November 2026 Drive snapshot import on 9 Dec 2026.');
   var published=publishMantulDriveImportBatch(staged.batchId);
   return {ok:true,status:published.status,batchId:staged.batchId,
-    staged:staged,approval:approval,publish:published,
+    staged:staged,plan:plan,approval:approval,publish:published,
     message:published.status==='PUBLISHED'
       ?'Penjualan November 2026 berhasil diterbitkan dan INDEX/FACT selesai direfresh.'
       :'RAW/P1 sudah diterbitkan; sinkronisasi INDEX/FACT perlu dilanjutkan.'};
