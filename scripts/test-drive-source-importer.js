@@ -373,4 +373,56 @@ assert.ok(defaultSources.includes('DB_DAILY'));
 assert.ok(defaultSources.includes('GMP_DAILY'));
 assert.strictEqual(defaultSources.length,9);
 
+
+context.P1_FACT_HEADERS_=Array(14).fill('P1');
+context.MONTHLY_RAW_HEADERS_=Array(25).fill('RAW');
+context.analyticsAssertHeaders_=()=>{};
+context.monthlyImportAssertHeaders_=()=>{};
+context.monthlyImportReadPeriodRows_=()=>({rows:[p1Base]});
+context.getDatabase_=()=>({getSheetByName:(name)=>name==='P1_FACT'?{}:(name==='RAW_DATA_SALES'?{}:null)});
+const sourceMeta={
+ 'file-epm':{md5Checksum:'md5-epm',modifiedTime:'mtime-epm'},
+ 'file-db':{md5Checksum:'md5-db',modifiedTime:'mtime-db'},
+ 'file-gmp':{md5Checksum:'md5-gmp',modifiedTime:'mtime-gmp'}
+};
+context.Drive={Files:{get:(id)=>sourceMeta[id]}};
+const fakeBatch={batchId:'MNT-FAKE-PUBLISH',status:'APPROVED',blockers:[],
+ sourceKeys:['EPM_MONTHLY','DB_DAILY','GMP_DAILY','STOCK_EPM'],stagedSalesRows:2,stagedStockRows:0,
+ sourceSummary:[
+  {sourceKey:'EPM_MONTHLY',fileId:'file-epm',md5Checksum:'md5-epm',modifiedTime:'mtime-epm'},
+  {sourceKey:'DB_DAILY',fileId:'file-db',md5Checksum:'md5-db',modifiedTime:'mtime-db'},
+  {sourceKey:'GMP_DAILY',fileId:'file-gmp',md5Checksum:'md5-gmp',modifiedTime:'mtime-gmp'},
+  {sourceKey:'STOCK_EPM',skipped:true}
+ ],warnings:[{code:'SNAPSHOT_REMOVES_OLD_RAW_ROWS',count:1}]};
+context.inspectMantulDriveImportBatch=()=>fakeBatch;
+context.mantulImportReadBatchSalesRows_=()=>[p1RawA,p1RawB];
+const publisherCalls={transitions:[],statuses:[],begin:null,chunks:[],finished:null};
+context.mantulImportTransitionBatchStatus_=(id,from,to)=>{publisherCalls.transitions.push([from,to]);};
+context.mantulImportSetBatchStatus_=(id,status)=>{publisherCalls.statuses.push(status);};
+context.beginMonthlyDataImport=(meta)=>{publisherCalls.begin=meta;return {token:'fake-token'};};
+context.appendMonthlyDataImportChunk=(payload)=>{publisherCalls.chunks.push(payload);return {ok:true};};
+context.finishMonthlyDataImport=(payload)=>{publisherCalls.finished=payload;return {ok:true,committed:true};};
+context.refreshMantulDashboard=()=>({ok:true,status:'COMPLETE'});
+const publishedFake=context.publishMantulDriveImportBatch('MNT-FAKE-PUBLISH');
+assert.strictEqual(publishedFake.ok,true);
+assert.strictEqual(publishedFake.status,'PUBLISHED');
+assert.strictEqual(publishedFake.latestTransactionDay,30);
+assert.strictEqual(publishedFake.rawRows,2);
+assert.strictEqual(publishedFake.p1Rows,1);
+assert.strictEqual(publishedFake.p1TargetsPreserved,1);
+assert.strictEqual(publishedFake.p1NewAggregateKeys,0);
+assert.strictEqual(publishedFake.warnings.length,1);
+assert.strictEqual(publisherCalls.begin.year,2026);
+assert.strictEqual(publisherCalls.begin.month,'NOV');
+assert.strictEqual(publisherCalls.begin.rawTotal,2);
+assert.strictEqual(publisherCalls.begin.p1Total,1);
+assert.strictEqual(publisherCalls.chunks.length,1);
+assert.strictEqual(publisherCalls.chunks[0].rawChunk.length,2);
+assert.strictEqual(publisherCalls.chunks[0].p1Chunk[0][10],350);
+assert.strictEqual(publisherCalls.chunks[0].p1Chunk[0][12],123456);
+assert.strictEqual(publisherCalls.chunks[0].p1Chunk[0][13],654321);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(publisherCalls.finished)),{token:'fake-token'});
+assert.deepStrictEqual(JSON.parse(JSON.stringify(publisherCalls.transitions)),[['APPROVED','PUBLISHING']]);
+assert.ok(publisherCalls.statuses.includes('PUBLISHED'));
+
 console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length,defaultSources:defaultSources}));
