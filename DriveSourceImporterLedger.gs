@@ -217,7 +217,7 @@ function approveMantulDriveImportBatch(batchId,approvalNote) {
   if(batch.status!=='STAGED_AWAITING_OWNER_APPROVAL')throw new Error('Batch tidak berada pada status STAGED_AWAITING_OWNER_APPROVAL.');
   if(batch.blockers.length)throw new Error('Batch masih memiliki '+batch.blockers.length+' blocker. Tidak dapat disetujui.');
   var note='OWNER APPROVED: '+String(approvalNote).trim()+' | Review warnings: '+batch.warnings.length;
-  mantulImportSetBatchStatus_(batchId,'APPROVED',note);
+  mantulImportTransitionBatchStatus_(batchId,'STAGED_AWAITING_OWNER_APPROVAL','APPROVED',note);
   return {ok:true,batchId:batchId,status:'APPROVED',warnings:batch.warnings,
     note:'Persetujuan tercatat. Publish akan mengganti snapshot bulan penuh dari sumber terpilih.'};
 }
@@ -273,6 +273,17 @@ function mantulImportFindBatchRow_(batchId) {
   for(var i=0;i<values.length;i++)if(String(values[i][0])===String(batchId))
     return {sheet:sh,row:i+2,values:values[i]};
   throw new Error('Batch tidak ditemukan: '+batchId);
+}
+
+function mantulImportTransitionBatchStatus_(batchId,expectedStatus,nextStatus,note) {
+  var lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    var found=mantulImportFindBatchRow_(batchId),current=String(found.values[2]||'');
+    if(current!==expectedStatus)throw new Error('BATCH_STATE_CONFLICT: expected '+expectedStatus+', found '+current+'.');
+    found.sheet.getRange(found.row,3).setValue(nextStatus);
+    if(note!==undefined)found.sheet.getRange(found.row,9).setValue(String(note));
+    return {batchId:batchId,previousStatus:current,status:nextStatus};
+  }finally{lock.releaseLock();}
 }
 
 function mantulImportSetBatchStatus_(batchId,status,note) {
@@ -341,7 +352,7 @@ function publishMantulDriveImportBatch(batchId) {
   if(!closeAmount(rawSOO,p1SOO)||!closeAmount(rawSO,p1SO))
     throw new Error('PUBLISH_BLOCKED: total VAL SO/SOO P1 hasil agregasi tidak sama dengan RAW.');
   var token=null,committed=false;
-  mantulImportSetBatchStatus_(batchId,'PUBLISHING','Menyiapkan penggantian partisi November 2026 melalui monthly importer.');
+  mantulImportTransitionBatchStatus_(batchId,'APPROVED','PUBLISHING','Menyiapkan penggantian partisi November 2026 melalui monthly importer.');
   try{
     var begun=beginMonthlyDataImportUngated_({year:year,month:month,p1Total:p1Rows.length,rawTotal:rows.length,
       filename:'MANTUL DRIVE IMPORT '+batchId});
