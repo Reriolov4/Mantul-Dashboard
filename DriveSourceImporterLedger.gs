@@ -116,9 +116,9 @@ function mantulImportBuildGate_(previewResult) {
 function stageMantulDriveSourceImport(sourceKeys) {
   var keys=Array.isArray(sourceKeys)&&sourceKeys.length?sourceKeys:mantulImportDefaultSourceKeys_();
   mantulImportAssertSourceSelection_(keys);
-  var preview=previewMantulDriveSourceImport(keys);
+  var preview=previewMantulDriveSourceImport(keys,true);
   if(!preview.ok)throw new Error('Staging dibatalkan: ada sumber yang gagal dibaca atau diparse. Periksa preview terlebih dahulu.');
-  var masters=mantulDriveBuildMasters_(),salesStage=[],stockStage=[],ledgerEvents=[],sourceSummaries=[];
+  var salesStage=[],stockStage=[],ledgerEvents=[],sourceSummaries=[];
   var ss=getDatabase_(),batchId='MNT-'+Utilities.getUuid(),createdAt=new Date();
   var controlSs=ss;
   var batchSheet=mantulImportEnsureSheet_(controlSs,MANTUL_IMPORT_BATCH_SHEET_,MANTUL_IMPORT_BATCH_HEADERS_);
@@ -133,24 +133,23 @@ function stageMantulDriveSourceImport(sourceKeys) {
       sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:p&&p.fileId||'',skipped:true,error:p&&p.error||'Stock source tidak siap.'});
       return;
     }
-    var fileId=mantulDriveSourceFileId_(key),loaded=mantulDriveReadMatrix_(fileId);
-    if(!p||p.md5Checksum!==String(loaded.meta.md5Checksum||'')||p.modifiedTime!==loaded.meta.modifiedTime){
+    var fileId=mantulDriveSourceFileId_(key);
+    var meta=Drive.Files.get(fileId,{fields:'id,md5Checksum,modifiedTime',supportsAllDrives:true});
+    if(!p||p.md5Checksum!==String(meta.md5Checksum||'')||p.modifiedTime!==meta.modifiedTime){
       if(cfg.kind==='stock'){
         sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:fileId,skipped:true,error:'File berubah setelah preview.'});
         return;
       }
       throw new Error('Sumber berubah setelah preview: '+key+'. Jalankan preview ulang; tidak ada staging yang ditulis.');
     }
-    var parsed;
-    try{parsed=cfg.kind==='sales'?mantulDriveParseSales_(key,loaded.sheets[0].rows,masters):
-      mantulDriveParseStock_(key,loaded.sheets);}
-    catch(parseError){
+    if(!Array.isArray(p._parsedRows)){
       if(cfg.kind==='stock'){
-        sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:fileId,skipped:true,error:String(parseError.message||parseError)});
+        sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:fileId,skipped:true,error:'Parsed stock rows tidak tersedia.'});
         return;
       }
-      throw parseError;
+      throw new Error('Parsed sales rows tidak tersedia pada preview internal: '+key+'.');
     }
+    var parsed={rows:p._parsedRows,lineIdentities:p._lineIdentities||[],assumptions:p.assumptions||[]};
     if(cfg.kind==='sales'){
       if(parsed.rows.length!==parsed.lineIdentities.length)
         throw new Error('Jumlah baris dan identitas tidak sejajar pada '+key+'. Staging dibatalkan.');
@@ -161,7 +160,7 @@ function stageMantulDriveSourceImport(sourceKeys) {
         seenThisBatch[ledgerKey]=true;currentBySource[key][ident.sourceLineKey]=true;
         currentPartitions[key][mantulDriveSalesTargetKey_(row)]=true;
         var previous=latest[ledgerKey],eventType=!previous?'NEW':(previous.signature===sig?'UNCHANGED':'CHANGED');
-        salesStage.push([batchId,key,fileId,loaded.meta.md5Checksum||'',loaded.meta.modifiedTime||'',
+        salesStage.push([batchId,key,fileId,meta.md5Checksum||'',meta.modifiedTime||'',
           ident.sourceLineKey,ident.identityQuality,ident.sourceRowNumber,sig].concat(row));
         ledgerEvents.push([createdAt,batchId,key,ident.sourceLineKey,sig,eventType,ident.identityQuality,
           fileId,loaded.meta.md5Checksum||'',ident.sourceRowNumber,mantulDriveSalesTargetKey_(row),
