@@ -93,6 +93,7 @@ function mantulImportBuildGate_(previewResult) {
       var item={code:soft?'SOURCE_REVIEW_'+code:'SOURCE_ISSUE_'+code,sourceKey:p.sourceKey,count:count};
       (soft?warnings:blockers).push(item);
     });
+    (p.assumptions||[]).forEach(function(note){warnings.push({code:'SOURCE_ASSUMPTION',sourceKey:p.sourceKey,note:note});});
     (p.reconciliation||[]).forEach(function(x){
       var m=x.metrics||{};
       if(m.rawOnly>0)warnings.push({code:'SNAPSHOT_REMOVES_OLD_RAW_ROWS',sourceKey:p.sourceKey,partition:x.partition,count:m.rawOnly});
@@ -146,13 +147,13 @@ function stageMantulDriveSourceImport(sourceKeys) {
           JSON.stringify({previousSignature:previous?previous.signature:'',period:String(row[0])+'-'+String(row[1]),
             subdist:row[8],itemCode:row[3],customerCode:row[9]})]);
       });
-      sourceSummaries.push({sourceKey:key,kind:'sales',rows:parsed.rows.length,fileId:fileId,md5Checksum:loaded.meta.md5Checksum||'',modifiedTime:loaded.meta.modifiedTime||''});
+      sourceSummaries.push({sourceKey:key,kind:'sales',rows:parsed.rows.length,fileId:fileId,md5Checksum:loaded.meta.md5Checksum||'',modifiedTime:loaded.meta.modifiedTime||'',assumptions:parsed.assumptions||[]});
     }else{
       parsed.rows.forEach(function(row,i){
         var sig=mantulImportStableSignature_(row);
         stockStage.push([batchId,key,fileId,loaded.meta.md5Checksum||'',loaded.meta.modifiedTime||'',i+1,sig,JSON.stringify(row)]);
       });
-      sourceSummaries.push({sourceKey:key,kind:'stock',rows:parsed.rows.length,fileId:fileId,md5Checksum:loaded.meta.md5Checksum||'',modifiedTime:loaded.meta.modifiedTime||''});
+      sourceSummaries.push({sourceKey:key,kind:'stock',rows:parsed.rows.length,fileId:fileId,md5Checksum:loaded.meta.md5Checksum||'',modifiedTime:loaded.meta.modifiedTime||'',assumptions:parsed.assumptions||[]});
     }
   });
   Object.keys(currentBySource).forEach(function(key){
@@ -331,6 +332,14 @@ function publishMantulDriveImportBatch(batchId) {
   var existingP1=monthlyImportReadPeriodRows_(p1,year,month,14).rows;
   var p1Rows=mantulImportBuildP1MonthRows_(rows,existingP1,year,month);
   if(!p1Rows.length)throw new Error('PUBLISH_BLOCKED: hasil agregasi P1 November kosong.');
+  function totalFor(rows,index){return rows.reduce(function(sum,r){return sum+(Number(r[index])||0);},0);}
+  var rawSOO=rows.filter(function(r){return mantulDriveNorm_(r[14])==='SOO';}).reduce(function(s,r){return s+(Number(r[12])||0);},0);
+  var p1SOO=p1Rows.filter(function(r){return mantulDriveNorm_(r[11])==='SOO';}).reduce(function(s,r){return s+(Number(r[10])||0);},0);
+  var rawSO=rows.filter(function(r){return mantulDriveNorm_(r[14])==='SO';}).reduce(function(s,r){return s+(Number(r[12])||0);},0);
+  var p1SO=p1Rows.filter(function(r){return mantulDriveNorm_(r[11])==='SO';}).reduce(function(s,r){return s+(Number(r[10])||0);},0);
+  function closeAmount(a,b){return Math.abs(a-b)<=Math.max(0.01,Math.abs(a)*1e-10);}
+  if(!closeAmount(rawSOO,p1SOO)||!closeAmount(rawSO,p1SO))
+    throw new Error('PUBLISH_BLOCKED: total VAL SO/SOO P1 hasil agregasi tidak sama dengan RAW.');
   var token=null,committed=false;
   mantulImportSetBatchStatus_(batchId,'PUBLISHING','Menyiapkan penggantian partisi November 2026 melalui monthly importer.');
   try{
