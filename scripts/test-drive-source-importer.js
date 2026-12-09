@@ -586,3 +586,6 @@ assert.ok(stockSheetFailureStage.gate.warnings.some(x=>x.code==='STOCK_STAGING_S
 assert.strictEqual(stockFailureSheets.DRIVE_IMPORT_STAGING.rows.length,1);
 
 console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length,defaultSources:defaultSources}));
+
+// The already-approved November batch has a zero-argument Apps Script entrypoint.
+assert.strictEqual(typeof context.publishExistingNovember2026Batch,'function');
