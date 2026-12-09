@@ -509,4 +509,38 @@ assert.strictEqual(stagedFake.sourceSummaries[0].md5Checksum,'db-md5');
 assert.strictEqual(stageSheets.DRIVE_IMPORT_STAGING.rows[0].length,34);
 assert.strictEqual(stageSheets.DRIVE_IMPORT_BATCHES.lastSet.value,'Staging completed. RAW/P1/INDEX/FACT unchanged. Review warnings: 0. Owner approval is required.');
 
+// A failed optional Stock staging-sheet preparation must not abort a valid sales batch.
+const stockFailureSheets={};
+context.previewMantulDriveSourceImport=(keys,includeRows)=>({
+  ok:true,sourceErrors:[],sourcePrecedenceWarnings:[],
+  previews:[
+    {sourceKey:'DB_DAILY',kind:'sales',fileId:'file-db',md5Checksum:'db-md5',modifiedTime:'db-time',
+      issueCounts:{},assumptions:[],_parsedRows:[p1RawA],
+      _lineIdentities:[{sourceLineKey:'DB|LINE-2',identityQuality:'DOCUMENT_COMPOSITE',sourceRowNumber:3}],
+      reconciliation:[]},
+    {sourceKey:'STOCK_DB_BAC',kind:'stock',fileId:'file-db',md5Checksum:'db-md5',modifiedTime:'db-time',
+      issueCounts:{},assumptions:[],_parsedRows:[{itemCode:'ABC01',closingStock:10}],_lineIdentities:[]}
+  ]
+});
+context.mantulDriveSourceFileId_=()=> 'file-db';
+context.Drive={Files:{get:()=>({md5Checksum:'db-md5',modifiedTime:'db-time'})}};
+context.mantulImportEnsureSheet_=(ss,name)=>{
+  if(name==='DRIVE_IMPORT_STOCK_STAGING')throw new Error('Spreadsheet service timed out on optional Stock sheet');
+  return stockFailureSheets[name]||(stockFailureSheets[name]={
+    lastRow:1,rows:[],getLastRow(){return this.lastRow;},
+    getRange:(row,col)=>({setValue(value){stockFailureSheets[name].lastSet={row:row,col:col,value:value};}})
+  });
+};
+context.mantulImportAppend_=(sheet,rows)=>{if(rows&&rows.length){sheet.rows.push(...rows);sheet.lastRow+=rows.length;}};
+context.mantulImportLatestLedger_=()=>({});
+const stockSheetFailureStage=context.stageMantulDriveSourceImport(['DB_DAILY','STOCK_DB_BAC']);
+assert.strictEqual(stockSheetFailureStage.ok,true);
+assert.strictEqual(stockSheetFailureStage.status,'STAGED_AWAITING_OWNER_APPROVAL');
+assert.strictEqual(stockSheetFailureStage.stagedSalesRows,1);
+assert.strictEqual(stockSheetFailureStage.stagedStockRows,0);
+assert.strictEqual(stockSheetFailureStage.controlSheetsWritten.includes('DRIVE_IMPORT_STOCK_STAGING'),false);
+assert.strictEqual(stockSheetFailureStage.sourceSummaries.find(x=>x.sourceKey==='STOCK_DB_BAC').skipped,true);
+assert.ok(stockSheetFailureStage.gate.warnings.some(x=>x.code==='STOCK_STAGING_SHEET_UNAVAILABLE'));
+assert.strictEqual(stockFailureSheets.DRIVE_IMPORT_STAGING.rows.length,1);
+
 console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length,defaultSources:defaultSources}));
