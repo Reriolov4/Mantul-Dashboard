@@ -2951,3 +2951,26 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Tidak ada spreadsheet, Script Properties, audit ledger, gate, trigger, cache, import, refresh/build, restore, publish, atau deployment production diakses/diubah.
 - `P1_FACT` tidak disentuh.
 - User tetap mengelola deployment sendiri; jangan gunakan Manage deployments.
+
+## 9 Desember 2026 — Perbaikan akar timeout Drive importer pada Stock staging
+
+### Diagnosis
+- Log runtime menunjukkan staging berhenti pada `mantulImportEnsureColumnCapacity_()` untuk `DRIVE_IMPORT_STOCK_STAGING`, bukan pada parser file Drive.
+- Call path `stageMantulDriveSourceImport()` menyiapkan empat control sheets secara berurutan sebelum menulis batch envelope atau baris staging. Sheet Stock selalu disiapkan meskipun Stock sudah diperlakukan optional pada preview/readiness.
+- Dengan demikian kegagalan Spreadsheet service pada sheet Stock menjadi blocker tak sengaja bagi seluruh sales staging. Retry tiga kali tidak menyelesaikan timeout berulang pada service read/structural operation.
+- Pada jalur gagal ini, append sales staging/ledger dan publish RAW/P1 belum tercapai. Struktur sheet control mungkin sudah dibuat/berubah sebagian; tidak mengasumsikan kondisi fisik sheet tanpa inspeksi runtime.
+
+### Source fix
+- Memindahkan persiapan `DRIVE_IMPORT_STOCK_STAGING` setelah parsing dan hanya menjalankannya bila `stockStage.length > 0`.
+- Jika persiapan Stock gagal, stock rows di-skip, source summary ditandai skipped, warning `STOCK_STAGING_SHEET_UNAVAILABLE` disimpan, dan sales staging tetap berlanjut.
+- Tiga control sheets sales tetap wajib: `DRIVE_IMPORT_BATCHES`, `DRIVE_IMPORT_STAGING`, dan `DRIVE_IMPORT_LINE_LEDGER`.
+- Tidak mengubah kontrak full-month snapshot November, parser, business mapping, P1 TARGET/BE logic, monthly transaction/rollback pipeline, atau refresh pipeline.
+
+### Regression / bukti
+- Ditambahkan test yang memaksa `mantulImportEnsureSheet_()` gagal khusus pada `DRIVE_IMPORT_STOCK_STAGING`, lalu membuktikan sales staging tetap berhasil dan stock ditandai skipped.
+- GitHub Actions #1493 / run `48256391510`: **202 assertions PASS**, exact test step SUCCESS, exact `Push source to Apps Script` step SUCCESS; 41 file dipush.
+- Source commit: `ff6a450f3550ed82ce88464ab655337b464fe379`; test commit: `6cbd3d2f463d625213006008478f223334e02469`.
+- Source push bukan web-app deployment. Tidak ada live Drive read, Apps Script runtime, RAW/P1 write, refresh INDEX/FACT, atau deployment dilakukan assistant.
+
+### Next
+- Jalankan `runMantulDriveNovember2026Import()` satu kali dari Apps Script Editor setelah refresh source. Periksa status batch dan blockers; jika STAGED_BLOCKED jangan memaksa publish. Jika PUBLISHED, verifikasi latest transaction day >= 30 dan refresh INDEX/FACT COMPLETE.
