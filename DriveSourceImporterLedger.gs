@@ -228,8 +228,9 @@ function inspectMantulDriveImportBatch(batchId) {
 }
 
 /**
- * Deliberately fail-closed. Approval is not publication; this version refuses
- * to mark a batch publishable while the production publisher is not installed.
+ * Records the explicit owner approval for a staged snapshot with no hard blockers.
+ * The approved batch can then be published through the rollback-capable monthly
+ * import pipeline; review warnings remain attached to the batch.
  */
 function approveMantulDriveImportBatch(batchId,approvalNote) {
   var batch=inspectMantulDriveImportBatch(batchId);
@@ -252,7 +253,7 @@ function mantulImportP1Key_(row) {
 
 /**
  * Build one month of P1_FACT from authoritative staged RAW rows.
- * TARGET and BE are carried forward only on an exact 12-dimension match;
+ * TARGET and BE are carried forward only on an exact 11-dimension match;
  * new aggregate keys start blank rather than inheriting another customer's target.
  */
 function mantulImportBuildP1MonthRows_(rawRows,existingP1Rows,year,month) {
