@@ -5431,3 +5431,15 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Fake tests baru menguji penggantian partisi, pelestarian partisi lain, duplikasi source rows, lebar schema, dan snapshot kosong.
 - Batas penting: ini belum publisher. `RAW_DATA_SALES` belum ditulis; `P1_FACT` tidak disentuh; INDEX/FACT belum direfresh. Publish tetap fail-closed karena customer-key mismatch, CARTON/UOM mapping, missing source rows, dan preservasi TARGET/BE P1 belum diselesaikan. Partisi tanpa transaksi tidak dapat disimpulkan dari snapshot kosong.
 - Validasi menunggu CI setelah commit. Tidak ada Apps Script runtime, Drive, spreadsheet produksi, atau deployment web app yang dijalankan oleh assistant.
+
+
+## 9 Desember 2026 — Fix default source selection (importer)
+
+- Bug operasional ditemukan pada entrypoint default: `stageMantulDriveSourceImport()` dan `previewMantulDriveSourceImport()` sebelumnya mengambil seluruh registry, termasuk `EPM_DAILY` serta `EPM_MONTHLY` sekaligus. Akibatnya default staging akan ditolak oleh overlap guard sebelum proses berjalan.
+- `mantulImportDefaultSourceKeys_()` kini memilih 9 sumber: EPM_MONTHLY, DB_DAILY, GMP_DAILY, dan enam stock snapshots. EPM_DAILY tetap dapat dipilih eksplisit untuk backfill/historical, tetapi tidak pernah terpilih secara default.
+- Preview dan staging memakai daftar default yang sama. Ini mengunci aturan bahwa EPM Monthly menggantikan EPM Daily, bukan menambahkannya.
+- Koreksi test harness: ringkasan `console.log` sebelumnya berada di tengah file sebelum assertion planner; sekarang dipindahkan ke akhir sehingga jumlah tes yang dilaporkan mencakup semua assertion.
+- Ditambahkan lima assertion untuk memverifikasi komposisi default source set.
+- Commits: `8711cf5065e22410e21c900c12912a1f6ccbd3e5` (default source helper), `df980c4e6571fb70cb0049ecf60c73ffdf2b80ae` (staging), `ef8a2ce004913a7bb278e764b3f9e3f29b20af84` (preview), `0119af994ff99f28a9ab039a2823e0cfa15f0403` (tests).
+- Status verifikasi: workflow #1437 / run `48232959024` SUCCESS untuk commit sebelumnya (`79435e5`). Belum ada CI run yang terasosiasi dengan empat commit koreksi di atas; jangan menyebut koreksi ini sudah lolos CI sampai run terkonfirmasi.
+- Belum ada Apps Script runtime execution, source Drive read, staging batch, production RAW/P1 write, atau refresh INDEX/FACT yang dapat diverifikasi dari konektor yang tersedia pada sesi ini.
