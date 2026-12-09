@@ -392,16 +392,13 @@ function publishMantulDriveImportBatch(batchId) {
        String(meta.modifiedTime||'')!==String(source.modifiedTime||''))
       throw new Error('PUBLISH_BLOCKED: file sumber berubah setelah staging ('+source.sourceKey+'). Preview dan staging ulang sebelum publish.');
   });
-  var rows=mantulImportReadBatchSalesRows_(batch);
-  if(!rows.length)throw new Error('PUBLISH_BLOCKED: tidak ada baris sales staged.');
+  var allStagedRows=mantulImportReadBatchSalesRows_(batch);
+  if(!allStagedRows.length)throw new Error('PUBLISH_BLOCKED: tidak ada baris sales staged.');
+  var year=2026,month='NOV';
+  var selected=mantulImportSelectTargetMonthRows_(allStagedRows,year,month);
+  var rows=selected.rows;
+  if(!rows.length)throw new Error('PUBLISH_BLOCKED: tidak ada baris November 2026 pada batch.');
   var latestTransactionDay=rows.reduce(function(max,r){return Math.max(max,Number(r[2])||0);},0);
-  var period=String(Number(rows[0][0]))+'|'+mantulDriveMonthCode_(rows[0][1]);
-  rows.forEach(function(r,i){
-    if(String(Number(r[0]))+'|'+mantulDriveMonthCode_(r[1])!==period)
-      throw new Error('PUBLISH_BLOCKED: batch memuat lebih dari satu periode; pemrosesan bulanan harus dipisah.');
-  });
-  var parts=period.split('|'),year=Number(parts[0]),month=parts[1];
-  if(year!==2026||month!=='NOV')throw new Error('PUBLISH_BLOCKED: workflow ini disiapkan untuk snapshot November 2026; periode terbaca '+period+'.');
   var ss=getDatabase_(),raw=ss.getSheetByName('RAW_DATA_SALES'),p1=ss.getSheetByName('P1_FACT');
   if(!raw||!p1)throw new Error('PUBLISH_BLOCKED: RAW_DATA_SALES/P1_FACT tidak ditemukan.');
   analyticsAssertHeaders_(p1,P1_FACT_HEADERS_);
@@ -441,7 +438,10 @@ function publishMantulDriveImportBatch(batchId) {
     return {ok:true,batchId:batchId,status:complete?'PUBLISHED':'PUBLISHED_REFRESH_PENDING',
       year:year,month:month,latestTransactionDay:latestTransactionDay,rawRows:rows.length,p1Rows:p1Rows.length,
       p1TargetsPreserved:preservedTargetBECount,p1NewAggregateKeys:p1Rows.length-preservedTargetBECount,
-      warnings:batch.warnings||[],sourceSummary:batch.sourceSummary,monthlyImport:result,refresh:refresh,
+      warnings:(batch.warnings||[]).concat(selected.excludedRows?[
+        {code:'OUT_OF_TARGET_PERIOD_ROWS_EXCLUDED',count:selected.excludedRows,periodCounts:selected.periodCounts}
+      ]:[]),excludedOutOfPeriodRows:selected.excludedRows,excludedPeriodCounts:selected.periodCounts,
+      sourceSummary:batch.sourceSummary,monthlyImport:result,refresh:refresh,
       refreshError:refreshError,stockRowsStaged:batch.stagedStockRows,stockPublishStatus:'STAGED_ONLY_NOT_PUBLISHED'};
   }catch(err){
     if(!committed){
@@ -521,6 +521,28 @@ function mantulImportBuildPartitionReplacementPlan_(rawRows,stagedRows) {
 }
 
 
+/**
+ * Select only the explicit target month from a multi-period source staging batch.
+ * Rows from other valid periods remain in the durable staging/ledger but are
+ * excluded from this month's replacement and reported to the operator.
+ */
+function mantulImportSelectTargetMonthRows_(rows,year,month) {
+  var y=Number(year),m=mantulDriveMonthCode_(month),selected=[],excluded=0,periodCounts={};
+  (rows||[]).forEach(function(row,index){
+    if(!Array.isArray(row)||row.length!==25)
+      throw new Error('STAGED_ROW_WIDTH_INVALID pada baris '+(index+1)+'. Wajib tepat 25 kolom A:Y.');
+    var rowYear=Number(row[0]),rowMonth=mantulDriveMonthCode_(row[1]);
+    if(!isFinite(rowYear)||rowYear<2000||!rowMonth||
+       MANTUL_DRIVE_MONTHS_.map(mantulDriveMonthCode_).indexOf(rowMonth)<0)
+      throw new Error('STAGED_ROW_PERIOD_INVALID pada baris '+(index+1)+'. YEAR/MONTH tidak valid.');
+    var key=String(rowYear)+'|'+rowMonth;
+    periodCounts[key]=(periodCounts[key]||0)+1;
+    if(rowYear===y&&rowMonth===m)selected.push(row.slice());
+    else excluded++;
+  });
+  return {year:y,month:m,rows:selected,excludedRows:excluded,periodCounts:periodCounts};
+}
+
 function mantulImportBuildMonthReplacementPlan_(rawRows,stagedRows,year,month) {
   var y=Number(year),m=mantulDriveMonthCode_(month),staged=[],preserved=[],removed=0,partitions={};
   (stagedRows||[]).forEach(function(row,index){
@@ -570,7 +592,14 @@ function previewMantulDriveImportPublishPlan(batchId) {
   var rawLast=mantulRawLastDataRow_(raw);
   var rawValues=rawLast<2?[]:raw.getRange(2,1,rawLast-1,MANTUL_DRIVE_RAW_HEADERS_.length).getValues();
   if(!staged.length)throw new Error('EMPTY_STAGED_SALES_SNAPSHOT.');
-  var year=Number(staged[0][0]),month=mantulDriveMonthCode_(staged[0][1]);
+  // This entry point publishes the November 2026 snapshot only. Source exports
+  // may retain a trailing prior-month row (for example EPM Monthly Oct 31).
+  // Keep those rows in staging/ledger for traceability, but never mix them into
+  // the November replacement or delete the existing prior-month RAW block.
+  var year=2026,month='NOV';
+  var selected=mantulImportSelectTargetMonthRows_(staged,year,month);
+  staged=selected.rows;
+  if(!staged.length)throw new Error('EMPTY_TARGET_MONTH_SNAPSHOT: tidak ada baris November 2026 pada batch.');
   var plan=mantulImportBuildMonthReplacementPlan_(rawValues,staged,year,month);
   var perPartition={};
   staged.forEach(function(row){
@@ -582,8 +611,10 @@ function previewMantulDriveImportPublishPlan(batchId) {
   return {
     ok:true,readOnly:true,batchId:batchId,sourceKeys:batch.sourceKeys,year:year,month:month,mode:plan.mode,
     partitionCount:plan.partitionCount,partitions:Object.keys(perPartition).sort().map(function(k){return perPartition[k];}),
-    stagedRows:plan.stagedRows,rawRowsRemoved:plan.rawRowsRemoved,
-    rawRowsPreserved:plan.rawRowsPreserved,plannedRawRows:plan.plannedRawRows,
+    stagedRows:plan.stagedRows,batchStagedRows:batch.stagedSalesRows,
+    excludedOutOfPeriodRows:selected.excludedRows,excludedPeriodCounts:selected.periodCounts,
+    rawRowsRemoved:plan.rawRowsRemoved,rawRowsPreserved:plan.rawRowsPreserved,
+    plannedRawRows:plan.plannedRawRows,
     productionSheetsWritten:[],plannedProductionSheets:['RAW_DATA_SALES','P1_FACT'],
     p1TargetBEPreservedOnExactAggregateKey:true,p1FactRebuiltOnPublish:true,
     derivedFactsRefreshed:false,refreshScheduledOnPublish:true,writePerformed:false,
