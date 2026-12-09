@@ -5535,3 +5535,32 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - CI #1488 / run 48252331845: **SUCCESS**, 190 assertions PASS, `clasp push` SUCCESS.
 - Kode runtime diagnostic terbaru sudah tersinkron ke Apps Script. Belum ada perubahan RAW/P1/INDEX/FACT dari kegagalan staging sebelumnya.
 - Operator dapat menjalankan ulang `runMantulDriveNovember2026Import()` satu kali. Jika masih gagal, pesan exception sekarang wajib memuat JSON `sourceKey` dan `error` sehingga masalah sumber spesifik bisa diperbaiki. Jangan jalankan publish lain atau melonggarkan blocker.
+
+## 9 Desember 2026 — Akar timeout staging Stock dan isolasi dari sales (fixed; source sync PASS)
+
+### Diagnosis berbasis call path
+- Kegagalan runtime terbaru terjadi setelah `previewMantulDriveSourceImport(keys,true)` selesai dan ketika `stageMantulDriveSourceImport()` menyiapkan control sheets.
+- Sebelum patch, staging selalu memanggil `mantulImportEnsureSheet_()` untuk empat sheet sekaligus: `DRIVE_IMPORT_BATCHES`, `DRIVE_IMPORT_STAGING`, `DRIVE_IMPORT_STOCK_STAGING`, dan `DRIVE_IMPORT_LINE_LEDGER`.
+- Akibatnya, sheet Stock yang bersifat optional tetap menjadi dependency wajib. Timeout Spreadsheet service saat `getMaxColumns()/insertColumnsAfter()` pada `DRIVE_IMPORT_STOCK_STAGING` menghentikan seluruh staging sebelum batch envelope dan baris sales ditulis.
+- Retry helper commit `9461cdc` hanya menangani timeout sementara/timeout setelah structural change berhasil diterapkan. Ia tidak dapat menyelesaikan service yang terus timeout saat membaca/menyiapkan sheet.
+- Error tersebut bukan bukti parser Drive gagal. Ia terjadi di fase persiapan control sheet setelah preview, sebelum jalur append staging sales dan ledger. RAW_DATA_SALES dan P1_FACT tidak disentuh oleh jalur gagal ini; sheet control mungkin telah dibuat/diubah strukturnya sebagian dan perlu diperlakukan sebagai kemungkinan sampai diverifikasi.
+
+### Perbaikan
+- `stageMantulDriveSourceImport()` sekarang menyiapkan hanya tiga sheet wajib sales: `DRIVE_IMPORT_BATCHES`, `DRIVE_IMPORT_STAGING`, dan `DRIVE_IMPORT_LINE_LEDGER`.
+- `DRIVE_IMPORT_STOCK_STAGING` baru disiapkan jika terdapat stock rows yang benar-benar akan distage.
+- Jika persiapan sheet Stock gagal, seluruh Stock rows pada batch itu dilewati, source summary ditandai `skipped`, dan warning `STOCK_STAGING_SHEET_UNAVAILABLE` dicatat. Sales staging tetap berjalan.
+- `controlSheetsWritten` hanya menyebut sheet yang benar-benar dipakai; Stock tidak lagi dicantumkan jika gagal disiapkan.
+- Kontrak full-month snapshot November tetap dipertahankan sesuai keputusan pengguna. Ini bukan regresi partition planner: sumber November yang dipilih merupakan snapshot full-month-to-date dan publish mengganti blok November, sementara bulan lain dipertahankan.
+- Entry point satu-kali tetap memakai persetujuan owner yang telah diberikan pengguna pada percakapan 9 Desember; jangan meminta persetujuan yang sama berulang kali. Tidak ada deployment web app oleh workflow.
+
+### Regression dan source sync
+- Regression baru mensimulasikan kegagalan `DRIVE_IMPORT_STOCK_STAGING` saat sheet preparation; sales batch tetap `STAGED_AWAITING_OWNER_APPROVAL`, 1 sales row tersimpan, 0 stock rows, dan warning tercatat.
+- Final importer contract run: **202 assertions PASS**, failures kosong.
+- Source commit: `ff6a450f3550ed82ce88464ab655337b464fe379`.
+- Regression test commit: `6cbd3d2f463d625213006008478f223334e02469`.
+- GitHub Actions #1492 / run `48256366033`: test step PASS dan source push SUCCESS.
+- GitHub Actions #1493 / run `48256391510`: **202 assertions PASS**, `clasp push --force` SUCCESS; 41 Apps Script files pushed. Ini source sync, bukan web-app deployment.
+- Tidak ada live Drive preview baru, Apps Script runtime execution, RAW/P1 publish, INDEX/FACT refresh, atau web-app deployment yang dilakukan oleh assistant pada patch ini.
+
+### Next operator step
+- Refresh Apps Script Editor, lalu jalankan `runMantulDriveNovember2026Import()` satu kali untuk menguji staging pada runtime setelah perbaikan. Jika batch menghasilkan `STAGED_BLOCKED`, baca hard blockers dan jangan memaksa publish. Jika berhasil publish, verifikasi status `PUBLISHED`, tanggal transaksi terakhir minimal 30 November, serta refresh INDEX/FACT COMPLETE. Jangan menganggap fake tests sebagai bukti runtime Spreadsheet service.
