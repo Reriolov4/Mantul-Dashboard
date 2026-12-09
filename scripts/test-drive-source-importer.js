@@ -273,7 +273,7 @@ assert.strictEqual(cleanGate.blockers.length,0);
 const blockedGate=context.mantulImportBuildGate_({ok:true,previews:[{sourceKey:'GMP_DAILY',issueCounts:{UNKNOWN_SKU:2},reconciliation:[{partition:'2026|NOV|GMP LGS|SOO|0',metrics:{rawOnly:12,customerKeyMismatchCandidates:0,cartonMismatchRows:0}}]}],sourcePrecedenceWarnings:[]});
 assert.strictEqual(blockedGate.publishGatePassed,false);
 assert.ok(blockedGate.blockers.some(x=>x.code==='SOURCE_ISSUE_UNKNOWN_SKU'));
-assert.ok(blockedGate.blockers.some(x=>x.code==='RAW_ROWS_MISSING_FROM_SOURCE'));
+assert.ok(blockedGate.warnings.some(x=>x.code==='SNAPSHOT_REMOVES_OLD_RAW_ROWS'));
 const precedenceGate=context.mantulImportBuildGate_({ok:true,previews:[],sourcePrecedenceWarnings:['EPM MONTHLY replaces EPM DAILY']});
 assert.strictEqual(precedenceGate.publishGatePassed,false);
 assert.ok(precedenceGate.blockers.some(x=>x.code==='SOURCE_PRECEDENCE_REQUIRES_EXPLICIT_RESOLUTION'));
