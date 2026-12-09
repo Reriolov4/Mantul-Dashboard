@@ -213,6 +213,135 @@ function publishMantulDriveImportBatch(batchId) {
 }
 
 
+/** Stable P1 aggregate key: the first twelve business dimensions, excluding VAL/TARGET/BE. */
+function mantulImportP1Key_(row) {
+  return mantulImportStableSignature_((row||[]).slice(0,12).map(function(v){
+    return typeof v==='string'?mantulDriveNorm_(v):String(v==null?'':v);
+  }));
+}
+
+/**
+ * Build one month of P1_FACT from authoritative staged RAW rows.
+ * TARGET and BE are carried forward only on an exact 12-dimension match;
+ * new aggregate keys start blank rather than inheriting another customer's target.
+ */
+function mantulImportBuildP1MonthRows_(rawRows,existingP1Rows,year,month) {
+  var y=Number(year),m=mantulDriveMonthCode_(month),groups={},prior={};
+  (existingP1Rows||[]).forEach(function(row,index){
+    if(!Array.isArray(row)||row.length!==14)throw new Error('P1_EXISTING_ROW_WIDTH_INVALID pada baris '+(index+1)+'.');
+    if(Number(row[0])!==y||mantulDriveMonthCode_(row[1])!==m)return;
+    var key=mantulImportP1Key_(row),target=row[12],be=row[13];
+    if(prior[key]&&(String(prior[key].target)!==String(target)||String(prior[key].be)!==String(be)))
+      throw new Error('P1_TARGET_BE_AMBIGUOUS: key agregat memiliki lebih dari satu pasangan TARGET/BE.');
+    prior[key]={target:target,be:be};
+  });
+  (rawRows||[]).forEach(function(row,index){
+    if(!Array.isArray(row)||row.length!==25)throw new Error('P1_RAW_ROW_WIDTH_INVALID pada baris '+(index+1)+'. Wajib 25 kolom A:Y.');
+    if(Number(row[0])!==y||mantulDriveMonthCode_(row[1])!==m)
+      throw new Error('P1_RAW_PERIOD_MISMATCH pada baris '+(index+1)+'.');
+    var p1=[row[0],m,row[8],row[5],row[6],row[19],row[21],row[16],row[22],row[23],Number(row[12])||0,row[14]];
+    var key=mantulImportP1Key_(p1);
+    if(!groups[key])groups[key]=p1;
+    else groups[key][10]+=Number(row[12])||0;
+  });
+  return Object.keys(groups).sort().map(function(key){
+    var row=groups[key],old=prior[key]||{};
+    return row.concat([old.target===undefined?'':old.target,old.be===undefined?'':old.be]);
+  });
+}
+
+function mantulImportFindBatchRow_(batchId) {
+  var ss=getDatabase_(),sh=ss.getSheetByName(MANTUL_IMPORT_BATCH_SHEET_);
+  if(!sh||sh.getLastRow()<2)throw new Error('Belum ada batch importer.');
+  var values=sh.getRange(2,1,sh.getLastRow()-1,MANTUL_IMPORT_BATCH_HEADERS_.length).getValues();
+  for(var i=0;i<values.length;i++)if(String(values[i][0])===String(batchId))
+    return {sheet:sh,row:i+2,values:values[i]};
+  throw new Error('Batch tidak ditemukan: '+batchId);
+}
+
+function mantulImportSetBatchStatus_(batchId,status,note) {
+  var found=mantulImportFindBatchRow_(batchId);
+  found.sheet.getRange(found.row,3).setValue(status);
+  if(note!==undefined)found.sheet.getRange(found.row,9).setValue(String(note));
+  return status;
+}
+
+function mantulImportReadBatchSalesRows_(batch) {
+  var ss=getDatabase_(),sh=ss.getSheetByName(MANTUL_IMPORT_STAGING_SHEET_);
+  if(!sh)throw new Error('Sheet staging sales tidak ditemukan.');
+  var last=sh.getLastRow(),values=last<2?[]:sh.getRange(2,1,last-1,MANTUL_IMPORT_STAGING_HEADERS_.length).getValues();
+  var allowed={};batch.sourceKeys.forEach(function(k){allowed[k]=true;});
+  var rows=[];
+  values.forEach(function(r){
+    if(String(r[0])!==String(batch.batchId))return;
+    if(!allowed[String(r[1]||'')])throw new Error('STAGING_SOURCE_KEY_NOT_IN_BATCH: '+r[1]);
+    rows.push(r.slice(9,34));
+  });
+  if(rows.length!==batch.stagedSalesRows)throw new Error('STAGING_ROW_COUNT_MISMATCH: expected '+batch.stagedSalesRows+', found '+rows.length+'.');
+  return rows;
+}
+
+/**
+ * Publish one complete month through the existing rollback-capable monthly
+ * importer. It replaces P1_FACT + RAW_DATA_SALES month blocks, then invokes the
+ * existing dashboard refresh pipeline. No direct ad-hoc sheet mutation here.
+ */
+function publishMantulDriveImportBatch(batchId) {
+  var batch=inspectMantulDriveImportBatch(batchId);
+  if(batch.status!=='APPROVED')throw new Error('PUBLISH_BLOCKED: batch harus berstatus APPROVED; status saat ini '+batch.status+'.');
+  if(batch.blockers.length)throw new Error('PUBLISH_BLOCKED: masih ada '+batch.blockers.length+' blocker.');
+  var required=['EPM_MONTHLY','DB_DAILY','GMP_DAILY'];
+  required.forEach(function(key){if(batch.sourceKeys.indexOf(key)<0)throw new Error('PUBLISH_BLOCKED: snapshot lengkap November wajib mencakup '+key+'.');});
+  if(batch.sourceKeys.indexOf('EPM_DAILY')>=0)throw new Error('PUBLISH_BLOCKED: EPM_DAILY tidak boleh diterbitkan bersama EPM_MONTHLY.');
+  var rows=mantulImportReadBatchSalesRows_(batch);
+  if(!rows.length)throw new Error('PUBLISH_BLOCKED: tidak ada baris sales staged.');
+  var period=String(Number(rows[0][0]))+'|'+mantulDriveMonthCode_(rows[0][1]);
+  rows.forEach(function(r,i){
+    if(String(Number(r[0]))+'|'+mantulDriveMonthCode_(r[1])!==period)
+      throw new Error('PUBLISH_BLOCKED: batch memuat lebih dari satu periode; pemrosesan bulanan harus dipisah.');
+  });
+  var parts=period.split('|'),year=Number(parts[0]),month=parts[1];
+  if(year!==2026||month!=='NOV')throw new Error('PUBLISH_BLOCKED: workflow ini disiapkan untuk snapshot November 2026; periode terbaca '+period+'.');
+  var ss=getDatabase_(),raw=ss.getSheetByName('RAW_DATA_SALES'),p1=ss.getSheetByName('P1_FACT');
+  if(!raw||!p1)throw new Error('PUBLISH_BLOCKED: RAW_DATA_SALES/P1_FACT tidak ditemukan.');
+  analyticsAssertHeaders_(p1,P1_FACT_HEADERS_);
+  monthlyImportAssertHeaders_(raw,MONTHLY_RAW_HEADERS_);
+  var existingP1=monthlyImportReadPeriodRows_(p1,year,month,14).rows;
+  var p1Rows=mantulImportBuildP1MonthRows_(rows,existingP1,year,month);
+  if(!p1Rows.length)throw new Error('PUBLISH_BLOCKED: hasil agregasi P1 November kosong.');
+  var token=null,committed=false;
+  mantulImportSetBatchStatus_(batchId,'PUBLISHING','Menyiapkan penggantian partisi November 2026 melalui monthly importer.');
+  try{
+    var begun=beginMonthlyDataImportUngated_({year:year,month:month,p1Total:p1Rows.length,rawTotal:rows.length,
+      filename:'MANTUL DRIVE IMPORT '+batchId});
+    token=begun.token;
+    for(var offset=0;offset<rows.length||offset<p1Rows.length;offset+=1000){
+      var rawChunk=rows.slice(offset,offset+1000),p1Chunk=p1Rows.slice(offset,offset+1000);
+      if(rawChunk.length||p1Chunk.length)appendMonthlyDataImportChunkUngated_({token:token,rawChunk:rawChunk,p1Chunk:p1Chunk});
+    }
+    var result=finishMonthlyDataImportUngated_({token:token});
+    committed=true;
+    mantulImportSetBatchStatus_(batchId,'PUBLISHED_REFRESH_PENDING','RAW_DATA_SALES dan P1_FACT November berhasil diganti. Menjalankan refresh INDEX/FACT.');
+    var refresh=refreshMantulDashboard();
+    var complete=!!(refresh&&refresh.ok&&refresh.status==='COMPLETE');
+    mantulImportSetBatchStatus_(batchId,complete?'PUBLISHED':'PUBLISHED_REFRESH_PENDING',
+      complete?'RAW/P1 terbit dan refresh INDEX/FACT COMPLETE.':'RAW/P1 terbit; refresh INDEX/FACT masih berjalan atau perlu dilanjutkan.');
+    return {ok:true,batchId:batchId,status:complete?'PUBLISHED':'PUBLISHED_REFRESH_PENDING',
+      year:year,month:month,rawRows:rows.length,p1Rows:p1Rows.length,
+      p1TargetsPreserved:existingP1.length,monthlyImport:result,refresh:refresh,
+      stockRowsStaged:batch.stagedStockRows,stockPublishStatus:'STAGED_ONLY_NOT_PUBLISHED'};
+  }catch(err){
+    if(!committed){
+      if(token){try{abortMonthlyDataImportUngated_({token:token});}catch(abortErr){console.error('Importer session cleanup failed: '+abortErr.message);}}
+      mantulImportSetBatchStatus_(batchId,'PUBLISH_FAILED',String(err.message||err));
+    }else{
+      mantulImportSetBatchStatus_(batchId,'PUBLISHED_REFRESH_PENDING','RAW/P1 sudah committed; refresh perlu dilanjutkan. Error: '+String(err.message||err));
+    }
+    throw err;
+  }
+}
+
+
 /**
  * Build a deterministic replacement plan for the exact entity-period partitions
  * represented by a staged sales snapshot. Rows outside those partitions survive
