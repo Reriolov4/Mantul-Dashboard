@@ -452,6 +452,28 @@ function mantulImportBuildPartitionReplacementPlan_(rawRows,stagedRows) {
   };
 }
 
+
+function mantulImportBuildMonthReplacementPlan_(rawRows,stagedRows,year,month) {
+  var y=Number(year),m=mantulDriveMonthCode_(month),staged=[],preserved=[],removed=0,partitions={};
+  (stagedRows||[]).forEach(function(row,index){
+    if(!Array.isArray(row)||row.length!==25)throw new Error('STAGED_ROW_WIDTH_INVALID pada baris '+(index+1)+'. Wajib tepat 25 kolom A:Y.');
+    if(Number(row[0])!==y||mantulDriveMonthCode_(row[1])!==m)
+      throw new Error('STAGED_ROW_PERIOD_MISMATCH pada baris '+(index+1)+'.');
+    if(!row[8]||!row[14]||!row[15])throw new Error('STAGED_ROW_PARTITION_KEY_INCOMPLETE pada baris '+(index+1)+'.');
+    partitions[mantulDriveSalesTargetKey_(row)]=true;staged.push(row.slice());
+  });
+  if(!staged.length)throw new Error('EMPTY_STAGED_SALES_SNAPSHOT: tidak ada baris untuk bulan yang akan diganti.');
+  (rawRows||[]).forEach(function(row,index){
+    if(!Array.isArray(row)||row.length!==25)throw new Error('RAW_ROW_WIDTH_INVALID pada baris '+(index+1)+'. Wajib tepat 25 kolom A:Y.');
+    if(Number(row[0])===y&&mantulDriveMonthCode_(row[1])===m)removed++;
+    else preserved.push(row.slice());
+  });
+  return {ok:true,mode:'FULL_MONTH_SNAPSHOT_REPLACEMENT',year:y,month:m,
+    partitionCount:Object.keys(partitions).length,stagedRows:staged.length,
+    rawRowsRemoved:removed,rawRowsPreserved:preserved.length,
+    plannedRawRows:preserved.length+staged.length,rows:preserved.concat(staged)};
+}
+
 /**
  * Read-only operational preview of the exact RAW_DATA_SALES replacement delta.
  * Only partitions represented by staged rows are replaced; empty partitions
@@ -478,7 +500,9 @@ function previewMantulDriveImportPublishPlan(batchId) {
   var raw=ss.getSheetByName('RAW_DATA_SALES');
   if(!raw)throw new Error('RAW_DATA_SALES tidak ditemukan.');
   var rawValues=raw.getLastRow()<2?[]:raw.getRange(2,1,raw.getLastRow()-1,MANTUL_DRIVE_RAW_HEADERS_.length).getValues();
-  var plan=mantulImportBuildPartitionReplacementPlan_(rawValues,staged);
+  if(!staged.length)throw new Error('EMPTY_STAGED_SALES_SNAPSHOT.');
+  var year=Number(staged[0][0]),month=mantulDriveMonthCode_(staged[0][1]);
+  var plan=mantulImportBuildMonthReplacementPlan_(rawValues,staged,year,month);
   var perPartition={};
   staged.forEach(function(row){
     var key=mantulDriveSalesTargetKey_(row);
@@ -487,7 +511,7 @@ function previewMantulDriveImportPublishPlan(batchId) {
     perPartition[key].qty+=Number(row[13])||0;
   });
   return {
-    ok:true,readOnly:true,batchId:batchId,sourceKeys:batch.sourceKeys,
+    ok:true,readOnly:true,batchId:batchId,sourceKeys:batch.sourceKeys,year:year,month:month,mode:plan.mode,
     partitionCount:plan.partitionCount,partitions:Object.keys(perPartition).sort().map(function(k){return perPartition[k];}),
     stagedRows:plan.stagedRows,rawRowsRemoved:plan.rawRowsRemoved,
     rawRowsPreserved:plan.rawRowsPreserved,plannedRawRows:plan.plannedRawRows,
