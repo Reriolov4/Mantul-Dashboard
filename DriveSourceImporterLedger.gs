@@ -102,7 +102,7 @@ function mantulImportBuildGate_(previewResult) {
  * Only IMPORT_* control/staging sheets are written. It does not publish sales.
  */
 function stageMantulDriveSourceImport(sourceKeys) {
-  var keys=Array.isArray(sourceKeys)&&sourceKeys.length?sourceKeys:Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_);
+  var keys=Array.isArray(sourceKeys)&&sourceKeys.length?sourceKeys:mantulImportDefaultSourceKeys_();
   mantulImportAssertSourceSelection_(keys);
   var preview=previewMantulDriveSourceImport(keys);
   if(!preview.ok)throw new Error('Staging dibatalkan: ada sumber yang gagal dibaca atau diparse. Periksa preview terlebih dahulu.');
