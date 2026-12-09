@@ -188,7 +188,7 @@ function mantulDriveImporterSetupStatus() {
     (value?configured:missing).push(key);
   });
   var folderConfigured=!!mantulDriveSourceFolderId_();
-  return {
+  var result={
     ok:missing.length===0&&folderConfigured,
     readOnly:true,
     folderConfigured:folderConfigured,
@@ -196,4 +196,6 @@ function mantulDriveImporterSetupStatus() {
     missingSources:missing,
     note:'Read-only status check. No Drive files or spreadsheet data were read or changed.'
   };
+  Logger.log('MANTUL DRIVE IMPORTER SETUP STATUS\\n'+JSON.stringify(result,null,2));
+  return result;
 }
