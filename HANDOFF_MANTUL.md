@@ -5643,3 +5643,13 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Fungsi diperbaiki agar seluruh hasil (termasuk tidak ada batch, batch blocked, hasil preview, dan exception fatal) dicetak melalui `Logger.log()` dan `console.log()`, selain tetap dikembalikan.
 - Perubahan source commit `91d02ff1adda26a2ee511b6668206a296147b59a`. Perubahan ini hanya diagnostik read-only; tidak membuat batch dan tidak menulis RAW/P1/INDEX/FACT.
 - Setelah source push SUCCESS, operator cukup refresh Apps Script Editor, jalankan fungsi diagnosis yang sama, lalu buka Execution log dan salin blok `MANTUL DRIVE IMPORT DIAGNOSTIC`.
+
+
+## 9 Desember 2026 — SUB_DIST numerik 0 adalah sentinel valid, bukan kolom kosong
+
+- Diagnosis batch `MNT-8986fa01-a1af-4adc-924f-0cd8ed33db00` menunjukkan baris DB_DAILY sumber 2 (`!SALES DB.xls`, sheet `Sales_20261101_20261130`) memiliki DISTRIBUTORS=`DB MBO`, JENIS_SALES=`SOO`, SUBDIST/RAW kolom P=`0`.
+- Audit parser dan fixture test menunjukkan mapping route DB MBO SOO memang menggunakan `subDist:'0'` sebagai sentinel eksplisit. Test sebelumnya juga memakai string `'0'`, sedangkan hasil impor aktual berupa angka `0`; validasi `!value` keliru menganggap angka nol sebagai kosong.
+- Ditambahkan `mantulImportIsMissingPartitionValue_()` yang hanya menganggap null, undefined, dan string kosong sebagai missing. Angka 0 dan string `'0'` kini valid. Diterapkan konsisten pada planner partisi umum, planner full-month, dan provenance precheck.
+- Regression baru memastikan numeric zero diterima oleh kedua planner dan tetap membentuk key `2026|NOV|DB MBO|SOO|0` pada fixture DB. Tidak ada fallback yang mengubah nilai nol atau perubahan mapping bisnis.
+- Perubahan kode commit `38601878ce030d76835e5813d526371652ead57c`; regression test commit `f91c0fb19ed3736666b0d51335e07133b2dbf0b2`.
+- Setelah CI dan `clasp push` SUCCESS, refresh Apps Script Editor lalu jalankan `diagnoseLatestMantulDriveImportPartitionKeyFailure()` pada batch lama. Ini hanya preview read-only; jangan membuat batch baru atau menjalankan importer dulu. Jika preview berhasil, hasilnya akan menampilkan rencana publish dan kita lanjutkan batch November yang sama.
