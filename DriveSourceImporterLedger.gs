@@ -342,6 +342,8 @@ function publishMantulDriveImportBatch(batchId) {
   monthlyImportAssertHeaders_(raw,MONTHLY_RAW_HEADERS_);
   var existingP1=monthlyImportReadPeriodRows_(p1,year,month,14).rows;
   var p1Rows=mantulImportBuildP1MonthRows_(rows,existingP1,year,month);
+  var existingP1Keys={};existingP1.forEach(function(r){existingP1Keys[mantulImportP1Key_(r)]=true;});
+  var preservedTargetBECount=p1Rows.filter(function(r){return !!existingP1Keys[mantulImportP1Key_(r)];}).length;
   if(!p1Rows.length)throw new Error('PUBLISH_BLOCKED: hasil agregasi P1 November kosong.');
   function totalFor(rows,index){return rows.reduce(function(sum,r){return sum+(Number(r[index])||0);},0);}
   var rawSOO=rows.filter(function(r){return mantulDriveNorm_(r[14])==='SOO';}).reduce(function(s,r){return s+(Number(r[12])||0);},0);
@@ -370,7 +372,8 @@ function publishMantulDriveImportBatch(batchId) {
       complete?'RAW/P1 terbit dan refresh INDEX/FACT COMPLETE.':'RAW/P1 terbit; refresh INDEX/FACT masih berjalan atau perlu dilanjutkan.');
     return {ok:true,batchId:batchId,status:complete?'PUBLISHED':'PUBLISHED_REFRESH_PENDING',
       year:year,month:month,rawRows:rows.length,p1Rows:p1Rows.length,
-      p1TargetsPreserved:existingP1.length,monthlyImport:result,refresh:refresh,
+      p1TargetsPreserved:preservedTargetBECount,p1NewAggregateKeys:p1Rows.length-preservedTargetBECount,
+      warnings:batch.warnings||[],sourceSummary:batch.sourceSummary,monthlyImport:result,refresh:refresh,
       stockRowsStaged:batch.stagedStockRows,stockPublishStatus:'STAGED_ONLY_NOT_PUBLISHED'};
   }catch(err){
     if(!committed){
