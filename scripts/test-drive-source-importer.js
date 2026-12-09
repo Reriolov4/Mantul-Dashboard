@@ -353,6 +353,13 @@ assert.strictEqual(monthPlan.plannedRawRows,2);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(monthPlan.rows[0])),rawPlanOutside);
 assert.strictEqual(monthPlan.rows[1][12],75000);
 assert.throws(()=>context.mantulImportBuildMonthReplacementPlan_([rawPlanA],[rawPlanOutside],2026,'Nov'),/STAGED_ROW_PERIOD_MISMATCH/);
+const dbZeroSubdist=rawPlanB.slice();dbZeroSubdist[15]=0;
+const dbZeroMonthPlan=context.mantulImportBuildMonthReplacementPlan_([], [dbZeroSubdist], 2026, 'Nov');
+assert.strictEqual(dbZeroMonthPlan.stagedRows,1);
+assert.strictEqual(dbZeroMonthPlan.partitionCount,1);
+assert.strictEqual(context.mantulDriveSalesTargetKey_(dbZeroSubdist),'2026|NOV|GMP BAC|SOO|0');
+const dbZeroPartitionPlan=context.mantulImportBuildPartitionReplacementPlan_([], [dbZeroSubdist]);
+assert.strictEqual(dbZeroPartitionPlan.stagedRows,1);
 
 const octoberStaged=p1RawA.slice();octoberStaged[0]=2026;octoberStaged[1]='Oct';octoberStaged[2]=31;
 const targetSelection=context.mantulImportSelectTargetMonthRows_([p1RawA,octoberStaged,p1RawB],2026,'Nov');
