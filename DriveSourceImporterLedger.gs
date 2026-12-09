@@ -538,12 +538,18 @@ function runMantulDriveNovember2026Import() {
  * byte-for-byte (same cell values and order). This is a pure planner: no sheet
  * writes, no P1_FACT changes, and no derived-fact refresh.
  */
+function mantulImportIsMissingPartitionValue_(value) {
+  // Numeric zero is a valid explicit SUB_DIST sentinel in MAPPING TEAM
+  // (for example DB MBO SOO / GMP routes); only blank cells are missing.
+  return value===null||value===undefined||(typeof value==='string'&&value.trim()==='');
+}
+
 function mantulImportBuildPartitionReplacementPlan_(rawRows,stagedRows) {
   var partitions={},staged=[],preserved=[],removed=0;
   (stagedRows||[]).forEach(function(row,index){
     if(!Array.isArray(row)||row.length!==MANTUL_DRIVE_RAW_HEADERS_.length)
       throw new Error('STAGED_ROW_WIDTH_INVALID pada baris '+(index+1)+'. Wajib tepat '+MANTUL_DRIVE_RAW_HEADERS_.length+' kolom A:Y.');
-    if(!row[0]||!row[1]||!row[8]||!row[14]||!row[15])
+    if(!row[0]||!row[1]||mantulImportIsMissingPartitionValue_(row[8])||mantulImportIsMissingPartitionValue_(row[14])||mantulImportIsMissingPartitionValue_(row[15]))
       throw new Error('STAGED_ROW_PARTITION_KEY_INCOMPLETE pada baris '+(index+1)+'.');
     var key=mantulDriveSalesTargetKey_(row);
     partitions[key]=true;
@@ -596,7 +602,7 @@ function mantulImportBuildMonthReplacementPlan_(rawRows,stagedRows,year,month) {
     if(!Array.isArray(row)||row.length!==25)throw new Error('STAGED_ROW_WIDTH_INVALID pada baris '+(index+1)+'. Wajib tepat 25 kolom A:Y.');
     if(Number(row[0])!==y||mantulDriveMonthCode_(row[1])!==m)
       throw new Error('STAGED_ROW_PERIOD_MISMATCH pada baris '+(index+1)+'.');
-    if(!row[8]||!row[14]||!row[15])throw new Error('STAGED_ROW_PARTITION_KEY_INCOMPLETE pada baris '+(index+1)+'.');
+    if(mantulImportIsMissingPartitionValue_(row[8])||mantulImportIsMissingPartitionValue_(row[14])||mantulImportIsMissingPartitionValue_(row[15]))throw new Error('STAGED_ROW_PARTITION_KEY_INCOMPLETE pada baris '+(index+1)+'.');
     partitions[mantulDriveSalesTargetKey_(row)]=true;staged.push(row.slice());
   });
   if(!staged.length)throw new Error('EMPTY_STAGED_SALES_SNAPSHOT: tidak ada baris untuk bulan yang akan diganti.');
@@ -662,7 +668,7 @@ function previewMantulDriveImportPublishPlan(batchId) {
     var badRow=staged[badIndex],missing=[];
     if(!badRow[8])missing.push('I DISTRIBUTORS');
     if(!badRow[14])missing.push('O JENIS SALES');
-    if(!badRow[15])missing.push('P SUBDIST');
+    if(mantulImportIsMissingPartitionValue_(badRow[15]))missing.push('P SUBDIST');
     if(!missing.length)continue;
     var provenance=selectedProvenance[badIndex]||{},sourceName='',sourceSheetName='UNKNOWN';
     try{
