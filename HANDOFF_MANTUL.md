@@ -5517,3 +5517,13 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Commit kode utama terakhir yang sudah teruji: 217c6bfbd475c6bfbdd1995d47a4b09c1fcab9e8 (test optional stock metadata isolation); source code push melalui CI #1483 sudah berhasil.
 - Operator entrypoint: runMantulDriveNovember2026Import(). Setelah user deploy versi web app yang diinginkan, jalankan fungsi ini satu kali dari Apps Script Editor. Output akan memuat batchId, full-month plan, jumlah baris, warnings, preservasi TARGET/BE, tanggal transaksi terakhir, dan status refresh.
 - Jangan menyatakan November 2026 sudah terbit sebelum entrypoint runtime menghasilkan status PUBLISHED dan latestTransactionDay >= 30. Jika PUBLISHED_REFRESH_PENDING, tunggu/lanjutkan refresh. Jika STAGED_BLOCKED, periksa blocker; jangan paksa publish.
+
+
+## 9 Desember 2026 — Perbaikan diagnosis staging gagal
+- Runtime user melaporkan `runMantulDriveNovember2026Import()` berhenti pada `stageMantulDriveSourceImport` dengan pesan generik bahwa ada sumber gagal dibaca/diparse.
+- Analisis source memastikan exception generik dilempar tepat setelah `previewMantulDriveSourceImport(keys,true)` mengembalikan `ok:false`; akar masalah sumber belum diketahui karena `sourceErrors` tidak dimasukkan ke exception/log.
+- `DriveSourceImporterLedger.gs` diperbaiki: saat preview sales gagal, staging sekarang menulis log terstruktur berisi sourceKey + error asli dan melempar exception dengan detail yang sama. Tidak mengubah gate, parser, data, atau perilaku publish; RAW/P1 tetap tidak disentuh saat preview gagal.
+- `scripts/test-drive-source-importer.js` menambah regression assertion bahwa sourceKey dan pesan parser tampil pada exception staging.
+- CI #1485 / run 48252141217: SUCCESS; tes importer dan `clasp push` SUCCESS untuk perubahan runtime diagnostic. Test assertion yang baru ditambahkan setelah workflow #1485 mulai; workflow berikutnya harus menjalankan ulang suite terhadap test terbaru.
+- Status produksi: staging gagal sebelum publish. Belum ada bukti perubahan RAW_DATA_SALES/P1_FACT/INDEX/FACT oleh eksekusi ini.
+- Langkah operator setelah workflow terbaru SUCCESS: jalankan ulang `runMantulDriveNovember2026Import()` satu kali. Baca error detail `sourceKey` + parser/read error; perbaiki sumber/konfigurasi yang benar, jangan melonggarkan blocker dan jangan mengulang publish tanpa diagnosis.
