@@ -5564,3 +5564,30 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 
 ### Next operator step
 - Refresh Apps Script Editor, lalu jalankan `runMantulDriveNovember2026Import()` satu kali untuk menguji staging pada runtime setelah perbaikan. Jika batch menghasilkan `STAGED_BLOCKED`, baca hard blockers dan jangan memaksa publish. Jika berhasil publish, verifikasi status `PUBLISHED`, tanggal transaksi terakhir minimal 30 November, serta refresh INDEX/FACT COMPLETE. Jangan menganggap fake tests sebagai bukti runtime Spreadsheet service.
+
+
+## 9 Desember 2026 — Diagnosis blocker tanggal EPM Monthly (root cause confirmed; parser fix added)
+
+### Bukti runtime dari operator
+- Batch MNT-7a6a235e-0933-4022-9103-998f5a88d850 berstatus STAGED_BLOCKED.
+- Staging berhasil: 6.689 sales rows dan 490 stock rows. Batch note menyatakan RAW/P1/INDEX/FACT unchanged; belum ada publish.
+- Satu hard blocker: SOURCE_ISSUE_INVALID_DATE pada EPM_MONTHLY, count 1.993.
+- Operator menunjukkan header sumber EPM Monthly: Day of TRX_DATE, dan nilai nyata seperti October 01, 2026 serta October 02, 2026. Jadi tanggal adalah full English month-name string, bukan integer day.
+
+### Akar masalah
+- mantulDriveDateParts_() sebelumnya mendukung Date object, serial date, format numeric date, singkatan bulan seperti 2-Nov-26, dan ISO date.
+- Parser belum mendukung format English long date MMMM DD, YYYY seperti October 01, 2026. Ini menjelaskan 1.993 INVALID_DATE pada EPM Monthly.
+- Header ganda Month of TRX_DATE dan Day of TRX_DATE yang terlihat pada export tidak mengubah pemilihan kolom: parser mengambil kolom Day of TRX_DATE yang pertama ditemukan.
+
+### Perubahan source dan regression
+- DriveSourceImporter.gs: tambahkan parsing nama bulan Inggris lengkap (January–December), dengan dan tanpa koma opsional, untuk format October 01, 2026.
+- scripts/test-drive-source-importer.js: tambahkan regression untuk October 01, 2026 dan November 30, 2026.
+- Perubahan ini hanya memperluas format tanggal yang dikenali; tidak mengubah mapping, filter TENDER, nilai/qty, CARTON, full-month replacement, atau P1 logic.
+- Status source/test patch: menunggu workflow CI dan source push. Jangan menganggap patch sudah tersinkron sebelum workflow exact step Push source to Apps Script SUCCESS.
+
+### Status produksi dan langkah berikutnya
+- Batch yang sudah ada tetap STAGED_BLOCKED; jangan approve atau publish batch ini.
+- Jangan menjalankan entrypoint importer sebelum parser fix tersinkron. Batch baru perlu dibuat setelah fix, dengan preview dan pemeriksaan blocker baru.
+- Staging lama tidak boleh dianggap sebagai hasil parser yang sudah diperbaiki. Jangan mengedit status batch secara manual.
+- Setelah source push SUCCESS, jalankan ulang entrypoint satu kali; pastikan EPM Monthly invalid-date count menjadi 0, tinjau blocker/warning lain, lalu lakukan verifikasi publish dan refresh hanya jika seluruh gate lulus.
+- Bukti saat ini hanya dari data batch yang dibagikan operator; assistant belum membaca isi Drive langsung atau mengubah RAW/P1/INDEX/FACT.
