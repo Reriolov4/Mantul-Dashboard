@@ -20,6 +20,15 @@ var MANTUL_DRIVE_SOURCE_REGISTRY_ = Object.freeze({
   STOCK_DB_BAC:{propertyKey:'MANTUL_SOURCE_FILE_ID_STOCK_DB_BAC',expectedName:'!STOCK DB BAC.xls',kind:'stock',parser:'STOCK_DB',entity:'DB BAC'}
 });
 
+
+/**
+ * Default import set: EPM Monthly is the authoritative monthly snapshot.
+ * EPM Daily remains available only for explicit historical/backfill requests.
+ */
+function mantulImportDefaultSourceKeys_() {
+  return Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_).filter(function(key){return key!=='EPM_DAILY';});
+}
+
 var MANTUL_DRIVE_MONTHS_ = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 var MANTUL_DRIVE_RAW_HEADERS_ = [
   'YEAR','MONTH','DD','KODE ITEM','NAMA ITEM','SUB BRAND','BRAND','CARTON',
