@@ -5482,3 +5482,15 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - CI #1454 / run `48234714933`: SUCCESS; CI #1455 / run `48234780559`: SUCCESS; CI #1458 / run `48234842338`: SUCCESS. Pada #1458, test contract dan `clasp push --force` keduanya SUCCESS.
 - Test harness terakhir yang terlihat pada CI #1452 / run `48234646367`: **137 assertions PASS**, dan 41 file berhasil dipush ke Apps Script. Perubahan full-month planner/entrypoint berikutnya juga lulus CI #1458.
 - Kode terbaru tersedia di Apps Script melalui workflow push; belum ada eksekusi fungsi `runMantulDriveNovember2026Import()` terhadap Drive/Spreadsheet produksi. Eksekusi runtime itulah langkah berikutnya setelah operator deploy/run.
+
+
+## 9 Desember 2026 — Isolasi kegagalan stock dari sales importer
+
+- `previewMantulDriveSourceImport()` kini menentukan readiness utama dari tiga sales sources (EPM_MONTHLY, DB_DAILY, GMP_DAILY). File stock yang gagal dibaca/diparse tidak lagi menggagalkan sales import.
+- `stageMantulDriveSourceImport()` melewati stock source yang tidak siap atau berubah setelah preview, mencatatnya sebagai `skipped` di source summary, dan tetap memproses sales. Missing stock Script Properties juga tidak lagi menghentikan sales staging.
+- `UNKNOWN_STOCK_SKU` dan stock source errors masuk warning karena stock publisher memang belum termasuk milestone sales. Stock rows yang berhasil diparse tetap tersimpan di `DRIVE_IMPORT_STOCK_STAGING`.
+- Sales source errors, unknown sales SKU, missing UOM, route/PIC mapping errors, invalid date/qty/value tetap hard blockers.
+- Tes baru membuktikan stock unavailable tidak memblokir sales readiness, sedangkan sales source unavailable tetap memblokir.
+- CI #1462 / run `48235020246` dan #1463 / run `48235038348`: SUCCESS; kedua workflow menyelesaikan test dan source push.
+- CI #1463 menjalankan **149 assertions PASS** dan `clasp push` sukses. Perubahan berikutnya memperbaiki batas baca RAW pada preview plan agar tidak menghitung helper rows di luar data transaksi.
+- CI #1465 / run `48235136362` sedang berjalan untuk commit batas baca RAW terbaru. Belum boleh menyebut commit ini tersinkron sebelum hasil akhir SUCCESS.
