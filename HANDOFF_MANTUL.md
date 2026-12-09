@@ -5664,3 +5664,13 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Regression tests mencakup metadata-only modifiedTime change (diizinkan jika MD5 sama), content MD5 change (ditolak), native-file fallback, dan ketidakcocokan ketersediaan MD5 (ditolak). Publisher harus berhenti sebelum status PUBLISHING jika content drift terdeteksi.
 - Perubahan source/test/docs saja. Tidak mengubah batch produksi, status approval, RAW/P1, INDEX/FACT, source Drive, Script Properties, gate, trigger, atau deployment web app. Setelah CI, publish batch yang sama dapat dicoba ulang; jangan membuat batch baru.
 - Status commit/workflow dicatat setelah CI selesai.
+
+
+## 9 Desember 2026 — Tambah entrypoint publish batch November yang sudah disetujui
+
+- Ditemukan bahwa `publishExistingNovember2026Batch()` memang belum ada di source repo; instruksi sebelumnya keliru.
+- Ditambahkan fungsi zero-argument `publishExistingNovember2026Batch()` yang memanggil `publishMantulDriveImportBatch()` untuk batch existing `MNT-8986fa01-a1af-4adc-924f-0cd8ed33db00`.
+- Wrapper tidak membuat batch, tidak melakukan staging ulang, dan tidak menyetujui ulang. Fungsi publisher tetap memeriksa status `APPROVED` serta revision sumber sebelum menulis RAW/P1.
+- Hasil publish dicetak eksplisit ke Logger dan console agar mudah dibaca di Execution log.
+- Regression assertion memastikan entrypoint tersedia. Source commit `2446625b5510b3a11a226a5c1fe28e0c706a9c0d`; test commit `971696ddca781d232619a117d290b44569711481`.
+- Menunggu GitHub Actions test dan exact step `Push source to Apps Script`. Belum ada publish runtime atau perubahan RAW/P1/INDEX/FACT.
