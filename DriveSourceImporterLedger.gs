@@ -456,6 +456,37 @@ function publishMantulDriveImportBatch(batchId) {
 
 
 /**
+ * Read-only diagnosis of the newest staged batch that is awaiting approval.
+ * Reuses its durable staging rows; does not create a new batch or write production data.
+ */
+function diagnoseLatestMantulDriveImportPartitionKeyFailure() {
+  var ss=getDatabase_(),sh=ss.getSheetByName(MANTUL_IMPORT_BATCH_SHEET_);
+  if(!sh||sh.getLastRow()<2)return {ok:false,status:'NO_STAGED_BATCH',message:'Belum ada batch import tersimpan.'};
+  var rows=sh.getRange(2,1,sh.getLastRow()-1,MANTUL_IMPORT_BATCH_HEADERS_.length).getValues();
+  var candidate=null;
+  for(var i=rows.length-1;i>=0;i--){
+    var status=String(rows[i][2]||'');
+    if(status==='STAGED_AWAITING_OWNER_APPROVAL'||status==='STAGED_BLOCKED'){
+      candidate={batchId:String(rows[i][0]||''),status:status};
+      break;
+    }
+  }
+  if(!candidate)return {ok:false,status:'NO_DIAGNOSABLE_BATCH',message:'Tidak ditemukan batch staging yang menunggu diagnosis.'};
+  if(candidate.status!=='STAGED_AWAITING_OWNER_APPROVAL')
+    return {ok:false,batchId:candidate.batchId,status:candidate.status,
+      message:'Batch terbaru masih blocked. Periksa inspectMantulDriveImportBatch(batchId); tidak ada data produksi yang diubah.'};
+  try{
+    var plan=previewMantulDriveImportPublishPlan(candidate.batchId);
+    return {ok:true,batchId:candidate.batchId,status:'PREVIEW_OK',plan:plan,
+      productionSheetsWritten:[],writePerformed:false};
+  }catch(err){
+    return {ok:false,batchId:candidate.batchId,status:'DIAGNOSTIC_FOUND',
+      diagnostic:String(err&&err.message||err),productionSheetsWritten:[],writePerformed:false};
+  }
+}
+
+
+/**
  * Single operator entrypoint for the authorized November 2026 sales refresh.
  * It previews/stages the fixed Drive sources, records the user's prior
  * authorization, publishes P1 + RAW, and invokes the dashboard read-model refresh.
