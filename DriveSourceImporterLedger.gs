@@ -135,7 +135,7 @@ function stageMantulDriveSourceImport(sourceKeys) {
     }
     var fileId=mantulDriveSourceFileId_(key);
     var meta=Drive.Files.get(fileId,{fields:'id,md5Checksum,modifiedTime',supportsAllDrives:true});
-    if(!p||p.md5Checksum!==String(meta.md5Checksum||'')||p.modifiedTime!==meta.modifiedTime){
+    if(!p||String(p.fileId||'')!==String(fileId)||p.md5Checksum!==String(meta.md5Checksum||'')||p.modifiedTime!==meta.modifiedTime){
       if(cfg.kind==='stock'){
         sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:fileId,skipped:true,error:'File berubah setelah preview.'});
         return;
