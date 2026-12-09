@@ -26,6 +26,9 @@ jobs:
       - name: Install clasp
         run: npm install --global @google/clasp
 
+      - name: Test Drive source importer contracts
+        run: node scripts/test-drive-source-importer.js
+
       - name: Configure clasp credentials
         env:
           CLASP_CREDENTIALS: ${{ secrets.CLASP_CREDENTIALS }}
