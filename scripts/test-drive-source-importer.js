@@ -360,7 +360,8 @@ assert.strictEqual(targetSelection.rows.length,2);
 assert.strictEqual(targetSelection.excludedRows,1);
 assert.strictEqual(targetSelection.periodCounts['2026|NOV'],2);
 assert.strictEqual(targetSelection.periodCounts['2026|OCT'],1);
-assert.throws(()=>context.mantulImportSelectTargetMonthRows_([octoberStaged],2026,'Nov'),/STAGED_ROW_PERIOD_INVALID/);
+const invalidPeriodStaged=octoberStaged.slice();invalidPeriodStaged[1]='???';
+assert.throws(()=>context.mantulImportSelectTargetMonthRows_([invalidPeriodStaged],2026,'Nov'),/STAGED_ROW_PERIOD_INVALID/);
 
 
 const stockOptionalGate=context.mantulImportBuildGate_({ok:true,previews:[
