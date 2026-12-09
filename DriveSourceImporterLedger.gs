@@ -150,9 +150,10 @@ function stageMantulDriveSourceImport(sourceKeys) {
   var salesStage=[],stockStage=[],ledgerEvents=[],sourceSummaries=[];
   var ss=getDatabase_(),batchId='MNT-'+Utilities.getUuid(),createdAt=new Date();
   var controlSs=ss;
+  // Sales durability must not depend on the optional Stock staging sheet.
+  // Prepare only the three control sheets required to persist a sales batch.
   var batchSheet=mantulImportEnsureSheet_(controlSs,MANTUL_IMPORT_BATCH_SHEET_,MANTUL_IMPORT_BATCH_HEADERS_);
   var stagingSheet=mantulImportEnsureSheet_(controlSs,MANTUL_IMPORT_STAGING_SHEET_,MANTUL_IMPORT_STAGING_HEADERS_);
-  var stockSheet=mantulImportEnsureSheet_(controlSs,MANTUL_IMPORT_STOCK_STAGING_SHEET_,MANTUL_IMPORT_STOCK_HEADERS_);
   var ledgerSheet=mantulImportEnsureSheet_(controlSs,MANTUL_IMPORT_LEDGER_SHEET_,MANTUL_IMPORT_LEDGER_HEADERS_);
   var latest=mantulImportLatestLedger_(ledgerSheet),seenThisBatch={},currentBySource={},currentPartitions={};
   keys.forEach(function(key){
@@ -217,6 +218,24 @@ function stageMantulDriveSourceImport(sourceKeys) {
     });
   });
   var gate=mantulImportBuildGate_(preview);
+  // Stock is an optional, separate milestone. If its control sheet cannot be
+  // prepared, keep the sales batch usable and report the skipped Stock sources.
+  var stockSheet=null;
+  if(stockStage.length){
+    try{
+      stockSheet=mantulImportEnsureSheet_(controlSs,MANTUL_IMPORT_STOCK_STAGING_SHEET_,MANTUL_IMPORT_STOCK_HEADERS_);
+    }catch(stockSheetError){
+      var stockError=String(stockSheetError&&stockSheetError.message||stockSheetError);
+      sourceSummaries.forEach(function(source){
+        if(source.kind==='stock'&&!source.skipped){
+          source.skipped=true;source.rows=0;source.error='Stock staging sheet unavailable: '+stockError;
+        }
+      });
+      stockStage=[];
+      gate.warnings.push({code:'STOCK_STAGING_SHEET_UNAVAILABLE',error:stockError,
+        note:'Sales staging tetap dilanjutkan; Stock tidak disimpan pada batch ini.'});
+    }
+  }
   // Persist the batch envelope first so interrupted multi-sheet writes remain detectable.
   var batchRow=batchSheet.getLastRow()+1;
   mantulImportAppend_(batchSheet,[[batchId,createdAt,'STAGING',JSON.stringify(keys),
@@ -224,7 +243,7 @@ function stageMantulDriveSourceImport(sourceKeys) {
     'Staging in progress. Production tables are not touched.']]);
   try{
     mantulImportAppend_(stagingSheet,salesStage);
-    mantulImportAppend_(stockSheet,stockStage);
+    if(stockStage.length&&stockSheet)mantulImportAppend_(stockSheet,stockStage);
     mantulImportAppend_(ledgerSheet,ledgerEvents);
     var batchStatus=gate.publishGatePassed?'STAGED_AWAITING_OWNER_APPROVAL':'STAGED_BLOCKED';
     batchSheet.getRange(batchRow,3).setValue(batchStatus);
@@ -237,8 +256,8 @@ function stageMantulDriveSourceImport(sourceKeys) {
   return {ok:true,batchId:batchId,status:batchStatus,sourceSummaries:sourceSummaries,
     stagedSalesRows:salesStage.length,stagedStockRows:stockStage.length,ledgerEvents:ledgerEvents.length,
     gate:gate,productionSheetsWritten:[],controlSheetsWritten:[MANTUL_IMPORT_BATCH_SHEET_,
-      MANTUL_IMPORT_STAGING_SHEET_,MANTUL_IMPORT_STOCK_STAGING_SHEET_,MANTUL_IMPORT_LEDGER_SHEET_],
-    note:'Durable staging completed. No sales data was published.'};
+      MANTUL_IMPORT_STAGING_SHEET_,MANTUL_IMPORT_LEDGER_SHEET_].concat(stockStage.length&&stockSheet?[MANTUL_IMPORT_STOCK_STAGING_SHEET_]:[]),
+    note:'Durable sales staging completed. Stock is optional and may be skipped independently. No sales data was published.'};
 }
 
 /** Read-only view of a staged batch and its publish blockers. */
