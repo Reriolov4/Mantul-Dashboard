@@ -279,3 +279,27 @@ assert.strictEqual(precedenceGate.publishGatePassed,false);
 assert.ok(precedenceGate.blockers.some(x=>x.code==='SOURCE_PRECEDENCE_REQUIRES_EXPLICIT_RESOLUTION'));
 
 console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length}));
+
+
+// Partition replacement planner: replace only represented partitions, retain
+// every other RAW row and preserve duplicate source rows as distinct sales lines.
+const rawPlanA=[2026,'Nov',1,'ABC01','PRODUCT ABC','SUB','BRAND',0.5,'EPM BAC','123456','CUSTOMER A',111,50000,5,'SOO','EPM BAC'];
+const rawPlanB=[2026,'Nov',2,'XYZ02','PRODUCT XYZ','SUBX','BRANDX',0.25,'GMP BAC','C1002','CUSTOMER B',666,25000,2,'SOO','0'];
+const rawPlanOutside=[2026,'Oct',1,'ABC01','PRODUCT ABC','SUB','BRAND',0.5,'EPM BAC','123456','CUSTOMER A',111,50000,5,'SOO','EPM BAC'];
+while(rawPlanA.length<25)rawPlanA.push('');
+while(rawPlanB.length<25)rawPlanB.push('');
+while(rawPlanOutside.length<25)rawPlanOutside.push('');
+const replacementA=rawPlanA.slice();replacementA[12]=75000;
+const plan=context.mantulImportBuildPartitionReplacementPlan_([rawPlanA,rawPlanB,rawPlanOutside],[replacementA,replacementA]);
+assert.strictEqual(plan.ok,true);
+assert.strictEqual(plan.partitionCount,1);
+assert.strictEqual(plan.stagedRows,2);
+assert.strictEqual(plan.rawRowsRemoved,1);
+assert.strictEqual(plan.rawRowsPreserved,2);
+assert.strictEqual(plan.plannedRawRows,4);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(plan.rows[0])),rawPlanB);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(plan.rows[1])),rawPlanOutside);
+assert.strictEqual(plan.rows[2][12],75000);
+assert.strictEqual(plan.rows[3][12],75000);
+assert.throws(()=>context.mantulImportBuildPartitionReplacementPlan_([rawPlanA],[[2026,'Nov']]),/STAGED_ROW_WIDTH_INVALID/);
+assert.throws(()=>context.mantulImportBuildPartitionReplacementPlan_([rawPlanA],[]),/EMPTY_STAGED_SALES_SNAPSHOT/);

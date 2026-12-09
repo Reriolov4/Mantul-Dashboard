@@ -211,3 +211,84 @@ function publishMantulDriveImportBatch(batchId) {
   inspectMantulDriveImportBatch(batchId);
   throw new Error('PUBLISH BLOCKED: publisher entity-period, P1 TARGET/BE preservation, dan derived INDEX/FACT refresh belum diimplementasikan. Tidak ada data produksi yang diubah.');
 }
+
+
+/**
+ * Build a deterministic replacement plan for the exact entity-period partitions
+ * represented by a staged sales snapshot. Rows outside those partitions survive
+ * byte-for-byte (same cell values and order). This is a pure planner: no sheet
+ * writes, no P1_FACT changes, and no derived-fact refresh.
+ */
+function mantulImportBuildPartitionReplacementPlan_(rawRows,stagedRows) {
+  var partitions={},staged=[],preserved=[],removed=0;
+  (stagedRows||[]).forEach(function(row,index){
+    if(!Array.isArray(row)||row.length!==MANTUL_DRIVE_RAW_HEADERS_.length)
+      throw new Error('STAGED_ROW_WIDTH_INVALID pada baris '+(index+1)+'. Wajib tepat '+MANTUL_DRIVE_RAW_HEADERS_.length+' kolom A:Y.');
+    if(!row[0]||!row[1]||!row[8]||!row[14]||!row[15])
+      throw new Error('STAGED_ROW_PARTITION_KEY_INCOMPLETE pada baris '+(index+1)+'.');
+    var key=mantulDriveSalesTargetKey_(row);
+    partitions[key]=true;
+    staged.push(row.slice());
+  });
+  if(!staged.length)throw new Error('EMPTY_STAGED_SALES_SNAPSHOT: tidak ada partisi yang aman untuk diganti.');
+  (rawRows||[]).forEach(function(row,index){
+    if(!Array.isArray(row)||row.length!==MANTUL_DRIVE_RAW_HEADERS_.length)
+      throw new Error('RAW_ROW_WIDTH_INVALID pada baris '+(index+1)+'. Wajib tepat '+MANTUL_DRIVE_RAW_HEADERS_.length+' kolom A:Y.');
+    if(!row[0]&&!row[1]&&!row[8])return;
+    if(partitions[mantulDriveSalesTargetKey_(row)])removed++;
+    else preserved.push(row.slice());
+  });
+  var keys=Object.keys(partitions).sort();
+  return {
+    ok:true,mode:'PARTITION_REPLACEMENT_PLAN',writePerformed:false,
+    partitionKeys:keys,partitionCount:keys.length,
+    stagedRows:staged.length,rawRowsRemoved:removed,
+    rawRowsPreserved:preserved.length,plannedRawRows:preserved.length+staged.length,
+    rows:preserved.concat(staged)
+  };
+}
+
+/**
+ * Read-only operational preview of the exact RAW_DATA_SALES replacement delta.
+ * Only partitions represented by staged rows are replaced; empty partitions
+ * cannot be inferred from a sales file with zero rows and are never guessed.
+ */
+function previewMantulDriveImportPublishPlan(batchId) {
+  var batch=inspectMantulDriveImportBatch(batchId);
+  if(batch.status!=='STAGED_AWAITING_OWNER_APPROVAL')
+    throw new Error('PUBLISH PLAN BLOCKED: status batch harus STAGED_AWAITING_OWNER_APPROVAL; status saat ini '+batch.status+'.');
+  if(batch.blockers.length)
+    throw new Error('PUBLISH PLAN BLOCKED: batch masih memiliki '+batch.blockers.length+' blocker.');
+  var ss=getDatabase_(),stage=ss.getSheetByName(MANTUL_IMPORT_STAGING_SHEET_);
+  if(!stage)throw new Error('Sheet staging sales tidak ditemukan.');
+  var last=stage.getLastRow(),values=last<2?[]:stage.getRange(2,1,last-1,MANTUL_IMPORT_STAGING_HEADERS_.length).getValues();
+  var staged=[],sourceKeys={};
+  batch.sourceKeys.forEach(function(k){sourceKeys[k]=true;});
+  values.forEach(function(r){
+    if(String(r[0])!==String(batchId))return;
+    if(!sourceKeys[String(r[1]||'')])throw new Error('STAGING_SOURCE_KEY_NOT_IN_BATCH: '+r[1]);
+    staged.push(r.slice(9,9+MANTUL_DRIVE_RAW_HEADERS_.length));
+  });
+  if(staged.length!==batch.stagedSalesRows)
+    throw new Error('STAGING_ROW_COUNT_MISMATCH: expected '+batch.stagedSalesRows+', found '+staged.length+'.');
+  var raw=ss.getSheetByName('RAW_DATA_SALES');
+  if(!raw)throw new Error('RAW_DATA_SALES tidak ditemukan.');
+  var rawValues=raw.getLastRow()<2?[]:raw.getRange(2,1,raw.getLastRow()-1,MANTUL_DRIVE_RAW_HEADERS_.length).getValues();
+  var plan=mantulImportBuildPartitionReplacementPlan_(rawValues,staged);
+  var perPartition={};
+  staged.forEach(function(row){
+    var key=mantulDriveSalesTargetKey_(row);
+    if(!perPartition[key])perPartition[key]={partition:key,stagedRows:0,value:0,qty:0};
+    perPartition[key].stagedRows++;perPartition[key].value+=Number(row[12])||0;
+    perPartition[key].qty+=Number(row[13])||0;
+  });
+  return {
+    ok:true,readOnly:true,batchId:batchId,sourceKeys:batch.sourceKeys,
+    partitionCount:plan.partitionCount,partitions:Object.keys(perPartition).sort().map(function(k){return perPartition[k];}),
+    stagedRows:plan.stagedRows,rawRowsRemoved:plan.rawRowsRemoved,
+    rawRowsPreserved:plan.rawRowsPreserved,plannedRawRows:plan.plannedRawRows,
+    productionSheetsWritten:[],p1FactPreserved:true,p1FactWritten:false,
+    derivedFactsRefreshed:false,writePerformed:false,
+    warning:'Ini baru rencana penggantian RAW untuk partisi yang memiliki baris sumber. Partisi kosong tidak ditebak. P1_FACT dan refresh INDEX/FACT belum termasuk; fungsi publish tetap diblokir sampai tahapan tersebut terimplementasi dan divalidasi.'
+  };
+}

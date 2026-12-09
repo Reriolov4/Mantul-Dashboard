@@ -5420,3 +5420,14 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - CI #1435 / run `48207440415`: SUCCESS; test contract selesai SUCCESS; Apps Script source push selesai SUCCESS. Ini bukan web app deployment.
 - Batas tetap: belum ada eksekusi Apps Script runtime untuk preview/staging; belum ada RAW/P1/INDEX/FACT yang ditulis; approval dan publisher masih fail-closed.
 - Next: lanjutkan rancangan publish entity-period setelah crosswalk customer, UOM/CARTON, 48 RAW rows yang belum ada di EPM Monthly, KODE SALUR 666, stock SKU coverage, dan kontrak P1_FACT TARGET/BE ditangani. Jangan mengaktifkan publish dengan mengendurkan gate.
+
+
+## 9 Desember 2026 — Implementasi rencana penggantian partisi RAW importer
+
+- Menambahkan pure planner `mantulImportBuildPartitionReplacementPlan_` pada `DriveSourceImporterLedger.gs`.
+- Planner mengganti hanya partisi `TAHUN|BULAN|DISTRIBUTORS|JENIS SALES|SUBDIST` yang benar-benar terwakili oleh snapshot staged. Baris RAW di luar partisi tersebut dipertahankan dalam urutan dan nilai sel yang sama. Duplikat baris sumber tetap dipertahankan sebagai transaksi terpisah.
+- Planner menolak baris staged/RAW yang tidak tepat 25 kolom A:Y, key partisi tidak lengkap, dan snapshot sales kosong. Tidak ada auto-delete untuk partisi yang tidak terwakili oleh baris sumber.
+- Menambahkan entrypoint read-only `previewMantulDriveImportPublishPlan(batchId)`: memeriksa status dan blocker batch, membaca staging + RAW, lalu melaporkan partisi, jumlah baris yang akan diganti/dipertahankan, serta nilai/qty per partisi. Tidak menulis sheet apa pun.
+- Fake tests baru menguji penggantian partisi, pelestarian partisi lain, duplikasi source rows, lebar schema, dan snapshot kosong.
+- Batas penting: ini belum publisher. `RAW_DATA_SALES` belum ditulis; `P1_FACT` tidak disentuh; INDEX/FACT belum direfresh. Publish tetap fail-closed karena customer-key mismatch, CARTON/UOM mapping, missing source rows, dan preservasi TARGET/BE P1 belum diselesaikan. Partisi tanpa transaksi tidak dapat disimpulkan dari snapshot kosong.
+- Validasi menunggu CI setelah commit. Tidak ada Apps Script runtime, Drive, spreadsheet produksi, atau deployment web app yang dijalankan oleh assistant.
