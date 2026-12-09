@@ -175,3 +175,25 @@ function previewMantulDriveSourceImport(sourceKeys) {
     sourcePrecedenceWarnings:sourcePrecedenceWarnings,previews:previews,issues:allIssues,
     message:'Preview selesai. Kegagalan satu file tidak menghentikan preview file lain. File sumber tidak diubah dan database tidak ditulis. Excel dikonversi sementara lalu dihapus. Publish belum tersedia sampai ledger, UOM/crosswalk, source precedence, dan P1 TARGET/BE preservation tervalidasi.'};
 }
+
+/**
+ * Public, read-only editor entry point to confirm importer Script Properties.
+ * Does not contact Drive and does not write any data.
+ */
+function mantulDriveImporterSetupStatus() {
+  var configured=[],missing=[];
+  Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_).forEach(function(key){
+    var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key];
+    var value=PropertiesService.getScriptProperties().getProperty(cfg.propertyKey);
+    (value?configured:missing).push(key);
+  });
+  var folderConfigured=!!mantulDriveSourceFolderId_();
+  return {
+    ok:missing.length===0&&folderConfigured,
+    readOnly:true,
+    folderConfigured:folderConfigured,
+    configuredSources:configured,
+    missingSources:missing,
+    note:'Read-only status check. No Drive files or spreadsheet data were read or changed.'
+  };
+}
