@@ -374,6 +374,7 @@ assert.ok(defaultSources.includes('GMP_DAILY'));
 assert.strictEqual(defaultSources.length,9);
 
 
+p1RawB[2]=30;
 context.P1_FACT_HEADERS_=Array(14).fill('P1');
 context.MONTHLY_RAW_HEADERS_=Array(25).fill('RAW');
 context.analyticsAssertHeaders_=()=>{};
