@@ -154,7 +154,7 @@ function mantulDriveAssessSourceMetadata_(records,folderId) {
     if(x.accessible&&!x.inExpectedFolder)warnings.push({sourceKey:x.sourceKey,code:'SOURCE_OUTSIDE_CONFIGURED_FOLDER'});
     return x;
   });
-  var ok=!!folderId&&sources.length===Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_).length&&
+  var ok=!!folderId&&sources.length>0&&
     sources.every(function(x){return x.accessible&&x.inExpectedFolder&&!x.duplicateFileId;});
   return {ok:ok,duplicateFileIds:duplicateFileIds,warnings:warnings,sources:sources};
 }
