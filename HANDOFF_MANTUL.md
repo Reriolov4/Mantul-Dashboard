@@ -5632,3 +5632,6 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Pembacaan nama file/sheet hanya dilakukan pada jalur error. Tidak ada perubahan header staging, data source, RAW, P1, INDEX, FACT, atau deployment web app.
 - Perubahan source commit: `715fd22eb1ee77f500c7b8d80c909d195d568351`. Workflow `deploy-apps-script.yml` akan menjalankan contract tests lalu `clasp push`; status push harus diverifikasi sebelum menyatakan sinkron.
 - Langkah operator setelah workflow SUCCESS: refresh Apps Script Editor lalu jalankan ulang entrypoint November satu kali. Jika blocker yang sama muncul, hasil error kini menunjukkan file/sheet/baris tepat. Jangan edit sumber atau memaksa publish sebelum penyebab datanya jelas.
+
+- Ditambahkan `diagnoseLatestMantulDriveImportPartitionKeyFailure()` sebagai entrypoint diagnosis read-only: mengambil batch staging terbaru yang menunggu approval dan menjalankan preview ulang pada batch itu, tanpa membuat batch baru atau menulis RAW/P1/INDEX/FACT. Jika gagal, fungsi mengembalikan detail provenance dalam objek hasil.
+- Source follow-up commit: `27817b9b86149a882938c4c54eefc4f47905aacf`.
