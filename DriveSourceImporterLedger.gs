@@ -127,13 +127,13 @@ function stageMantulDriveSourceImport(sourceKeys) {
   var ledgerSheet=mantulImportEnsureSheet_(controlSs,MANTUL_IMPORT_LEDGER_SHEET_,MANTUL_IMPORT_LEDGER_HEADERS_);
   var latest=mantulImportLatestLedger_(ledgerSheet),seenThisBatch={},currentBySource={},currentPartitions={};
   keys.forEach(function(key){
-    var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key],fileId=mantulDriveSourceFileId_(key);
+    var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key];
     var p=preview.previews.filter(function(x){return x.sourceKey===key;})[0];
     if(cfg.kind==='stock'&&(!p||p.accessible===false||p.parseOk===false)){
-      sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:fileId,skipped:true,error:p&&p.error||'Stock source tidak siap.'});
+      sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:p&&p.fileId||'',skipped:true,error:p&&p.error||'Stock source tidak siap.'});
       return;
     }
-    var loaded=mantulDriveReadMatrix_(fileId);
+    var fileId=mantulDriveSourceFileId_(key),loaded=mantulDriveReadMatrix_(fileId);
     if(!p||p.md5Checksum!==String(loaded.meta.md5Checksum||'')||p.modifiedTime!==loaded.meta.modifiedTime){
       if(cfg.kind==='stock'){
         sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:fileId,skipped:true,error:'File berubah setelah preview.'});
