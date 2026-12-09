@@ -401,11 +401,13 @@ assert.strictEqual(context.mantulImportSourceRevisionMatches_(
  {md5Checksum:'',modifiedTime:'time'}),false);
 
 const defaultSources=context.mantulImportDefaultSourceKeys_();
-assert.ok(defaultSources.includes('EPM_MONTHLY'));
-assert.ok(!defaultSources.includes('EPM_DAILY'));
-assert.ok(defaultSources.includes('DB_DAILY'));
-assert.ok(defaultSources.includes('GMP_DAILY'));
-assert.strictEqual(defaultSources.length,9);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(defaultSources)),['EPM_MONTHLY','DB_DAILY','GMP_DAILY']);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportSourceKeysForPeriod_(2026,'NOV'))),
+  ['EPM_MONTHLY','DB_DAILY','GMP_DAILY']);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportSourceKeysForPeriod_(2026,'DEC'))),
+  ['EPM_DAILY','DB_DAILY','GMP_DAILY']);
+assert.throws(()=>context.mantulImportSourceKeysForPeriod_(2026,'OCT'),/PERIOD_SOURCE_POLICY_UNDEFINED/);
+assert.ok(!defaultSources.some(k=>context.MANTUL_DRIVE_SOURCE_REGISTRY_[k].kind==='stock'));
 
 
 p1RawB[2]=30;
