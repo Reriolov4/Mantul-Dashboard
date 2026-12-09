@@ -351,6 +351,19 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(monthPlan.rows[0])),rawPlanOuts
 assert.strictEqual(monthPlan.rows[1][12],75000);
 assert.throws(()=>context.mantulImportBuildMonthReplacementPlan_([rawPlanA],[rawPlanOutside],2026,'Nov'),/STAGED_ROW_PERIOD_MISMATCH/);
 
+
+const stockOptionalGate=context.mantulImportBuildGate_({ok:true,previews:[
+ {sourceKey:'STOCK_DB_BAC',kind:'stock',accessible:false,parseOk:false,error:'stock unavailable'},
+ {sourceKey:'DB_DAILY',kind:'sales',issueCounts:{},reconciliation:[]}
+],sourcePrecedenceWarnings:[]});
+assert.strictEqual(stockOptionalGate.publishGatePassed,true);
+assert.ok(stockOptionalGate.warnings.some(x=>x.code==='STOCK_SOURCE_SKIPPED'));
+const salesUnavailableGate=context.mantulImportBuildGate_({ok:false,previews:[
+ {sourceKey:'DB_DAILY',kind:'sales',accessible:false,parseOk:false,error:'sales unavailable'}
+],sourcePrecedenceWarnings:[]});
+assert.strictEqual(salesUnavailableGate.publishGatePassed,false);
+assert.ok(salesUnavailableGate.blockers.some(x=>x.code==='SOURCE_NOT_READABLE'));
+
 // Default source set avoids the EPM Daily + Monthly overlap trap.
 const defaultSources=context.mantulImportDefaultSourceKeys_();
 assert.ok(defaultSources.includes('EPM_MONTHLY'));
