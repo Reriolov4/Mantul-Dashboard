@@ -5443,3 +5443,31 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Commits: `8711cf5065e22410e21c900c12912a1f6ccbd3e5` (default source helper), `df980c4e6571fb70cb0049ecf60c73ffdf2b80ae` (staging), `ef8a2ce004913a7bb278e764b3f9e3f29b20af84` (preview), `0119af994ff99f28a9ab039a2823e0cfa15f0403` (tests).
 - Status verifikasi: workflow #1437 / run `48232959024` SUCCESS untuk commit sebelumnya (`79435e5`). Belum ada CI run yang terasosiasi dengan empat commit koreksi di atas; jangan menyebut koreksi ini sudah lolos CI sampai run terkonfirmasi.
 - Belum ada Apps Script runtime execution, source Drive read, staging batch, production RAW/P1 write, atau refresh INDEX/FACT yang dapat diverifikasi dari konektor yang tersedia pada sesi ini.
+
+
+## 9 Desember 2026 — Sambungkan publish importer ke monthly RAW/P1 pipeline
+
+### Perubahan implementasi
+- `mantulImportBuildP1MonthRows_()` membentuk agregat `P1_FACT` November dari snapshot 25 kolom RAW. Dimensi mengikuti kontrak P1: YEAR, MONTH, SUBDIST, SUBBRAND, BRAND, CATEGORY, SBU, PIC, PF_MONTHLY, PF_QUARTERLY, SALES_TYPE. VAL dijumlahkan.
+- `TARGET` dan `BE` hanya dipertahankan pada exact match seluruh 11 dimensi agregat. Aggregate key baru menerima nilai kosong; tidak mewarisi TARGET/BE dari baris lain. Duplikasi key lama dengan pasangan TARGET/BE berbeda ditolak.
+- `approveMantulDriveImportBatch()` sekarang benar-benar mencatat status APPROVED jika batch siap dan tidak punya hard blocker.
+- `publishMantulDriveImportBatch()` menggunakan pipeline `beginMonthlyDataImportUngated_()`, `appendMonthlyDataImportChunkUngated_()`, dan `finishMonthlyDataImportUngated_()` yang sudah ada. Ini memakai backup P1/RAW per bulan, validasi schema, dan rollback jika publish gagal. Tidak ada penulisan langsung ad-hoc ke sheet produksi dari importer.
+- Setelah RAW/P1 berhasil committed, publisher memanggil `refreshMantulDashboard()` untuk menyinkronkan `P2_EVENT_INDEX`, `P2_OUTLET_FACT`, dan `P34_EVENT_FACT`. Jika refresh belum selesai, batch tetap `PUBLISHED_REFRESH_PENDING`.
+- Source File ID, MD5, dan modifiedTime dicatat di source summary dan diverifikasi ulang sebelum publish; perubahan file setelah staging menolak publish.
+- `runMantulDriveNovember2026Import()` adalah satu entrypoint operator: memilih default EPM Monthly + DB Daily + GMP Daily + enam stock sources, melakukan staging, merekam persetujuan owner yang sudah diberikan dalam percakapan 9 Desember 2026, menerbitkan RAW/P1, lalu menjalankan refresh. Entry point ini tidak melakukan web app deployment.
+- Ditambahkan lock-protected batch state transition untuk menghindari dua eksekusi approval/publish bersamaan.
+- Publisher mensyaratkan snapshot sales lengkap EPM_MONTHLY + DB_DAILY + GMP_DAILY, satu periode November 2026, dan tidak menerima EPM_DAILY bersama EPM_MONTHLY.
+
+### Rekonsiliasi dan kebijakan snapshot
+- Karena user telah menetapkan file current-month sebagai full snapshot/overwrite, baris RAW November yang tidak lagi muncul di snapshot menjadi warning `SNAPSHOT_REMOVES_OLD_RAW_ROWS`, bukan hard blocker; baris itu memang akan hilang saat penggantian blok bulan.
+- Perubahan kode customer dan CARTON dibanding RAW lama dilaporkan sebagai warning, bukan digabung/diubah dengan heuristik nama. Kode customer baru dari source dipertahankan; CARTON dihitung parser dari `SKU.UOM` master yang sedang aktif.
+- `UNMAPPED_CUSTOMER` menjadi warning karena parser tetap mempertahankan source customer code/name dan memakai fallback team/salesman; tidak ada auto-merge berdasarkan nama.
+- Unknown SKU, invalid date/qty/value, missing UOM, missing route/PIC mapping, file tidak terbaca, dan konflik precedence tetap hard blocker.
+- `UNKNOWN_STOCK_SKU` pada stock snapshots menjadi warning untuk sales publish. Stock rows tetap hanya masuk `DRIVE_IMPORT_STOCK_STAGING`; **belum ada publisher stock** dalam milestone sales ini.
+
+### Tes dan workflow
+- CI #1448 / run `48234470400`: SUCCESS setelah test gate diselaraskan dengan full snapshot replacement.
+- CI #1450 / run `48234535994`: SUCCESS; 137 assertions PASS; `clasp push --force` berhasil mengirim 41 file ke Apps Script.
+- CI #1451 / run `48234591870`: SUCCESS; test importer PASS dan source push PASS setelah batch state transition lock.
+- CI #1452 / run `48234646367`: berjalan untuk perubahan laporan warning/target-preservation terbaru; tunggu status final sebelum menyatakan commit terbaru tersinkron.
+- Fake contract tests tidak menjalankan sumber Drive atau spreadsheet produksi. Belum ada bukti batch November sudah dijalankan di Apps Script runtime. Setelah workflow terbaru SUCCESS, operator menjalankan `runMantulDriveNovember2026Import()` dari Apps Script editor setelah deploy versi yang diinginkan.
