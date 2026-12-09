@@ -27,6 +27,18 @@ var MANTUL_IMPORT_LEDGER_HEADERS_=[
   'SOURCE_ROW_NUMBER','RAW_TARGET_KEY','DETAIL_JSON'
 ];
 
+/**
+ * EPM Daily and EPM Monthly are alternative snapshots for overlapping
+ * entity-period scope. A staging batch must choose one source explicitly;
+ * it must never stage both and rely on a later warning to prevent double-add.
+ */
+function mantulImportAssertSourceSelection_(sourceKeys) {
+  var keys=Array.isArray(sourceKeys)?sourceKeys:[];
+  if(keys.indexOf('EPM_DAILY')>=0&&keys.indexOf('EPM_MONTHLY')>=0)
+    throw new Error('SOURCE SELECTION BLOCKED: pilih EPM_MONTHLY atau EPM_DAILY. Keduanya tidak boleh berada dalam satu batch karena EPM_MONTHLY menggantikan EPM_DAILY pada periode/subdist yang sama.');
+  return {ok:true,sourceKeys:keys.slice()};
+}
+
 function mantulImportStableSignature_(value) {
   var s=typeof value==='string'?value:JSON.stringify(value);
   var h=2166136261;
@@ -91,6 +103,7 @@ function mantulImportBuildGate_(previewResult) {
  */
 function stageMantulDriveSourceImport(sourceKeys) {
   var keys=Array.isArray(sourceKeys)&&sourceKeys.length?sourceKeys:Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_);
+  mantulImportAssertSourceSelection_(keys);
   var preview=previewMantulDriveSourceImport(keys);
   if(!preview.ok)throw new Error('Staging dibatalkan: ada sumber yang gagal dibaca atau diparse. Periksa preview terlebih dahulu.');
   var masters=mantulDriveBuildMasters_(),salesStage=[],stockStage=[],ledgerEvents=[],sourceSummaries=[];
