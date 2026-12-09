@@ -466,6 +466,11 @@ context.mantulImportEnsureSheet_=(ss,name)=>stageSheets[name]||(stageSheets[name
 });
 context.mantulImportAppend_=(sheet,rows)=>{if(rows&&rows.length){sheet.rows.push(...rows);sheet.lastRow+=rows.length;}};
 context.mantulImportLatestLedger_=()=>({});
+const previewBeforeFailure=context.previewMantulDriveSourceImport;
+context.previewMantulDriveSourceImport=()=>({ok:false,sourceErrors:[{sourceKey:'EPM_MONTHLY',error:'Header wajib tidak ditemukan: ITEM_CODE'}]});
+assert.throws(()=>context.stageMantulDriveSourceImport(['EPM_MONTHLY']),/EPM_MONTHLY.*ITEM_CODE/);
+context.previewMantulDriveSourceImport=previewBeforeFailure;
+
 const stagedFake=context.stageMantulDriveSourceImport(['DB_DAILY']);
 assert.strictEqual(stagedFake.ok,true);
 assert.strictEqual(stagedFake.status,'STAGED_AWAITING_OWNER_APPROVAL');
