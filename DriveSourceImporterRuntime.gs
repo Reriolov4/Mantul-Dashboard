@@ -242,7 +242,7 @@ function previewMantulDriveSourceImport(sourceKeys,includeParsedRows) {
   return {ok:salesSourceErrors.length===0,partial:sourceErrors.length>0,sourceErrors:sourceErrors,
     sourceFilesUnchanged:true,databaseWrites:false,temporaryDriveConversions:true,publishAllowed:false,
     sourcePrecedenceWarnings:sourcePrecedenceWarnings,previews:previews,issues:allIssues,
-    message:'Preview selesai. Kegagalan satu file tidak menghentikan preview file lain. File sumber tidak diubah dan database tidak ditulis. Excel dikonversi sementara lalu dihapus. Publish belum tersedia sampai ledger, UOM/crosswalk, source precedence, dan P1 TARGET/BE preservation tervalidasi.'};
+    message:'Preview selesai dan read-only. Kegagalan stock tidak menggagalkan sales preview; kegagalan salah satu sales source memblokir batch. Publish November tersedia melalui runMantulDriveNovember2026Import() setelah staging, metadata recheck, approval, P1/RAW transaction, dan refresh INDEX/FACT.'};
 }
 
 /**
