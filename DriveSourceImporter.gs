@@ -25,8 +25,20 @@ var MANTUL_DRIVE_SOURCE_REGISTRY_ = Object.freeze({
  * Default import set: EPM Monthly is the authoritative monthly snapshot.
  * EPM Daily remains available only for explicit historical/backfill requests.
  */
+/**
+ * Authoritative sales-source selection for a target period.
+ * November 2026 is a full monthly EPM snapshot; December onward returns to
+ * daily EPM. Stock files are deliberately excluded: Stock is not part of the
+ * sales RAW/P1 publish contract and must never be pulled into a sales batch.
+ */
+function mantulImportSourceKeysForPeriod_(year,month) {
+  var y=Number(year),m=mantulDriveMonthCode_(month);
+  if(y===2026&&m==='NOV')return ['EPM_MONTHLY','DB_DAILY','GMP_DAILY'];
+  if(y===2026&&['DEC'].indexOf(m)>=0)return ['EPM_DAILY','DB_DAILY','GMP_DAILY'];
+  throw new Error('PERIOD_SOURCE_POLICY_UNDEFINED: '+y+'-'+m+'. Tidak ada pemilihan sumber otomatis untuk periode ini.');
+}
 function mantulImportDefaultSourceKeys_() {
-  return Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_).filter(function(key){return key!=='EPM_DAILY';});
+  return mantulImportSourceKeysForPeriod_(2026,'NOV');
 }
 
 var MANTUL_DRIVE_MONTHS_ = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
