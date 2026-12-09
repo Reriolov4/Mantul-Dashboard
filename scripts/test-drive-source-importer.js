@@ -384,6 +384,22 @@ assert.strictEqual(salesUnavailableGate.publishGatePassed,false);
 assert.ok(salesUnavailableGate.blockers.some(x=>x.code==='SOURCE_NOT_READABLE'));
 
 // Default source set avoids the EPM Daily + Monthly overlap trap.
+assert.strictEqual(context.mantulImportSourceRevisionMatches_(
+ {md5Checksum:'same-content',modifiedTime:'old-time'},
+ {md5Checksum:'same-content',modifiedTime:'new-time'}),true);
+assert.strictEqual(context.mantulImportSourceRevisionMatches_(
+ {md5Checksum:'old-content',modifiedTime:'same-time'},
+ {md5Checksum:'new-content',modifiedTime:'same-time'}),false);
+assert.strictEqual(context.mantulImportSourceRevisionMatches_(
+ {md5Checksum:'',modifiedTime:'native-time'},
+ {md5Checksum:'',modifiedTime:'native-time'}),true);
+assert.strictEqual(context.mantulImportSourceRevisionMatches_(
+ {md5Checksum:'',modifiedTime:'old-native-time'},
+ {md5Checksum:'',modifiedTime:'new-native-time'}),false);
+assert.strictEqual(context.mantulImportSourceRevisionMatches_(
+ {md5Checksum:'known-md5',modifiedTime:'time'},
+ {md5Checksum:'',modifiedTime:'time'}),false);
+
 const defaultSources=context.mantulImportDefaultSourceKeys_();
 assert.ok(defaultSources.includes('EPM_MONTHLY'));
 assert.ok(!defaultSources.includes('EPM_DAILY'));
@@ -400,7 +416,7 @@ context.monthlyImportAssertHeaders_=()=>{};
 context.monthlyImportReadPeriodRows_=()=>({rows:[p1Base]});
 context.getDatabase_=()=>({getSheetByName:(name)=>name==='P1_FACT'?{}:(name==='RAW_DATA_SALES'?{}:null)});
 const sourceMeta={
- 'file-epm':{md5Checksum:'md5-epm',modifiedTime:'mtime-epm'},
+ 'file-epm':{md5Checksum:'md5-epm',modifiedTime:'mtime-epm-after-metadata-change'},
  'file-db':{md5Checksum:'md5-db',modifiedTime:'mtime-db'},
  'file-gmp':{md5Checksum:'md5-gmp',modifiedTime:'mtime-gmp'}
 };
@@ -446,6 +462,11 @@ assert.strictEqual(publisherCalls.chunks[0].p1Chunk[0][13],654321);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(publisherCalls.finished)),{token:'fake-token'});
 assert.deepStrictEqual(JSON.parse(JSON.stringify(publisherCalls.transitions)),[['APPROVED','PUBLISHING']]);
 assert.ok(publisherCalls.statuses.includes('PUBLISHED'));
+const transitionCountAfterPublish=publisherCalls.transitions.length;
+sourceMeta['file-epm']={md5Checksum:'changed-content',modifiedTime:'mtime-epm-after-content-change'};
+assert.throws(()=>context.publishMantulDriveImportBatch('MNT-FAKE-PUBLISH'),/file sumber berubah setelah staging/);
+assert.strictEqual(publisherCalls.transitions.length,transitionCountAfterPublish);
+
 
 
 const previewTestParsed={rows:[p1RawA],lineIdentities:[{sourceLineKey:'DB|LINE-1',identityQuality:'DOCUMENT_COMPOSITE',sourceRowNumber:2}],

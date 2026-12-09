@@ -5653,3 +5653,14 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Regression baru memastikan numeric zero diterima oleh kedua planner dan tetap membentuk key `2026|NOV|DB MBO|SOO|0` pada fixture DB. Tidak ada fallback yang mengubah nilai nol atau perubahan mapping bisnis.
 - Perubahan kode commit `38601878ce030d76835e5813d526371652ead57c`; regression test commit `f91c0fb19ed3736666b0d51335e07133b2dbf0b2`.
 - Setelah CI dan `clasp push` SUCCESS, refresh Apps Script Editor lalu jalankan `diagnoseLatestMantulDriveImportPartitionKeyFailure()` pada batch lama. Ini hanya preview read-only; jangan membuat batch baru atau menjalankan importer dulu. Jika preview berhasil, hasilnya akan menampilkan rencana publish dan kita lanjutkan batch November yang sama.
+
+
+## 9 Desember 2026 — Koreksi false-positive source drift pada Drive importer
+
+- Batch November `MNT-8986fa01-a1af-4adc-924f-0cd8ed33db00` sudah disetujui, tetapi publish berhenti sebelum status `PUBLISHING` pada pemeriksaan source `EPM_MONTHLY`. Call path lama membandingkan `md5Checksum` DAN `modifiedTime` secara ketat.
+- Untuk file binary Excel, MD5 adalah identitas isi. `modifiedTime` dapat berubah karena perubahan metadata Drive tanpa perubahan isi; menjadikan keduanya syarat wajib menimbulkan false-positive dan memblokir snapshot yang kontennya masih identik.
+- Ditambahkan `mantulImportSourceRevisionMatches_()`: jika kedua snapshot memiliki MD5, hanya MD5 yang menentukan kesamaan konten; jika keduanya tidak memiliki MD5 (misalnya native Google file), `modifiedTime` menjadi fallback. Jika hanya satu sisi memiliki MD5, pemeriksaan fail-closed.
+- Helper dipakai konsisten saat staging (preview → durable staging) dan publish (durable staging → publish), sehingga content drift tetap diblokir.
+- Regression tests mencakup metadata-only modifiedTime change (diizinkan jika MD5 sama), content MD5 change (ditolak), native-file fallback, dan ketidakcocokan ketersediaan MD5 (ditolak). Publisher harus berhenti sebelum status PUBLISHING jika content drift terdeteksi.
+- Perubahan source/test/docs saja. Tidak mengubah batch produksi, status approval, RAW/P1, INDEX/FACT, source Drive, Script Properties, gate, trigger, atau deployment web app. Setelah CI, publish batch yang sama dapat dicoba ulang; jangan membuat batch baru.
+- Status commit/workflow dicatat setelah CI selesai.

@@ -137,6 +137,21 @@ function mantulImportBuildGate_(previewResult) {
  * Reads the sources, rechecks metadata, then appends a durable batch snapshot.
  * Only IMPORT_* control/staging sheets are written. It does not publish sales.
  */
+/**
+ * Compare a staged Drive source revision with the current file.
+ * Binary Drive files expose md5Checksum: when present on both snapshots it is
+ * the content identity, so metadata-only modifiedTime changes must not block.
+ * Native Google files may omit MD5; for those, modifiedTime is the fallback.
+ * If only one side has an MD5, fail closed rather than silently downgrade.
+ */
+function mantulImportSourceRevisionMatches_(staged,current) {
+  if(!staged||!current)return false;
+  var stagedMd5=String(staged.md5Checksum||'').trim();
+  var currentMd5=String(current.md5Checksum||'').trim();
+  if(stagedMd5||currentMd5)return !!stagedMd5&&!!currentMd5&&stagedMd5===currentMd5;
+  return String(staged.modifiedTime||'')===String(current.modifiedTime||'');
+}
+
 function stageMantulDriveSourceImport(sourceKeys) {
   var keys=Array.isArray(sourceKeys)&&sourceKeys.length?sourceKeys:mantulImportDefaultSourceKeys_();
   mantulImportAssertSourceSelection_(keys);
@@ -165,7 +180,7 @@ function stageMantulDriveSourceImport(sourceKeys) {
     }
     var fileId=mantulDriveSourceFileId_(key);
     var meta=Drive.Files.get(fileId,{fields:'id,md5Checksum,modifiedTime',supportsAllDrives:true});
-    if(!p||String(p.fileId||'')!==String(fileId)||p.md5Checksum!==String(meta.md5Checksum||'')||p.modifiedTime!==meta.modifiedTime){
+    if(!p||String(p.fileId||'')!==String(fileId)||!mantulImportSourceRevisionMatches_({md5Checksum:p.md5Checksum,modifiedTime:p.modifiedTime},{md5Checksum:meta.md5Checksum,modifiedTime:meta.modifiedTime})){
       if(cfg.kind==='stock'){
         sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:fileId,skipped:true,error:'File berubah setelah preview.'});
         return;
@@ -388,8 +403,8 @@ function publishMantulDriveImportBatch(batchId) {
     if(source.skipped||source.kind==='stock')return;
     if(!source.fileId)throw new Error('PUBLISH_BLOCKED: metadata File ID tidak tersimpan untuk '+source.sourceKey+'. Stage ulang batch.');
     var meta=Drive.Files.get(source.fileId,{fields:'id,md5Checksum,modifiedTime',supportsAllDrives:true});
-    if(String(meta.md5Checksum||'')!==String(source.md5Checksum||'')||
-       String(meta.modifiedTime||'')!==String(source.modifiedTime||''))
+    if(!mantulImportSourceRevisionMatches_({md5Checksum:source.md5Checksum,modifiedTime:source.modifiedTime},
+       {md5Checksum:meta.md5Checksum,modifiedTime:meta.modifiedTime}))
       throw new Error('PUBLISH_BLOCKED: file sumber berubah setelah staging ('+source.sourceKey+'). Preview dan staging ulang sebelum publish.');
   });
   var allStagedRows=mantulImportReadBatchSalesRows_(batch);
