@@ -2974,3 +2974,15 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 
 ### Next
 - Jalankan `runMantulDriveNovember2026Import()` satu kali dari Apps Script Editor setelah refresh source. Periksa status batch dan blockers; jika STAGED_BLOCKED jangan memaksa publish. Jika PUBLISHED, verifikasi latest transaction day >= 30 dan refresh INDEX/FACT COMPLETE.
+
+
+## 9 Desember 2026 — EPM Monthly invalid-date blocker: root cause dan tindakan koreksi
+
+- Operator membagikan batch MNT-7a6a235e-0933-4022-9103-998f5a88d850: status STAGED_BLOCKED, 6.689 staged sales rows, 490 staged stock rows, blocker SOURCE_ISSUE_INVALID_DATE sebanyak 1.993 untuk EPM_MONTHLY. Batch note menyebut RAW/P1/INDEX/FACT unchanged; tidak ada publish.
+- Operator juga membagikan contoh nilai kolom Day of TRX_DATE: October 01, 2026, October 02, 2026, dst. Ini format English long date.
+- Audit source mantulDriveDateParts_() menunjukkan dukungan untuk Date object, serial date, numeric date, abbreviated month text, dan ISO; tidak ada dukungan nama bulan Inggris lengkap. Akar blocker terkonfirmasi sebagai format tanggal yang belum ditangani parser.
+- Dugaan awal bahwa kolom berisi angka hari 1–31 ternyata salah; dikoreksi berdasarkan sampel sumber yang diberikan operator.
+- Patch source menambahkan dukungan MMMM DD, YYYY (comma optional) untuk nama bulan January–December; regression test menambahkan contoh October 01, 2026 dan November 30, 2026.
+- Patch belum boleh disebut tersinkron sampai CI test dan exact Apps Script source-push step SUCCESS.
+- Batch lama tetap blocked dan tidak boleh dipaksa approve/publish. Setelah patch tersinkron, buat batch baru melalui entrypoint satu kali; pastikan invalid-date count 0 dan seluruh hard blockers ditinjau sebelum publish.
+- Belum ada Drive read oleh assistant, RAW/P1/INDEX/FACT write, publish, refresh, atau deployment web app. User tetap menangani deployment manual.
