@@ -78,23 +78,31 @@ function mantulImportLatestLedger_(ledgerSheet) {
 }
 
 function mantulImportBuildGate_(previewResult) {
-  var blockers=[];
+  var blockers=[],warnings=[];
   if(!previewResult||!previewResult.ok)blockers.push({code:'SOURCE_PREVIEW_NOT_COMPLETE'});
   (previewResult&&previewResult.previews||[]).forEach(function(p){
     if(p.accessible===false||p.parseOk===false)blockers.push({code:'SOURCE_NOT_READABLE',sourceKey:p.sourceKey});
     Object.keys(p.issueCounts||{}).forEach(function(code){
-      if((p.issueCounts[code]||0)>0)blockers.push({code:'SOURCE_ISSUE_'+code,sourceKey:p.sourceKey,count:p.issueCounts[code]});
+      var count=p.issueCounts[code]||0;
+      if(!count)return;
+      // The monthly source snapshot is authoritative for the month being replaced.
+      // These conditions remain visible in the batch report but do not prevent
+      // importing valid source rows or replacing obsolete RAW rows.
+      var soft=(code==='UNMAPPED_CUSTOMER'||code==='SOURCE_LINE_ID_FALLBACK'||
+        code==='EXACT_DUPLICATE_SOURCE_ROW'||(p.kind==='stock'&&code==='UNKNOWN_STOCK_SKU'));
+      var item={code:soft?'SOURCE_REVIEW_'+code:'SOURCE_ISSUE_'+code,sourceKey:p.sourceKey,count:count};
+      (soft?warnings:blockers).push(item);
     });
     (p.reconciliation||[]).forEach(function(x){
       var m=x.metrics||{};
-      if(m.rawOnly>0)blockers.push({code:'RAW_ROWS_MISSING_FROM_SOURCE',sourceKey:p.sourceKey,partition:x.partition,count:m.rawOnly});
-      if(m.customerKeyMismatchCandidates>0)blockers.push({code:'CUSTOMER_KEY_MISMATCH',sourceKey:p.sourceKey,partition:x.partition,count:m.customerKeyMismatchCandidates});
-      if(m.cartonMismatchRows>0)blockers.push({code:'CARTON_MISMATCH',sourceKey:p.sourceKey,partition:x.partition,count:m.cartonMismatchRows});
+      if(m.rawOnly>0)warnings.push({code:'SNAPSHOT_REMOVES_OLD_RAW_ROWS',sourceKey:p.sourceKey,partition:x.partition,count:m.rawOnly});
+      if(m.customerKeyMismatchCandidates>0)warnings.push({code:'SOURCE_CUSTOMER_CODE_REPLACES_OLD_CODE',sourceKey:p.sourceKey,partition:x.partition,count:m.customerKeyMismatchCandidates});
+      if(m.cartonMismatchRows>0)warnings.push({code:'CARTON_RECALCULATED_FROM_CURRENT_SKU_UOM',sourceKey:p.sourceKey,partition:x.partition,count:m.cartonMismatchRows});
     });
   });
   if((previewResult&&previewResult.sourcePrecedenceWarnings||[]).length)
     blockers.push({code:'SOURCE_PRECEDENCE_REQUIRES_EXPLICIT_RESOLUTION',warnings:previewResult.sourcePrecedenceWarnings});
-  return {publishGatePassed:blockers.length===0,blockers:blockers};
+  return {publishGatePassed:blockers.length===0,blockers:blockers,warnings:warnings};
 }
 
 /**
@@ -162,7 +170,7 @@ function stageMantulDriveSourceImport(sourceKeys) {
   // Persist the batch envelope first so interrupted multi-sheet writes remain detectable.
   var batchRow=batchSheet.getLastRow()+1;
   mantulImportAppend_(batchSheet,[[batchId,createdAt,'STAGING',JSON.stringify(keys),
-    JSON.stringify(sourceSummaries),JSON.stringify(gate.blockers),salesStage.length,stockStage.length,
+    JSON.stringify(sourceSummaries),JSON.stringify({blockers:gate.blockers,warnings:gate.warnings||[]}),salesStage.length,stockStage.length,
     'Staging in progress. Production tables are not touched.']]);
   try{
     mantulImportAppend_(stagingSheet,salesStage);
@@ -170,7 +178,7 @@ function stageMantulDriveSourceImport(sourceKeys) {
     mantulImportAppend_(ledgerSheet,ledgerEvents);
     var batchStatus=gate.publishGatePassed?'STAGED_AWAITING_OWNER_APPROVAL':'STAGED_BLOCKED';
     batchSheet.getRange(batchRow,3).setValue(batchStatus);
-    batchSheet.getRange(batchRow,9).setValue('Staging completed. RAW/P1/INDEX/FACT unchanged. Owner approval and a separate publisher are required.');
+    batchSheet.getRange(batchRow,9).setValue('Staging completed. RAW/P1/INDEX/FACT unchanged. Review warnings: '+(gate.warnings||[]).length+'. Owner approval is required.');
   }catch(stageError){
     batchSheet.getRange(batchRow,3).setValue('STAGING_FAILED');
     batchSheet.getRange(batchRow,9).setValue(String(stageError.message||stageError));
@@ -190,10 +198,12 @@ function inspectMantulDriveImportBatch(batchId) {
   var rows=sh.getRange(2,1,sh.getLastRow()-1,MANTUL_IMPORT_BATCH_HEADERS_.length).getValues();
   var r=rows.filter(function(x){return String(x[0])===String(batchId);})[0];
   if(!r)throw new Error('Batch tidak ditemukan: '+batchId);
+  var gateData=JSON.parse(r[5]||'[]'),blockers=Array.isArray(gateData)?gateData:(gateData.blockers||[]);
+  var warnings=Array.isArray(gateData)?[]:(gateData.warnings||[]);
   return {batchId:r[0],createdAt:r[1],status:r[2],sourceKeys:JSON.parse(r[3]||'[]'),
-    sourceSummary:JSON.parse(r[4]||'[]'),blockers:JSON.parse(r[5]||'[]'),
+    sourceSummary:JSON.parse(r[4]||'[]'),blockers:blockers,warnings:warnings,
     stagedSalesRows:Number(r[6])||0,stagedStockRows:Number(r[7])||0,note:r[8],
-    publishImplemented:false};
+    publishImplemented:true};
 }
 
 /**
@@ -203,8 +213,12 @@ function inspectMantulDriveImportBatch(batchId) {
 function approveMantulDriveImportBatch(batchId,approvalNote) {
   var batch=inspectMantulDriveImportBatch(batchId);
   if(!approvalNote||!String(approvalNote).trim())throw new Error('Catatan persetujuan owner wajib diisi.');
+  if(batch.status!=='STAGED_AWAITING_OWNER_APPROVAL')throw new Error('Batch tidak berada pada status STAGED_AWAITING_OWNER_APPROVAL.');
   if(batch.blockers.length)throw new Error('Batch masih memiliki '+batch.blockers.length+' blocker. Tidak dapat disetujui.');
-  throw new Error('Publisher produksi belum tersedia: approval tidak disimpan dan RAW/P1/INDEX/FACT tetap tidak berubah.');
+  var note='OWNER APPROVED: '+String(approvalNote).trim()+' | Review warnings: '+batch.warnings.length;
+  mantulImportSetBatchStatus_(batchId,'APPROVED',note);
+  return {ok:true,batchId:batchId,status:'APPROVED',warnings:batch.warnings,
+    note:'Persetujuan tercatat. Publish akan mengganti snapshot bulan penuh dari sumber terpilih.'};
 }
 
 function publishMantulDriveImportBatch(batchId) {
