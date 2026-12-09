@@ -5591,3 +5591,34 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Staging lama tidak boleh dianggap sebagai hasil parser yang sudah diperbaiki. Jangan mengedit status batch secara manual.
 - Setelah source push SUCCESS, jalankan ulang entrypoint satu kali; pastikan EPM Monthly invalid-date count menjadi 0, tinjau blocker/warning lain, lalu lakukan verifikasi publish dan refresh hanya jika seluruh gate lulus.
 - Bukti saat ini hanya dari data batch yang dibagikan operator; assistant belum membaca isi Drive langsung atau mengubah RAW/P1/INDEX/FACT.
+
+
+## 9 Desember 2026 — Perbaikan staging lintas periode pada snapshot November (CI dan source push PASS)
+
+### Diagnosis berbasis data staging
+- Operator menunjukkan baris staging 3605 dari EPM_MONTHLY: YEAR=2026, MONTH=Oct, DD=31; baris berikutnya 3606 berasal dari DB_DAILY dan berperiode November 2026.
+- `previewMantulDriveImportPublishPlan()` sebelumnya mengambil target year/month dari baris staging pertama, lalu mengirim seluruh baris batch ke `mantulImportBuildMonthReplacementPlan_()`. Planner mengharuskan semua baris berada pada satu periode; transaksi Oktober yang valid memicu `STAGED_ROW_PERIOD_MISMATCH`.
+- Jalur publish juga memiliki validasi multi-periode independen, sehingga memperbaiki preview saja akan memindahkan kegagalan ke publish.
+- Ini bukan lagi invalid-date parsing. Tanggal 31 Oktober sudah berhasil diparse dengan benar. Kesalahannya adalah batch staging multi-periode diperlakukan sebagai snapshot satu bulan.
+
+### Perbaikan
+- Menambahkan `mantulImportSelectTargetMonthRows_()` sebagai selector deterministik untuk periode target 2026|NOV.
+- Preview dan publish sama-sama memilih hanya baris November 2026. Baris valid dari periode lain tetap berada di staging dan ledger untuk jejak audit, tetapi tidak masuk ke RAW/P1 snapshot November.
+- Preview melaporkan `batchStagedRows`, `stagedRows` target, `excludedOutOfPeriodRows`, dan `excludedPeriodCounts`.
+- Hasil publish juga melaporkan jumlah dan distribusi periode yang dikecualikan serta warning `OUT_OF_TARGET_PERIOD_ROWS_EXCLUDED`.
+- Penggantian RAW/P1 tetap full-month November 2026. Baris Oktober yang sudah ada di RAW dipertahankan; tidak ada perubahan kontrak P1 TARGET/BE, mapping sales, atau pipeline refresh.
+- Periode YEAR/MONTH yang tidak valid tetap hard error. Tidak ada konversi paksa Oktober menjadi November dan tidak ada pelonggaran validasi planner.
+
+### Regression dan source sync
+- Regression mencakup batch campuran November + Oktober, memastikan hanya dua baris November diterbitkan dan satu baris Oktober dikecualikan/dilaporkan.
+- Source commit: `086340a5e8d7d380aa408b102eaf5d83bf98ca6a`.
+- Test fixture correction commit: `74c437794d790c163d2f9a45d35d87d7fd3d3cb3`.
+- GitHub Actions #1503 / run `48268335439`: **212 assertions PASS**, exact test step SUCCESS, exact `Push source to Apps Script` step SUCCESS; 41 Apps Script files pushed.
+- Dua percobaan CI sebelumnya (#1500 dan #1502) gagal pada ekspektasi regression test yang keliru; fixture test diperbaiki. CI #1503 adalah hasil final yang lulus.
+- Source push bukan web-app deployment. Tidak ada Apps Script runtime import, RAW/P1 publish, INDEX/FACT refresh, atau web-app deployment yang dilakukan assistant.
+
+### Next operator step
+- Refresh Apps Script Editor agar source terbaru termuat.
+- Jalankan `runMantulDriveNovember2026Import()` satu kali untuk membuat batch baru. Jangan mengedit atau memaksa publish batch lama.
+- Entry point ini akan otomatis preview, approve, dan publish jika batch baru berstatus `STAGED_AWAITING_OWNER_APPROVAL` dan semua hard gate lulus. Jika masih `STAGED_BLOCKED`, tidak ada publish; kirim blocker/warning terbaru.
+- Pada preview yang berhasil, periksa `stagedRows` sebagai jumlah baris November dan `excludedOutOfPeriodRows`/ `excludedPeriodCounts` sebagai rekonsiliasi baris Oktober/period lain. Setelah publish, audit RAW November, P1, lalu pastikan INDEX/FACT COMPLETE.
