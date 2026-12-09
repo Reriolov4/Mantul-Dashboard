@@ -3012,3 +3012,11 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 
 - Ditambahkan `diagnoseLatestMantulDriveImportPartitionKeyFailure()` sebagai entrypoint diagnosis read-only: mengambil batch staging terbaru yang menunggu approval dan menjalankan preview ulang pada batch itu, tanpa membuat batch baru atau menulis RAW/P1/INDEX/FACT. Jika gagal, fungsi mengembalikan detail provenance dalam objek hasil.
 - Source follow-up commit: `27817b9b86149a882938c4c54eefc4f47905aacf`.
+
+
+## 9 Desember 2026 — Output diagnosis ditulis eksplisit ke Execution log
+
+- Operator menjalankan `diagnoseLatestMantulDriveImportPartitionKeyFailure()` tetapi Apps Script hanya menampilkan “Eksekusi selesai”; fungsi sebelumnya hanya `return` objek dan tidak memanggil `Logger.log()`.
+- Fungsi diperbaiki agar seluruh hasil (termasuk tidak ada batch, batch blocked, hasil preview, dan exception fatal) dicetak melalui `Logger.log()` dan `console.log()`, selain tetap dikembalikan.
+- Perubahan source commit `91d02ff1adda26a2ee511b6668206a296147b59a`. Perubahan ini hanya diagnostik read-only; tidak membuat batch dan tidak menulis RAW/P1/INDEX/FACT.
+- Setelah source push SUCCESS, operator cukup refresh Apps Script Editor, jalankan fungsi diagnosis yang sama, lalu buka Execution log dan salin blok `MANTUL DRIVE IMPORT DIAGNOSTIC`.
