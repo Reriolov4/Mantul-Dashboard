@@ -117,7 +117,16 @@ function stageMantulDriveSourceImport(sourceKeys) {
   var keys=Array.isArray(sourceKeys)&&sourceKeys.length?sourceKeys:mantulImportDefaultSourceKeys_();
   mantulImportAssertSourceSelection_(keys);
   var preview=previewMantulDriveSourceImport(keys,true);
-  if(!preview.ok)throw new Error('Staging dibatalkan: ada sumber yang gagal dibaca atau diparse. Periksa preview terlebih dahulu.');
+  if(!preview.ok){
+    var sourceFailures=(preview.sourceErrors||[]).map(function(x){
+      return {sourceKey:x.sourceKey,error:x.error||'Unknown source read/parse error'};
+    });
+    Logger.log('MANTUL DRIVE IMPORT STAGING BLOCKED\\n'+JSON.stringify({
+      ok:false,stage:'SOURCE_PREVIEW',sourceFailures:sourceFailures,
+      productionWritesPerformed:false
+    },null,2));
+    throw new Error('Staging dibatalkan: sumber sales gagal dibaca/diparse. Detail sumber: '+JSON.stringify(sourceFailures));
+  }
   var salesStage=[],stockStage=[],ledgerEvents=[],sourceSummaries=[];
   var ss=getDatabase_(),batchId='MNT-'+Utilities.getUuid(),createdAt=new Date();
   var controlSs=ss;
