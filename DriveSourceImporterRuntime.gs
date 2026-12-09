@@ -102,33 +102,32 @@ function mantulDriveReconcileSalesRows_(sourceRows,rawRows) {
  * No source file or spreadsheet content is read or changed.
  */
 function configureMantulDriveSourceRegistryFromFolder() {
-  var ui=SpreadsheetApp.getUi();
-  var response=ui.prompt('Konfigurasi folder sumber Mantul',
-    'Tempel ID folder Google Drive yang berisi 10 file Daily/Monthly/Stock.',ui.ButtonSet.OK_CANCEL);
-  if(response.getSelectedButton()!==ui.Button.OK)return {ok:false,cancelled:true};
-  var folderId=String(response.getResponseText()||'').trim();
-  if(!folderId)throw new Error('Folder ID wajib diisi.');
+  var folderId=mantulDriveSourceFolderId_();
+  if(!folderId)throw new Error('Script Property MANTUL_SOURCE_FOLDER_ID belum diisi. Isi melalui Project Settings > Script properties, lalu jalankan fungsi ini kembali.');
   var q="'" + folderId.replace(/'/g,"\\\\'") + "' in parents and trashed = false";
   var listed=Drive.Files.list({q:q,pageSize:100,orderBy:'name',supportsAllDrives:true,
     includeItemsFromAllDrives:true,fields:'files(id,name,mimeType,parents),nextPageToken'});
-  var files=listed.files||[],props={};props[MANTUL_DRIVE_SOURCE_FOLDER_PROPERTY_]=folderId;
+  var files=listed.files||[],props={};
   var missing=[],ambiguous=[];
   Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_).forEach(function(key){
-    var expected=mantulDriveNorm_(MANTUL_DRIVE_SOURCE_REGISTRY_[key].expectedName);
+    var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key];
+    var expected=mantulDriveNorm_(cfg.expectedName);
     var matches=files.filter(function(f){return mantulDriveNorm_(f.name)===expected;});
-    if(matches.length===1)props[MANTUL_DRIVE_SOURCE_REGISTRY_[key].propertyKey]=String(matches[0].id);
+    if(matches.length===1)props[cfg.propertyKey]=String(matches[0].id);
     else if(matches.length===0)missing.push(key);
     else ambiguous.push({sourceKey:key,count:matches.length});
   });
   if(missing.length||ambiguous.length) {
-    return {ok:false,folderConfigured:false,matchedSources:Object.keys(props).length-1,
+    var failed={ok:false,folderConfigured:true,matchedSources:Object.keys(props).length,
       missingSources:missing,ambiguousSources:ambiguous,
-      note:'Tidak ada Script Properties yang ditulis karena pencocokan nama belum lengkap dan unik.'};
+      note:'Tidak ada ID sumber yang ditulis karena pencocokan nama belum lengkap dan unik.'};
+    Logger.log('MANTUL DRIVE SOURCE CONFIGURATION\\n'+JSON.stringify(failed,null,2));
+    return failed;
   }
   PropertiesService.getScriptProperties().setProperties(props,false);
   var result={ok:true,folderConfigured:true,configuredSourceCount:Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_).length,
     propertiesWritten:Object.keys(props).length,
-    note:'Hanya Script Properties yang ditulis. File Drive dan spreadsheet tidak diubah.'};
+    note:'Hanya ID sumber di Script Properties yang ditulis. File Drive dan spreadsheet tidak diubah.'};
   Logger.log('MANTUL DRIVE SOURCE CONFIGURATION\\n'+JSON.stringify(result,null,2));
   return result;
 }
