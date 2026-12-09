@@ -5471,3 +5471,14 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - CI #1451 / run `48234591870`: SUCCESS; test importer PASS dan source push PASS setelah batch state transition lock.
 - CI #1452 / run `48234646367`: berjalan untuk perubahan laporan warning/target-preservation terbaru; tunggu status final sebelum menyatakan commit terbaru tersinkron.
 - Fake contract tests tidak menjalankan sumber Drive atau spreadsheet produksi. Belum ada bukti batch November sudah dijalankan di Apps Script runtime. Setelah workflow terbaru SUCCESS, operator menjalankan `runMantulDriveNovember2026Import()` dari Apps Script editor setelah deploy versi yang diinginkan.
+
+
+### Tambahan checkpoint — 9 Desember 2026, 12:xx WIB
+- Publisher sekarang membangun rencana **penggantian seluruh blok November 2026**, bukan hanya partisi yang kebetulan memiliki baris baru. Ini sesuai aturan full-month snapshot: partisi lama yang kosong di snapshot juga dihapus dari bulan tersebut; bulan lain dipertahankan.
+- `previewMantulDriveImportPublishPlan(batchId)` melaporkan jumlah baris RAW November yang akan diganti, baris di luar November yang dipertahankan, dan partisi hasil snapshot.
+- Identitas agregat P1 memakai JSON exact key atas dimensi tanpa VAL; VAL tidak boleh menjadi bagian key karena itu akan memecah satu agregat menjadi banyak baris. Key tidak lagi memakai hash 32-bit.
+- `runMantulDriveNovember2026Import()` menyertakan plan read-only sebelum approval/publish.
+- Publisher menangani kegagalan refresh setelah RAW/P1 commit sebagai `PUBLISHED_REFRESH_PENDING` dan mengembalikan hasil committed, bukan menyatakan publish gagal total.
+- CI #1454 / run `48234714933`: SUCCESS; CI #1455 / run `48234780559`: SUCCESS; CI #1458 / run `48234842338`: SUCCESS. Pada #1458, test contract dan `clasp push --force` keduanya SUCCESS.
+- Test harness terakhir yang terlihat pada CI #1452 / run `48234646367`: **137 assertions PASS**, dan 41 file berhasil dipush ke Apps Script. Perubahan full-month planner/entrypoint berikutnya juga lulus CI #1458.
+- Kode terbaru tersedia di Apps Script melalui workflow push; belum ada eksekusi fungsi `runMantulDriveNovember2026Import()` terhadap Drive/Spreadsheet produksi. Eksekusi runtime itulah langkah berikutnya setelah operator deploy/run.
