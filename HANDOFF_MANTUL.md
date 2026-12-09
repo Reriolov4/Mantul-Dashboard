@@ -5527,3 +5527,11 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - CI #1485 / run 48252141217: SUCCESS; tes importer dan `clasp push` SUCCESS untuk perubahan runtime diagnostic. Test assertion yang baru ditambahkan setelah workflow #1485 mulai; workflow berikutnya harus menjalankan ulang suite terhadap test terbaru.
 - Status produksi: staging gagal sebelum publish. Belum ada bukti perubahan RAW_DATA_SALES/P1_FACT/INDEX/FACT oleh eksekusi ini.
 - Langkah operator setelah workflow terbaru SUCCESS: jalankan ulang `runMantulDriveNovember2026Import()` satu kali. Baca error detail `sourceKey` + parser/read error; perbaiki sumber/konfigurasi yang benar, jangan melonggarkan blocker dan jangan mengulang publish tanpa diagnosis.
+
+
+### Koreksi final diagnosis staging — 9 Desember 2026
+- Koreksi dokumentasi atas checkpoint sebelumnya: detail kegagalan dikirim melalui exception yang dilempar Apps Script (sourceKey + error asli); tidak memakai Logger agar fake runtime tidak membutuhkan global Logger.
+- CI #1486 / run 48252160324 dan #1487 / run 48252276752 sempat gagal karena regression harness tidak menyediakan global `Logger`, bukan karena parser atau publish. Pemanggilan Logger dihapus; detail tetap ada di exception.
+- CI #1488 / run 48252331845: **SUCCESS**, 190 assertions PASS, `clasp push` SUCCESS.
+- Kode runtime diagnostic terbaru sudah tersinkron ke Apps Script. Belum ada perubahan RAW/P1/INDEX/FACT dari kegagalan staging sebelumnya.
+- Operator dapat menjalankan ulang `runMantulDriveNovember2026Import()` satu kali. Jika masih gagal, pesan exception sekarang wajib memuat JSON `sourceKey` dan `error` sehingga masalah sumber spesifik bisa diperbaiki. Jangan jalankan publish lain atau melonggarkan blocker.
