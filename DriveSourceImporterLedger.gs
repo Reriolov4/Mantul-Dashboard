@@ -726,3 +726,18 @@ function previewMantulDriveImportPublishPlan(batchId) {
     warning:'Ini rencana read-only. Publish akan mengganti seluruh blok bulan, membangun ulang P1_FACT dari snapshot RAW sambil mempertahankan TARGET/BE pada key agregat yang sama, lalu menjalankan refresh INDEX/FACT.'
   };
 }
+
+/**
+ * Zero-argument Apps Script menu entrypoint for publishing the already-approved
+ * November 2026 batch. This reuses the durable batch; it does not stage, approve,
+ * or create a new batch. The publisher itself verifies APPROVED status and the
+ * current source content revisions before touching RAW_DATA_SALES/P1_FACT.
+ */
+function publishExistingNovember2026Batch() {
+  var batchId='MNT-8986fa01-a1af-4adc-924f-0cd8ed33db00';
+  var result=publishMantulDriveImportBatch(batchId);
+  var output=JSON.stringify(result,null,2);
+  Logger.log('MANTUL NOVEMBER 2026 EXISTING BATCH PUBLISH\n'+output);
+  console.log('MANTUL NOVEMBER 2026 EXISTING BATCH PUBLISH\n'+output);
+  return result;
+}
