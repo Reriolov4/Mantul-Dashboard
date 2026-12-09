@@ -243,13 +243,7 @@ function approveMantulDriveImportBatch(batchId,approvalNote) {
     note:'Persetujuan tercatat. Publish akan mengganti snapshot bulan penuh dari sumber terpilih.'};
 }
 
-function publishMantulDriveImportBatch(batchId) {
-  inspectMantulDriveImportBatch(batchId);
-  throw new Error('PUBLISH BLOCKED: publisher entity-period, P1 TARGET/BE preservation, dan derived INDEX/FACT refresh belum diimplementasikan. Tidak ada data produksi yang diubah.');
-}
-
-
-/** Stable P1 aggregate key: the first twelve business dimensions, excluding VAL/TARGET/BE. */
+/** Stable P1 aggregate key: the eleven business dimensions, excluding VAL/TARGET/BE. */
 function mantulImportP1Key_(row) {
   var values=(row||[]).slice(0,10).concat([(row||[])[11]]);
   return JSON.stringify(values.map(function(v){
@@ -351,6 +345,7 @@ function publishMantulDriveImportBatch(batchId) {
   });
   var rows=mantulImportReadBatchSalesRows_(batch);
   if(!rows.length)throw new Error('PUBLISH_BLOCKED: tidak ada baris sales staged.');
+  var latestTransactionDay=rows.reduce(function(max,r){return Math.max(max,Number(r[2])||0);},0);
   var period=String(Number(rows[0][0]))+'|'+mantulDriveMonthCode_(rows[0][1]);
   rows.forEach(function(r,i){
     if(String(Number(r[0]))+'|'+mantulDriveMonthCode_(r[1])!==period)
@@ -367,7 +362,6 @@ function publishMantulDriveImportBatch(batchId) {
   var existingP1Keys={};existingP1.forEach(function(r){existingP1Keys[mantulImportP1Key_(r)]=true;});
   var preservedTargetBECount=p1Rows.filter(function(r){return !!existingP1Keys[mantulImportP1Key_(r)];}).length;
   if(!p1Rows.length)throw new Error('PUBLISH_BLOCKED: hasil agregasi P1 November kosong.');
-  function totalFor(rows,index){return rows.reduce(function(sum,r){return sum+(Number(r[index])||0);},0);}
   var rawSOO=rows.filter(function(r){return mantulDriveNorm_(r[14])==='SOO';}).reduce(function(s,r){return s+(Number(r[12])||0);},0);
   var p1SOO=p1Rows.filter(function(r){return mantulDriveNorm_(r[11])==='SOO';}).reduce(function(s,r){return s+(Number(r[10])||0);},0);
   var rawSO=rows.filter(function(r){return mantulDriveNorm_(r[14])==='SO';}).reduce(function(s,r){return s+(Number(r[12])||0);},0);
@@ -396,7 +390,7 @@ function publishMantulDriveImportBatch(batchId) {
       complete?'RAW/P1 terbit dan refresh INDEX/FACT COMPLETE.':
         'RAW/P1 sudah committed; refresh INDEX/FACT masih berjalan atau perlu dilanjutkan.'+(refreshError?' Error: '+refreshError:''));
     return {ok:true,batchId:batchId,status:complete?'PUBLISHED':'PUBLISHED_REFRESH_PENDING',
-      year:year,month:month,rawRows:rows.length,p1Rows:p1Rows.length,
+      year:year,month:month,latestTransactionDay:latestTransactionDay,rawRows:rows.length,p1Rows:p1Rows.length,
       p1TargetsPreserved:preservedTargetBECount,p1NewAggregateKeys:p1Rows.length-preservedTargetBECount,
       warnings:batch.warnings||[],sourceSummary:batch.sourceSummary,monthlyImport:result,refresh:refresh,
       refreshError:refreshError,stockRowsStaged:batch.stagedStockRows,stockPublishStatus:'STAGED_ONLY_NOT_PUBLISHED'};
@@ -434,9 +428,11 @@ function runMantulDriveNovember2026Import() {
   var published=publishMantulDriveImportBatch(staged.batchId);
   return {ok:true,status:published.status,batchId:staged.batchId,
     staged:staged,plan:plan,approval:approval,publish:published,
-    message:published.status==='PUBLISHED'
-      ?'Penjualan November 2026 berhasil diterbitkan dan INDEX/FACT selesai direfresh.'
-      :'RAW/P1 sudah diterbitkan; sinkronisasi INDEX/FACT perlu dilanjutkan.'};
+    message:published.status==='PUBLISHED'&&published.latestTransactionDay>=30
+      ?'Penjualan November 2026 berhasil diterbitkan sampai tanggal 30 dan INDEX/FACT selesai direfresh.'
+      :published.status==='PUBLISHED'
+        ?'Publish dan refresh selesai, tetapi tanggal transaksi terakhir dalam snapshot adalah '+published.latestTransactionDay+' November; cek kelengkapan sumber untuk tanggal 30.'
+        :'RAW/P1 sudah diterbitkan; sinkronisasi INDEX/FACT perlu dilanjutkan.'};
 }
 
 
@@ -538,8 +534,9 @@ function previewMantulDriveImportPublishPlan(batchId) {
     partitionCount:plan.partitionCount,partitions:Object.keys(perPartition).sort().map(function(k){return perPartition[k];}),
     stagedRows:plan.stagedRows,rawRowsRemoved:plan.rawRowsRemoved,
     rawRowsPreserved:plan.rawRowsPreserved,plannedRawRows:plan.plannedRawRows,
-    productionSheetsWritten:[],p1FactPreserved:true,p1FactWritten:false,
-    derivedFactsRefreshed:false,writePerformed:false,
-    warning:'Ini baru rencana penggantian RAW untuk partisi yang memiliki baris sumber. Partisi kosong tidak ditebak. P1_FACT dan refresh INDEX/FACT belum termasuk; fungsi publish tetap diblokir sampai tahapan tersebut terimplementasi dan divalidasi.'
+    productionSheetsWritten:[],plannedProductionSheets:['RAW_DATA_SALES','P1_FACT'],
+    p1TargetBEPreservedOnExactAggregateKey:true,p1FactRebuiltOnPublish:true,
+    derivedFactsRefreshed:false,refreshScheduledOnPublish:true,writePerformed:false,
+    warning:'Ini rencana read-only. Publish akan mengganti seluruh blok bulan, membangun ulang P1_FACT dari snapshot RAW sambil mempertahankan TARGET/BE pada key agregat yang sama, lalu menjalankan refresh INDEX/FACT.'
   };
 }
