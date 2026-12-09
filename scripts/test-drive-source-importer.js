@@ -278,7 +278,7 @@ const precedenceGate=context.mantulImportBuildGate_({ok:true,previews:[],sourceP
 assert.strictEqual(precedenceGate.publishGatePassed,false);
 assert.ok(precedenceGate.blockers.some(x=>x.code==='SOURCE_PRECEDENCE_REQUIRES_EXPLICIT_RESOLUTION'));
 
-console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length}));
+// Test summary is emitted after all assertions below.
 
 
 // Partition replacement planner: replace only represented partitions, retain
@@ -303,3 +303,14 @@ assert.strictEqual(plan.rows[2][12],75000);
 assert.strictEqual(plan.rows[3][12],75000);
 assert.throws(()=>context.mantulImportBuildPartitionReplacementPlan_([rawPlanA],[[2026,'Nov']]),/STAGED_ROW_WIDTH_INVALID/);
 assert.throws(()=>context.mantulImportBuildPartitionReplacementPlan_([rawPlanA],[]),/EMPTY_STAGED_SALES_SNAPSHOT/);
+
+
+// Default source set avoids the EPM Daily + Monthly overlap trap.
+const defaultSources=context.mantulImportDefaultSourceKeys_();
+assert.ok(defaultSources.includes('EPM_MONTHLY'));
+assert.ok(!defaultSources.includes('EPM_DAILY'));
+assert.ok(defaultSources.includes('DB_DAILY'));
+assert.ok(defaultSources.includes('GMP_DAILY'));
+assert.strictEqual(defaultSources.length,9);
+
+console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length,defaultSources:defaultSources}));
