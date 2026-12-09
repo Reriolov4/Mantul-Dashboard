@@ -5409,3 +5409,14 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Source review: `MaintenanceGateCore.gs`, `MaintenanceGateAdapter.gs`, `FactCompactionProductionRestore.gs`, `FactCompactionProductionRestoreCore.gs`, `FactCompactionProductionRestoreSessionCore.gs`, fake persistence/verifier/coordinator files.
 - Dokumen desain: `MANTUL_PRODUCTION_RESTORE_RUNTIME_ADAPTER_CONTRACT.md`.
 - Handoff dan jurnal diperbarui untuk melanjutkan langsung ke persetujuan Stage 1; jangan mengulang 81 assertions kecuali ada perubahan/regresi yang relevan.
+
+
+## 9 Desember 2026 — Guard pemilihan sumber EPM pada staging importer
+
+- `DriveSourceImporterLedger.gs` menambahkan pure helper `mantulImportAssertSourceSelection_(sourceKeys)`.
+- `stageMantulDriveSourceImport()` sekarang menolak sebelum preview/read/staging bila satu batch memuat EPM_DAILY dan EPM_MONTHLY sekaligus. EPM Monthly menggantikan EPM Daily pada periode/subdist yang sama; keduanya tidak boleh ikut satu batch karena dapat menggandakan transaksi.
+- Tiga assertion baru menguji pilihan EPM Monthly yang valid dan penolakan dua kombinasi yang mengandung EPM Daily + EPM Monthly.
+- Commit: `ec62431521271bcc8e075bba9d815d9aacd4aea4` (ledger guard); `6b00301202ec1322726a60ec881f3b7b06814af5` (tests).
+- CI #1435 / run `48207440415`: SUCCESS; test contract selesai SUCCESS; Apps Script source push selesai SUCCESS. Ini bukan web app deployment.
+- Batas tetap: belum ada eksekusi Apps Script runtime untuk preview/staging; belum ada RAW/P1/INDEX/FACT yang ditulis; approval dan publisher masih fail-closed.
+- Next: lanjutkan rancangan publish entity-period setelah crosswalk customer, UOM/CARTON, 48 RAW rows yang belum ada di EPM Monthly, KODE SALUR 666, stock SKU coverage, dan kontrak P1_FACT TARGET/BE ditangani. Jangan mengaktifkan publish dengan mengendurkan gate.
