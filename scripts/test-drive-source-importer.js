@@ -63,6 +63,8 @@ assert.ok(!source.includes('Drive.Files.delete'));
 assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulDriveDateParts_('25/11/2026'))),{year:2026,month:11,day:25});
 assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulDriveDateParts_('2-Nov-26'))),{year:2026,month:11,day:2});
 assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulDriveDateParts_('11/30/2026'))),{year:2026,month:11,day:30});
+assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulDriveDateParts_('October 01, 2026'))),{year:2026,month:10,day:1});
+assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulDriveDateParts_('November 30, 2026'))),{year:2026,month:11,day:30});
 
 const epmDaily=[
  ['TRX_DATE','ITEM','BANYAK','TOTAL_HARGA','KODE_CABANG','SHIP_TO_ADDRESS','KODE_SALUR','LANGGANAN'],
