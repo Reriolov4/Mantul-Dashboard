@@ -179,7 +179,7 @@ function inspectMantulDriveSourceRegistryReadOnly() {
     note:'Metadata inspection only. IDs must be unique and files must be accessible inside the configured folder. Filename differences are warnings; no source file or spreadsheet is changed.'};
 }
 
-function previewMantulDriveSourceImport(sourceKeys) {
+function previewMantulDriveSourceImport(sourceKeys,includeParsedRows) {
   var keys=Array.isArray(sourceKeys)&&sourceKeys.length?sourceKeys:mantulImportDefaultSourceKeys_();
   var masters=mantulDriveBuildMasters_(),previews=[],allIssues=[],salesRowsByKey={},sourceErrors=[];
   keys.forEach(function(key){
@@ -213,7 +213,9 @@ function previewMantulDriveSourceImport(sourceKeys) {
         identityFallbackRows:parsed.identityFallbackRows||0,uniqueLineIdentityCount:parsed.uniqueLineIdentityCount||0,
         value:parsed.totals.value||0,qty:parsed.totals.qty||0,issueCounts:issueCounts,
         assumptions:parsed.assumptions||[],sample:(parsed.rows||[]).slice(0,3),
-        lineIdentitySamples:(parsed.lineIdentities||[]).slice(0,3)});
+        lineIdentitySamples:(parsed.lineIdentities||[]).slice(0,3),
+        _parsedRows:includeParsedRows?(parsed.rows||[]):undefined,
+        _lineIdentities:includeParsedRows?(parsed.lineIdentities||[]):undefined});
     }catch(err){
       var error=String(err.message||err);
       sourceErrors.push({sourceKey:key,error:error});
