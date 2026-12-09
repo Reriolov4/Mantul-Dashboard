@@ -337,7 +337,7 @@ function publishMantulDriveImportBatch(batchId) {
   required.forEach(function(key){if(batch.sourceKeys.indexOf(key)<0)throw new Error('PUBLISH_BLOCKED: snapshot lengkap November wajib mencakup '+key+'.');});
   if(batch.sourceKeys.indexOf('EPM_DAILY')>=0)throw new Error('PUBLISH_BLOCKED: EPM_DAILY tidak boleh diterbitkan bersama EPM_MONTHLY.');
   (batch.sourceSummary||[]).forEach(function(source){
-    if(source.skipped)return;
+    if(source.skipped||source.kind==='stock')return;
     if(!source.fileId)throw new Error('PUBLISH_BLOCKED: metadata File ID tidak tersimpan untuk '+source.sourceKey+'. Stage ulang batch.');
     var meta=Drive.Files.get(source.fileId,{fields:'id,md5Checksum,modifiedTime',supportsAllDrives:true});
     if(String(meta.md5Checksum||'')!==String(source.md5Checksum||'')||
