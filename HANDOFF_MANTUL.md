@@ -5622,3 +5622,13 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Jalankan `runMantulDriveNovember2026Import()` satu kali untuk membuat batch baru. Jangan mengedit atau memaksa publish batch lama.
 - Entry point ini akan otomatis preview, approve, dan publish jika batch baru berstatus `STAGED_AWAITING_OWNER_APPROVAL` dan semua hard gate lulus. Jika masih `STAGED_BLOCKED`, tidak ada publish; kirim blocker/warning terbaru.
 - Pada preview yang berhasil, periksa `stagedRows` sebagai jumlah baris November dan `excludedOutOfPeriodRows`/ `excludedPeriodCounts` sebagai rekonsiliasi baris Oktober/period lain. Setelah publish, audit RAW November, P1, lalu pastikan INDEX/FACT COMPLETE.
+
+
+## 9 Desember 2026 — Diagnostik provenance untuk STAGED_ROW_PARTITION_KEY_INCOMPLETE
+
+- Preview November sebelumnya hanya melaporkan nomor urut baris setelah filter bulan, sehingga operator tidak bisa tahu file/sheet/baris sumber yang menyebabkan kolom I DISTRIBUTORS, O JENIS SALES, atau P SUBDIST kosong.
+- `previewMantulDriveImportPublishPlan()` kini mempertahankan metadata provenance dari staging (SOURCE_KEY, SOURCE_FILE_ID, SOURCE_ROW_NUMBER, SOURCE_LINE_KEY) sejajar dengan payload RAW.
+- Sebelum planner dipanggil, preview mendeteksi baris target November yang kehilangan partition key. Error sekarang menyebut batch, urutan baris November, source key, nama file aktual (fallback ke nama registry), nama sheet pertama sumber, nomor baris fisik sumber, source line key, kolom yang kosong, dan nilai ketiga partition key.
+- Pembacaan nama file/sheet hanya dilakukan pada jalur error. Tidak ada perubahan header staging, data source, RAW, P1, INDEX, FACT, atau deployment web app.
+- Perubahan source commit: `715fd22eb1ee77f500c7b8d80c909d195d568351`. Workflow `deploy-apps-script.yml` akan menjalankan contract tests lalu `clasp push`; status push harus diverifikasi sebelum menyatakan sinkron.
+- Langkah operator setelah workflow SUCCESS: refresh Apps Script Editor lalu jalankan ulang entrypoint November satu kali. Jika blocker yang sama muncul, hasil error kini menunjukkan file/sheet/baris tepat. Jangan edit sumber atau memaksa publish sebelum penyebab datanya jelas.
