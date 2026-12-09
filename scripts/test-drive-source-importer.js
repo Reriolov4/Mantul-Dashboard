@@ -312,6 +312,7 @@ const p1RawA=Array(25).fill(''),p1RawB=Array(25).fill('');
 p1RawA[12]=100;p1RawB[12]=250;p1RawB[2]=3;p1RawB[3]='XYZ02';
 const p1Built=context.mantulImportBuildP1MonthRows_([p1RawA,p1RawB],[p1Base],2026,'Nov');
 assert.strictEqual(p1Built.length,1);
+assert.strictEqual(p1Built[0][1],'Nov');
 assert.strictEqual(p1Built[0][10],350);
 assert.strictEqual(p1Built[0][12],123456);
 assert.strictEqual(p1Built[0][13],654321);
