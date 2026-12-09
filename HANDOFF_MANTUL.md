@@ -5494,3 +5494,15 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - CI #1462 / run `48235020246` dan #1463 / run `48235038348`: SUCCESS; kedua workflow menyelesaikan test dan source push.
 - CI #1463 menjalankan **149 assertions PASS** dan `clasp push` sukses. Perubahan berikutnya memperbaiki batas baca RAW pada preview plan agar tidak menghitung helper rows di luar data transaksi.
 - CI #1465 / run `48235136362` sedang berjalan untuk commit batas baca RAW terbaru. Belum boleh menyebut commit ini tersinkron sebelum hasil akhir SUCCESS.
+
+
+## 9 Desember 2026 — Finalisasi jalur staging/publish satu kali baca
+
+- Optimasi penting: stageMantulDriveSourceImport() sekarang memanggil previewMantulDriveSourceImport(keys,true) dan memakai kembali parsed rows + line identities yang sudah dibaca. Sebelumnya file Excel dikonversi/dibaca ulang untuk staging setelah preview; sekarang konten tiap sumber dibaca/diparse satu kali, lalu metadata Drive (File ID, MD5, modifiedTime) dicek ulang tanpa konversi kedua.
+- Preview internal menyimpan _parsedRows dan _lineIdentities hanya saat dipanggil dari staging. Pemanggilan preview publik tetap tidak mengembalikan seluruh isi sumber.
+- Staging sekarang memverifikasi File ID dan MD5/modifiedTime sebelum menulis control sheets. Ketidaksesuaian sales source membatalkan staging; stock source yang berubah tetap bisa dilewati sebagai optional.
+- Publisher memakai wrapper publik beginMonthlyDataImport(), appendMonthlyDataImportChunk(), finishMonthlyDataImport(), dan abortMonthlyDataImport() agar seluruh siklus publish melewati Maintenance Gate, bukan memanggil implementasi Ungated_ langsung. Fallback ungated hanya untuk membersihkan sesi jika abort melalui gate gagal.
+- Ditambahkan fake integration test untuk alur publish (metadata recheck → P1 aggregation → monthly import chunks → commit → refresh) dan fake stage (parsed preview reuse → metadata recheck → durable staging). Test terbaru yang terlihat: 170 assertions PASS, CI #1479 / run 48235984587 SUCCESS; source push SUCCESS.
+- CI #1478 / run 48235945821 dan #1479 / run 48235984587 sukses. CI #1480 / run 48236040670 sedang berjalan untuk tambahan File ID equality check pada staging.
+- Status operasional: kode sudah memiliki satu entrypoint runMantulDriveNovember2026Import(). Fungsi itu otomatis staging, menghitung plan full-month, mencatat persetujuan owner yang sudah diberikan, publish P1+RAW, dan memanggil refresh INDEX/FACT. Jika hard blocker sales masih ada, ia berhenti dengan daftar blocker tanpa menulis RAW/P1. Stock tetap staged/optional, belum dipublish ke target stok karena Page 4 belum memiliki kontrak sheet stock/DOI yang siap dipakai.
+- Belum ada runtime execution terhadap Google Drive/Spreadsheet produksi. Setelah CI #1480 SUCCESS, jalankan entrypoint di Apps Script Editor untuk mendapatkan hasil batch, angka delta, hasil P1/RAW, dan status refresh.
