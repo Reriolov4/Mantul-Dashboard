@@ -1,3 +1,41 @@
+## 10 Desember 2026 — Koreksi pemilihan sumber importer (source sync + test PASS)
+
+### Perubahan yang benar-benar dilakukan
+- `DriveSourceImporter.gs` commit `117d71250dd21aabb6d150f3c1cb5919e8cc2b7f`:
+  - Menambahkan `mantulImportSourceKeysForPeriod_(year, month)`.
+  - November 2026 memilih tepat `EPM_MONTHLY + DB_DAILY + GMP_DAILY`.
+  - Desember 2026 memilih tepat `EPM_DAILY + DB_DAILY + GMP_DAILY`.
+  - Periode tanpa kebijakan eksplisit ditolak (`PERIOD_SOURCE_POLICY_UNDEFINED`).
+  - Default source selection sekarang hanya tiga sumber sales November; seluruh enam sumber Stock dikeluarkan dari default karena Stock belum menjadi bagian publish RAW/P1.
+- `scripts/test-drive-source-importer.js` commit `894b9563cde3324ae028288934ca2695aa586f02`:
+  - Mengganti assertion lama yang justru mengharapkan 9 sumber default.
+  - Menguji set sumber November dan Desember, penolakan Oktober, serta memastikan tidak ada sumber Stock di default.
+- GitHub Actions run #1525 (run ID `48435432073`) SUCCESS:
+  - Test Drive source importer contracts: SUCCESS.
+  - Push source to Apps Script: SUCCESS.
+  - Ini hanya source sync, bukan Web App deployment.
+
+### Temuan yang masih menjadi blocker utama
+- Pengguna menghapus sheet kontrol lama karena isi staging/ledger tidak lengkap atau salah. Jangan membuat ulang `DRIVE_IMPORT_BATCHES`, `DRIVE_IMPORT_STAGING`, `DRIVE_IMPORT_STOCK_STAGING`, atau `DRIVE_IMPORT_LINE_LEDGER`.
+- Source `DriveSourceImporterLedger.gs` saat ini masih memanggil `mantulImportEnsureSheet_` dan membaca staging/batch dari empat sheet tersebut. Dengan sheet itu dihapus, jalur `stageMantulDriveSourceImport()`, inspect, approval, preview publish, dan publish belum bisa digunakan.
+- Publisher masih hardcoded ke November 2026; source selection Desember sudah tersedia sebagai policy helper, tetapi belum berarti publisher Desember sudah didukung.
+- Identitas transaksi fallback `ROW<sourceRowNumber>` tidak stabil terhadap pengurutan ulang sumber. Jangan menganggap line ledger saat ini sebagai rekonsiliasi final.
+- Parser masih punya asumsi bisnis yang harus divalidasi dari sumber aktual (misalnya KODE SALUR default 666 untuk DB/GMP, UOM->CARTON, mapping customer, dan kemungkinan nomor dokumen tidak tersedia).
+
+### Arah implementasi yang wajib dipertahankan
+- Bangun durable staging/manifest/ledger di luar workbook produksi (misalnya file JSON terkontrol di Drive, dengan manifest, ukuran/shard limit, revision hash, status transition terkunci, dan recovery untuk penulisan terputus).
+- Tidak boleh membuat spreadsheet produksi baru atau sheet kontrol baru.
+- Jangan mengaktifkan publish otomatis/auto-approval. Preview harus menyertakan total, row counts, tanggal maksimum, duplikat, missing/unmapped, identitas fallback, perubahan customer code, dan delta per sumber/partisi. Approval harus explicit.
+- Setelah publish November, validasi RAW A:Y, P1_FACT 14 kolom, dan parity P2_EVENT_INDEX serta freshness P2_OUTLET_FACT/P34_EVENT_FACT sebelum menyatakan Web App siap.
+- Jangan mengklaim data tampil di Web App sebelum publish dan refresh benar-benar selesai; deployment Web App dilakukan pengguna secara manual sesuai workflow proyek.
+
+### Status saat handoff
+- Koreksi source selection: selesai, workflow PASS.
+- Rebuild staging/ledger tanpa sheet kontrol: belum dikerjakan.
+- Import November ke RAW/P1: belum dilakukan.
+- Refresh derived facts dan verifikasi Web App: belum dilakukan.
+- Production spreadsheet tidak disentuh oleh perubahan ini.
+
 ## 3 Desember 2026 — Implementasi BUILD recovery diagnostic (read-only)
 
 ### Perubahan source
