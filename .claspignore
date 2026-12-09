@@ -1,0 +1,4 @@
+# Keep Node.js contract tests out of the Apps Script project.
+# clasp maps JavaScript files under scripts/ into project source; these require
+# Node.js modules (require/fs/vm/process) and must remain GitHub Actions-only.
+scripts/**
