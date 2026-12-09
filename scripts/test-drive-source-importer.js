@@ -447,6 +447,34 @@ assert.strictEqual(externalPreview.ok,true);
 assert.strictEqual(externalPreview.previews[0]._parsedRows,undefined);
 
 
+// Structural sheet expansion may time out after the server has already
+// applied the change. The helper must re-read capacity and avoid double insert.
+context.Utilities={sleep(){}};
+let simulatedColumns=26,insertAttempts=0;
+const timeoutAfterApplySheet={
+  getMaxColumns(){return simulatedColumns;},
+  insertColumnsAfter(after,count){
+    insertAttempts++;
+    simulatedColumns=after+count;
+    throw new Error('Service timed out after server-side apply');
+  }
+};
+context.mantulImportEnsureColumnCapacity_(timeoutAfterApplySheet,34,'DRIVE_IMPORT_STAGING');
+assert.strictEqual(simulatedColumns,34);
+assert.strictEqual(insertAttempts,1);
+let retryColumns=26,retryAttempts=0;
+const retrySheet={
+  getMaxColumns(){return retryColumns;},
+  insertColumnsAfter(after,count){
+    retryAttempts++;
+    if(retryAttempts===1)throw new Error('Temporary Spreadsheet service timeout');
+    retryColumns=after+count;
+  }
+};
+context.mantulImportEnsureColumnCapacity_(retrySheet,34,'DRIVE_IMPORT_STAGING');
+assert.strictEqual(retryColumns,34);
+assert.strictEqual(retryAttempts,2);
+
 const stageSheets={};
 context.getDatabase_=()=>({});
 context.Utilities={getUuid:()=>'fake-stage-id'};
