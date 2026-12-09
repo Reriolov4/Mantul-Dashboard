@@ -393,7 +393,7 @@ const fakeBatch={batchId:'MNT-FAKE-PUBLISH',status:'APPROVED',blockers:[],
   {sourceKey:'EPM_MONTHLY',fileId:'file-epm',md5Checksum:'md5-epm',modifiedTime:'mtime-epm'},
   {sourceKey:'DB_DAILY',fileId:'file-db',md5Checksum:'md5-db',modifiedTime:'mtime-db'},
   {sourceKey:'GMP_DAILY',fileId:'file-gmp',md5Checksum:'md5-gmp',modifiedTime:'mtime-gmp'},
-  {sourceKey:'STOCK_EPM',skipped:true}
+  {sourceKey:'STOCK_EPM',kind:'stock',fileId:'file-stock',md5Checksum:'stock-changed',modifiedTime:'stock-changed',skipped:false}
  ],warnings:[{code:'SNAPSHOT_REMOVES_OLD_RAW_ROWS',count:1}]};
 context.inspectMantulDriveImportBatch=()=>fakeBatch;
 context.mantulImportReadBatchSalesRows_=()=>[p1RawA,p1RawB];
