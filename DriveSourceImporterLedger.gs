@@ -121,10 +121,6 @@ function stageMantulDriveSourceImport(sourceKeys) {
     var sourceFailures=(preview.sourceErrors||[]).map(function(x){
       return {sourceKey:x.sourceKey,error:x.error||'Unknown source read/parse error'};
     });
-    Logger.log('MANTUL DRIVE IMPORT STAGING BLOCKED\\n'+JSON.stringify({
-      ok:false,stage:'SOURCE_PREVIEW',sourceFailures:sourceFailures,
-      productionWritesPerformed:false
-    },null,2));
     throw new Error('Staging dibatalkan: sumber sales gagal dibaca/diparse. Detail sumber: '+JSON.stringify(sourceFailures));
   }
   var salesStage=[],stockStage=[],ledgerEvents=[],sourceSummaries=[];
