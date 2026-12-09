@@ -494,9 +494,9 @@ function mantulImportBuildMonthReplacementPlan_(rawRows,stagedRows,year,month) {
 }
 
 /**
- * Read-only operational preview of the exact RAW_DATA_SALES replacement delta.
- * Only partitions represented by staged rows are replaced; empty partitions
- * cannot be inferred from a sales file with zero rows and are never guessed.
+ * Read-only operational preview of the exact full-month RAW replacement delta.
+ * Every existing row in the snapshot month is replaced, including old partitions
+ * that have zero rows in the new source snapshot. All other months are retained.
  */
 function previewMantulDriveImportPublishPlan(batchId) {
   var batch=inspectMantulDriveImportBatch(batchId);
@@ -518,7 +518,8 @@ function previewMantulDriveImportPublishPlan(batchId) {
     throw new Error('STAGING_ROW_COUNT_MISMATCH: expected '+batch.stagedSalesRows+', found '+staged.length+'.');
   var raw=ss.getSheetByName('RAW_DATA_SALES');
   if(!raw)throw new Error('RAW_DATA_SALES tidak ditemukan.');
-  var rawValues=raw.getLastRow()<2?[]:raw.getRange(2,1,raw.getLastRow()-1,MANTUL_DRIVE_RAW_HEADERS_.length).getValues();
+  var rawLast=mantulRawLastDataRow_(raw);
+  var rawValues=rawLast<2?[]:raw.getRange(2,1,rawLast-1,MANTUL_DRIVE_RAW_HEADERS_.length).getValues();
   if(!staged.length)throw new Error('EMPTY_STAGED_SALES_SNAPSHOT.');
   var year=Number(staged[0][0]),month=mantulDriveMonthCode_(staged[0][1]);
   var plan=mantulImportBuildMonthReplacementPlan_(rawValues,staged,year,month);
