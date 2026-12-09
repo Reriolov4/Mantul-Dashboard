@@ -257,7 +257,7 @@ function mantulImportP1Key_(row) {
  * new aggregate keys start blank rather than inheriting another customer's target.
  */
 function mantulImportBuildP1MonthRows_(rawRows,existingP1Rows,year,month) {
-  var y=Number(year),m=mantulDriveMonthCode_(month),groups={},prior={};
+  var y=Number(year),m=mantulDriveMonthCode_(month),monthLabel=MANTUL_DRIVE_MONTHS_[MANTUL_DRIVE_MONTHS_.indexOf(m)]||m,groups={},prior={};
   (existingP1Rows||[]).forEach(function(row,index){
     if(!Array.isArray(row)||row.length!==14)throw new Error('P1_EXISTING_ROW_WIDTH_INVALID pada baris '+(index+1)+'.');
     if(Number(row[0])!==y||mantulDriveMonthCode_(row[1])!==m)return;
@@ -270,7 +270,7 @@ function mantulImportBuildP1MonthRows_(rawRows,existingP1Rows,year,month) {
     if(!Array.isArray(row)||row.length!==25)throw new Error('P1_RAW_ROW_WIDTH_INVALID pada baris '+(index+1)+'. Wajib 25 kolom A:Y.');
     if(Number(row[0])!==y||mantulDriveMonthCode_(row[1])!==m)
       throw new Error('P1_RAW_PERIOD_MISMATCH pada baris '+(index+1)+'.');
-    var p1=[row[0],m,row[8],row[5],row[6],row[19],row[21],row[16],row[22],row[23],Number(row[12])||0,row[14]];
+    var p1=[row[0],monthLabel,row[8],row[5],row[6],row[19],row[21],row[16],row[22],row[23],Number(row[12])||0,row[14]];
     var key=mantulImportP1Key_(p1);
     if(!groups[key])groups[key]=p1;
     else groups[key][10]+=Number(row[12])||0;
