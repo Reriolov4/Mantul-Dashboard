@@ -262,6 +262,9 @@ const metadataOutside=context.mantulDriveAssessSourceMetadata_([
 assert.strictEqual(metadataOutside.ok,false);
 
 
+assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportAssertSourceSelection_(['DB_DAILY','EPM_MONTHLY']))),{ok:true,sourceKeys:['DB_DAILY','EPM_MONTHLY']});
+assert.throws(()=>context.mantulImportAssertSourceSelection_(['EPM_DAILY','EPM_MONTHLY']),/SOURCE SELECTION BLOCKED/);
+assert.throws(()=>context.mantulImportAssertSourceSelection_(['EPM_MONTHLY','EPM_DAILY','DB_DAILY']),/tidak boleh berada dalam satu batch/);
 assert.strictEqual(context.mantulImportStableSignature_([1,'NOV',2,'ABC']),context.mantulImportStableSignature_([1,'NOV',2,'ABC']));
 assert.notStrictEqual(context.mantulImportStableSignature_([1,'NOV',2,'ABC']),context.mantulImportStableSignature_([1,'NOV',2,'ABD']));
 const cleanGate=context.mantulImportBuildGate_({ok:true,previews:[{sourceKey:'DB_DAILY',issueCounts:{},reconciliation:[{partition:'2026|NOV|DB MBO|SOO|0',metrics:{rawOnly:0,customerKeyMismatchCandidates:0,cartonMismatchRows:0}}]}],sourcePrecedenceWarnings:[]});
