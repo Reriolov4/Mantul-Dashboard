@@ -446,4 +446,34 @@ const externalPreview=context.previewMantulDriveSourceImport(['DB_DAILY']);
 assert.strictEqual(externalPreview.ok,true);
 assert.strictEqual(externalPreview.previews[0]._parsedRows,undefined);
 
+
+const stageSheets={};
+context.getDatabase_=()=>({});
+context.Utilities={getUuid:()=>'fake-stage-id'};
+context.previewMantulDriveSourceImport=(keys,includeRows)=>{
+ assert.deepStrictEqual(JSON.parse(JSON.stringify(keys)),['DB_DAILY']);
+ assert.strictEqual(includeRows,true);
+ return {ok:true,previews:[{sourceKey:'DB_DAILY',kind:'sales',fileId:'file-db',md5Checksum:'db-md5',
+  modifiedTime:'db-time',issueCounts:{},assumptions:[],_parsedRows:[p1RawA],
+  _lineIdentities:[{sourceLineKey:'DB|LINE-1',identityQuality:'DOCUMENT_COMPOSITE',sourceRowNumber:2}],
+  reconciliation:[]}],sourcePrecedenceWarnings:[]};
+};
+context.mantulDriveSourceFileId_=()=> 'file-db';
+context.Drive={Files:{get:()=>({md5Checksum:'db-md5',modifiedTime:'db-time'})}};
+context.mantulImportEnsureSheet_=(ss,name)=>stageSheets[name]||(stageSheets[name]={
+ lastRow:1,rows:[],getLastRow(){return this.lastRow;},
+ getRange:(row,col)=>({setValue(value){stageSheets[name].lastSet={row:row,col:col,value:value};}})
+});
+context.mantulImportAppend_=(sheet,rows)=>{if(rows&&rows.length){sheet.rows.push(...rows);sheet.lastRow+=rows.length;}};
+context.mantulImportLatestLedger_=()=>({});
+const stagedFake=context.stageMantulDriveSourceImport(['DB_DAILY']);
+assert.strictEqual(stagedFake.ok,true);
+assert.strictEqual(stagedFake.status,'STAGED_AWAITING_OWNER_APPROVAL');
+assert.strictEqual(stagedFake.stagedSalesRows,1);
+assert.strictEqual(stagedFake.ledgerEvents,1);
+assert.strictEqual(stagedFake.sourceSummaries[0].fileId,'file-db');
+assert.strictEqual(stagedFake.sourceSummaries[0].md5Checksum,'db-md5');
+assert.strictEqual(stageSheets.DRIVE_IMPORT_STAGING.rows[0].length,34);
+assert.strictEqual(stageSheets.DRIVE_IMPORT_BATCHES.lastSet.value,'Staging completed. RAW/P1/INDEX/FACT unchanged. Review warnings: 0. Owner approval is required.');
+
 console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length,defaultSources:defaultSources}));
