@@ -5506,3 +5506,14 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - CI #1478 / run 48235945821 dan #1479 / run 48235984587 sukses. CI #1480 / run 48236040670 sedang berjalan untuk tambahan File ID equality check pada staging.
 - Status operasional: kode sudah memiliki satu entrypoint runMantulDriveNovember2026Import(). Fungsi itu otomatis staging, menghitung plan full-month, mencatat persetujuan owner yang sudah diberikan, publish P1+RAW, dan memanggil refresh INDEX/FACT. Jika hard blocker sales masih ada, ia berhenti dengan daftar blocker tanpa menulis RAW/P1. Stock tetap staged/optional, belum dipublish ke target stok karena Page 4 belum memiliki kontrak sheet stock/DOI yang siap dipakai.
 - Belum ada runtime execution terhadap Google Drive/Spreadsheet produksi. Setelah CI #1480 SUCCESS, jalankan entrypoint di Apps Script Editor untuk mendapatkan hasil batch, angka delta, hasil P1/RAW, dan status refresh.
+
+
+### Checkpoint terakhir — 9 Desember 2026
+- Staging memeriksa ulang File ID, MD5, dan modifiedTime. Stock source tidak ikut metadata revalidation saat publish sales karena stock tidak diterbitkan pada milestone ini; perubahan stock tidak boleh menggagalkan publish penjualan.
+- Fake test publisher diperluas untuk membuktikan stock metadata yang berubah tidak menghalangi sales publish.
+- CI #1480 / run 48236040670: SUCCESS; test importer PASS dan Apps Script source push PASS.
+- CI #1481 / run 48236115514: SUCCESS; handoff checkpoint tersinkron.
+- CI #1483 / run 48236175258: SUCCESS; 189 assertions PASS, clasp push --force SUCCESS.
+- Commit kode utama terakhir yang sudah teruji: 217c6bfbd475c6bfbdd1995d47a4b09c1fcab9e8 (test optional stock metadata isolation); source code push melalui CI #1483 sudah berhasil.
+- Operator entrypoint: runMantulDriveNovember2026Import(). Setelah user deploy versi web app yang diinginkan, jalankan fungsi ini satu kali dari Apps Script Editor. Output akan memuat batchId, full-month plan, jumlah baris, warnings, preservasi TARGET/BE, tanggal transaksi terakhir, dan status refresh.
+- Jangan menyatakan November 2026 sudah terbit sebelum entrypoint runtime menghasilkan status PUBLISHED dan latestTransactionDay >= 30. Jika PUBLISHED_REFRESH_PENDING, tunggu/lanjutkan refresh. Jika STAGED_BLOCKED, periksa blocker; jangan paksa publish.
