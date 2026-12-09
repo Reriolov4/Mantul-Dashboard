@@ -46,10 +46,34 @@ function mantulImportStableSignature_(value) {
   return ('00000000'+(h>>>0).toString(16)).slice(-8);
 }
 
+function mantulImportEnsureColumnCapacity_(sh,requiredColumns,sheetName) {
+  var lastError=null;
+  for(var attempt=0;attempt<3;attempt++){
+    try{
+      var current=sh.getMaxColumns();
+      if(current>=requiredColumns)return sh;
+      sh.insertColumnsAfter(current,requiredColumns-current);
+    }catch(err){
+      lastError=err;
+    }
+    // A Spreadsheet service timeout can occur after the server applied the
+    // structural change. Re-read before retrying so we never add columns twice.
+    try{
+      if(sh.getMaxColumns()>=requiredColumns)return sh;
+    }catch(checkErr){
+      lastError=checkErr;
+    }
+    if(attempt<2&&typeof Utilities!=='undefined'&&Utilities.sleep)
+      Utilities.sleep(500*(attempt+1));
+  }
+  throw new Error('Gagal menyiapkan '+requiredColumns+' kolom pada sheet '+sheetName+
+    ' setelah 3 percobaan. '+(lastError&&lastError.message?lastError.message:'Spreadsheet service tidak merespons.'));
+}
+
 function mantulImportEnsureSheet_(ss,name,headers) {
   var sh=ss.getSheetByName(name);
   if(!sh)sh=ss.insertSheet(name);
-  if(sh.getMaxColumns()<headers.length)sh.insertColumnsAfter(sh.getMaxColumns(),headers.length-sh.getMaxColumns());
+  mantulImportEnsureColumnCapacity_(sh,headers.length,name);
   if(sh.getLastRow()===0)sh.getRange(1,1,1,headers.length).setValues([headers]);
   else{
     var actual=sh.getRange(1,1,1,headers.length).getValues()[0];
