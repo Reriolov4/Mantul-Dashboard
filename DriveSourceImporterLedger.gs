@@ -365,6 +365,33 @@ function publishMantulDriveImportBatch(batchId) {
 
 
 /**
+ * Single operator entrypoint for the authorized November 2026 sales refresh.
+ * It previews/stages the fixed Drive sources, records the user's prior
+ * authorization, publishes P1 + RAW, and invokes the dashboard read-model refresh.
+ * It never deploys the web app and never publishes stock rows.
+ */
+function runMantulDriveNovember2026Import() {
+  var keys=mantulImportDefaultSourceKeys_();
+  var staged=stageMantulDriveSourceImport(keys);
+  if(!staged||!staged.ok)throw new Error('DRIVE_IMPORT_STAGE_FAILED: staging tidak menghasilkan batch yang valid.');
+  if(staged.status!=='STAGED_AWAITING_OWNER_APPROVAL'){
+    var blocked=inspectMantulDriveImportBatch(staged.batchId);
+    return {ok:false,status:staged.status,batchId:staged.batchId,
+      blockers:blocked.blockers,warnings:blocked.warnings,
+      message:'Batch berhasil distaging tetapi masih memiliki blocker keras. Tidak ada data produksi yang diubah.'};
+  }
+  var approval=approveMantulDriveImportBatch(staged.batchId,
+    'Owner authorization provided for the November 2026 Drive snapshot import on 9 Dec 2026.');
+  var published=publishMantulDriveImportBatch(staged.batchId);
+  return {ok:true,status:published.status,batchId:staged.batchId,
+    staged:staged,approval:approval,publish:published,
+    message:published.status==='PUBLISHED'
+      ?'Penjualan November 2026 berhasil diterbitkan dan INDEX/FACT selesai direfresh.'
+      :'RAW/P1 sudah diterbitkan; sinkronisasi INDEX/FACT perlu dilanjutkan.'};
+}
+
+
+/**
  * Build a deterministic replacement plan for the exact entity-period partitions
  * represented by a staged sales snapshot. Rows outside those partitions survive
  * byte-for-byte (same cell values and order). This is a pure planner: no sheet
