@@ -373,14 +373,14 @@ function publishMantulDriveImportBatch(batchId) {
   var token=null,committed=false;
   mantulImportTransitionBatchStatus_(batchId,'APPROVED','PUBLISHING','Menyiapkan penggantian partisi November 2026 melalui monthly importer.');
   try{
-    var begun=beginMonthlyDataImportUngated_({year:year,month:month,p1Total:p1Rows.length,rawTotal:rows.length,
+    var begun=beginMonthlyDataImport({year:year,month:month,p1Total:p1Rows.length,rawTotal:rows.length,
       filename:'MANTUL DRIVE IMPORT '+batchId});
     token=begun.token;
     for(var offset=0;offset<rows.length||offset<p1Rows.length;offset+=1000){
       var rawChunk=rows.slice(offset,offset+1000),p1Chunk=p1Rows.slice(offset,offset+1000);
-      if(rawChunk.length||p1Chunk.length)appendMonthlyDataImportChunkUngated_({token:token,rawChunk:rawChunk,p1Chunk:p1Chunk});
+      if(rawChunk.length||p1Chunk.length)appendMonthlyDataImportChunk({token:token,rawChunk:rawChunk,p1Chunk:p1Chunk});
     }
-    var result=finishMonthlyDataImportUngated_({token:token});
+    var result=finishMonthlyDataImport({token:token});
     committed=true;
     mantulImportSetBatchStatus_(batchId,'PUBLISHED_REFRESH_PENDING','RAW_DATA_SALES dan P1_FACT November berhasil diganti. Menjalankan refresh INDEX/FACT.');
     var refresh=null,refreshError='';
@@ -397,7 +397,7 @@ function publishMantulDriveImportBatch(batchId) {
       refreshError:refreshError,stockRowsStaged:batch.stagedStockRows,stockPublishStatus:'STAGED_ONLY_NOT_PUBLISHED'};
   }catch(err){
     if(!committed){
-      if(token){try{abortMonthlyDataImportUngated_({token:token});}catch(abortErr){console.error('Importer session cleanup failed: '+abortErr.message);}}
+      if(token){try{abortMonthlyDataImport({token:token});}catch(abortErr){try{abortMonthlyDataImportUngated_({token:token});}catch(cleanupErr){console.error('Importer session cleanup failed: '+cleanupErr.message);}}}
       mantulImportSetBatchStatus_(batchId,'PUBLISH_FAILED',String(err.message||err));
     }else{
       mantulImportSetBatchStatus_(batchId,'PUBLISHED_REFRESH_PENDING','RAW/P1 sudah committed; refresh perlu dilanjutkan. Error: '+String(err.message||err));
