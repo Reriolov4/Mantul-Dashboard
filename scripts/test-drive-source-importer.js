@@ -243,4 +243,22 @@ const unmappedIssue=unknownResult.issues.find(x=>x.code==='UNMAPPED_CUSTOMER');
 assert.strictEqual(unmappedIssue.customerCode,'999999');
 assert.strictEqual(unmappedIssue.customerName,'CUSTOMER UNKNOWN');
 
+
+const metadataGood=context.mantulDriveAssessSourceMetadata_([
+  {sourceKey:'A',fileId:'id-a',accessible:true,inExpectedFolder:true,nameMatches:true,mimeType:'application/vnd.ms-excel'},
+  {sourceKey:'B',fileId:'id-b',accessible:true,inExpectedFolder:true,nameMatches:false,mimeType:'application/vnd.ms-excel'}
+],'folder-test');
+assert.strictEqual(metadataGood.ok,true);
+assert.strictEqual(metadataGood.warnings.filter(x=>x.code==='SOURCE_NAME_MISMATCH').length,1);
+const metadataDuplicate=context.mantulDriveAssessSourceMetadata_([
+  {sourceKey:'A',fileId:'same-id',accessible:true,inExpectedFolder:true,nameMatches:true},
+  {sourceKey:'B',fileId:'same-id',accessible:true,inExpectedFolder:true,nameMatches:true}
+],'folder-test');
+assert.strictEqual(metadataDuplicate.ok,false);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(metadataDuplicate.duplicateFileIds)),['same-id']);
+const metadataOutside=context.mantulDriveAssessSourceMetadata_([
+  {sourceKey:'A',fileId:'id-a',accessible:true,inExpectedFolder:false,nameMatches:true}
+],'folder-test');
+assert.strictEqual(metadataOutside.ok,false);
+
 console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length}));
