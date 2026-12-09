@@ -366,15 +366,18 @@ function publishMantulDriveImportBatch(batchId) {
     var result=finishMonthlyDataImportUngated_({token:token});
     committed=true;
     mantulImportSetBatchStatus_(batchId,'PUBLISHED_REFRESH_PENDING','RAW_DATA_SALES dan P1_FACT November berhasil diganti. Menjalankan refresh INDEX/FACT.');
-    var refresh=refreshMantulDashboard();
+    var refresh=null,refreshError='';
+    try{refresh=refreshMantulDashboard();}
+    catch(refreshErr){refreshError=String(refreshErr&&refreshErr.message||refreshErr);}
     var complete=!!(refresh&&refresh.ok&&refresh.status==='COMPLETE');
     mantulImportSetBatchStatus_(batchId,complete?'PUBLISHED':'PUBLISHED_REFRESH_PENDING',
-      complete?'RAW/P1 terbit dan refresh INDEX/FACT COMPLETE.':'RAW/P1 terbit; refresh INDEX/FACT masih berjalan atau perlu dilanjutkan.');
+      complete?'RAW/P1 terbit dan refresh INDEX/FACT COMPLETE.':
+        'RAW/P1 sudah committed; refresh INDEX/FACT masih berjalan atau perlu dilanjutkan.'+(refreshError?' Error: '+refreshError:''));
     return {ok:true,batchId:batchId,status:complete?'PUBLISHED':'PUBLISHED_REFRESH_PENDING',
       year:year,month:month,rawRows:rows.length,p1Rows:p1Rows.length,
       p1TargetsPreserved:preservedTargetBECount,p1NewAggregateKeys:p1Rows.length-preservedTargetBECount,
       warnings:batch.warnings||[],sourceSummary:batch.sourceSummary,monthlyImport:result,refresh:refresh,
-      stockRowsStaged:batch.stagedStockRows,stockPublishStatus:'STAGED_ONLY_NOT_PUBLISHED'};
+      refreshError:refreshError,stockRowsStaged:batch.stagedStockRows,stockPublishStatus:'STAGED_ONLY_NOT_PUBLISHED'};
   }catch(err){
     if(!committed){
       if(token){try{abortMonthlyDataImportUngated_({token:token});}catch(abortErr){console.error('Importer session cleanup failed: '+abortErr.message);}}
