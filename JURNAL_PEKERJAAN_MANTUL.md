@@ -2986,3 +2986,16 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Patch belum boleh disebut tersinkron sampai CI test dan exact Apps Script source-push step SUCCESS.
 - Batch lama tetap blocked dan tidak boleh dipaksa approve/publish. Setelah patch tersinkron, buat batch baru melalui entrypoint satu kali; pastikan invalid-date count 0 dan seluruh hard blockers ditinjau sebelum publish.
 - Belum ada Drive read oleh assistant, RAW/P1/INDEX/FACT write, publish, refresh, atau deployment web app. User tetap menangani deployment manual.
+
+
+## 9 Desember 2026 — Fix STAGED_ROW_PERIOD_MISMATCH pada batch November
+
+- Operator menunjukkan baris 3605 EPM_MONTHLY berisi 2026-Oct-31, diikuti baris 3606 DB_DAILY 2026-Nov-25. Baris Oktober adalah tanggal valid yang lolos parser; kegagalan muncul karena preview menganggap seluruh batch multi-source harus satu periode.
+- Audit call path menemukan preview menentukan target dari stagedRows[0], lalu mengirim seluruh batch ke full-month planner. Publish juga menolak multi-periode secara terpisah.
+- Ditambahkan selector target month `mantulImportSelectTargetMonthRows_()`. Preview dan publish sekarang hanya memakai baris 2026-November untuk penggantian snapshot, sementara baris Oktober/periode lain tetap disimpan di staging/ledger dan dilaporkan sebagai excluded. RAW Oktober existing tetap dipertahankan.
+- Regression batch campuran membuktikan hanya baris November masuk ke monthly import; Oktober dihitung dan dilaporkan, bukan dipaksa menjadi November.
+- Source commit `086340a5e8d7d380aa408b102eaf5d83bf98ca6a`; test fixture correction `74c437794d790c163d2f9a45d35d87d7fd3d3cb3`.
+- GitHub Actions #1503 / run `48268335439`: 212 assertions PASS; test step SUCCESS; `Push source to Apps Script` SUCCESS; 41 files pushed.
+- CI #1500 dan #1502 gagal karena ekspektasi fixture test yang keliru; diperbaiki sebelum CI #1503. Hasil final #1503 lulus.
+- Source push bukan web-app deployment. Tidak ada eksekusi Apps Script runtime, publish RAW/P1, refresh INDEX/FACT, atau deployment web app oleh assistant.
+- Langkah berikutnya: refresh Apps Script Editor, lalu jalankan entrypoint satu kali untuk batch baru. Entry point auto-approve dan auto-publish jika semua hard gate lulus. Jangan gunakan batch lama atau force publish. Verifikasi jumlah baris target November, excluded period counts, RAW/P1, dan status refresh INDEX/FACT.
