@@ -10,7 +10,7 @@ const assert = new Proxy(baseAssert, {
   }
 });
 const root = process.argv[2] || require('path').join(__dirname,'..');
-const moduleFiles = ['DriveSourceImporter.gs','DriveSourceImporterSales.gs','DriveSourceImporterStock.gs','DriveSourceImporterRuntime.gs'];
+const moduleFiles = ['DriveSourceImporter.gs','DriveSourceImporterSales.gs','DriveSourceImporterStock.gs','DriveSourceImporterRuntime.gs','DriveSourceImporterLedger.gs'];
 const source = moduleFiles.map(name => fs.readFileSync(require('path').join(root,name),'utf8')).join('\n');
 const context = {console, Date, Math, Number, String, Object, Array, isFinite, Error};
 vm.createContext(context);
@@ -260,5 +260,19 @@ const metadataOutside=context.mantulDriveAssessSourceMetadata_([
   {sourceKey:'A',fileId:'id-a',accessible:true,inExpectedFolder:false,nameMatches:true}
 ],'folder-test');
 assert.strictEqual(metadataOutside.ok,false);
+
+
+assert.strictEqual(context.mantulImportStableSignature_([1,'NOV',2,'ABC']),context.mantulImportStableSignature_([1,'NOV',2,'ABC']));
+assert.notStrictEqual(context.mantulImportStableSignature_([1,'NOV',2,'ABC']),context.mantulImportStableSignature_([1,'NOV',2,'ABD']));
+const cleanGate=context.mantulImportBuildGate_({ok:true,previews:[{sourceKey:'DB_DAILY',issueCounts:{},reconciliation:[{partition:'2026|NOV|DB MBO|SOO|0',metrics:{rawOnly:0,customerKeyMismatchCandidates:0,cartonMismatchRows:0}}]}],sourcePrecedenceWarnings:[]});
+assert.strictEqual(cleanGate.publishGatePassed,true);
+assert.strictEqual(cleanGate.blockers.length,0);
+const blockedGate=context.mantulImportBuildGate_({ok:true,previews:[{sourceKey:'GMP_DAILY',issueCounts:{UNKNOWN_SKU:2},reconciliation:[{partition:'2026|NOV|GMP LGS|SOO|0',metrics:{rawOnly:12,customerKeyMismatchCandidates:0,cartonMismatchRows:0}}]}],sourcePrecedenceWarnings:[]});
+assert.strictEqual(blockedGate.publishGatePassed,false);
+assert.ok(blockedGate.blockers.some(x=>x.code==='SOURCE_ISSUE_UNKNOWN_SKU'));
+assert.ok(blockedGate.blockers.some(x=>x.code==='RAW_ROWS_MISSING_FROM_SOURCE'));
+const precedenceGate=context.mantulImportBuildGate_({ok:true,previews:[],sourcePrecedenceWarnings:['EPM MONTHLY replaces EPM DAILY']});
+assert.strictEqual(precedenceGate.publishGatePassed,false);
+assert.ok(precedenceGate.blockers.some(x=>x.code==='SOURCE_PRECEDENCE_REQUIRES_EXPLICIT_RESOLUTION'));
 
 console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length}));
