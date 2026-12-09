@@ -146,13 +146,13 @@ function stageMantulDriveSourceImport(sourceKeys) {
           JSON.stringify({previousSignature:previous?previous.signature:'',period:String(row[0])+'-'+String(row[1]),
             subdist:row[8],itemCode:row[3],customerCode:row[9]})]);
       });
-      sourceSummaries.push({sourceKey:key,kind:'sales',rows:parsed.rows.length,md5Checksum:loaded.meta.md5Checksum||''});
+      sourceSummaries.push({sourceKey:key,kind:'sales',rows:parsed.rows.length,fileId:fileId,md5Checksum:loaded.meta.md5Checksum||'',modifiedTime:loaded.meta.modifiedTime||''});
     }else{
       parsed.rows.forEach(function(row,i){
         var sig=mantulImportStableSignature_(row);
         stockStage.push([batchId,key,fileId,loaded.meta.md5Checksum||'',loaded.meta.modifiedTime||'',i+1,sig,JSON.stringify(row)]);
       });
-      sourceSummaries.push({sourceKey:key,kind:'stock',rows:parsed.rows.length,md5Checksum:loaded.meta.md5Checksum||''});
+      sourceSummaries.push({sourceKey:key,kind:'stock',rows:parsed.rows.length,fileId:fileId,md5Checksum:loaded.meta.md5Checksum||'',modifiedTime:loaded.meta.modifiedTime||''});
     }
   });
   Object.keys(currentBySource).forEach(function(key){
@@ -308,6 +308,13 @@ function publishMantulDriveImportBatch(batchId) {
   var required=['EPM_MONTHLY','DB_DAILY','GMP_DAILY'];
   required.forEach(function(key){if(batch.sourceKeys.indexOf(key)<0)throw new Error('PUBLISH_BLOCKED: snapshot lengkap November wajib mencakup '+key+'.');});
   if(batch.sourceKeys.indexOf('EPM_DAILY')>=0)throw new Error('PUBLISH_BLOCKED: EPM_DAILY tidak boleh diterbitkan bersama EPM_MONTHLY.');
+  (batch.sourceSummary||[]).forEach(function(source){
+    if(!source.fileId)throw new Error('PUBLISH_BLOCKED: metadata File ID tidak tersimpan untuk '+source.sourceKey+'. Stage ulang batch.');
+    var meta=Drive.Files.get(source.fileId,{fields:'id,md5Checksum,modifiedTime',supportsAllDrives:true});
+    if(String(meta.md5Checksum||'')!==String(source.md5Checksum||'')||
+       String(meta.modifiedTime||'')!==String(source.modifiedTime||''))
+      throw new Error('PUBLISH_BLOCKED: file sumber berubah setelah staging ('+source.sourceKey+'). Preview dan staging ulang sebelum publish.');
+  });
   var rows=mantulImportReadBatchSalesRows_(batch);
   if(!rows.length)throw new Error('PUBLISH_BLOCKED: tidak ada baris sales staged.');
   var period=String(Number(rows[0][0]))+'|'+mantulDriveMonthCode_(rows[0][1]);
