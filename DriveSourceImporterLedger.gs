@@ -257,7 +257,8 @@ function mantulImportP1Key_(row) {
  * new aggregate keys start blank rather than inheriting another customer's target.
  */
 function mantulImportBuildP1MonthRows_(rawRows,existingP1Rows,year,month) {
-  var y=Number(year),m=mantulDriveMonthCode_(month),monthLabel=MANTUL_DRIVE_MONTHS_[MANTUL_DRIVE_MONTHS_.indexOf(m)]||m,groups={},prior={};
+  var y=Number(year),m=mantulDriveMonthCode_(month),monthLabel=m,groups={},prior={};
+  for(var mi=0;mi<MANTUL_DRIVE_MONTHS_.length;mi++)if(mantulDriveMonthCode_(MANTUL_DRIVE_MONTHS_[mi])===m){monthLabel=MANTUL_DRIVE_MONTHS_[mi];break;}
   (existingP1Rows||[]).forEach(function(row,index){
     if(!Array.isArray(row)||row.length!==14)throw new Error('P1_EXISTING_ROW_WIDTH_INVALID pada baris '+(index+1)+'.');
     if(Number(row[0])!==y||mantulDriveMonthCode_(row[1])!==m)return;
