@@ -180,7 +180,7 @@ function inspectMantulDriveSourceRegistryReadOnly() {
 }
 
 function previewMantulDriveSourceImport(sourceKeys) {
-  var keys=Array.isArray(sourceKeys)&&sourceKeys.length?sourceKeys:Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_);
+  var keys=Array.isArray(sourceKeys)&&sourceKeys.length?sourceKeys:mantulImportDefaultSourceKeys_();
   var masters=mantulDriveBuildMasters_(),previews=[],allIssues=[],salesRowsByKey={},sourceErrors=[];
   keys.forEach(function(key){
     var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key];
