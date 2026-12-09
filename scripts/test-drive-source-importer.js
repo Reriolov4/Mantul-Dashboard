@@ -305,6 +305,40 @@ assert.throws(()=>context.mantulImportBuildPartitionReplacementPlan_([rawPlanA],
 assert.throws(()=>context.mantulImportBuildPartitionReplacementPlan_([rawPlanA],[]),/EMPTY_STAGED_SALES_SNAPSHOT/);
 
 
+
+const p1Base=[2026,'Nov','EPM BAC','SUB','BRAND','CAT','B7','PIC','PF M','PF Q',0,'SOO',123456,654321];
+const p1RawA=Array(25).fill(''),p1RawB=Array(25).fill('');
+[p1RawA,p1RawB].forEach(r=>{r[0]=2026;r[1]='Nov';r[8]='EPM BAC';r[5]='SUB';r[6]='BRAND';r[19]='CAT';r[21]='B7';r[16]='PIC';r[22]='PF M';r[23]='PF Q';r[14]='SOO';});
+p1RawA[12]=100;p1RawB[12]=250;p1RawB[2]=3;p1RawB[3]='XYZ02';
+const p1Built=context.mantulImportBuildP1MonthRows_([p1RawA,p1RawB],[p1Base],2026,'Nov');
+assert.strictEqual(p1Built.length,1);
+assert.strictEqual(p1Built[0][10],350);
+assert.strictEqual(p1Built[0][12],123456);
+assert.strictEqual(p1Built[0][13],654321);
+const p1New=p1RawA.slice();p1New[8]='GMP BAC';p1New[12]=75;
+const p1WithNew=context.mantulImportBuildP1MonthRows_([p1RawA,p1New],[p1Base],2026,'Nov');
+assert.strictEqual(p1WithNew.length,2);
+assert.strictEqual(p1WithNew.filter(r=>r[2]==='GMP BAC')[0][12],'');
+assert.throws(()=>context.mantulImportBuildP1MonthRows_([p1RawA.slice(0,20)],[],2026,'Nov'),/P1_RAW_ROW_WIDTH_INVALID/);
+assert.throws(()=>context.mantulImportBuildP1MonthRows_([p1RawA],[],2026,'Oct'),/P1_RAW_PERIOD_MISMATCH/);
+const snapshotGate=context.mantulImportBuildGate_({ok:true,previews:[
+ {sourceKey:'EPM_MONTHLY',kind:'sales',issueCounts:{UNMAPPED_CUSTOMER:16},reconciliation:[{partition:'2026|NOV|EPM BAC|SOO|EPM BAC',metrics:{rawOnly:48,customerKeyMismatchCandidates:226,cartonMismatchRows:292}}]},
+ {sourceKey:'STOCK_GMP_LSE',kind:'stock',issueCounts:{UNKNOWN_STOCK_SKU:87},reconciliation:[]}
+],sourcePrecedenceWarnings:[]});
+assert.strictEqual(snapshotGate.publishGatePassed,true);
+assert.strictEqual(snapshotGate.blockers.length,0);
+assert.ok(snapshotGate.warnings.some(x=>x.code==='SNAPSHOT_REMOVES_OLD_RAW_ROWS'));
+assert.ok(snapshotGate.warnings.some(x=>x.code==='SOURCE_CUSTOMER_CODE_REPLACES_OLD_CODE'));
+assert.ok(snapshotGate.warnings.some(x=>x.code==='CARTON_RECALCULATED_FROM_CURRENT_SKU_UOM'));
+assert.ok(snapshotGate.warnings.some(x=>x.code==='SOURCE_REVIEW_UNMAPPED_CUSTOMER'));
+assert.ok(snapshotGate.warnings.some(x=>x.code==='SOURCE_REVIEW_UNKNOWN_STOCK_SKU'));
+const hardGate=context.mantulImportBuildGate_({ok:true,previews:[
+ {sourceKey:'EPM_MONTHLY',kind:'sales',issueCounts:{UNKNOWN_SKU:1},reconciliation:[]}
+],sourcePrecedenceWarnings:[]});
+assert.strictEqual(hardGate.publishGatePassed,false);
+assert.ok(hardGate.blockers.some(x=>x.code==='SOURCE_ISSUE_UNKNOWN_SKU'));
+
+
 // Default source set avoids the EPM Daily + Monthly overlap trap.
 const defaultSources=context.mantulImportDefaultSourceKeys_();
 assert.ok(defaultSources.includes('EPM_MONTHLY'));
