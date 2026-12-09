@@ -354,6 +354,14 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(monthPlan.rows[0])),rawPlanOuts
 assert.strictEqual(monthPlan.rows[1][12],75000);
 assert.throws(()=>context.mantulImportBuildMonthReplacementPlan_([rawPlanA],[rawPlanOutside],2026,'Nov'),/STAGED_ROW_PERIOD_MISMATCH/);
 
+const octoberStaged=p1RawA.slice();octoberStaged[0]=2026;octoberStaged[1]='Oct';octoberStaged[2]=31;
+const targetSelection=context.mantulImportSelectTargetMonthRows_([p1RawA,octoberStaged,p1RawB],2026,'Nov');
+assert.strictEqual(targetSelection.rows.length,2);
+assert.strictEqual(targetSelection.excludedRows,1);
+assert.strictEqual(targetSelection.periodCounts['2026|NOV'],2);
+assert.strictEqual(targetSelection.periodCounts['2026|OCT'],1);
+assert.throws(()=>context.mantulImportSelectTargetMonthRows_([octoberStaged],2026,'Nov'),/STAGED_ROW_PERIOD_INVALID/);
+
 
 const stockOptionalGate=context.mantulImportBuildGate_({ok:true,previews:[
  {sourceKey:'STOCK_DB_BAC',kind:'stock',accessible:false,parseOk:false,error:'stock unavailable'},
@@ -390,7 +398,7 @@ const sourceMeta={
 };
 context.Drive={Files:{get:(id)=>sourceMeta[id]}};
 const fakeBatch={batchId:'MNT-FAKE-PUBLISH',status:'APPROVED',blockers:[],
- sourceKeys:['EPM_MONTHLY','DB_DAILY','GMP_DAILY','STOCK_EPM'],stagedSalesRows:2,stagedStockRows:0,
+ sourceKeys:['EPM_MONTHLY','DB_DAILY','GMP_DAILY','STOCK_EPM'],stagedSalesRows:3,stagedStockRows:0,
  sourceSummary:[
   {sourceKey:'EPM_MONTHLY',fileId:'file-epm',md5Checksum:'md5-epm',modifiedTime:'mtime-epm'},
   {sourceKey:'DB_DAILY',fileId:'file-db',md5Checksum:'md5-db',modifiedTime:'mtime-db'},
@@ -398,7 +406,7 @@ const fakeBatch={batchId:'MNT-FAKE-PUBLISH',status:'APPROVED',blockers:[],
   {sourceKey:'STOCK_EPM',kind:'stock',fileId:'file-stock',md5Checksum:'stock-changed',modifiedTime:'stock-changed',skipped:false}
  ],warnings:[{code:'SNAPSHOT_REMOVES_OLD_RAW_ROWS',count:1}]};
 context.inspectMantulDriveImportBatch=()=>fakeBatch;
-context.mantulImportReadBatchSalesRows_=()=>[p1RawA,p1RawB];
+context.mantulImportReadBatchSalesRows_=()=>[p1RawA,octoberStaged,p1RawB];
 const publisherCalls={transitions:[],statuses:[],begin:null,chunks:[],finished:null};
 context.mantulImportTransitionBatchStatus_=(id,from,to)=>{publisherCalls.transitions.push([from,to]);};
 context.mantulImportSetBatchStatus_=(id,status)=>{publisherCalls.statuses.push(status);};
@@ -411,6 +419,8 @@ assert.strictEqual(publishedFake.ok,true);
 assert.strictEqual(publishedFake.status,'PUBLISHED');
 assert.strictEqual(publishedFake.latestTransactionDay,30);
 assert.strictEqual(publishedFake.rawRows,2);
+assert.strictEqual(publishedFake.excludedOutOfPeriodRows,1);
+assert.strictEqual(publishedFake.excludedPeriodCounts['2026|OCT'],1);
 assert.strictEqual(publishedFake.p1Rows,1);
 assert.strictEqual(publishedFake.p1TargetsPreserved,1);
 assert.strictEqual(publishedFake.p1NewAggregateKeys,0);
