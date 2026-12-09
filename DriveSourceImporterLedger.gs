@@ -81,7 +81,10 @@ function mantulImportBuildGate_(previewResult) {
   var blockers=[],warnings=[];
   if(!previewResult||!previewResult.ok)blockers.push({code:'SOURCE_PREVIEW_NOT_COMPLETE'});
   (previewResult&&previewResult.previews||[]).forEach(function(p){
-    if(p.accessible===false||p.parseOk===false)blockers.push({code:'SOURCE_NOT_READABLE',sourceKey:p.sourceKey});
+    if(p.accessible===false||p.parseOk===false){
+      var unreadable={code:'SOURCE_NOT_READABLE',sourceKey:p.sourceKey,error:p.error||''};
+      (p.kind==='stock'?warnings:blockers).push(p.kind==='stock'?{code:'STOCK_SOURCE_SKIPPED',sourceKey:p.sourceKey,error:p.error||''}:unreadable);
+    }
     Object.keys(p.issueCounts||{}).forEach(function(code){
       var count=p.issueCounts[code]||0;
       if(!count)return;
@@ -125,11 +128,29 @@ function stageMantulDriveSourceImport(sourceKeys) {
   var latest=mantulImportLatestLedger_(ledgerSheet),seenThisBatch={},currentBySource={},currentPartitions={};
   keys.forEach(function(key){
     var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key],fileId=mantulDriveSourceFileId_(key);
-    var loaded=mantulDriveReadMatrix_(fileId),p=preview.previews.filter(function(x){return x.sourceKey===key;})[0];
-    if(!p||p.md5Checksum!==String(loaded.meta.md5Checksum||'')||p.modifiedTime!==loaded.meta.modifiedTime)
+    var p=preview.previews.filter(function(x){return x.sourceKey===key;})[0];
+    if(cfg.kind==='stock'&&(!p||p.accessible===false||p.parseOk===false)){
+      sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:fileId,skipped:true,error:p&&p.error||'Stock source tidak siap.'});
+      return;
+    }
+    var loaded=mantulDriveReadMatrix_(fileId);
+    if(!p||p.md5Checksum!==String(loaded.meta.md5Checksum||'')||p.modifiedTime!==loaded.meta.modifiedTime){
+      if(cfg.kind==='stock'){
+        sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:fileId,skipped:true,error:'File berubah setelah preview.'});
+        return;
+      }
       throw new Error('Sumber berubah setelah preview: '+key+'. Jalankan preview ulang; tidak ada staging yang ditulis.');
-    var parsed=cfg.kind==='sales'?mantulDriveParseSales_(key,loaded.sheets[0].rows,masters):
-      mantulDriveParseStock_(key,loaded.sheets);
+    }
+    var parsed;
+    try{parsed=cfg.kind==='sales'?mantulDriveParseSales_(key,loaded.sheets[0].rows,masters):
+      mantulDriveParseStock_(key,loaded.sheets);}
+    catch(parseError){
+      if(cfg.kind==='stock'){
+        sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:fileId,skipped:true,error:String(parseError.message||parseError)});
+        return;
+      }
+      throw parseError;
+    }
     if(cfg.kind==='sales'){
       if(parsed.rows.length!==parsed.lineIdentities.length)
         throw new Error('Jumlah baris dan identitas tidak sejajar pada '+key+'. Staging dibatalkan.');
@@ -321,6 +342,7 @@ function publishMantulDriveImportBatch(batchId) {
   required.forEach(function(key){if(batch.sourceKeys.indexOf(key)<0)throw new Error('PUBLISH_BLOCKED: snapshot lengkap November wajib mencakup '+key+'.');});
   if(batch.sourceKeys.indexOf('EPM_DAILY')>=0)throw new Error('PUBLISH_BLOCKED: EPM_DAILY tidak boleh diterbitkan bersama EPM_MONTHLY.');
   (batch.sourceSummary||[]).forEach(function(source){
+    if(source.skipped)return;
     if(!source.fileId)throw new Error('PUBLISH_BLOCKED: metadata File ID tidak tersimpan untuk '+source.sourceKey+'. Stage ulang batch.');
     var meta=Drive.Files.get(source.fileId,{fields:'id,md5Checksum,modifiedTime',supportsAllDrives:true});
     if(String(meta.md5Checksum||'')!==String(source.md5Checksum||'')||
