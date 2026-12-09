@@ -37,6 +37,7 @@ function mantulImportStableSignature_(value) {
 function mantulImportEnsureSheet_(ss,name,headers) {
   var sh=ss.getSheetByName(name);
   if(!sh)sh=ss.insertSheet(name);
+  if(sh.getMaxColumns()<headers.length)sh.insertColumnsAfter(sh.getMaxColumns(),headers.length-sh.getMaxColumns());
   if(sh.getLastRow()===0)sh.getRange(1,1,1,headers.length).setValues([headers]);
   else{
     var actual=sh.getRange(1,1,1,headers.length).getValues()[0];
@@ -48,7 +49,8 @@ function mantulImportEnsureSheet_(ss,name,headers) {
 
 function mantulImportAppend_(sheet,rows) {
   if(!rows||!rows.length)return;
-  var start=sheet.getLastRow()+1;
+  var start=sheet.getLastRow()+1,requiredLast=start+rows.length-1;
+  if(sheet.getMaxRows()<requiredLast)sheet.insertRowsAfter(sheet.getMaxRows(),requiredLast-sheet.getMaxRows());
   sheet.getRange(start,1,rows.length,rows[0].length).setValues(rows);
 }
 
@@ -58,7 +60,7 @@ function mantulImportLatestLedger_(ledgerSheet) {
   var values=ledgerSheet.getRange(2,1,last-1,MANTUL_IMPORT_LEDGER_HEADERS_.length).getValues();
   values.forEach(function(r){
     var sourceKey=String(r[2]||''),lineKey=String(r[3]||'');
-    if(sourceKey&&lineKey)latest[sourceKey+'|'+lineKey]={signature:String(r[4]||''),eventType:String(r[5]||'')};
+    if(sourceKey&&lineKey)latest[sourceKey+'|'+lineKey]={signature:String(r[4]||''),eventType:String(r[5]||''),targetKey:String(r[10]||'')};
   });
   return latest;
 }
@@ -98,7 +100,7 @@ function stageMantulDriveSourceImport(sourceKeys) {
   var stagingSheet=mantulImportEnsureSheet_(controlSs,MANTUL_IMPORT_STAGING_SHEET_,MANTUL_IMPORT_STAGING_HEADERS_);
   var stockSheet=mantulImportEnsureSheet_(controlSs,MANTUL_IMPORT_STOCK_STAGING_SHEET_,MANTUL_IMPORT_STOCK_HEADERS_);
   var ledgerSheet=mantulImportEnsureSheet_(controlSs,MANTUL_IMPORT_LEDGER_SHEET_,MANTUL_IMPORT_LEDGER_HEADERS_);
-  var latest=mantulImportLatestLedger_(ledgerSheet),seenThisBatch={},currentBySource={};
+  var latest=mantulImportLatestLedger_(ledgerSheet),seenThisBatch={},currentBySource={},currentPartitions={};
   keys.forEach(function(key){
     var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key],fileId=mantulDriveSourceFileId_(key);
     var loaded=mantulDriveReadMatrix_(fileId),p=preview.previews.filter(function(x){return x.sourceKey===key;})[0];
@@ -109,11 +111,12 @@ function stageMantulDriveSourceImport(sourceKeys) {
     if(cfg.kind==='sales'){
       if(parsed.rows.length!==parsed.lineIdentities.length)
         throw new Error('Jumlah baris dan identitas tidak sejajar pada '+key+'. Staging dibatalkan.');
-      currentBySource[key]={};
+      currentBySource[key]={};currentPartitions[key]={};
       parsed.rows.forEach(function(row,i){
         var ident=parsed.lineIdentities[i],sig=mantulImportStableSignature_(row),ledgerKey=key+'|'+ident.sourceLineKey;
         if(seenThisBatch[ledgerKey])throw new Error('Identitas baris duplikat dalam batch: '+ledgerKey);
         seenThisBatch[ledgerKey]=true;currentBySource[key][ident.sourceLineKey]=true;
+        currentPartitions[key][mantulDriveSalesTargetKey_(row)]=true;
         var previous=latest[ledgerKey],eventType=!previous?'NEW':(previous.signature===sig?'UNCHANGED':'CHANGED');
         salesStage.push([batchId,key,fileId,loaded.meta.md5Checksum||'',loaded.meta.modifiedTime||'',
           ident.sourceLineKey,ident.identityQuality,ident.sourceRowNumber,sig].concat(row));
@@ -135,21 +138,31 @@ function stageMantulDriveSourceImport(sourceKeys) {
     Object.keys(latest).forEach(function(ledgerKey){
       if(ledgerKey.indexOf(key+'|')!==0)return;
       var lineKey=ledgerKey.slice(key.length+1);
-      if(!currentBySource[key][lineKey]&&latest[ledgerKey].eventType!=='MISSING_FROM_SOURCE'){
+      var priorTarget=latest[ledgerKey].targetKey;
+      if(priorTarget&&currentPartitions[key][priorTarget]&&!currentBySource[key][lineKey]&&latest[ledgerKey].eventType!=='MISSING_FROM_SOURCE'){
         ledgerEvents.push([createdAt,batchId,key,lineKey,latest[ledgerKey].signature,'MISSING_FROM_SOURCE',
-          'PREVIOUSLY_SEEN','','', '', '',JSON.stringify({note:'Previously staged line is absent from current source snapshot; review only, never auto-delete.'})]);
+          'PREVIOUSLY_SEEN','','', '', priorTarget,JSON.stringify({note:'Previously staged line is absent from the current source snapshot for the same entity-period partition; review only, never auto-delete.'})]);
       }
     });
   });
   var gate=mantulImportBuildGate_(preview);
-  // Append in one operation per sheet only after every source has parsed and revalidated.
-  mantulImportAppend_(stagingSheet,salesStage);
-  mantulImportAppend_(stockSheet,stockStage);
-  mantulImportAppend_(ledgerSheet,ledgerEvents);
-  var batchStatus=gate.publishGatePassed?'STAGED_AWAITING_OWNER_APPROVAL':'STAGED_BLOCKED';
-  mantulImportAppend_(batchSheet,[[batchId,createdAt,batchStatus,JSON.stringify(keys),
+  // Persist the batch envelope first so interrupted multi-sheet writes remain detectable.
+  var batchRow=batchSheet.getLastRow()+1;
+  mantulImportAppend_(batchSheet,[[batchId,createdAt,'STAGING',JSON.stringify(keys),
     JSON.stringify(sourceSummaries),JSON.stringify(gate.blockers),salesStage.length,stockStage.length,
-    'Staging only. RAW/P1/INDEX/FACT unchanged. Owner approval and a separate publisher are required.']]);
+    'Staging in progress. Production tables are not touched.']]);
+  try{
+    mantulImportAppend_(stagingSheet,salesStage);
+    mantulImportAppend_(stockSheet,stockStage);
+    mantulImportAppend_(ledgerSheet,ledgerEvents);
+    var batchStatus=gate.publishGatePassed?'STAGED_AWAITING_OWNER_APPROVAL':'STAGED_BLOCKED';
+    batchSheet.getRange(batchRow,3).setValue(batchStatus);
+    batchSheet.getRange(batchRow,9).setValue('Staging completed. RAW/P1/INDEX/FACT unchanged. Owner approval and a separate publisher are required.');
+  }catch(stageError){
+    batchSheet.getRange(batchRow,3).setValue('STAGING_FAILED');
+    batchSheet.getRange(batchRow,9).setValue(String(stageError.message||stageError));
+    throw stageError;
+  }
   return {ok:true,batchId:batchId,status:batchStatus,sourceSummaries:sourceSummaries,
     stagedSalesRows:salesStage.length,stagedStockRows:stockStage.length,ledgerEvents:ledgerEvents.length,
     gate:gate,productionSheetsWritten:[],controlSheetsWritten:[MANTUL_IMPORT_BATCH_SHEET_,
