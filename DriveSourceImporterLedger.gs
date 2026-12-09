@@ -163,17 +163,17 @@ function stageMantulDriveSourceImport(sourceKeys) {
         salesStage.push([batchId,key,fileId,meta.md5Checksum||'',meta.modifiedTime||'',
           ident.sourceLineKey,ident.identityQuality,ident.sourceRowNumber,sig].concat(row));
         ledgerEvents.push([createdAt,batchId,key,ident.sourceLineKey,sig,eventType,ident.identityQuality,
-          fileId,loaded.meta.md5Checksum||'',ident.sourceRowNumber,mantulDriveSalesTargetKey_(row),
+          fileId,meta.md5Checksum||'',ident.sourceRowNumber,mantulDriveSalesTargetKey_(row),
           JSON.stringify({previousSignature:previous?previous.signature:'',period:String(row[0])+'-'+String(row[1]),
             subdist:row[8],itemCode:row[3],customerCode:row[9]})]);
       });
-      sourceSummaries.push({sourceKey:key,kind:'sales',rows:parsed.rows.length,fileId:fileId,md5Checksum:loaded.meta.md5Checksum||'',modifiedTime:loaded.meta.modifiedTime||'',assumptions:parsed.assumptions||[]});
+      sourceSummaries.push({sourceKey:key,kind:'sales',rows:parsed.rows.length,fileId:fileId,md5Checksum:meta.md5Checksum||'',modifiedTime:meta.modifiedTime||'',assumptions:parsed.assumptions||[]});
     }else{
       parsed.rows.forEach(function(row,i){
         var sig=mantulImportStableSignature_(row);
-        stockStage.push([batchId,key,fileId,loaded.meta.md5Checksum||'',loaded.meta.modifiedTime||'',i+1,sig,JSON.stringify(row)]);
+        stockStage.push([batchId,key,fileId,meta.md5Checksum||'',meta.modifiedTime||'',i+1,sig,JSON.stringify(row)]);
       });
-      sourceSummaries.push({sourceKey:key,kind:'stock',rows:parsed.rows.length,fileId:fileId,md5Checksum:loaded.meta.md5Checksum||'',modifiedTime:loaded.meta.modifiedTime||'',assumptions:parsed.assumptions||[]});
+      sourceSummaries.push({sourceKey:key,kind:'stock',rows:parsed.rows.length,fileId:fileId,md5Checksum:meta.md5Checksum||'',modifiedTime:meta.modifiedTime||'',assumptions:parsed.assumptions||[]});
     }
   });
   Object.keys(currentBySource).forEach(function(key){
