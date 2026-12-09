@@ -217,7 +217,7 @@ function previewMantulDriveSourceImport(sourceKeys) {
     }catch(err){
       var error=String(err.message||err);
       sourceErrors.push({sourceKey:key,error:error});
-      previews.push({sourceKey:key,accessible:false,parseOk:false,error:error});
+      previews.push({sourceKey:key,kind:cfg.kind,accessible:false,parseOk:false,error:error});
       allIssues.push({sourceKey:key,counts:{SOURCE_READ_OR_PARSE_ERROR:1},samples:[{code:'SOURCE_READ_OR_PARSE_ERROR',message:error}]});
     }
   });
@@ -236,7 +236,8 @@ function previewMantulDriveSourceImport(sourceKeys) {
       });
     });
   }
-  return {ok:sourceErrors.length===0,partial:sourceErrors.length>0,sourceErrors:sourceErrors,
+  var salesSourceErrors=sourceErrors.filter(function(x){return MANTUL_DRIVE_SOURCE_REGISTRY_[x.sourceKey].kind==='sales';});
+  return {ok:salesSourceErrors.length===0,partial:sourceErrors.length>0,sourceErrors:sourceErrors,
     sourceFilesUnchanged:true,databaseWrites:false,temporaryDriveConversions:true,publishAllowed:false,
     sourcePrecedenceWarnings:sourcePrecedenceWarnings,previews:previews,issues:allIssues,
     message:'Preview selesai. Kegagalan satu file tidak menghentikan preview file lain. File sumber tidak diubah dan database tidak ditulis. Excel dikonversi sementara lalu dihapus. Publish belum tersedia sampai ledger, UOM/crosswalk, source precedence, dan P1 TARGET/BE preservation tervalidasi.'};
