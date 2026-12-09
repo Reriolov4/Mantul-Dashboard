@@ -132,21 +132,51 @@ function configureMantulDriveSourceRegistryFromFolder() {
   return result;
 }
 
+/**
+ * Pure metadata gate for the configured Drive registry.
+ * Filename differences are warnings (IDs are authoritative); inaccessible,
+ * out-of-folder, or reused IDs block the registry from being considered ready.
+ */
+function mantulDriveAssessSourceMetadata_(records,folderId) {
+  var idCounts={},warnings=[];
+  (records||[]).forEach(function(r){
+    if(r&&r.accessible&&r.fileId)idCounts[r.fileId]=(idCounts[r.fileId]||0)+1;
+  });
+  var duplicateFileIds=Object.keys(idCounts).filter(function(id){return idCounts[id]>1;});
+  var duplicateSet={};duplicateFileIds.forEach(function(id){duplicateSet[id]=true;});
+  var sources=(records||[]).map(function(r){
+    var x=Object.assign({},r);
+    x.duplicateFileId=!!(x.fileId&&duplicateSet[x.fileId]);
+    if(x.accessible&&!x.nameMatches)warnings.push({sourceKey:x.sourceKey,code:'SOURCE_NAME_MISMATCH',
+      expectedName:x.expectedName,actualName:x.actualName});
+    if(x.accessible&&!x.mimeType)warnings.push({sourceKey:x.sourceKey,code:'SOURCE_MIME_TYPE_MISSING'});
+    if(x.duplicateFileId)warnings.push({sourceKey:x.sourceKey,code:'DUPLICATE_SOURCE_FILE_ID'});
+    if(x.accessible&&!x.inExpectedFolder)warnings.push({sourceKey:x.sourceKey,code:'SOURCE_OUTSIDE_CONFIGURED_FOLDER'});
+    return x;
+  });
+  var ok=!!folderId&&sources.length===Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_).length&&
+    sources.every(function(x){return x.accessible&&x.inExpectedFolder&&!x.duplicateFileId;});
+  return {ok:ok,duplicateFileIds:duplicateFileIds,warnings:warnings,sources:sources};
+}
+
 function inspectMantulDriveSourceRegistryReadOnly() {
-  var out=[];
+  var out=[],folderId=mantulDriveSourceFolderId_();
   Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_).forEach(function(key){
     var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key],fileId;
     try{
       fileId=mantulDriveSourceFileId_(key);
       var meta=Drive.Files.get(fileId,{fields:'id,name,mimeType,modifiedTime,md5Checksum,size,parents',supportsAllDrives:true});
-      out.push({sourceKey:key,expectedName:cfg.expectedName,fileId:fileId,actualName:meta.name,mimeType:meta.mimeType,
+      out.push({sourceKey:key,expectedName:cfg.expectedName,fileId:fileId,actualName:meta.name,mimeType:meta.mimeType||'',
         modifiedTime:meta.modifiedTime,md5Checksum:meta.md5Checksum||'',size:meta.size||'',parentIds:meta.parents||[],
-        accessible:true,inExpectedFolder:(meta.parents||[]).indexOf(mantulDriveSourceFolderId_())>=0,
+        accessible:true,inExpectedFolder:(meta.parents||[]).indexOf(folderId)>=0,
         nameMatches:mantulDriveNorm_(meta.name)===mantulDriveNorm_(cfg.expectedName)});
-    }catch(err){out.push({sourceKey:key,expectedName:cfg.expectedName,accessible:false,error:String(err.message||err)});}
+    }catch(err){out.push({sourceKey:key,expectedName:cfg.expectedName,fileId:fileId||'',accessible:false,
+      inExpectedFolder:false,error:String(err.message||err)});}
   });
-  return {ok:out.every(function(x){return x.accessible;}),readOnly:true,sourceFolderId:mantulDriveSourceFolderId_(),
-    sources:out,note:'Metadata inspection only; no source file is changed and no spreadsheet is written.'};
+  var assessed=mantulDriveAssessSourceMetadata_(out,folderId);
+  return {ok:assessed.ok,readOnly:true,sourceFolderId:folderId,duplicateFileIds:assessed.duplicateFileIds,
+    warnings:assessed.warnings,sources:assessed.sources,
+    note:'Metadata inspection only. IDs must be unique and files must be accessible inside the configured folder. Filename differences are warnings; no source file or spreadsheet is changed.'};
 }
 
 function previewMantulDriveSourceImport(sourceKeys) {
