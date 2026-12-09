@@ -231,7 +231,7 @@ function publishMantulDriveImportBatch(batchId) {
 /** Stable P1 aggregate key: the first twelve business dimensions, excluding VAL/TARGET/BE. */
 function mantulImportP1Key_(row) {
   var values=(row||[]).slice(0,10).concat([(row||[])[11]]);
-  return mantulImportStableSignature_(values.map(function(v){
+  return JSON.stringify(values.map(function(v){
     return typeof v==='string'?mantulDriveNorm_(v):String(v==null?'':v);
   }));
 }
