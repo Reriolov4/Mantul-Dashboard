@@ -80,6 +80,14 @@ function mantulDriveDateParts_(v) {
     var mon=names[m[2].slice(0,3).toUpperCase()],yr=Number(m[3]);if(yr<100)yr+=yr>=70?1900:2000;
     if(mon)return {year:yr,month:mon,day:Number(m[1])};
   }
+  // EPM Monthly exports English long dates, e.g. October 01, 2026.
+  m=s.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/);
+  if(m){
+    var fullNames={JANUARY:1,FEBRUARY:2,MARCH:3,APRIL:4,MAY:5,JUNE:6,JULY:7,
+      AUGUST:8,SEPTEMBER:9,OCTOBER:10,NOVEMBER:11,DECEMBER:12};
+    var fullMonth=fullNames[m[1].toUpperCase()];
+    if(fullMonth)return {year:Number(m[3]),month:fullMonth,day:Number(m[2])};
+  }
   m=s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
   if(m)return {year:Number(m[1]),month:Number(m[2]),day:Number(m[3])};
   return null;
