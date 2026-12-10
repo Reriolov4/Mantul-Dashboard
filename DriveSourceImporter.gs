@@ -34,7 +34,7 @@ var MANTUL_DRIVE_SOURCE_REGISTRY_ = Object.freeze({
 function mantulImportSourceKeysForPeriod_(year,month) {
   var y=Number(year),m=mantulDriveMonthCode_(month);
   if(y===2026&&m==='NOV')return ['EPM_MONTHLY','DB_DAILY','GMP_DAILY'];
-  if(y===2026&&['DEC'].indexOf(m)>=0)return ['EPM_DAILY','DB_DAILY','GMP_DAILY'];
+  if((y===2026&&m==='DEC')||y>2026)return ['EPM_DAILY','DB_DAILY','GMP_DAILY'];
   throw new Error('PERIOD_SOURCE_POLICY_UNDEFINED: '+y+'-'+m+'. Tidak ada pemilihan sumber otomatis untuk periode ini.');
 }
 function mantulImportDefaultSourceKeys_() {
