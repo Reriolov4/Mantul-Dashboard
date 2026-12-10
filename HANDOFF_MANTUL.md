@@ -1,3 +1,15 @@
+## 10 Desember 2026 — Rebuild staging Drive (WIP, belum lulus CI)
+
+- Commit `3a3d449b32771c194a379c34852e1663b9eb361d`: mengganti implementasi stage/manifest/shard, inspect, approval state, batch read, dan publish-plan preview agar memakai JSON shard di folder Drive yang sudah dikonfigurasi (`MANTUL_SOURCE_FOLDER_ID`), bukan membuat/membaca sheet kontrol.
+- File shard berisi maksimal 400 record; manifest batch mencatat sumber, metadata revisi, status, jumlah baris, dan daftar shard.
+- Commit `07cf24d40f7e221fafc80f35cb53551c962d31f8`: diagnosis latest batch ikut membaca manifest Drive; entrypoint November berhenti di preview dan menunggu approval eksplisit, tidak auto-publish.
+- Commit `768546e98676657ab9c21818cc62afc9e0cc0832`: policy EPM Daily untuk Desember 2026 dan tahun berikutnya.
+- Test harness Drive mock diperbarui di commit `20be23013d665aa774ef895fb809ce8e331be1f0`, `dd41a81cfcea39fa43031e84b178bfe19e245719`, `068ba7ecc9764b706868f11b3a174cdb8d478fac`.
+- CI terbaru #1532 belum lulus; kegagalan test terjadi pada pembacaan status manifest di test harness (staging return menyatakan `STAGED_AWAITING_OWNER_APPROVAL`, tetapi pembacaan manifest pada assertion berikutnya menghasilkan `APPROVED`). Jangan menganggap implementasi tervalidasi atau sudah ter-push ke Apps Script.
+- Belum ada perubahan ke spreadsheet produksi. Belum ada publish RAW/P1, refresh derived facts, atau deployment Web App.
+- Pekerjaan wajib berikutnya: perbaiki mock/isolasi batch ID dan validasi manifest read-after-write; jalankan seluruh test sampai PASS; tambahkan rekonsiliasi durable NEW/CHANGED/UNCHANGED/MISSING dan duplicate counts (belum selesai pada WIP ini); baru source push; kemudian jalankan preview aktual November dan periksa seluruh data sebelum meminta approval publish.
+- Jangan membuat kembali sheet `DRIVE_IMPORT_*`; jangan mengubah spreadsheet produksi atau melakukan deployment Web App.
+
 ## 10 Desember 2026 — Koreksi pemilihan sumber importer (source sync + test PASS)
 
 ### Perubahan yang benar-benar dilakukan
