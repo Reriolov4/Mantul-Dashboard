@@ -519,7 +519,23 @@ context.mantulImportEnsureColumnCapacity_(retrySheet,34,'DRIVE_IMPORT_STAGING');
 assert.strictEqual(retryColumns,34);
 assert.strictEqual(retryAttempts,2);
 
-const stageSheets={};
+
+const driveStore={};
+function fakeDriveFile(name,body){
+ return {getName:()=>name,getId:()=>name,getBlob:()=>({getDataAsString:()=>body}),
+  setContent(v){body=v;},setTrashed(){delete driveStore[name];}};
+}
+context.DriveApp={getFolderById(id){
+ assert.strictEqual(id,'folder-test');
+ return {getFilesByName(name){
+  let done=false;return {hasNext(){return !done&&!!driveStore[name];},next(){done=true;return driveStore[name];}};
+ },createFile(name,body,mime){
+  assert.strictEqual(mime,'text/plain');driveStore[name]=fakeDriveFile(name,body);return driveStore[name];
+ },getFiles(){
+  const names=Object.keys(driveStore);let i=0;return {hasNext(){return i<names.length;},next(){return driveStore[names[i++]];}};
+ }};
+}};
+context.MimeType={PLAIN_TEXT:'text/plain'};
 context.getDatabase_=()=>({});
 context.Utilities={getUuid:()=>'fake-stage-id'};
 context.previewMantulDriveSourceImport=(keys,includeRows)=>{
@@ -532,60 +548,26 @@ context.previewMantulDriveSourceImport=(keys,includeRows)=>{
 };
 context.mantulDriveSourceFileId_=()=> 'file-db';
 context.Drive={Files:{get:()=>({md5Checksum:'db-md5',modifiedTime:'db-time'})}};
-context.mantulImportEnsureSheet_=(ss,name)=>stageSheets[name]||(stageSheets[name]={
- lastRow:1,rows:[],getLastRow(){return this.lastRow;},
- getRange:(row,col)=>({setValue(value){stageSheets[name].lastSet={row:row,col:col,value:value};}})
-});
-context.mantulImportAppend_=(sheet,rows)=>{if(rows&&rows.length){sheet.rows.push(...rows);sheet.lastRow+=rows.length;}};
-context.mantulImportLatestLedger_=()=>({});
 const previewBeforeFailure=context.previewMantulDriveSourceImport;
 context.previewMantulDriveSourceImport=()=>({ok:false,sourceErrors:[{sourceKey:'EPM_MONTHLY',error:'Header wajib tidak ditemukan: ITEM_CODE'}]});
 assert.throws(()=>context.stageMantulDriveSourceImport(['EPM_MONTHLY']),/EPM_MONTHLY.*ITEM_CODE/);
 context.previewMantulDriveSourceImport=previewBeforeFailure;
-
 const stagedFake=context.stageMantulDriveSourceImport(['DB_DAILY']);
 assert.strictEqual(stagedFake.ok,true);
 assert.strictEqual(stagedFake.status,'STAGED_AWAITING_OWNER_APPROVAL');
 assert.strictEqual(stagedFake.stagedSalesRows,1);
-assert.strictEqual(stagedFake.ledgerEvents,1);
-assert.strictEqual(stagedFake.sourceSummaries[0].fileId,'file-db');
-assert.strictEqual(stagedFake.sourceSummaries[0].md5Checksum,'db-md5');
-assert.strictEqual(stageSheets.DRIVE_IMPORT_STAGING.rows[0].length,34);
-assert.strictEqual(stageSheets.DRIVE_IMPORT_BATCHES.lastSet.value,'Staging completed. RAW/P1/INDEX/FACT unchanged. Review warnings: 0. Owner approval is required.');
-
-// A failed optional Stock staging-sheet preparation must not abort a valid sales batch.
-const stockFailureSheets={};
-context.previewMantulDriveSourceImport=(keys,includeRows)=>({
-  ok:true,sourceErrors:[],sourcePrecedenceWarnings:[],
-  previews:[
-    {sourceKey:'DB_DAILY',kind:'sales',fileId:'file-db',md5Checksum:'db-md5',modifiedTime:'db-time',
-      issueCounts:{},assumptions:[],_parsedRows:[p1RawA],
-      _lineIdentities:[{sourceLineKey:'DB|LINE-2',identityQuality:'DOCUMENT_COMPOSITE',sourceRowNumber:3}],
-      reconciliation:[]},
-    {sourceKey:'STOCK_DB_BAC',kind:'stock',fileId:'file-db',md5Checksum:'db-md5',modifiedTime:'db-time',
-      issueCounts:{},assumptions:[],_parsedRows:[{itemCode:'ABC01',closingStock:10}],_lineIdentities:[]}
-  ]
-});
-context.mantulDriveSourceFileId_=()=> 'file-db';
-context.Drive={Files:{get:()=>({md5Checksum:'db-md5',modifiedTime:'db-time'})}};
-context.mantulImportEnsureSheet_=(ss,name)=>{
-  if(name==='DRIVE_IMPORT_STOCK_STAGING')throw new Error('Spreadsheet service timed out on optional Stock sheet');
-  return stockFailureSheets[name]||(stockFailureSheets[name]={
-    lastRow:1,rows:[],getLastRow(){return this.lastRow;},
-    getRange:(row,col)=>({setValue(value){stockFailureSheets[name].lastSet={row:row,col:col,value:value};}})
-  });
-};
-context.mantulImportAppend_=(sheet,rows)=>{if(rows&&rows.length){sheet.rows.push(...rows);sheet.lastRow+=rows.length;}};
-context.mantulImportLatestLedger_=()=>({});
-const stockSheetFailureStage=context.stageMantulDriveSourceImport(['DB_DAILY','STOCK_DB_BAC']);
-assert.strictEqual(stockSheetFailureStage.ok,true);
-assert.strictEqual(stockSheetFailureStage.status,'STAGED_AWAITING_OWNER_APPROVAL');
-assert.strictEqual(stockSheetFailureStage.stagedSalesRows,1);
-assert.strictEqual(stockSheetFailureStage.stagedStockRows,0);
-assert.strictEqual(stockSheetFailureStage.controlSheetsWritten.includes('DRIVE_IMPORT_STOCK_STAGING'),false);
-assert.strictEqual(stockSheetFailureStage.sourceSummaries.find(x=>x.sourceKey==='STOCK_DB_BAC').skipped,true);
-assert.ok(stockSheetFailureStage.gate.warnings.some(x=>x.code==='STOCK_STAGING_SHEET_UNAVAILABLE'));
-assert.strictEqual(stockFailureSheets.DRIVE_IMPORT_STAGING.rows.length,1);
+assert.strictEqual(stagedFake.storage,'GOOGLE_DRIVE_JSON_SHARDS');
+assert.strictEqual(stagedFake.controlSheetsWritten.length,0);
+const batch=context.inspectMantulDriveImportBatch(stagedFake.batchId);
+assert.strictEqual(batch.stagedSalesRows,1);
+assert.strictEqual(batch.sourceSummary[0].fileId,'file-db');
+const stagedRows=context.mantulImportReadBatchSalesRows_(batch);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(stagedRows[0])),JSON.parse(JSON.stringify(p1RawA)));
+const approved=context.approveMantulDriveImportBatch(stagedFake.batchId,'unit test approval');
+assert.strictEqual(approved.status,'APPROVED');
+assert.strictEqual(context.inspectMantulDriveImportBatch(stagedFake.batchId).status,'APPROVED');
+assert.ok(Object.keys(driveStore).some(n=>n.indexOf('MANTUL_DRIVE_IMPORT_V2_ROWS_')===0));
+assert.ok(Object.keys(driveStore).some(n=>n.indexOf('MANTUL_DRIVE_IMPORT_V2_BATCH_')===0));
 
 console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length,defaultSources:defaultSources}));
 
