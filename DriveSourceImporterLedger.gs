@@ -152,142 +152,87 @@ function mantulImportSourceRevisionMatches_(staged,current) {
   return String(staged.modifiedTime||'')===String(current.modifiedTime||'');
 }
 
+
+/** External durable batch storage. No import-control sheets are created. */
+var MANTUL_IMPORT_STORE_PREFIX_='MANTUL_DRIVE_IMPORT_V2_';
+function mantulImportStoreFolder_(){
+ var id=mantulDriveSourceFolderId_();
+ if(!id)throw new Error('MANTUL_SOURCE_FOLDER_ID belum dikonfigurasi; folder penyimpanan batch wajib ditetapkan.');
+ return DriveApp.getFolderById(id);
+}
+function mantulImportStoreWriteJson_(name,obj){
+ var folder=mantulImportStoreFolder_(),it=folder.getFilesByName(name),file;
+ var body=JSON.stringify(obj);
+ if(it.hasNext()){file=it.next();file.setContent(body);}
+ else file=folder.createFile(name,body,MimeType.PLAIN_TEXT);
+ while(it.hasNext())it.next().setTrashed(true);
+ return {id:file.getId(),name:name,size:body.length};
+}
+function mantulImportStoreReadJson_(name){
+ var it=mantulImportStoreFolder_().getFilesByName(name);
+ if(!it.hasNext())throw new Error('IMPORT_STORE_FILE_NOT_FOUND: '+name);
+ var file=it.next();return JSON.parse(file.getBlob().getDataAsString('UTF-8'));
+}
+function mantulImportStoreBatchName_(id){return MANTUL_IMPORT_STORE_PREFIX_+'BATCH_'+id+'.json';}
+function mantulImportStoreShardName_(id,n){return MANTUL_IMPORT_STORE_PREFIX_+'ROWS_'+id+'_'+('00000'+n).slice(-5)+'.json';}
+function mantulImportStoreSaveBatch_(batch){
+ mantulImportStoreWriteJson_(mantulImportStoreBatchName_(batch.batchId),batch);
+}
+function mantulImportStoreReadBatch_(id){return mantulImportStoreReadJson_(mantulImportStoreBatchName_(id));}
+function mantulImportStoreListBatchIds_(){
+ var it=mantulImportStoreFolder_().getFiles(),ids=[];
+ while(it.hasNext()){var n=it.next().getName(),m=n.match(/^MANTUL_DRIVE_IMPORT_V2_BATCH_(MNT-[^.]*)\.json$/);if(m)ids.push(m[1]);}
+ return ids;
+}
+
 function stageMantulDriveSourceImport(sourceKeys) {
-  var keys=Array.isArray(sourceKeys)&&sourceKeys.length?sourceKeys:mantulImportDefaultSourceKeys_();
-  mantulImportAssertSourceSelection_(keys);
-  var preview=previewMantulDriveSourceImport(keys,true);
-  if(!preview.ok){
-    var sourceFailures=(preview.sourceErrors||[]).map(function(x){
-      return {sourceKey:x.sourceKey,error:x.error||'Unknown source read/parse error'};
-    });
-    throw new Error('Staging dibatalkan: sumber sales gagal dibaca/diparse. Detail sumber: '+JSON.stringify(sourceFailures));
+ var keys=Array.isArray(sourceKeys)&&sourceKeys.length?sourceKeys:mantulImportDefaultSourceKeys_();
+ mantulImportAssertSourceSelection_(keys);
+ var preview=previewMantulDriveSourceImport(keys,true);
+ if(!preview.ok)throw new Error('Staging dibatalkan: '+JSON.stringify(preview.sourceErrors||[]));
+ var batchId='MNT-'+Utilities.getUuid(),createdAt=new Date().toISOString(),rows=[],summaries=[];
+ keys.forEach(function(key){
+  var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key],p=(preview.previews||[]).filter(function(x){return x.sourceKey===key;})[0];
+  if(!p||p.accessible===false||p.parseOk===false){if(cfg.kind==='sales')throw new Error('SOURCE_NOT_READABLE: '+key+' '+(p&&p.error||''));return;}
+  var fileId=mantulDriveSourceFileId_(key),meta=Drive.Files.get(fileId,{fields:'id,md5Checksum,modifiedTime',supportsAllDrives:true});
+  if(String(p.fileId||'')!==String(fileId)||!mantulImportSourceRevisionMatches_({md5Checksum:p.md5Checksum,modifiedTime:p.modifiedTime},{md5Checksum:meta.md5Checksum,modifiedTime:meta.modifiedTime}))
+   throw new Error('Sumber berubah setelah preview: '+key+'. Preview ulang.');
+  if(!Array.isArray(p._parsedRows))throw new Error('Parsed rows tidak tersedia: '+key);
+  if(cfg.kind==='sales'){
+   var ids=p._lineIdentities||[];
+   if(ids.length!==p._parsedRows.length)throw new Error('LINE_IDENTITY_COUNT_MISMATCH: '+key);
+   p._parsedRows.forEach(function(row,i){
+    rows.push({sourceKey:key,fileId:fileId,md5:meta.md5Checksum||'',modifiedTime:meta.modifiedTime||'',
+      lineKey:ids[i].sourceLineKey,identityQuality:ids[i].identityQuality,sourceRow:ids[i].sourceRowNumber,
+      signature:mantulImportStableSignature_(row),data:row});
+   });
   }
-  var salesStage=[],stockStage=[],ledgerEvents=[],sourceSummaries=[];
-  var ss=getDatabase_(),batchId='MNT-'+Utilities.getUuid(),createdAt=new Date();
-  var controlSs=ss;
-  // Sales durability must not depend on the optional Stock staging sheet.
-  // Prepare only the three control sheets required to persist a sales batch.
-  var batchSheet=mantulImportEnsureSheet_(controlSs,MANTUL_IMPORT_BATCH_SHEET_,MANTUL_IMPORT_BATCH_HEADERS_);
-  var stagingSheet=mantulImportEnsureSheet_(controlSs,MANTUL_IMPORT_STAGING_SHEET_,MANTUL_IMPORT_STAGING_HEADERS_);
-  var ledgerSheet=mantulImportEnsureSheet_(controlSs,MANTUL_IMPORT_LEDGER_SHEET_,MANTUL_IMPORT_LEDGER_HEADERS_);
-  var latest=mantulImportLatestLedger_(ledgerSheet),seenThisBatch={},currentBySource={},currentPartitions={};
-  keys.forEach(function(key){
-    var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key];
-    var p=preview.previews.filter(function(x){return x.sourceKey===key;})[0];
-    if(cfg.kind==='stock'&&(!p||p.accessible===false||p.parseOk===false)){
-      sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:p&&p.fileId||'',skipped:true,error:p&&p.error||'Stock source tidak siap.'});
-      return;
-    }
-    var fileId=mantulDriveSourceFileId_(key);
-    var meta=Drive.Files.get(fileId,{fields:'id,md5Checksum,modifiedTime',supportsAllDrives:true});
-    if(!p||String(p.fileId||'')!==String(fileId)||!mantulImportSourceRevisionMatches_({md5Checksum:p.md5Checksum,modifiedTime:p.modifiedTime},{md5Checksum:meta.md5Checksum,modifiedTime:meta.modifiedTime})){
-      if(cfg.kind==='stock'){
-        sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:fileId,skipped:true,error:'File berubah setelah preview.'});
-        return;
-      }
-      throw new Error('Sumber berubah setelah preview: '+key+'. Jalankan preview ulang; tidak ada staging yang ditulis.');
-    }
-    if(!Array.isArray(p._parsedRows)){
-      if(cfg.kind==='stock'){
-        sourceSummaries.push({sourceKey:key,kind:'stock',rows:0,fileId:fileId,skipped:true,error:'Parsed stock rows tidak tersedia.'});
-        return;
-      }
-      throw new Error('Parsed sales rows tidak tersedia pada preview internal: '+key+'.');
-    }
-    var parsed={rows:p._parsedRows,lineIdentities:p._lineIdentities||[],assumptions:p.assumptions||[]};
-    if(cfg.kind==='sales'){
-      if(parsed.rows.length!==parsed.lineIdentities.length)
-        throw new Error('Jumlah baris dan identitas tidak sejajar pada '+key+'. Staging dibatalkan.');
-      currentBySource[key]={};currentPartitions[key]={};
-      parsed.rows.forEach(function(row,i){
-        var ident=parsed.lineIdentities[i],sig=mantulImportStableSignature_(row),ledgerKey=key+'|'+ident.sourceLineKey;
-        if(seenThisBatch[ledgerKey])throw new Error('Identitas baris duplikat dalam batch: '+ledgerKey);
-        seenThisBatch[ledgerKey]=true;currentBySource[key][ident.sourceLineKey]=true;
-        currentPartitions[key][mantulDriveSalesTargetKey_(row)]=true;
-        var previous=latest[ledgerKey],eventType=!previous?'NEW':(previous.signature===sig?'UNCHANGED':'CHANGED');
-        salesStage.push([batchId,key,fileId,meta.md5Checksum||'',meta.modifiedTime||'',
-          ident.sourceLineKey,ident.identityQuality,ident.sourceRowNumber,sig].concat(row));
-        ledgerEvents.push([createdAt,batchId,key,ident.sourceLineKey,sig,eventType,ident.identityQuality,
-          fileId,meta.md5Checksum||'',ident.sourceRowNumber,mantulDriveSalesTargetKey_(row),
-          JSON.stringify({previousSignature:previous?previous.signature:'',period:String(row[0])+'-'+String(row[1]),
-            subdist:row[8],itemCode:row[3],customerCode:row[9]})]);
-      });
-      sourceSummaries.push({sourceKey:key,kind:'sales',rows:parsed.rows.length,fileId:fileId,md5Checksum:meta.md5Checksum||'',modifiedTime:meta.modifiedTime||'',assumptions:parsed.assumptions||[]});
-    }else{
-      parsed.rows.forEach(function(row,i){
-        var sig=mantulImportStableSignature_(row);
-        stockStage.push([batchId,key,fileId,meta.md5Checksum||'',meta.modifiedTime||'',i+1,sig,JSON.stringify(row)]);
-      });
-      sourceSummaries.push({sourceKey:key,kind:'stock',rows:parsed.rows.length,fileId:fileId,md5Checksum:meta.md5Checksum||'',modifiedTime:meta.modifiedTime||'',assumptions:parsed.assumptions||[]});
-    }
-  });
-  Object.keys(currentBySource).forEach(function(key){
-    Object.keys(latest).forEach(function(ledgerKey){
-      if(ledgerKey.indexOf(key+'|')!==0)return;
-      var lineKey=ledgerKey.slice(key.length+1);
-      var priorTarget=latest[ledgerKey].targetKey;
-      if(priorTarget&&currentPartitions[key][priorTarget]&&!currentBySource[key][lineKey]&&latest[ledgerKey].eventType!=='MISSING_FROM_SOURCE'){
-        ledgerEvents.push([createdAt,batchId,key,lineKey,latest[ledgerKey].signature,'MISSING_FROM_SOURCE',
-          'PREVIOUSLY_SEEN','','', '', priorTarget,JSON.stringify({note:'Previously staged line is absent from the current source snapshot for the same entity-period partition; review only, never auto-delete.'})]);
-      }
-    });
-  });
-  var gate=mantulImportBuildGate_(preview);
-  // Stock is an optional, separate milestone. If its control sheet cannot be
-  // prepared, keep the sales batch usable and report the skipped Stock sources.
-  var stockSheet=null;
-  if(stockStage.length){
-    try{
-      stockSheet=mantulImportEnsureSheet_(controlSs,MANTUL_IMPORT_STOCK_STAGING_SHEET_,MANTUL_IMPORT_STOCK_HEADERS_);
-    }catch(stockSheetError){
-      var stockError=String(stockSheetError&&stockSheetError.message||stockSheetError);
-      sourceSummaries.forEach(function(source){
-        if(source.kind==='stock'&&!source.skipped){
-          source.skipped=true;source.rows=0;source.error='Stock staging sheet unavailable: '+stockError;
-        }
-      });
-      stockStage=[];
-      gate.warnings.push({code:'STOCK_STAGING_SHEET_UNAVAILABLE',error:stockError,
-        note:'Sales staging tetap dilanjutkan; Stock tidak disimpan pada batch ini.'});
-    }
-  }
-  // Persist the batch envelope first so interrupted multi-sheet writes remain detectable.
-  var batchRow=batchSheet.getLastRow()+1;
-  mantulImportAppend_(batchSheet,[[batchId,createdAt,'STAGING',JSON.stringify(keys),
-    JSON.stringify(sourceSummaries),JSON.stringify({blockers:gate.blockers,warnings:gate.warnings||[]}),salesStage.length,stockStage.length,
-    'Staging in progress. Production tables are not touched.']]);
-  try{
-    mantulImportAppend_(stagingSheet,salesStage);
-    if(stockStage.length&&stockSheet)mantulImportAppend_(stockSheet,stockStage);
-    mantulImportAppend_(ledgerSheet,ledgerEvents);
-    var batchStatus=gate.publishGatePassed?'STAGED_AWAITING_OWNER_APPROVAL':'STAGED_BLOCKED';
-    batchSheet.getRange(batchRow,3).setValue(batchStatus);
-    batchSheet.getRange(batchRow,9).setValue('Staging completed. RAW/P1/INDEX/FACT unchanged. Review warnings: '+(gate.warnings||[]).length+'. Owner approval is required.');
-  }catch(stageError){
-    batchSheet.getRange(batchRow,3).setValue('STAGING_FAILED');
-    batchSheet.getRange(batchRow,9).setValue(String(stageError.message||stageError));
-    throw stageError;
-  }
-  return {ok:true,batchId:batchId,status:batchStatus,sourceSummaries:sourceSummaries,
-    stagedSalesRows:salesStage.length,stagedStockRows:stockStage.length,ledgerEvents:ledgerEvents.length,
-    gate:gate,productionSheetsWritten:[],controlSheetsWritten:[MANTUL_IMPORT_BATCH_SHEET_,
-      MANTUL_IMPORT_STAGING_SHEET_,MANTUL_IMPORT_LEDGER_SHEET_].concat(stockStage.length&&stockSheet?[MANTUL_IMPORT_STOCK_STAGING_SHEET_]:[]),
-    note:'Durable sales staging completed. Stock is optional and may be skipped independently. No sales data was published.'};
+  summaries.push({sourceKey:key,kind:cfg.kind,rows:p._parsedRows.length,fileId:fileId,md5Checksum:meta.md5Checksum||'',
+    modifiedTime:meta.modifiedTime||'',assumptions:p.assumptions||[]});
+ });
+ if(!rows.length)throw new Error('EMPTY_SALES_SNAPSHOT');
+ var gate=mantulImportBuildGate_(preview);
+ var shardSize=400,shards=[];
+ for(var i=0;i<rows.length;i+=shardSize){
+  var part=rows.slice(i,i+shardSize),name=mantulImportStoreShardName_(batchId,shards.length);
+  mantulImportStoreWriteJson_(name,part);shards.push({name:name,rows:part.length});
+ }
+ var batch={batchId:batchId,createdAt:createdAt,status:gate.publishGatePassed?'STAGED_AWAITING_OWNER_APPROVAL':'STAGED_BLOCKED',
+  sourceKeys:keys,sourceSummary:summaries,blockers:gate.blockers,warnings:gate.warnings,
+  stagedSalesRows:rows.length,stagedStockRows:0,shards:shards,storage:'GOOGLE_DRIVE_JSON_SHARDS',
+  note:'Drive staging complete. Production sheets untouched.'};
+ mantulImportStoreSaveBatch_(batch);
+ return {ok:true,batchId:batchId,status:batch.status,sourceSummaries:summaries,stagedSalesRows:rows.length,
+  stagedStockRows:0,gate:gate,storage:batch.storage,shards:shards.length,productionSheetsWritten:[],
+  controlSheetsWritten:[],note:'Batch tersimpan sebagai JSON shards di folder Drive sumber; tidak membuat sheet kontrol.'};
 }
 
 /** Read-only view of a staged batch and its publish blockers. */
 function inspectMantulDriveImportBatch(batchId) {
-  var ss=getDatabase_(),sh=ss.getSheetByName(MANTUL_IMPORT_BATCH_SHEET_);
-  if(!sh||sh.getLastRow()<2)throw new Error('Belum ada batch importer.');
-  var rows=sh.getRange(2,1,sh.getLastRow()-1,MANTUL_IMPORT_BATCH_HEADERS_.length).getValues();
-  var r=rows.filter(function(x){return String(x[0])===String(batchId);})[0];
-  if(!r)throw new Error('Batch tidak ditemukan: '+batchId);
-  var gateData=JSON.parse(r[5]||'[]'),blockers=Array.isArray(gateData)?gateData:(gateData.blockers||[]);
-  var warnings=Array.isArray(gateData)?[]:(gateData.warnings||[]);
-  return {batchId:r[0],createdAt:r[1],status:r[2],sourceKeys:JSON.parse(r[3]||'[]'),
-    sourceSummary:JSON.parse(r[4]||'[]'),blockers:blockers,warnings:warnings,
-    stagedSalesRows:Number(r[6])||0,stagedStockRows:Number(r[7])||0,note:r[8],
-    publishImplemented:true};
+ var b=mantulImportStoreReadBatch_(batchId);
+ return {batchId:b.batchId,createdAt:b.createdAt,status:b.status,sourceKeys:b.sourceKeys,
+  sourceSummary:b.sourceSummary,blockers:b.blockers||[],warnings:b.warnings||[],
+  stagedSalesRows:b.stagedSalesRows,stagedStockRows:0,note:b.note,storage:b.storage,publishImplemented:true};
 }
 
 /**
@@ -355,36 +300,26 @@ function mantulImportFindBatchRow_(batchId) {
 }
 
 function mantulImportTransitionBatchStatus_(batchId,expectedStatus,nextStatus,note) {
-  var lock=LockService.getScriptLock();lock.waitLock(30000);
-  try{
-    var found=mantulImportFindBatchRow_(batchId),current=String(found.values[2]||'');
-    if(current!==expectedStatus)throw new Error('BATCH_STATE_CONFLICT: expected '+expectedStatus+', found '+current+'.');
-    found.sheet.getRange(found.row,3).setValue(nextStatus);
-    if(note!==undefined)found.sheet.getRange(found.row,9).setValue(String(note));
-    return {batchId:batchId,previousStatus:current,status:nextStatus};
-  }finally{lock.releaseLock();}
+ var lock=LockService.getScriptLock();lock.waitLock(30000);
+ try{var b=mantulImportStoreReadBatch_(batchId);
+  if(b.status!==expectedStatus)throw new Error('BATCH_STATE_CONFLICT: expected '+expectedStatus+', found '+b.status+'.');
+  b.status=nextStatus;if(note!==undefined)b.note=String(note);mantulImportStoreSaveBatch_(b);
+  return {batchId:batchId,previousStatus:expectedStatus,status:nextStatus};
+ }finally{lock.releaseLock();}
 }
 
 function mantulImportSetBatchStatus_(batchId,status,note) {
-  var found=mantulImportFindBatchRow_(batchId);
-  found.sheet.getRange(found.row,3).setValue(status);
-  if(note!==undefined)found.sheet.getRange(found.row,9).setValue(String(note));
-  return status;
+ var b=mantulImportStoreReadBatch_(batchId);b.status=status;if(note!==undefined)b.note=String(note);mantulImportStoreSaveBatch_(b);return status;
 }
 
 function mantulImportReadBatchSalesRows_(batch) {
-  var ss=getDatabase_(),sh=ss.getSheetByName(MANTUL_IMPORT_STAGING_SHEET_);
-  if(!sh)throw new Error('Sheet staging sales tidak ditemukan.');
-  var last=sh.getLastRow(),values=last<2?[]:sh.getRange(2,1,last-1,MANTUL_IMPORT_STAGING_HEADERS_.length).getValues();
-  var allowed={};batch.sourceKeys.forEach(function(k){allowed[k]=true;});
-  var rows=[];
-  values.forEach(function(r){
-    if(String(r[0])!==String(batch.batchId))return;
-    if(!allowed[String(r[1]||'')])throw new Error('STAGING_SOURCE_KEY_NOT_IN_BATCH: '+r[1]);
-    rows.push(r.slice(9,34));
-  });
-  if(rows.length!==batch.stagedSalesRows)throw new Error('STAGING_ROW_COUNT_MISMATCH: expected '+batch.stagedSalesRows+', found '+rows.length+'.');
-  return rows;
+ var b=mantulImportStoreReadBatch_(batch.batchId),rows=[];
+ (b.shards||[]).forEach(function(sh){var part=mantulImportStoreReadJson_(sh.name);
+  if(part.length!==sh.rows)throw new Error('STAGING_SHARD_ROW_COUNT_MISMATCH: '+sh.name);
+  part.forEach(function(x){if(b.sourceKeys.indexOf(x.sourceKey)<0)throw new Error('STAGING_SOURCE_KEY_NOT_IN_BATCH: '+x.sourceKey);rows.push(x.data);});
+ });
+ if(rows.length!==b.stagedSalesRows)throw new Error('STAGING_ROW_COUNT_MISMATCH: expected '+b.stagedSalesRows+', found '+rows.length+'.');
+ return rows;
 }
 
 /**
@@ -638,93 +573,25 @@ function mantulImportBuildMonthReplacementPlan_(rawRows,stagedRows,year,month) {
  * that have zero rows in the new source snapshot. All other months are retained.
  */
 function previewMantulDriveImportPublishPlan(batchId) {
-  var batch=inspectMantulDriveImportBatch(batchId);
-  if(batch.status!=='STAGED_AWAITING_OWNER_APPROVAL')
-    throw new Error('PUBLISH PLAN BLOCKED: status batch harus STAGED_AWAITING_OWNER_APPROVAL; status saat ini '+batch.status+'.');
-  if(batch.blockers.length)
-    throw new Error('PUBLISH PLAN BLOCKED: batch masih memiliki '+batch.blockers.length+' blocker.');
-  var ss=getDatabase_(),stage=ss.getSheetByName(MANTUL_IMPORT_STAGING_SHEET_);
-  if(!stage)throw new Error('Sheet staging sales tidak ditemukan.');
-  var last=stage.getLastRow(),values=last<2?[]:stage.getRange(2,1,last-1,MANTUL_IMPORT_STAGING_HEADERS_.length).getValues();
-  var staged=[],stagedProvenance=[],sourceKeys={};
-  batch.sourceKeys.forEach(function(k){sourceKeys[k]=true;});
-  values.forEach(function(r){
-    if(String(r[0])!==String(batchId))return;
-    if(!sourceKeys[String(r[1]||'')])throw new Error('STAGING_SOURCE_KEY_NOT_IN_BATCH: '+r[1]);
-    staged.push(r.slice(9,9+MANTUL_DRIVE_RAW_HEADERS_.length));
-    stagedProvenance.push({sourceKey:String(r[1]||''),sourceFileId:String(r[2]||''),
-      sourceRowNumber:r[7],sourceLineKey:String(r[5]||'')});
-  });
-  if(staged.length!==batch.stagedSalesRows)
-    throw new Error('STAGING_ROW_COUNT_MISMATCH: expected '+batch.stagedSalesRows+', found '+staged.length+'.');
-  var raw=ss.getSheetByName('RAW_DATA_SALES');
-  if(!raw)throw new Error('RAW_DATA_SALES tidak ditemukan.');
-  var rawLast=mantulRawLastDataRow_(raw);
-  var rawValues=rawLast<2?[]:raw.getRange(2,1,rawLast-1,MANTUL_DRIVE_RAW_HEADERS_.length).getValues();
-  if(!staged.length)throw new Error('EMPTY_STAGED_SALES_SNAPSHOT.');
-  // This entry point publishes the November 2026 snapshot only. Source exports
-  // may retain a trailing prior-month row (for example EPM Monthly Oct 31).
-  // Keep those rows in staging/ledger for traceability, but never mix them into
-  // the November replacement or delete the existing prior-month RAW block.
-  var year=2026,month='NOV';
-  var selected=mantulImportSelectTargetMonthRows_(staged,year,month);
-  var selectedProvenance=[];
-  staged.forEach(function(row,index){
-    if(Number(row[0])===year&&mantulDriveMonthCode_(row[1])===mantulDriveMonthCode_(month))
-      selectedProvenance.push(stagedProvenance[index]);
-  });
-  staged=selected.rows;
-  if(!staged.length)throw new Error('EMPTY_TARGET_MONTH_SNAPSHOT: tidak ada baris November 2026 pada batch.');
-
-  // Fail with actionable source provenance instead of a misleading filtered-row number.
-  // The selected row index is local to November; SOURCE_ROW_NUMBER is the physical
-  // source row recorded by the parser. Sheet name is read only on this error path.
-  for(var badIndex=0;badIndex<staged.length;badIndex++){
-    var badRow=staged[badIndex],missing=[];
-    if(!badRow[8])missing.push('I DISTRIBUTORS');
-    if(!badRow[14])missing.push('O JENIS SALES');
-    if(mantulImportIsMissingPartitionValue_(badRow[15]))missing.push('P SUBDIST');
-    if(!missing.length)continue;
-    var provenance=selectedProvenance[badIndex]||{},sourceName='',sourceSheetName='UNKNOWN';
-    try{
-      var sourceMatrix=mantulDriveReadMatrix_(provenance.sourceFileId);
-      sourceName=sourceMatrix.meta&&sourceMatrix.meta.name||'';
-      sourceSheetName=sourceMatrix.sheets&&sourceMatrix.sheets[0]&&sourceMatrix.sheets[0].name||'UNKNOWN';
-    }catch(sourceReadError){
-      sourceName=(MANTUL_DRIVE_SOURCE_REGISTRY_[provenance.sourceKey]||{}).expectedName||'';
-    }
-    throw new Error('STAGED_ROW_PARTITION_KEY_INCOMPLETE: batchId='+batchId+
-      '; target=2026-NOV; selectedRow='+ (badIndex+1)+
-      '; sourceKey='+provenance.sourceKey+
-      '; sourceFile='+ (sourceName||((MANTUL_DRIVE_SOURCE_REGISTRY_[provenance.sourceKey]||{}).expectedName)||'UNKNOWN')+
-      '; sourceSheet='+sourceSheetName+
-      '; sourceRowNumber='+provenance.sourceRowNumber+
-      '; sourceLineKey='+provenance.sourceLineKey+
-      '; missingColumns='+missing.join(', ')+
-      '; values={DISTRIBUTORS:'+JSON.stringify(badRow[8])+
-      ',JENIS_SALES:'+JSON.stringify(badRow[14])+
-      ',SUBDIST:'+JSON.stringify(badRow[15])+'}.');
-  }
-  var plan=mantulImportBuildMonthReplacementPlan_(rawValues,staged,year,month);
-  var perPartition={};
-  staged.forEach(function(row){
-    var key=mantulDriveSalesTargetKey_(row);
-    if(!perPartition[key])perPartition[key]={partition:key,stagedRows:0,value:0,qty:0};
-    perPartition[key].stagedRows++;perPartition[key].value+=Number(row[12])||0;
-    perPartition[key].qty+=Number(row[13])||0;
-  });
-  return {
-    ok:true,readOnly:true,batchId:batchId,sourceKeys:batch.sourceKeys,year:year,month:month,mode:plan.mode,
-    partitionCount:plan.partitionCount,partitions:Object.keys(perPartition).sort().map(function(k){return perPartition[k];}),
-    stagedRows:plan.stagedRows,batchStagedRows:batch.stagedSalesRows,
-    excludedOutOfPeriodRows:selected.excludedRows,excludedPeriodCounts:selected.periodCounts,
-    rawRowsRemoved:plan.rawRowsRemoved,rawRowsPreserved:plan.rawRowsPreserved,
-    plannedRawRows:plan.plannedRawRows,
-    productionSheetsWritten:[],plannedProductionSheets:['RAW_DATA_SALES','P1_FACT'],
-    p1TargetBEPreservedOnExactAggregateKey:true,p1FactRebuiltOnPublish:true,
-    derivedFactsRefreshed:false,refreshScheduledOnPublish:true,writePerformed:false,
-    warning:'Ini rencana read-only. Publish akan mengganti seluruh blok bulan, membangun ulang P1_FACT dari snapshot RAW sambil mempertahankan TARGET/BE pada key agregat yang sama, lalu menjalankan refresh INDEX/FACT.'
-  };
+ var batch=inspectMantulDriveImportBatch(batchId);
+ if(batch.status!=='STAGED_AWAITING_OWNER_APPROVAL')throw new Error('PUBLISH PLAN BLOCKED: batch belum siap approval.');
+ if(batch.blockers.length)throw new Error('PUBLISH PLAN BLOCKED: '+batch.blockers.length+' blocker.');
+ var staged=mantulImportReadBatchSalesRows_(batch),year=2026,month='NOV';
+ var selected=mantulImportSelectTargetMonthRows_(staged,year,month);
+ if(!selected.rows.length)throw new Error('EMPTY_TARGET_MONTH_SNAPSHOT: tidak ada baris November 2026.');
+ var ss=getDatabase_(),raw=ss.getSheetByName('RAW_DATA_SALES');
+ if(!raw)throw new Error('RAW_DATA_SALES tidak ditemukan.');
+ var last=mantulRawLastDataRow_(raw),rawValues=last<2?[]:raw.getRange(2,1,last-1,25).getValues();
+ var plan=mantulImportBuildMonthReplacementPlan_(rawValues,selected.rows,year,month),parts={};
+ selected.rows.forEach(function(r){var k=mantulDriveSalesTargetKey_(r);if(!parts[k])parts[k]={partition:k,stagedRows:0,value:0,qty:0};parts[k].stagedRows++;parts[k].value+=Number(r[12])||0;parts[k].qty+=Number(r[13])||0;});
+ return {ok:true,readOnly:true,batchId:batchId,sourceKeys:batch.sourceKeys,year:year,month:month,
+  mode:plan.mode,partitionCount:plan.partitionCount,partitions:Object.keys(parts).sort().map(function(k){return parts[k];}),
+  stagedRows:plan.stagedRows,batchStagedRows:batch.stagedSalesRows,excludedOutOfPeriodRows:selected.excludedRows,
+  excludedPeriodCounts:selected.periodCounts,rawRowsRemoved:plan.rawRowsRemoved,rawRowsPreserved:plan.rawRowsPreserved,
+  plannedRawRows:plan.plannedRawRows,productionSheetsWritten:[],plannedProductionSheets:['RAW_DATA_SALES','P1_FACT'],
+  p1TargetBEPreservedOnExactAggregateKey:true,p1FactRebuiltOnPublish:true,derivedFactsRefreshed:false,
+  refreshScheduledOnPublish:true,writePerformed:false,
+  warning:'Read-only plan. Approval required before publish.'};
 }
 
 /**
