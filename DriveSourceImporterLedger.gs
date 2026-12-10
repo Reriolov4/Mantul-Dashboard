@@ -410,45 +410,12 @@ function publishMantulDriveImportBatch(batchId) {
  * Reuses its durable staging rows; does not create a new batch or write production data.
  */
 function diagnoseLatestMantulDriveImportPartitionKeyFailure() {
-  var result;
-  try {
-    var ss=getDatabase_(),sh=ss.getSheetByName(MANTUL_IMPORT_BATCH_SHEET_);
-    if(!sh||sh.getLastRow()<2) {
-      result={ok:false,status:'NO_STAGED_BATCH',message:'Belum ada batch import tersimpan.'};
-    } else {
-      var rows=sh.getRange(2,1,sh.getLastRow()-1,MANTUL_IMPORT_BATCH_HEADERS_.length).getValues();
-      var candidate=null;
-      for(var i=rows.length-1;i>=0;i--){
-        var status=String(rows[i][2]||'');
-        if(status==='STAGED_AWAITING_OWNER_APPROVAL'||status==='STAGED_BLOCKED'){
-          candidate={batchId:String(rows[i][0]||''),status:status};
-          break;
-        }
-      }
-      if(!candidate) {
-        result={ok:false,status:'NO_DIAGNOSABLE_BATCH',message:'Tidak ditemukan batch staging yang menunggu diagnosis.'};
-      } else if(candidate.status!=='STAGED_AWAITING_OWNER_APPROVAL') {
-        result={ok:false,batchId:candidate.batchId,status:candidate.status,
-          message:'Batch terbaru masih blocked. Periksa inspectMantulDriveImportBatch(batchId); tidak ada data produksi yang diubah.'};
-      } else {
-        try {
-          var plan=previewMantulDriveImportPublishPlan(candidate.batchId);
-          result={ok:true,batchId:candidate.batchId,status:'PREVIEW_OK',plan:plan,
-            productionSheetsWritten:[],writePerformed:false};
-        } catch(err) {
-          result={ok:false,batchId:candidate.batchId,status:'DIAGNOSTIC_FOUND',
-            diagnostic:String(err&&err.message||err),productionSheetsWritten:[],writePerformed:false};
-        }
-      }
-    }
-  } catch(fatal) {
-    result={ok:false,status:'DIAGNOSTIC_EXECUTION_ERROR',
-      diagnostic:String(fatal&&fatal.stack||fatal&&fatal.message||fatal)};
-  }
-  var output=JSON.stringify(result,null,2);
-  Logger.log('MANTUL DRIVE IMPORT DIAGNOSTIC\\n'+output);
-  console.log('MANTUL DRIVE IMPORT DIAGNOSTIC\\n'+output);
-  return result;
+ var ids=mantulImportStoreListBatchIds_().reverse(),candidate=null;
+ for(var i=0;i<ids.length;i++){var b=mantulImportStoreReadBatch_(ids[i]);if(b.status==='STAGED_AWAITING_OWNER_APPROVAL'||b.status==='STAGED_BLOCKED'){candidate=b;break;}}
+ if(!candidate)return {ok:false,status:'NO_STAGED_BATCH',message:'Belum ada batch staged di Drive.'};
+ if(candidate.status!=='STAGED_AWAITING_OWNER_APPROVAL')return {ok:false,batchId:candidate.batchId,status:candidate.status,blockers:candidate.blockers||[]};
+ try{return {ok:true,batchId:candidate.batchId,status:'PREVIEW_OK',plan:previewMantulDriveImportPublishPlan(candidate.batchId),writePerformed:false};}
+ catch(e){return {ok:false,batchId:candidate.batchId,status:'DIAGNOSTIC_FOUND',diagnostic:String(e.message||e),writePerformed:false};}
 }
 
 
@@ -459,26 +426,16 @@ function diagnoseLatestMantulDriveImportPartitionKeyFailure() {
  * It never deploys the web app and never publishes stock rows.
  */
 function runMantulDriveNovember2026Import() {
-  var keys=mantulImportDefaultSourceKeys_();
-  var staged=stageMantulDriveSourceImport(keys);
-  if(!staged||!staged.ok)throw new Error('DRIVE_IMPORT_STAGE_FAILED: staging tidak menghasilkan batch yang valid.');
-  if(staged.status!=='STAGED_AWAITING_OWNER_APPROVAL'){
-    var blocked=inspectMantulDriveImportBatch(staged.batchId);
-    return {ok:false,status:staged.status,batchId:staged.batchId,
-      blockers:blocked.blockers,warnings:blocked.warnings,
-      message:'Batch berhasil distaging tetapi masih memiliki blocker keras. Tidak ada data produksi yang diubah.'};
-  }
-  var plan=previewMantulDriveImportPublishPlan(staged.batchId);
-  var approval=approveMantulDriveImportBatch(staged.batchId,
-    'Owner authorization provided for the November 2026 Drive snapshot import on 9 Dec 2026.');
-  var published=publishMantulDriveImportBatch(staged.batchId);
-  return {ok:true,status:published.status,batchId:staged.batchId,
-    staged:staged,plan:plan,approval:approval,publish:published,
-    message:published.status==='PUBLISHED'&&published.latestTransactionDay>=30
-      ?'Penjualan November 2026 berhasil diterbitkan sampai tanggal 30 dan INDEX/FACT selesai direfresh.'
-      :published.status==='PUBLISHED'
-        ?'Publish dan refresh selesai, tetapi tanggal transaksi terakhir dalam snapshot adalah '+published.latestTransactionDay+' November; cek kelengkapan sumber untuk tanggal 30.'
-        :'RAW/P1 sudah diterbitkan; sinkronisasi INDEX/FACT perlu dilanjutkan.'};
+ var staged=stageMantulDriveSourceImport(mantulImportSourceKeysForPeriod_(2026,'NOV'));
+ if(!staged||!staged.ok)throw new Error('DRIVE_IMPORT_STAGE_FAILED');
+ if(staged.status!=='STAGED_AWAITING_OWNER_APPROVAL'){
+  var blocked=inspectMantulDriveImportBatch(staged.batchId);
+  return {ok:false,status:staged.status,batchId:staged.batchId,blockers:blocked.blockers,warnings:blocked.warnings,productionSheetsWritten:[]};
+ }
+ var plan=previewMantulDriveImportPublishPlan(staged.batchId);
+ return {ok:true,status:'PREVIEW_READY_AWAITING_EXPLICIT_APPROVAL',batchId:staged.batchId,
+  staged:staged,plan:plan,productionSheetsWritten:[],writePerformed:false,
+  nextStep:'Review preview, then call approveMantulDriveImportBatch(batchId,note). Publish is a separate explicit action.'};
 }
 
 
