@@ -537,7 +537,8 @@ context.DriveApp={getFolderById(id){
 }};
 context.MimeType={PLAIN_TEXT:'text/plain'};
 context.getDatabase_=()=>({});
-context.Utilities={getUuid:()=>'fake-stage-id'};
+let fakeUuid=0;
+context.Utilities={getUuid:()=>('fake-stage-id-'+(++fakeUuid))};
 context.previewMantulDriveSourceImport=(keys,includeRows)=>{
  assert.deepStrictEqual(JSON.parse(JSON.stringify(keys)),['DB_DAILY']);
  assert.strictEqual(includeRows,true);
