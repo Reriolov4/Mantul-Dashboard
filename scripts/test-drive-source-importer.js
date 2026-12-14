@@ -413,7 +413,29 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportSourceKeysF
   ['EPM_MONTHLY','DB_DAILY','GMP_DAILY']);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportSourceKeysForPeriod_(2026,'DEC'))),
   ['EPM_DAILY','DB_DAILY','GMP_DAILY']);
-assert.throws(()=>context.mantulImportSourceKeysForPeriod_(2026,'OCT'),/PERIOD_SOURCE_POLICY_UNDEFINED/);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportSourceKeysForPeriod_(2027,'JAN','MONTHLY'))),
+  ['EPM_MONTHLY','DB_DAILY','GMP_DAILY']);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportSourceKeysForPeriod_(2027,'JAN','DAILY'))),
+  ['EPM_DAILY','DB_DAILY','GMP_DAILY']);
+assert.throws(()=>context.mantulImportSourceKeysForPeriod_(2026,'OCT','WEEKLY'),/IMPORT_MODE_INVALID/);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportTargetPeriodForSources_(
+  ['EPM_MONTHLY','DB_DAILY','GMP_DAILY'],2027,'JAN'))),{year:2027,month:'JAN'});
+assert.throws(()=>context.mantulImportTargetPeriodForSources_(
+  ['EPM_DAILY','EPM_MONTHLY','DB_DAILY','GMP_DAILY'],2027,'JAN'),/SOURCE_PERIOD_POLICY_MISMATCH/);
+const reconciliation=context.mantulImportBuildLineReconciliation_([
+ {stableKey:'A',signature:'same'},{stableKey:'B',signature:'new'},{stableKey:'C',signature:'x'},{stableKey:'',signature:'f'}
+],[
+ {stableKey:'A',signature:'same'},{stableKey:'B',signature:'old'},{stableKey:'D',signature:'gone'}
+],true);
+assert.strictEqual(reconciliation.newRows,1);
+assert.strictEqual(reconciliation.changedRows,1);
+assert.strictEqual(reconciliation.unchangedRows,1);
+assert.strictEqual(reconciliation.missingRows,1);
+assert.strictEqual(reconciliation.unreliableIdentityRows,1);
+assert.strictEqual(reconciliation.baselineComparable,true);
+const noBaseline=context.mantulImportBuildLineReconciliation_([{stableKey:'A',signature:'x'}],[],false);
+assert.strictEqual(noBaseline.newRows,null);
+assert.strictEqual(noBaseline.missingRows,null);
 assert.ok(!defaultSources.some(k=>context.MANTUL_DRIVE_SOURCE_REGISTRY_[k].kind==='stock'));
 assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportTargetPeriodForSources_(
   ['EPM_MONTHLY','DB_DAILY','GMP_DAILY']))),{year:2026,month:'NOV'});

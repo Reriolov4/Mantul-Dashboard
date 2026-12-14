@@ -31,11 +31,14 @@ var MANTUL_DRIVE_SOURCE_REGISTRY_ = Object.freeze({
  * daily EPM. Stock files are deliberately excluded: Stock is not part of the
  * sales RAW/P1 publish contract and must never be pulled into a sales batch.
  */
-function mantulImportSourceKeysForPeriod_(year,month) {
+function mantulImportSourceKeysForPeriod_(year,month,mode) {
   var y=Number(year),m=mantulDriveMonthCode_(month);
-  if(y===2026&&m==='NOV')return ['EPM_MONTHLY','DB_DAILY','GMP_DAILY'];
-  if((y===2026&&m==='DEC')||y>2026)return ['EPM_DAILY','DB_DAILY','GMP_DAILY'];
-  throw new Error('PERIOD_SOURCE_POLICY_UNDEFINED: '+y+'-'+m+'. Tidak ada pemilihan sumber otomatis untuk periode ini.');
+  if(!isFinite(y)||y<2000||!m||MANTUL_DRIVE_MONTHS_.map(mantulDriveMonthCode_).indexOf(m)<0)
+    throw new Error('TARGET_PERIOD_INVALID: '+year+'-'+month+'.');
+  var selected=String(mode||((y===2026&&m==='NOV')?'MONTHLY':'DAILY')).trim().toUpperCase();
+  if(selected==='MONTHLY')return ['EPM_MONTHLY','DB_DAILY','GMP_DAILY'];
+  if(selected==='DAILY')return ['EPM_DAILY','DB_DAILY','GMP_DAILY'];
+  throw new Error('IMPORT_MODE_INVALID: gunakan DAILY atau MONTHLY.');
 }
 function mantulImportDefaultSourceKeys_() {
   return mantulImportSourceKeysForPeriod_(2026,'NOV');

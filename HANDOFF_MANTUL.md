@@ -1,3 +1,12 @@
+## 14 Desember 2026 — Importer Daily/Monthly dinamis dan rekonsiliasi lintas-batch (source change)
+
+- Menambahkan mode eksplisit DAILY dan MONTHLY untuk setiap target tahun/bulan. Default tetap 2026-NOV = MONTHLY; periode lain default DAILY. MONTHLY memakai EPM_MONTHLY + DB_DAILY + GMP_DAILY, DAILY memakai EPM_DAILY + DB_DAILY + GMP_DAILY. Kedua sumber EPM tidak boleh dicampur.
+- Menambahkan entrypoint runMantulDrivePeriodImport(year, month, mode); entrypoint November lama menjadi wrapper.
+- Staging menyimpan stable reconciliation key berbasis source/entity/document/item, signature baris, dan kualitas identitas. Customer code tidak menjadi bagian stable key agar perubahan kode customer dapat diklasifikasikan CHANGED. Baris tanpa nomor dokumen tetap ditandai unreliable dan tidak dipakai untuk menyimpulkan missing.
+- Staging membandingkan tiap sumber dengan batch PUBLISHED terakhir untuk sumber/periode yang sama. Ringkasan memuat NEW/CHANGED/UNCHANGED/MISSING, duplicate count, baseline availability, serta unreliable identity count. Tidak ada dedupe otomatis atau penghapusan transaksi.
+- Publisher dan preview menggunakan targetPeriod pada manifest, bukan hardcode November; publisher memvalidasi set sumber sales sesuai mode/periode sebelum mengganti partisi bulan.
+- Source-only. Belum ada Apps Script runtime, konfigurasi Script Properties, Drive read, produksi spreadsheet write, approval, publish, atau deployment yang dijalankan.
+
 ## 10 Desember 2026 — Rebuild staging Drive (WIP, belum lulus CI)
 
 - Commit `3a3d449b32771c194a379c34852e1663b9eb361d`: mengganti implementasi stage/manifest/shard, inspect, approval state, batch read, dan publish-plan preview agar memakai JSON shard di folder Drive yang sudah dikonfigurasi (`MANTUL_SOURCE_FOLDER_ID`), bukan membuat/membaca sheet kontrol.

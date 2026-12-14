@@ -15,11 +15,74 @@ function mantulImportAssertSourceSelection_(sourceKeys) {
 }
 
 /** Resolve the period that the registered EPM source policy represents. */
-function mantulImportTargetPeriodForSources_(sourceKeys) {
+function mantulImportTargetPeriodForSources_(sourceKeys,year,month) {
   var keys=Array.isArray(sourceKeys)?sourceKeys:[];
+  if(year!==undefined&&year!==null&&month!==undefined&&month!==null){
+    var y=Number(year),m=mantulDriveMonthCode_(month);
+    var monthly=keys.indexOf('EPM_MONTHLY')>=0,daily=keys.indexOf('EPM_DAILY')>=0;
+    if(monthly===daily)throw new Error('SOURCE_PERIOD_POLICY_MISMATCH: wajib pilih tepat satu EPM source.');
+    var expected=mantulImportSourceKeysForPeriod_(y,m,monthly?'MONTHLY':'DAILY');
+    var actual=keys.filter(function(k){return MANTUL_DRIVE_SOURCE_REGISTRY_[k]&&MANTUL_DRIVE_SOURCE_REGISTRY_[k].kind==='sales';}).slice().sort();
+    if(JSON.stringify(actual)!==JSON.stringify(expected.slice().sort()))
+      throw new Error('SOURCE_PERIOD_POLICY_MISMATCH: sumber sales tidak sesuai mode untuk '+y+'-'+m+'.');
+    return {year:y,month:m};
+  }
   if(keys.indexOf('EPM_MONTHLY')>=0)return {year:2026,month:'NOV'};
   if(keys.indexOf('EPM_DAILY')>=0)return {year:2026,month:'DEC'};
   return null;
+}
+
+/** Read durable row records from a prior batch without changing them. */
+function mantulImportReadBatchLineRecords_(batch) {
+  var b=mantulImportStoreReadBatch_(batch.batchId),records=[];
+  (b.shards||[]).forEach(function(sh){
+    var part=mantulImportStoreReadJson_(sh.name);
+    if(part.length!==sh.rows)throw new Error('STAGING_SHARD_ROW_COUNT_MISMATCH: '+sh.name);
+    part.forEach(function(record){
+      if(b.sourceKeys.indexOf(record.sourceKey)<0)throw new Error('STAGING_SOURCE_KEY_NOT_IN_BATCH: '+record.sourceKey);
+      records.push(record);
+    });
+  });
+  if(records.length!==b.stagedSalesRows)throw new Error('STAGING_ROW_COUNT_MISMATCH: expected '+b.stagedSalesRows+', found '+records.length+'.');
+  return records;
+}
+
+/** Compare stable document/entity/item identities with the last published snapshot. */
+function mantulImportBuildLineReconciliation_(currentRecords,previousRecords,baselineFound) {
+  var previous={},current={},newRows=0,changedRows=0,unchangedRows=0,missingRows=0;
+  var unreliableIdentityRows=0,previousUnreliableIdentityRows=0;
+  (previousRecords||[]).forEach(function(r){
+    if(!r.stableKey){previousUnreliableIdentityRows++;return;}
+    previous[r.stableKey]=r.signature;
+  });
+  (currentRecords||[]).forEach(function(r){
+    if(!r.stableKey){unreliableIdentityRows++;return;}
+    current[r.stableKey]=true;
+    if(!baselineFound)return;
+    if(!Object.prototype.hasOwnProperty.call(previous,r.stableKey))newRows++;
+    else if(previous[r.stableKey]===r.signature)unchangedRows++;
+    else changedRows++;
+  });
+  if(baselineFound)Object.keys(previous).forEach(function(key){if(!current[key])missingRows++;});
+  return {baselineFound:!!baselineFound,baselineComparable:!!baselineFound&&previousUnreliableIdentityRows===0,
+    newRows:baselineFound?newRows:null,changedRows:baselineFound?changedRows:null,
+    unchangedRows:baselineFound?unchangedRows:null,
+    missingRows:baselineFound&&previousUnreliableIdentityRows===0?missingRows:null,
+    unreliableIdentityRows:unreliableIdentityRows,previousUnreliableIdentityRows:previousUnreliableIdentityRows,
+    comparedCurrentRows:newRows+changedRows+unchangedRows};
+}
+
+/** Find the newest successful published batch containing this source and period. */
+function mantulImportFindPublishedSourceBaseline_(year,month,sourceKey) {
+  var ids=mantulImportStoreListBatchIds_(),best=null;
+  ids.forEach(function(id){
+    var b=mantulImportStoreReadBatch_(id);
+    if(b.status!=='PUBLISHED'&&b.status!=='PUBLISHED_REFRESH_PENDING')return;
+    if(!b.targetPeriod||Number(b.targetPeriod.year)!==Number(year)||mantulDriveMonthCode_(b.targetPeriod.month)!==mantulDriveMonthCode_(month))return;
+    if(!(b.sourceKeys||[]).includes(sourceKey))return;
+    if(!best||String(b.createdAt)>String(best.createdAt))best=b;
+  });
+  return best;
 }
 
 /** Count target-period rows per source before any full-period replacement is allowed. */
@@ -135,13 +198,16 @@ function mantulImportStoreListBatchIds_(){
  return ids;
 }
 
-function stageMantulDriveSourceImport(sourceKeys) {
- var keys=Array.isArray(sourceKeys)&&sourceKeys.length?sourceKeys:mantulImportDefaultSourceKeys_();
+function stageMantulDriveSourceImport(sourceKeys,targetPeriodInput) {
+ var keys=Array.isArray(sourceKeys)&&sourceKeys.length?sourceKeys:
+   (targetPeriodInput?mantulImportSourceKeysForPeriod_(targetPeriodInput.year,targetPeriodInput.month,targetPeriodInput.mode):mantulImportDefaultSourceKeys_());
  mantulImportAssertSourceSelection_(keys);
+ var targetPeriod=targetPeriodInput?
+   mantulImportTargetPeriodForSources_(keys,targetPeriodInput.year,targetPeriodInput.month):
+   mantulImportTargetPeriodForSources_(keys);
  var preview=previewMantulDriveSourceImport(keys,true);
  if(!preview.ok)throw new Error('Staging dibatalkan: '+JSON.stringify(preview.sourceErrors||[]));
  var batchId='MNT-'+Utilities.getUuid(),createdAt=new Date().toISOString(),rows=[],summaries=[];
- var targetPeriod=mantulImportTargetPeriodForSources_(keys);
  keys.forEach(function(key){
   var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key],p=(preview.previews||[]).filter(function(x){return x.sourceKey===key;})[0];
   if(!p||p.accessible===false||p.parseOk===false){if(cfg.kind==='sales')throw new Error('SOURCE_NOT_READABLE: '+key+' '+(p&&p.error||''));return;}
@@ -152,16 +218,23 @@ function stageMantulDriveSourceImport(sourceKeys) {
   var periodSummary=cfg.kind==='sales'&&targetPeriod?
     mantulImportSummarizePeriodRows_(p._parsedRows,targetPeriod.year,targetPeriod.month):null;
   if(cfg.kind==='sales'){
-   var ids=p._lineIdentities||[];
+   var ids=p._lineIdentities||[],stableOccurrences={};
    if(ids.length!==p._parsedRows.length)throw new Error('LINE_IDENTITY_COUNT_MISMATCH: '+key);
    p._parsedRows.forEach(function(row,i){
+    var identity=ids[i],stableKey='';
+    if(identity.identityQuality==='DOCUMENT_COMPOSITE'&&identity.documentNo){
+      var stableBase=[key,mantulDriveCode_(identity.sourceEntityRef),mantulDriveCode_(identity.documentNo),
+        mantulDriveCode_(identity.sourceItemRef)].join('|');
+      stableOccurrences[stableBase]=(stableOccurrences[stableBase]||0)+1;
+      stableKey=stableBase+'|'+stableOccurrences[stableBase];
+    }
     rows.push({sourceKey:key,fileId:fileId,md5:meta.md5Checksum||'',modifiedTime:meta.modifiedTime||'',
-      lineKey:ids[i].sourceLineKey,identityQuality:ids[i].identityQuality,sourceRow:ids[i].sourceRowNumber,
-      signature:mantulImportStableSignature_(row),data:row});
+      lineKey:identity.sourceLineKey,stableKey:stableKey,identityQuality:identity.identityQuality,
+      sourceRow:identity.sourceRowNumber,signature:mantulImportStableSignature_(row),data:row});
    });
   }
   summaries.push({sourceKey:key,kind:cfg.kind,rows:p._parsedRows.length,fileId:fileId,md5Checksum:meta.md5Checksum||'',
-    modifiedTime:meta.modifiedTime||'',
+    modifiedTime:meta.modifiedTime||'',issueCounts:p.issueCounts||{},
     targetPeriodRows:periodSummary?periodSummary.rows:null,
     targetPeriodValue:periodSummary?periodSummary.value:null,
     targetPeriodQty:periodSummary?periodSummary.qty:null,
@@ -170,7 +243,27 @@ function stageMantulDriveSourceImport(sourceKeys) {
     assumptions:p.assumptions||[]});
  });
  if(!rows.length)throw new Error('EMPTY_SALES_SNAPSHOT');
+ if(targetPeriod){
+  summaries.forEach(function(summary){
+   if(summary.kind!=='sales')return;
+   var current=rows.filter(function(r){return r.sourceKey===summary.sourceKey;});
+   var prior=mantulImportFindPublishedSourceBaseline_(targetPeriod.year,targetPeriod.month,summary.sourceKey);
+   var previous=prior?mantulImportReadBatchLineRecords_(prior).filter(function(r){return r.sourceKey===summary.sourceKey;}):[];
+   summary.reconciliation=mantulImportBuildLineReconciliation_(current,previous,!!prior);
+   summary.reconciliation.duplicateRows=Number(summary.issueCounts.EXACT_DUPLICATE_SOURCE_ROW)||0;
+  });
+ }
  var gate=mantulImportBuildGate_(preview);
+ summaries.forEach(function(summary){
+  var rec=summary.reconciliation;
+  if(!rec||!rec.baselineFound)return;
+  if(rec.missingRows>0)gate.warnings.push({code:'SOURCE_LINES_MISSING_FROM_CURRENT_SNAPSHOT',sourceKey:summary.sourceKey,count:rec.missingRows});
+  if(rec.changedRows>0)gate.warnings.push({code:'SOURCE_LINES_CHANGED_SINCE_LAST_PUBLISH',sourceKey:summary.sourceKey,count:rec.changedRows});
+  if(rec.newRows>0)gate.warnings.push({code:'SOURCE_LINES_NEW_SINCE_LAST_PUBLISH',sourceKey:summary.sourceKey,count:rec.newRows});
+  if(rec.unreliableIdentityRows>0||rec.previousUnreliableIdentityRows>0)
+   gate.warnings.push({code:'SOURCE_LINE_RECONCILIATION_INCOMPLETE_IDENTITY',sourceKey:summary.sourceKey,
+    currentRows:rec.unreliableIdentityRows,previousRows:rec.previousUnreliableIdentityRows});
+ });
  if(targetPeriod){
   summaries.forEach(function(source){
    if(source.kind!=='sales')return;
@@ -291,12 +384,18 @@ function publishMantulDriveImportBatch(batchId) {
   var batch=inspectMantulDriveImportBatch(batchId);
   if(batch.status!=='APPROVED')throw new Error('PUBLISH_BLOCKED: batch harus berstatus APPROVED; status saat ini '+batch.status+'.');
   if(batch.blockers.length)throw new Error('PUBLISH_BLOCKED: masih ada '+batch.blockers.length+' blocker.');
-  var required=['EPM_MONTHLY','DB_DAILY','GMP_DAILY'];
-  required.forEach(function(key){if(batch.sourceKeys.indexOf(key)<0)throw new Error('PUBLISH_BLOCKED: snapshot lengkap November wajib mencakup '+key+'.');});
-  if(batch.sourceKeys.indexOf('EPM_DAILY')>=0)throw new Error('PUBLISH_BLOCKED: EPM_DAILY tidak boleh diterbitkan bersama EPM_MONTHLY.');
-  if(!batch.targetPeriod||Number(batch.targetPeriod.year)!==2026||
-     mantulDriveMonthCode_(batch.targetPeriod.month)!=='NOV')
-    throw new Error('PUBLISH_BLOCKED: manifest tidak membuktikan target period 2026-NOV. Stage ulang melalui runMantulDriveNovember2026Import().');
+  if(!batch.targetPeriod||!Number(batch.targetPeriod.year)||!batch.targetPeriod.month)
+    throw new Error('PUBLISH_BLOCKED: manifest tidak memiliki target period yang valid.');
+  var year=Number(batch.targetPeriod.year),month=mantulDriveMonthCode_(batch.targetPeriod.month);
+  var required=mantulImportSourceKeysForPeriod_(year,month,
+    batch.sourceKeys.indexOf('EPM_MONTHLY')>=0?'MONTHLY':'DAILY');
+  var actualSales=batch.sourceKeys.filter(function(key){
+    return MANTUL_DRIVE_SOURCE_REGISTRY_[key]&&MANTUL_DRIVE_SOURCE_REGISTRY_[key].kind==='sales';
+  }).slice().sort();
+  if(JSON.stringify(actualSales)!==JSON.stringify(required.slice().sort()))
+    throw new Error('PUBLISH_BLOCKED: sumber sales batch tidak sesuai kebijakan '+year+'-'+month+'.');
+  if(batch.sourceKeys.indexOf('EPM_DAILY')>=0&&batch.sourceKeys.indexOf('EPM_MONTHLY')>=0)
+    throw new Error('PUBLISH_BLOCKED: EPM_DAILY dan EPM_MONTHLY tidak boleh diterbitkan bersama.');
   (batch.sourceSummary||[]).forEach(function(source){
     if(source.kind==='stock'||source.skipped)return;
     if(!(Number(source.targetPeriodRows)>0))
@@ -397,17 +496,28 @@ function diagnoseLatestMantulDriveImportPartitionKeyFailure() {
  * authorization, publishes P1 + RAW, and invokes the dashboard read-model refresh.
  * It never deploys the web app and never publishes stock rows.
  */
-function runMantulDriveNovember2026Import() {
- var staged=stageMantulDriveSourceImport(mantulImportSourceKeysForPeriod_(2026,'NOV'));
+function runMantulDrivePeriodImport(year,month,mode) {
+ var y=Number(year),m=mantulDriveMonthCode_(month);
+ var keys=mantulImportSourceKeysForPeriod_(y,m,mode);
+ var selectedMode=keys.indexOf('EPM_MONTHLY')>=0?'MONTHLY':'DAILY';
+ var staged=stageMantulDriveSourceImport(keys,{year:y,month:m,mode:selectedMode});
  if(!staged||!staged.ok)throw new Error('DRIVE_IMPORT_STAGE_FAILED');
  if(staged.status!=='STAGED_AWAITING_OWNER_APPROVAL'){
   var blocked=inspectMantulDriveImportBatch(staged.batchId);
-  return {ok:false,status:staged.status,batchId:staged.batchId,blockers:blocked.blockers,warnings:blocked.warnings,productionSheetsWritten:[]};
+  return {ok:false,status:staged.status,batchId:staged.batchId,targetPeriod:{year:y,month:m,mode:selectedMode},
+    blockers:blocked.blockers,warnings:blocked.warnings,sourceCoverage:blocked.sourceSummary,productionSheetsWritten:[]};
  }
  var plan=previewMantulDriveImportPublishPlan(staged.batchId);
  return {ok:true,status:'PREVIEW_READY_AWAITING_EXPLICIT_APPROVAL',batchId:staged.batchId,
-  staged:staged,plan:plan,productionSheetsWritten:[],writePerformed:false,
-  nextStep:'Review preview, then call approveMantulDriveImportBatch(batchId,note). Publish is a separate explicit action.'};
+  targetPeriod:{year:y,month:m,mode:selectedMode},staged:staged,plan:plan,
+  reconciliation:staged.sourceSummaries.map(function(s){return {sourceKey:s.sourceKey,reconciliation:s.reconciliation||null};}),
+  productionSheetsWritten:[],writePerformed:false,
+  nextStep:'Review source coverage, reconciliation and replacement delta. Then explicitly call approveMantulDriveImportBatch(batchId,note), followed by publishMantulDriveImportBatch(batchId).'};
+}
+
+/** Backward-compatible November closing entrypoint. */
+function runMantulDriveNovember2026Import() {
+ return runMantulDrivePeriodImport(2026,'NOV','MONTHLY');
 }
 
 
@@ -505,7 +615,8 @@ function previewMantulDriveImportPublishPlan(batchId) {
  var batch=inspectMantulDriveImportBatch(batchId);
  if(batch.status!=='STAGED_AWAITING_OWNER_APPROVAL')throw new Error('PUBLISH PLAN BLOCKED: batch belum siap approval.');
  if(batch.blockers.length)throw new Error('PUBLISH PLAN BLOCKED: '+batch.blockers.length+' blocker.');
- var staged=mantulImportReadBatchSalesRows_(batch),year=2026,month='NOV';
+ if(!batch.targetPeriod)throw new Error('PUBLISH PLAN BLOCKED: target period manifest tidak tersedia.');
+ var staged=mantulImportReadBatchSalesRows_(batch),year=Number(batch.targetPeriod.year),month=mantulDriveMonthCode_(batch.targetPeriod.month);
  var selected=mantulImportSelectTargetMonthRows_(staged,year,month);
  if(!selected.rows.length)throw new Error('EMPTY_TARGET_MONTH_SNAPSHOT: tidak ada baris November 2026.');
  var ss=getDatabase_(),raw=ss.getSheetByName('RAW_DATA_SALES');
