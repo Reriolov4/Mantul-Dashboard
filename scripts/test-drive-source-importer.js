@@ -552,7 +552,8 @@ context.mantulImportSetBatchStatus_=savedSetBatchStatus;
 
 
 const previewTestParsed={rows:[p1RawA],lineIdentities:[{sourceLineKey:'DB|LINE-1',identityQuality:'DOCUMENT_COMPOSITE',sourceRowNumber:2}],
- totals:{rows:1,value:100,qty:1,negative:0},issues:[],assumptions:[]};
+ totals:{rows:1,value:100,qty:1,negative:0},issues:[],assumptions:[],
+ duplicateBreakdown:{rawExtraTotal:0,rawExtraTender:0,rawExtraNonTender:0,stagedExtra:0,normalizationCollisions:0,invariantOk:true,deletedRows:0}};
 context.mantulDriveBuildMasters_=()=>({});
 context.mantulDriveSourceFileId_=(key)=>{if(key==='STOCK_DB_BAC')throw new Error('missing stock property');return 'file-db';};
 context.mantulDriveReadMatrix_=()=>({meta:{name:'DB source',modifiedTime:'db-time',md5Checksum:'db-md5'},sheets:[{name:'DB',rows:[]}]});
@@ -564,6 +565,7 @@ assert.strictEqual(internalPreview.partial,true);
 assert.strictEqual(internalPreview.sourceErrors.length,1);
 assert.strictEqual(internalPreview.previews[0]._parsedRows.length,1);
 assert.strictEqual(internalPreview.previews[0]._lineIdentities.length,1);
+assert.strictEqual(internalPreview.previews[0].duplicateBreakdown.invariantOk,true);
 assert.strictEqual(internalPreview.previews[1].kind,'stock');
 assert.strictEqual(internalPreview.previews[1].accessible,false);
 const externalPreview=context.previewMantulDriveSourceImport(['DB_DAILY']);
