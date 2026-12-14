@@ -430,9 +430,16 @@ const reconciliation=context.mantulImportBuildLineReconciliation_([
 assert.strictEqual(reconciliation.newRows,1);
 assert.strictEqual(reconciliation.changedRows,1);
 assert.strictEqual(reconciliation.unchangedRows,1);
-assert.strictEqual(reconciliation.missingRows,1);
+assert.strictEqual(reconciliation.missingRows,null);
 assert.strictEqual(reconciliation.unreliableIdentityRows,1);
-assert.strictEqual(reconciliation.baselineComparable,true);
+assert.strictEqual(reconciliation.baselineComparable,false);
+const fullyComparable=context.mantulImportBuildLineReconciliation_([
+ {stableKey:'A',signature:'same'},{stableKey:'B',signature:'new'},{stableKey:'C',signature:'x'}
+],[
+ {stableKey:'A',signature:'same'},{stableKey:'B',signature:'old'},{stableKey:'D',signature:'gone'}
+],true);
+assert.strictEqual(fullyComparable.missingRows,1);
+assert.strictEqual(fullyComparable.baselineComparable,true);
 const noBaseline=context.mantulImportBuildLineReconciliation_([{stableKey:'A',signature:'x'}],[],false);
 assert.strictEqual(noBaseline.newRows,null);
 assert.strictEqual(noBaseline.missingRows,null);
