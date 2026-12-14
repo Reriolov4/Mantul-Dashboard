@@ -318,6 +318,7 @@ assert.strictEqual(p1Built[0][1],'Nov');
 assert.strictEqual(p1Built[0][10],350);
 assert.strictEqual(p1Built[0][12],123456);
 assert.strictEqual(p1Built[0][13],654321);
+p1RawB[2]=30;
 const periodOct=p1RawA.slice();periodOct[1]='Oct';
 const periodSummary=context.mantulImportSummarizePeriodRows_([p1RawA,periodOct,p1RawB],2026,'NOV');
 assert.strictEqual(periodSummary.rows,2);
