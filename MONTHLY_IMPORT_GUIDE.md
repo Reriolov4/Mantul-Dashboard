@@ -1,3 +1,16 @@
+## Update 14 December 2026 — Drive importer is the primary raw-source path
+
+For final November 2026 sales from the fixed Google Drive source files, use the controlled Drive Source Importer documented in `MANTUL_DRIVE_SOURCE_IMPORTER_HANDOFF.md`. Do not use the manual workbook upload flow below for the same November period while a Drive batch is being staged or published.
+
+- November sales source set: `EPM_MONTHLY + DB_DAILY + GMP_DAILY`.
+- December 2026 onward uses `EPM_DAILY + DB_DAILY + GMP_DAILY` under the explicit source policy.
+- Stock source files are separate; they are not published by the November sales path.
+- The Drive importer stages a JSON snapshot and requires a read-only preview followed by explicit owner approval and a separate publish call.
+- The importer now blocks a November publish if any required source has no November rows. Never bypass this by approving an incomplete source set.
+- The standard workbook importer described below remains a separate fallback path. Do not run it concurrently with a Drive batch or use it to publish the same month twice.
+
+---
+
 # Mantul Dashboard — Panduan Upload Bulanan
 
 Terakhir diperbarui: 30 November 2026  
