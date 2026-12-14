@@ -68,13 +68,47 @@ function mantulDriveBuildRawRow_(x,masters,issues) {
   ];
 }
 
-function mantulDriveExactDuplicateCount_(matrix,startRow) {
-  var seen={},duplicates=0;
-  (matrix||[]).slice(startRow||0).forEach(function(r){
-    if(!r||!r.some(function(v){return v!==''&&v!==null&&v!==undefined;}))return;
-    var key=JSON.stringify(r);if(seen[key])duplicates++;else seen[key]=1;
+function mantulDriveDuplicateExtraCount_(rows) {
+  var seen=Object.create(null),duplicates=0;
+  (rows||[]).forEach(function(row){
+    var key=JSON.stringify(row);
+    if(Object.prototype.hasOwnProperty.call(seen,key))duplicates++;
+    else seen[key]=1;
   });
   return duplicates;
+}
+
+/**
+ * Compare duplicate counts over the same staged population.
+ * For EPM Monthly, raw TENDER duplicates are separated from non-TENDER
+ * duplicates, while collisions introduced by RAW normalization are reported
+ * independently. Nothing is removed or deduplicated.
+ */
+function mantulDriveDuplicateBreakdown_(matrix,startRow,typeColumn,stagedRows) {
+  var rawRows=[],tenderRows=[],nonTenderRows=[],tenderGroup=typeColumn>=0?'TENDER':'';
+  (matrix||[]).slice(startRow||0).forEach(function(row){
+    if(!row||!row.some(function(v){return v!==''&&v!==null&&v!==undefined;}))return;
+    rawRows.push(row);
+    if(typeColumn<0||mantulDriveCode_(row[typeColumn])===tenderGroup)tenderRows.push(row);
+    else nonTenderRows.push(row);
+  });
+  var rawExtra=mantulDriveDuplicateExtraCount_(rawRows);
+  var tenderExtra=mantulDriveDuplicateExtraCount_(tenderRows);
+  var nonTenderExtra=mantulDriveDuplicateExtraCount_(nonTenderRows);
+  var stagedExtra=mantulDriveDuplicateExtraCount_(stagedRows||[]);
+  var normalizationCollisions=stagedExtra-tenderExtra;
+  return {
+    rawRows:rawRows.length,
+    tenderRows:tenderRows.length,
+    nonTenderRows:nonTenderRows.length,
+    rawExtraTotal:rawExtra,
+    rawExtraTender:tenderExtra,
+    rawExtraNonTender:nonTenderExtra,
+    stagedExtra:stagedExtra,
+    normalizationCollisions:normalizationCollisions,
+    invariantOk:normalizationCollisions>=0,
+    deletedRows:0
+  };
 }
 
 function mantulDriveMakeLineIdentity_(sourceKey,x,documentNo,sourceRowNumber,occurrences) {
@@ -188,16 +222,30 @@ function mantulDriveParseSales_(sourceKey,matrix,masters) {
     assumptions.push('VAL memakai Total, bukan Jumlah; KODE SALUR 666 dipakai sebagai default historis DB dan perlu persetujuan sebelum publish.');
   }
   assumptions.push('CARTON sementara dihitung dari SKU.UOM; wajib dibandingkan dengan CARTON historis per SUBDIST+SKU sebelum publish.');
-  var exactDuplicateSourceRows=mantulDriveExactDuplicateCount_(matrix,headerInfo.row+1);
+  var duplicateBreakdown=mantulDriveDuplicateBreakdown_(matrix,headerInfo.row+1,
+    parser==='EPM_MONTHLY'?cmType:-1,out);
+  // The publish-facing duplicate count must describe the rows actually staged.
+  var exactDuplicateSourceRows=duplicateBreakdown.rawExtraTender;
   var identityFallbackRows=lineIdentities.filter(function(x){return x.identityQuality==='ROW_FALLBACK';}).length;
   var identitySet={};lineIdentities.forEach(function(x){identitySet[x.sourceLineKey]=true;});
   var uniqueLineIdentityCount=Object.keys(identitySet).length;
   if(identityFallbackRows)issues.push({code:'SOURCE_LINE_ID_FALLBACK',count:identityFallbackRows});
   for(var dup=0;dup<exactDuplicateSourceRows;dup++)issues.push({code:'EXACT_DUPLICATE_SOURCE_ROW'});
-  if(exactDuplicateSourceRows)assumptions.push('Baris sumber identik dipertahankan; tidak ada deduplikasi otomatis.');
+  for(var nonTenderDup=0;nonTenderDup<duplicateBreakdown.rawExtraNonTender;nonTenderDup++)
+    issues.push({code:'NON_TENDER_EXACT_DUPLICATE_SOURCE_ROW'});
+  for(var collision=0;collision<Math.max(0,duplicateBreakdown.normalizationCollisions);collision++)
+    issues.push({code:'NORMALIZED_STAGING_COLLISION'});
+  if(!duplicateBreakdown.invariantOk)issues.push({code:'DUPLICATE_METRIC_INVARIANT_FAILED',
+    rawTenderExtra:duplicateBreakdown.rawExtraTender,stagedExtra:duplicateBreakdown.stagedExtra});
+  if(duplicateBreakdown.rawExtraTotal)assumptions.push(
+    'Baris identik: TENDER sumber '+duplicateBreakdown.rawExtraTender+
+    ', non-TENDER '+duplicateBreakdown.rawExtraNonTender+
+    ', kolisi normalisasi staging '+duplicateBreakdown.normalizationCollisions+
+    '. Seluruh baris dipertahankan; tidak ada deduplikasi otomatis.');
   var totals=out.reduce(function(a,r){a.rows++;a.value+=Number(r[12])||0;a.qty+=Number(r[13])||0;a.negative+=(Number(r[12])||0)<0?1:0;return a;},
     {rows:0,value:0,qty:0,negative:0});
   return {sourceKey:sourceKey,rows:out,lineIdentities:lineIdentities,identityFallbackRows:identityFallbackRows,
     uniqueLineIdentityCount:uniqueLineIdentityCount,issues:issues,nonSalesRows:nonSales,
-    exactDuplicateSourceRows:exactDuplicateSourceRows,totals:totals,assumptions:assumptions};
+    exactDuplicateSourceRows:exactDuplicateSourceRows,duplicateBreakdown:duplicateBreakdown,
+    totals:totals,assumptions:assumptions};
 }
