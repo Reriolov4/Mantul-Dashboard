@@ -1,3 +1,19 @@
+# Update 14 December 2026 — cleanup execution status
+
+This update supersedes the 1 December status below.
+
+- Commit `5a4b3a604f745fd069095eee5ef0945122115b72` removed the unused Fact Compaction/restore test modules, SortBenchmark, and selected legacy functions.
+- Static reference scan after cleanup found no remaining references to the removed full-index builders `buildMantulReadIndex` / `refreshMantulReadIndexIncremental_`, obsolete bootstrap helper `mantulBootstrapRequired_`, old full-workbook import endpoints `beginSalesImport` / `appendSalesImportChunk` / `finishSalesImport`, or one-shot/incremental P34 builders `buildPage34EventFact` / `refreshPage34EventFactIncremental_`.
+- Active monthly paths remain: `refreshMantulReadIndexMonthly_`, `refreshPage2OutletFactMonthly_`, `refreshPage34EventFactMonthly_`, and `refreshMantulDashboard()`.
+- Active controlled monthly import endpoints remain: `beginMonthlyDataImport`, `appendMonthlyDataImportChunk`, `finishMonthlyDataImport`, `abortMonthlyDataImport`. These are the rollback-capable RAW/P1 publish pipeline used by the Drive importer.
+- `MaintenanceGateAdapter.gs` and `MaintenanceGateCore.gs` remain deployed dependencies: read, import-begin, continuation, and refresh wrappers call their gate helpers. They are not dead files merely because restore/compaction V-Series work is parked.
+- Page 2/3/4 services and their browser endpoints remain active. Do not remove based only on absence of direct cross-file calls; Apps Script UI invokes them through `google.script.run`.
+- The latest Drive importer source contract suite passed 240 tests and the source was synchronized to Apps Script on 14 December. This does not constitute a live Google Sheets execution test.
+
+**Decision:** keep V-Series restore/compaction work parked. Do not resume deleting gate dependencies as part of the November import task. Any further cleanup must be based on a fresh reference scan and must not remove the monthly import/refresh pipeline.
+
+---
+
 # Audit Fungsi Apps Script Mantul — 1 Desember 2026
 
 Status: **static review only** terhadap branch `perf/page2-single-pass`. Tidak ada fungsi production yang dihapus atau diubah dalam audit ini. Tujuannya menghindari penghapusan fungsi yang masih dipakai oleh trigger, UI, atau pemilik Apps Script.
