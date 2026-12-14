@@ -1,3 +1,41 @@
+## 14 December 2026 — Period coverage gate and source synchronization
+
+### Audit findings
+- The 9 December workbook snapshot contained 3,604 EPM Monthly staged rows: 1,611 parsed as October and 1,993 EPM BAC rows with YEAR/DD missing in that older staging result. DB Daily had 1,368 November rows; GMP Daily had 1,717 November rows.
+- The EPM Monthly snapshot total was Rp2,993,783,211, matching the previously recorded October audit total. This is evidence that the old staged batch cannot be assumed to be a November snapshot; the live Drive file must be previewed again.
+- The current parser supports English long dates such as `October 01, 2026` and `November 30, 2026`, but parser support alone does not prove the file contains the target month.
+
+### Source changes
+- Added `mantulImportTargetPeriodForSources_` and `mantulImportSummarizePeriodRows_`.
+- The staging manifest now records target-period row count, VAL, QTY, latest day, and entity counts for each sales source.
+- November staging is hard-blocked if any sales source has zero 2026-November rows.
+- November publisher requires manifest target period 2026-NOV, positive target rows for every required sales source, and equality between manifest target rows and rows read from JSON shards.
+- Publish plan now exposes per-source target-period coverage.
+- Disabled the old hardcoded `publishExistingNovember2026Batch()` entrypoint; owners must create a fresh batch through `runMantulDriveNovember2026Import()`.
+- Corrected the staging code comment: manifests/shards are stored as Drive JSON files, not `DRIVE_IMPORT_*` control sheets.
+
+### Regression validation and source sync
+- GitHub Actions run #49225286251 / job #151437199037: SUCCESS.
+- Contract suite: 240 tests, 0 failures.
+- Exact step `Push source to Apps Script`: SUCCESS.
+- 23 Apps Script files pushed from source commit `ad35db6da8977f98757a0dd5aebe1bd7c0f95f76`.
+- Source sync only; no Web App deployment and no production spreadsheet write.
+
+### Not done
+- No live Apps Script execution under the owner's Google authorization.
+- No live Drive source preview or Script Properties verification.
+- No owner approval or November publish.
+- No RAW/P1/INDEX/FACT write.
+- Durable cross-batch `IMPORT_LINE_LEDGER` and persistent NEW/CHANGED/UNCHANGED/MISSING statuses remain unimplemented.
+- Stock sources remain registered/parser-supported but are not part of the November sales publisher.
+
+### Next
+Run the owner-side configuration/authorization once, then `runMantulDriveNovember2026Import()`. Stop if the result is `STAGED_BLOCKED`; otherwise inspect source coverage and warnings before explicit approval and publish. Keep restore/governance V-Series parked.
+
+---
+
+
+
 # MANTUL DRIVE SOURCE IMPORTER — WORK JOURNAL
 
 ## Work performed
