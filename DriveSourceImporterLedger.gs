@@ -1,31 +1,6 @@
 /**
- * MANTUL DRIVE IMPORT — durable staging and append-only line ledger.
- *
- * This layer never writes RAW_DATA_SALES, P1_FACT, INDEX, FACT, or source files.
- * It appends reviewed source snapshots to dedicated import-control sheets only.
+ * MANTUL DRIVE IMPORT — Drive JSON shard staging, batch approval, and publish.
  */
-var MANTUL_IMPORT_BATCH_SHEET_='DRIVE_IMPORT_BATCHES';
-var MANTUL_IMPORT_STAGING_SHEET_='DRIVE_IMPORT_STAGING';
-var MANTUL_IMPORT_STOCK_STAGING_SHEET_='DRIVE_IMPORT_STOCK_STAGING';
-var MANTUL_IMPORT_LEDGER_SHEET_='DRIVE_IMPORT_LINE_LEDGER';
-
-var MANTUL_IMPORT_BATCH_HEADERS_=[
-  'BATCH_ID','CREATED_AT','STATUS','SOURCE_KEYS_JSON','SOURCE_SUMMARY_JSON',
-  'BLOCKERS_JSON','STAGED_SALES_ROWS','STAGED_STOCK_ROWS','NOTE'
-];
-var MANTUL_IMPORT_STAGING_HEADERS_=[
-  'BATCH_ID','SOURCE_KEY','SOURCE_FILE_ID','SOURCE_MD5','SOURCE_MODIFIED_TIME',
-  'SOURCE_LINE_KEY','IDENTITY_QUALITY','SOURCE_ROW_NUMBER','ROW_SIGNATURE'
-].concat(MANTUL_DRIVE_RAW_HEADERS_);
-var MANTUL_IMPORT_STOCK_HEADERS_=[
-  'BATCH_ID','SOURCE_KEY','SOURCE_FILE_ID','SOURCE_MD5','SOURCE_MODIFIED_TIME',
-  'SOURCE_ROW_NUMBER','ROW_SIGNATURE','STOCK_ROW_JSON'
-];
-var MANTUL_IMPORT_LEDGER_HEADERS_=[
-  'EVENT_AT','BATCH_ID','SOURCE_KEY','SOURCE_LINE_KEY','ROW_SIGNATURE',
-  'EVENT_TYPE','IDENTITY_QUALITY','SOURCE_FILE_ID','SOURCE_MD5',
-  'SOURCE_ROW_NUMBER','RAW_TARGET_KEY','DETAIL_JSON'
-];
 
 /**
  * EPM Daily and EPM Monthly are alternative snapshots for overlapping
@@ -44,61 +19,6 @@ function mantulImportStableSignature_(value) {
   var h=2166136261;
   for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
   return ('00000000'+(h>>>0).toString(16)).slice(-8);
-}
-
-function mantulImportEnsureColumnCapacity_(sh,requiredColumns,sheetName) {
-  var lastError=null;
-  for(var attempt=0;attempt<3;attempt++){
-    try{
-      var current=sh.getMaxColumns();
-      if(current>=requiredColumns)return sh;
-      sh.insertColumnsAfter(current,requiredColumns-current);
-    }catch(err){
-      lastError=err;
-    }
-    // A Spreadsheet service timeout can occur after the server applied the
-    // structural change. Re-read before retrying so we never add columns twice.
-    try{
-      if(sh.getMaxColumns()>=requiredColumns)return sh;
-    }catch(checkErr){
-      lastError=checkErr;
-    }
-    if(attempt<2&&typeof Utilities!=='undefined'&&Utilities.sleep)
-      Utilities.sleep(500*(attempt+1));
-  }
-  throw new Error('Gagal menyiapkan '+requiredColumns+' kolom pada sheet '+sheetName+
-    ' setelah 3 percobaan. '+(lastError&&lastError.message?lastError.message:'Spreadsheet service tidak merespons.'));
-}
-
-function mantulImportEnsureSheet_(ss,name,headers) {
-  var sh=ss.getSheetByName(name);
-  if(!sh)sh=ss.insertSheet(name);
-  mantulImportEnsureColumnCapacity_(sh,headers.length,name);
-  if(sh.getLastRow()===0)sh.getRange(1,1,1,headers.length).setValues([headers]);
-  else{
-    var actual=sh.getRange(1,1,1,headers.length).getValues()[0];
-    if(headers.some(function(h,i){return actual[i]!==h;}))
-      throw new Error('Header sheet '+name+' tidak sesuai kontrak. Tidak ada data yang ditulis.');
-  }
-  return sh;
-}
-
-function mantulImportAppend_(sheet,rows) {
-  if(!rows||!rows.length)return;
-  var start=sheet.getLastRow()+1,requiredLast=start+rows.length-1;
-  if(sheet.getMaxRows()<requiredLast)sheet.insertRowsAfter(sheet.getMaxRows(),requiredLast-sheet.getMaxRows());
-  sheet.getRange(start,1,rows.length,rows[0].length).setValues(rows);
-}
-
-function mantulImportLatestLedger_(ledgerSheet) {
-  var latest={},last=ledgerSheet.getLastRow();
-  if(last<2)return latest;
-  var values=ledgerSheet.getRange(2,1,last-1,MANTUL_IMPORT_LEDGER_HEADERS_.length).getValues();
-  values.forEach(function(r){
-    var sourceKey=String(r[2]||''),lineKey=String(r[3]||'');
-    if(sourceKey&&lineKey)latest[sourceKey+'|'+lineKey]={signature:String(r[4]||''),eventType:String(r[5]||''),targetKey:String(r[10]||'')};
-  });
-  return latest;
 }
 
 function mantulImportBuildGate_(previewResult) {
@@ -163,9 +83,13 @@ function mantulImportStoreFolder_(){
 function mantulImportStoreWriteJson_(name,obj){
  var folder=mantulImportStoreFolder_(),it=folder.getFilesByName(name),file;
  var body=JSON.stringify(obj);
- if(it.hasNext()){file=it.next();file.setContent(body);}
- else file=folder.createFile(name,body,MimeType.PLAIN_TEXT);
- while(it.hasNext())it.next().setTrashed(true);
+ if(it.hasNext()){
+  file=it.next();
+  file.setContent(body);
+  while(it.hasNext())it.next().setTrashed(true);
+ }else{
+  file=folder.createFile(name,body,MimeType.PLAIN_TEXT);
+ }
  return {id:file.getId(),name:name,size:body.length};
 }
 function mantulImportStoreReadJson_(name){
@@ -288,15 +212,6 @@ function mantulImportBuildP1MonthRows_(rawRows,existingP1Rows,year,month) {
     var row=groups[key],old=prior[key]||{};
     return row.concat([old.target===undefined?'':old.target,old.be===undefined?'':old.be]);
   });
-}
-
-function mantulImportFindBatchRow_(batchId) {
-  var ss=getDatabase_(),sh=ss.getSheetByName(MANTUL_IMPORT_BATCH_SHEET_);
-  if(!sh||sh.getLastRow()<2)throw new Error('Belum ada batch importer.');
-  var values=sh.getRange(2,1,sh.getLastRow()-1,MANTUL_IMPORT_BATCH_HEADERS_.length).getValues();
-  for(var i=0;i<values.length;i++)if(String(values[i][0])===String(batchId))
-    return {sheet:sh,row:i+2,values:values[i]};
-  throw new Error('Batch tidak ditemukan: '+batchId);
 }
 
 function mantulImportTransitionBatchStatus_(batchId,expectedStatus,nextStatus,note) {

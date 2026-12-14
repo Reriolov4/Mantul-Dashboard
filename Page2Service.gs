@@ -11,7 +11,6 @@
 const PAGE2_MONTHS_ = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 
 const PAGE2_FACT_SHEET_ = 'P2_OUTLET_FACT';
-const PAGE2_FACT_STAGE_ = 'P2_OUTLET_FACT_BUILD';
 const PAGE2_FACT_HEADERS_ = [
   'YEAR','MONTH','DD','SUB BRAND','BRAND','CUSTOMER NAME','PIC','SALES TYPE',
   'SUBDIST','TEAM','SALESMAN','CATEGORY','SBU','CUSTOMER CODE','VAL','SOURCE ROWS'
@@ -158,121 +157,6 @@ function page2Read_(sheet, startRow, requestedRows) {
     ];
   }
   return rows;
-}
-
-/**
- * Membuat fact Page 2 pada grain tanggal + outlet + seluruh dimensi filter.
- * Baris dengan kombinasi dimensi identik digabung; VAL dijumlahkan dan jumlah
- * baris sumber disimpan agar diagnostik jumlah transaksi tetap benar.
- */
-function buildPage2OutletFact() {
-  const lock=LockService.getScriptLock();
-  lock.waitLock(30000);
-  let stage=null;
-  try {
-    const ss=getDatabase_();
-    const source=mantulGetReadyReadIndex_();
-    if(!source)throw new Error('P2_EVENT_INDEX belum siap. Jalankan refreshMantulDashboard() terlebih dahulu.');
-    const sourceRows=page2Read_(source);
-    const grouped=new Map();
-    let sourceValue=0,sourceCount=0;
-    sourceRows.forEach(r=>{
-      const key=JSON.stringify(r.slice(0,14));
-      let item=grouped.get(key);
-      if(!item){item=r.slice(0,14).concat([0,0]);grouped.set(key,item);}
-      item[14]+=Number(r[14])||0;
-      item[15]+=Number(r[15])||1;
-      sourceValue+=Number(r[14])||0;
-      sourceCount+=Number(r[15])||1;
-    });
-    const rows=Array.from(grouped.values());
-    const stageName=PAGE2_FACT_STAGE_;
-    const oldStage=ss.getSheetByName(stageName);
-    if(oldStage)ss.deleteSheet(oldStage);
-    stage=ss.insertSheet(stageName);
-    stage.getRange(1,1,1,PAGE2_FACT_HEADERS_.length).setValues([PAGE2_FACT_HEADERS_]);
-    const batchSize=3000;
-    for(let offset=0;offset<rows.length;offset+=batchSize){
-      const part=rows.slice(offset,offset+batchSize);
-      stage.getRange(offset+2,1,part.length,PAGE2_FACT_HEADERS_.length).setValues(part);
-    }
-    SpreadsheetApp.flush();
-    if(stage.getLastRow()!==rows.length+1||stage.getLastColumn()!==PAGE2_FACT_HEADERS_.length)
-      throw new Error('Validasi ukuran P2_OUTLET_FACT gagal.');
-    let factValue=0,factSourceCount=0;
-    for(let offset=0;offset<rows.length;offset+=batchSize){
-      const count=Math.min(batchSize,rows.length-offset);
-      const part=stage.getRange(offset+2,1,count,PAGE2_FACT_HEADERS_.length).getValues();
-      part.forEach(r=>{factValue+=Number(r[14])||0;factSourceCount+=Number(r[15])||0;});
-    }
-    if(factSourceCount!==sourceCount||Math.abs(factValue-sourceValue)>Math.max(0.01,Math.abs(sourceValue)*1e-10))
-      throw new Error('Validasi P2_OUTLET_FACT gagal: sourceRows/VAL tidak sama.');
-    const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyyMMdd_HHmmss');
-    const current=ss.getSheetByName(PAGE2_FACT_SHEET_);
-    const backup='P2_OUTLET_FACT_OLD_'+stamp;
-    if(current)current.setName(backup);
-    try{
-      stage.setName(PAGE2_FACT_SHEET_);
-      stage.setFrozenRows(1);
-      PropertiesService.getScriptProperties().setProperties({
-        PAGE2_FACT_STATUS:'COMPLETE',PAGE2_FACT_SOURCE_ID:ss.getId(),
-        PAGE2_FACT_SOURCE_ROWS:String(source.getLastRow()-1),
-        PAGE2_FACT_WRITTEN:String(rows.length),PAGE2_FACT_SOURCE_COUNT:String(sourceCount),
-        PAGE2_FACT_VAL:String(factValue),PAGE2_FACT_BUILT_AT:new Date().toISOString()
-      });
-      if(current)ss.deleteSheet(ss.getSheetByName(backup));
-    }catch(publishError){
-      const published=ss.getSheetByName(PAGE2_FACT_SHEET_);
-      if(published&&published.getSheetId()===stage.getSheetId())ss.deleteSheet(published);
-      const previous=ss.getSheetByName(backup);
-      if(previous&&!ss.getSheetByName(PAGE2_FACT_SHEET_))previous.setName(PAGE2_FACT_SHEET_);
-      throw publishError;
-    }
-    const result={ok:true,status:'COMPLETE',sheet:PAGE2_FACT_SHEET_,sourceRows:sourceCount,
-      factRows:rows.length,compressedRows:sourceCount-rows.length,sourceValue:sourceValue,
-      factValue:factValue,validated:true};
-    Logger.log('PAGE2 OUTLET FACT BUILD\\n'+JSON.stringify(result,null,2));
-    return result;
-  }catch(err){
-    if(stage){
-      const current=stage.getParent().getSheetByName(PAGE2_FACT_STAGE_);
-      if(current&&current.getSheetId()===stage.getSheetId())stage.getParent().deleteSheet(current);
-    }
-    PropertiesService.getScriptProperties().setProperty('PAGE2_FACT_STATUS','FAILED');
-    throw err;
-  }finally{lock.releaseLock();}
-}
-
-
-function refreshPage2OutletFactIncremental_(){
- const lock=LockService.getScriptLock();lock.waitLock(30000);
- let fact=null,appendStart=0,appendCount=0;const props=PropertiesService.getScriptProperties(),oldStatus=props.getProperty('PAGE2_FACT_STATUS')||'';
- try{
-  const ss=getDatabase_(),index=mantulGetReadyReadIndex_();if(!index)throw new Error('P2_EVENT_INDEX belum siap.');
-  const sourceRows=index.getLastRow()-1;fact=ss.getSheetByName(PAGE2_FACT_SHEET_);
-  const previousRows=Number(props.getProperty('PAGE2_FACT_SOURCE_ROWS')||0),previousWritten=Number(props.getProperty('PAGE2_FACT_WRITTEN')||0);
-  const ready=fact&&fact.getLastRow()>1&&oldStatus==='COMPLETE'&&props.getProperty('PAGE2_FACT_SOURCE_ID')===ss.getId()&&previousRows>0&&previousRows<=sourceRows&&fact.getLastRow()-1===previousWritten;
-  if(!ready)return {ok:true,status:'NEEDS_FULL_BUILD',sheet:PAGE2_FACT_SHEET_,sourceRows:sourceRows};
-  const actual=fact.getRange(1,1,1,PAGE2_FACT_HEADERS_.length).getDisplayValues()[0].map(page2HeaderKey_);
-  if(!PAGE2_FACT_HEADERS_.every((v,i)=>actual[i]===page2HeaderKey_(v)))return {ok:true,status:'NEEDS_FULL_BUILD',reason:'HEADER_MISMATCH'};
-  if(sourceRows===previousRows)return {ok:true,status:'UNCHANGED',sheet:PAGE2_FACT_SHEET_,sourceRows:sourceRows};
-  const incoming=page2Read_(index,previousRows+2,sourceRows-previousRows),grouped=new Map();let sourceValue=0,sourceCount=0;
-  incoming.forEach(r=>{const key=JSON.stringify(r.slice(0,14));let item=grouped.get(key);if(!item){item=r.slice(0,14).concat([0,0]);grouped.set(key,item);}item[14]+=Number(r[14])||0;item[15]+=Number(r[15])||1;sourceValue+=Number(r[14])||0;sourceCount+=Number(r[15])||1;});
-  const rows=Array.from(grouped.values());if(sourceCount!==sourceRows-previousRows)throw new Error('Jumlah baris baru P2 tidak cocok dengan index.');
-  const oldCount=Number(props.getProperty('PAGE2_FACT_SOURCE_COUNT')||previousRows),oldValue=Number(props.getProperty('PAGE2_FACT_VAL')||0);
-  appendStart=fact.getLastRow()+1;appendCount=rows.length;props.setProperty('PAGE2_FACT_STATUS','BUILDING');
-  const batch=3000;for(let i=0;i<rows.length;i+=batch){const part=rows.slice(i,i+batch);fact.getRange(appendStart+i,1,part.length,PAGE2_FACT_HEADERS_.length).setValues(part);}
-  SpreadsheetApp.flush();let checkCount=0,checkValue=0;
-  for(let i=0;i<rows.length;i+=batch){const part=fact.getRange(appendStart+i,1,Math.min(batch,rows.length-i),PAGE2_FACT_HEADERS_.length).getValues();part.forEach(x=>{checkCount+=Number(x[15])||0;checkValue+=Number(x[14])||0;});}
-  const close=(a,b)=>Math.abs(a-b)<=Math.max(0.01,Math.abs(a)*1e-10);
-  if(checkCount!==sourceCount||!close(checkValue,sourceValue)||fact.getLastRow()!==appendStart+appendCount-1)throw new Error('Validasi append P2_OUTLET_FACT gagal.');
-  const totalCount=oldCount+checkCount,totalValue=oldValue+checkValue;
-  props.setProperties({PAGE2_FACT_STATUS:'COMPLETE',PAGE2_FACT_SOURCE_ID:ss.getId(),PAGE2_FACT_SOURCE_ROWS:String(sourceRows),PAGE2_FACT_WRITTEN:String(fact.getLastRow()-1),PAGE2_FACT_SOURCE_COUNT:String(totalCount),PAGE2_FACT_VAL:String(totalValue),PAGE2_FACT_BUILT_AT:new Date().toISOString()});
-  return {ok:true,status:'APPENDED',sheet:PAGE2_FACT_SHEET_,appendedSourceRows:sourceCount,appendedFactRows:appendCount,sourceRows:sourceRows,factRows:fact.getLastRow()-1,sourceValue:totalValue,validated:true};
- }catch(err){
-  if(fact&&appendStart>0&&appendCount>0&&fact.getLastRow()>=appendStart)fact.getRange(appendStart,1,Math.min(appendCount,fact.getLastRow()-appendStart+1),PAGE2_FACT_HEADERS_.length).clearContent();
-  if(oldStatus)props.setProperty('PAGE2_FACT_STATUS',oldStatus);else props.deleteProperty('PAGE2_FACT_STATUS');throw err;
- }finally{lock.releaseLock();}
 }
 
 function page2Day_(day) {
@@ -981,44 +865,6 @@ function testPage2FullDiagnostics() {
   return result;
 }
 
-/** Diagnostik pembanding saja: menghitung alternatif berbasis CUSTOMER_NAME; bukan rumus AO/EC dashboard. */
-function testPage2CustomerNameCounts() {
-  const sh = page2Source_();
-  const rows = page2Read_(sh);
-  const year = 2026;
-  const months = new Set(PAGE2_MONTHS_.slice(0, 11));
-  const byDist = Object.create(null);
-
-  rows.forEach(r => {
-    if (Number(r[0]) !== year || page2Key_(r[7]) !== 'SOO') return;
-    const month = page2Month_(r[1]);
-    if (!months.has(month)) return;
-    const name = String(r[10] == null || r[10] === '' ? (r[5] || '') : r[10]);
-    const dist = String(r[8] == null ? '' : r[8]);
-    const day = page2Day_(r[2]);
-    if (name === '' || dist === '' || !day) return;
-    if (!byDist[dist]) byDist[dist] = {ao:new Set(),ec:new Set()};
-    byDist[dist].ao.add(page2ExactCompositeKey_([year, dist, name]));
-    const monthIndex = PAGE2_MONTHS_.indexOf(month);
-    const dateKey = String(year) + '-' + String(monthIndex + 1).padStart(2,'0') + '-' + day;
-    byDist[dist].ec.add(page2ExactCompositeKey_([dist, year, name, month, dateKey]));
-  });
-
-  const result = Object.keys(byDist).sort().map(dist => ({
-    distributor:dist, ao:byDist[dist].ao.size, ec:byDist[dist].ec.size
-  }));
-  const totals = result.reduce((sum, item) => ({
-    ao:sum.ao + item.ao, ec:sum.ec + item.ec
-  }), {ao:0,ec:0});
-  const output = {
-    ok:true, sourceSheet:sh.getName(), year:year, months:Array.from(months),
-    definition:'AO = unique DISTRIBUTOR + YEAR + CUSTOMER NAME; EC = unique DISTRIBUTOR + YEAR + CUSTOMER NAME + MONTH + DATE',
-    byDistributor:result, totals:totals
-  };
-  Logger.log('PAGE2_CUSTOMER_NAME_COUNTS\\n' + JSON.stringify(output, null, 2));
-  return output;
-}
-
 
 /**
  * Page 2 CARTON customer trend is loaded only when requested. P2_OUTLET_FACT
@@ -1071,10 +917,6 @@ function getPage2CustomerTrendCartonUngated_(filters){
 
 
 /* Maintenance Gate wrappers: admission is checked before source resolution or cache access. */
-function page2GetMeta() {
-  return mantulGateRunRead_('PAGE2_META',function(){ return page2GetMetaUngated_(); });
-}
-
 function getPage2DashboardData(arg) {
   return mantulGateRunRead_('PAGE2_DASHBOARD',function(){ return getPage2DashboardDataUngated_(arg); });
 }

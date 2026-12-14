@@ -269,107 +269,10 @@ function validateMantulDashboardSources() {
 // diverifikasi row count + total VAL, lalu dipublikasikan atomik.
 // ============================================================
 const MANTUL_READ_INDEX_SHEET_ = 'P2_EVENT_INDEX';
-const MANTUL_READ_INDEX_STAGE_ = 'P2_EVENT_INDEX_BUILD';
 
-function buildMantulReadIndex() {
-  return mantulGateRunWithLease_('BUILD_READ_INDEX',function(){
-    return buildMantulReadIndexCore_();
-  });
-}
-
-function buildMantulReadIndexCore_() {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  const ss = getDatabase_();
-  let stage = null;
-  try {
-    const raw = ss.getSheetByName(RAW_DATA_SHEET_NAME);
-    const rawLastRow = raw ? mantulRawLastDataRow_(raw) : 1;
-    if (!raw || rawLastRow < 2) throw new Error('RAW_DATA_SALES kosong atau tidak ditemukan.');
-    validateRawDatabaseHeaders_(raw.getRange(1, 1, 1, RAW_SALES_COLUMN_COUNT).getDisplayValues()[0]);
-    if (raw.getLastColumn() < RAW_SALES_COLUMN_COUNT) {
-      throw new Error('RAW_DATA_SALES minimal harus memiliki 25 kolom A:Y. Terbaca ' + raw.getLastColumn() + ' kolom. Kolom setelah Y diabaikan oleh read index.');
-    }
-
-    const rowCount = rawLastRow - 1;
-    const headers = raw.getRange(1, 1, 1, RAW_SALES_COLUMN_COUNT).getValues();
-    const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss');
-    const stageName = MANTUL_READ_INDEX_STAGE_;
-    const oldStage = ss.getSheetByName(stageName);
-    if (oldStage) ss.deleteSheet(oldStage);
-    stage = ss.insertSheet(stageName);
-    stage.getRange(1, 1, 1, RAW_SALES_COLUMN_COUNT).setValues(headers);
-
-    let sourceValue = 0, indexValue = 0, copied = 0;
-    const batchSize = 5000;
-    for (let offset = 0; offset < rowCount; offset += batchSize) {
-      const count = Math.min(batchSize, rowCount - offset);
-      const values = raw.getRange(offset + 2, 1, count, RAW_SALES_COLUMN_COUNT).getValues();
-      for (let i = 0; i < values.length; i++) sourceValue += Number(values[i][RAW_SALES_COL.VALUE]) || 0;
-      stage.getRange(offset + 2, 1, count, RAW_SALES_COLUMN_COUNT).setValues(values);
-      copied += count;
-    }
-    SpreadsheetApp.flush();
-
-    if (copied !== rowCount || stage.getLastRow() !== rowCount + 1 || stage.getLastColumn() !== RAW_SALES_COLUMN_COUNT) {
-      throw new Error('Validasi indeks gagal: jumlah baris/kolom tidak cocok.');
-    }
-    for (let offset = 0; offset < rowCount; offset += batchSize) {
-      const count = Math.min(batchSize, rowCount - offset);
-      const values = stage.getRange(offset + 2, 1, count, RAW_SALES_COLUMN_COUNT).getValues();
-      for (let i = 0; i < values.length; i++) indexValue += Number(values[i][RAW_SALES_COL.VALUE]) || 0;
-    }
-    if (Math.abs(sourceValue - indexValue) > Math.max(0.01, Math.abs(sourceValue) * 1e-10)) {
-      throw new Error('Validasi total VAL gagal. RAW=' + sourceValue + '; INDEX=' + indexValue);
-    }
-
-    const current = ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
-    const backupName = 'P2_EVENT_INDEX_OLD_' + stamp;
-    if (current) current.setName(backupName);
-    try {
-      stage.setName(MANTUL_READ_INDEX_SHEET_);
-      stage.setFrozenRows(1);
-      PropertiesService.getScriptProperties().setProperties({
-        MANTUL_READ_INDEX_STATUS: 'COMPLETE',
-        MANTUL_READ_INDEX_SOURCE_ID: ss.getId(),
-        MANTUL_READ_INDEX_SOURCE_ROWS: String(rowCount),
-        MANTUL_READ_INDEX_SOURCE_LASTROW: String(rawLastRow),
-        MANTUL_READ_INDEX_SOURCE_REVISION: mantulGetRawRevision_() || '1',
-        MANTUL_RAW_REVISION: mantulGetRawRevision_() || '1',
-        MANTUL_READ_INDEX_VAL: String(indexValue),
-        MANTUL_READ_INDEX_BUILT_AT: new Date().toISOString()
-      });
-      if (current) ss.deleteSheet(ss.getSheetByName(backupName));
-    } catch (publishError) {
-      const published = ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
-      if (published && published.getSheetId() === stage.getSheetId()) ss.deleteSheet(published);
-      const backup = ss.getSheetByName(backupName);
-      if (backup && !ss.getSheetByName(MANTUL_READ_INDEX_SHEET_)) backup.setName(MANTUL_READ_INDEX_SHEET_);
-      throw publishError;
-    }
-    const result = {ok:true,status:'COMPLETE',sheet:MANTUL_READ_INDEX_SHEET_,rows:rowCount,columns:RAW_SALES_COLUMN_COUNT,sourceValue:sourceValue,indexValue:indexValue,validated:true};
-    Logger.log('MANTUL READ INDEX BUILD\\n' + JSON.stringify(result, null, 2));
-    return result;
-  } catch (err) {
-    if (stage) {
-      const stillThere = ss.getSheetByName(MANTUL_READ_INDEX_STAGE_);
-      if (stillThere && stillThere.getSheetId() === stage.getSheetId()) ss.deleteSheet(stillThere);
-    }
-    PropertiesService.getScriptProperties().setProperty('MANTUL_READ_INDEX_STATUS', 'FAILED');
-    throw err;
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-/**
- * Refresh read index append-only. Asumsi: histori lama tidak diedit,
- * transaksi baru selalu ditambahkan di bawah. Jika tidak valid, full rebuild.
- */
 /**
  * Monthly-tail synchronizer for RAW_DATA_SALES A:Y.
- * Only reads the contiguous tail month to fingerprint changes. First run or
- * unprovable boundaries fall back to the validated full index builder.
+ * Only reads the contiguous tail month to fingerprint changes.
  */
 function mantulTailPartition_(sheet) {
   const last=sheet.getName()===RAW_DATA_SHEET_NAME?mantulRawLastDataRow_(sheet):sheet.getLastRow();
@@ -482,82 +385,6 @@ function refreshMantulReadIndexMonthly_() {
     return {ok:true,status:'UPDATED',sheet:MANTUL_READ_INDEX_SHEET_,tailPeriod:tail.year+'-'+tail.month,
       tailRows:tail.rows,tailStartRow:tail.startRow,previousTailRows:oldLast-oldStart+1,sourceRows:rawLastRow-1,indexValue:totalValue,validated:true};
   }finally{if(lockHeld)lock.releaseLock();}
-}
-
-function refreshMantulReadIndexIncremental_() {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  let lockHeld = true;
-  const ss = getDatabase_();
-  const props = PropertiesService.getScriptProperties();
-  try {
-    const raw = ss.getSheetByName(RAW_DATA_SHEET_NAME);
-    const rawLastRow=raw?mantulRawLastDataRow_(raw):1;
-    if (!raw || rawLastRow < 2) throw new Error('RAW_DATA_SALES kosong atau tidak ditemukan.');
-    if (raw.getLastColumn() < RAW_SALES_COLUMN_COUNT) throw new Error('RAW_DATA_SALES minimal harus memiliki 25 kolom A:Y. Terbaca ' + raw.getLastColumn() + ' kolom. Kolom setelah Y diabaikan oleh read index.');
-    validateRawDatabaseHeaders_(raw.getRange(1, 1, 1, RAW_SALES_COLUMN_COUNT).getDisplayValues()[0]);
-
-    const index = ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
-    const previousLastRow = Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW') || 0);
-    const previousRows = Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_ROWS') || 0);
-    const previousValue = Number(props.getProperty('MANTUL_READ_INDEX_VAL') || 0);
-    const ready = props.getProperty('MANTUL_READ_INDEX_STATUS') === 'COMPLETE' &&
-      props.getProperty('MANTUL_READ_INDEX_SOURCE_ID') === ss.getId() &&
-      index && previousLastRow >= 2 && index.getLastRow() === previousLastRow &&
-      previousRows === previousLastRow - 1;
-
-    if (!ready || rawLastRow < previousLastRow) {
-      lock.releaseLock(); lockHeld = false;
-      return buildMantulReadIndexCore_();
-    }
-    if (rawLastRow === previousLastRow) {
-      return {ok:true,status:'UNCHANGED',sheet:MANTUL_READ_INDEX_SHEET_,rows:previousRows,
-        columns:RAW_SALES_COLUMN_COUNT,indexValue:previousValue,appendedRows:0};
-    }
-
-    const appendCount = rawLastRow - previousLastRow;
-    const batchSize = 4000;
-    let appendedValue = 0, verifiedValue = 0, written = 0;
-    try {
-      for (let offset = 0; offset < appendCount; offset += batchSize) {
-        const count = Math.min(batchSize, appendCount - offset);
-        const values = raw.getRange(previousLastRow + offset + 1, 1, count, RAW_SALES_COLUMN_COUNT).getValues();
-        values.forEach(row => appendedValue += Number(row[RAW_SALES_COL.VALUE]) || 0);
-        index.getRange(previousLastRow + offset + 1, 1, count, RAW_SALES_COLUMN_COUNT).setValues(values);
-        written += count;
-      }
-      SpreadsheetApp.flush();
-      if (written !== appendCount || index.getLastRow() !== rawLastRow || index.getLastColumn() !== RAW_SALES_COLUMN_COUNT) {
-        throw new Error('Validasi append index gagal: jumlah baris/kolom tidak cocok.');
-      }
-      for (let offset = 0; offset < appendCount; offset += batchSize) {
-        const count = Math.min(batchSize, appendCount - offset);
-        index.getRange(previousLastRow + offset + 1, 1, count, RAW_SALES_COLUMN_COUNT).getValues()
-          .forEach(row => verifiedValue += Number(row[RAW_SALES_COL.VALUE]) || 0);
-      }
-      if (Math.abs(appendedValue - verifiedValue) > Math.max(0.01, Math.abs(appendedValue) * 1e-10)) {
-        throw new Error('Validasi total VAL baris baru gagal. RAW=' + appendedValue + '; INDEX=' + verifiedValue);
-      }
-      const totalValue = previousValue + verifiedValue;
-      props.setProperties({
-        MANTUL_READ_INDEX_STATUS:'COMPLETE', MANTUL_READ_INDEX_SOURCE_ID:ss.getId(),
-        MANTUL_READ_INDEX_SOURCE_ROWS:String(rawLastRow-1),
-        MANTUL_READ_INDEX_SOURCE_LASTROW:String(rawLastRow),
-         MANTUL_READ_INDEX_SOURCE_REVISION:mantulGetRawRevision_() || '1',
-         MANTUL_RAW_REVISION:mantulGetRawRevision_() || '1',
-         MANTUL_READ_INDEX_VAL:String(totalValue), MANTUL_READ_INDEX_BUILT_AT:new Date().toISOString()
-      });
-      return {ok:true,status:'APPENDED',sheet:MANTUL_READ_INDEX_SHEET_,rows:rawLastRow-1,
-        columns:RAW_SALES_COLUMN_COUNT,appendedRows:appendCount,appendedValue:appendedValue,
-        indexValue:totalValue,validated:true};
-    } catch (err) {
-      const last=index.getLastRow();
-      if(last>previousLastRow) index.getRange(previousLastRow+1,1,last-previousLastRow,RAW_SALES_COLUMN_COUNT).clearContent();
-      throw err;
-    }
-  } finally {
-    if (lockHeld) lock.releaseLock();
-  }
 }
 
 /** RAW revision advances only after a controlled RAW publish succeeds. */
@@ -833,36 +660,6 @@ const MANTUL_BOOTSTRAP_P34_STAGE_ = 'P34_EVENT_FACT_BUILD';
 const MANTUL_BOOTSTRAP_P34_PACK_ = 'P34_EVENT_FACT_PACK';
 const MANTUL_BOOTSTRAP_TRIGGER_ = 'mantulContinueDashboardBuild_';
 
-function mantulBootstrapRequired_() {
-  const props = PropertiesService.getScriptProperties();
-  const state = props.getProperty(MANTUL_BOOTSTRAP_STATE_KEY_);
-  if (state) return true;
-  const ss = getDatabase_();
-  const index = mantulGetReadyReadIndex_();
-  const p2 = ss.getSheetByName(PAGE2_FACT_SHEET_);
-  const p34 = ss.getSheetByName(PAGE34_FACT_SHEET_);
-  let p2HeaderReady=false,p34HeaderReady=false;
-  if(p2&&p2.getLastRow()>1&&p2.getLastColumn()>=PAGE2_FACT_HEADERS_.length){
-    const h=p2.getRange(1,1,1,PAGE2_FACT_HEADERS_.length).getDisplayValues()[0].map(page2HeaderKey_);
-    p2HeaderReady=PAGE2_FACT_HEADERS_.every((v,i)=>h[i]===page2HeaderKey_(v));
-  }
-  if(p34&&p34.getLastRow()>1&&p34.getLastColumn()>=PAGE34_FACT_HEADERS_.length){
-    const h=p34.getRange(1,1,1,PAGE34_FACT_HEADERS_.length).getDisplayValues()[0].map(page2HeaderKey_);
-    p34HeaderReady=PAGE34_FACT_HEADERS_.every((v,i)=>h[i]===page2HeaderKey_(v));
-  }
-  const p2Ready = index && p2HeaderReady &&
-    props.getProperty('PAGE2_FACT_STATUS') === 'COMPLETE' &&
-    props.getProperty('PAGE2_FACT_SOURCE_ID') === ss.getId() &&
-    Number(props.getProperty('PAGE2_FACT_SOURCE_ROWS')) === index.getLastRow() - 1 &&
-    Number(props.getProperty('PAGE2_FACT_WRITTEN')) === p2.getLastRow() - 1;
-  const p34Ready = index && p34HeaderReady &&
-    props.getProperty('PAGE34_FACT_STATUS') === 'COMPLETE' &&
-    props.getProperty('PAGE34_FACT_SOURCE_ID') === ss.getId() &&
-    Number(props.getProperty('PAGE34_FACT_SOURCE_ROWS')) === index.getLastRow() - 1 &&
-    Number(props.getProperty('PAGE34_FACT_WRITTEN')) === p34.getLastRow() - 1;
-  return !index || !p2Ready || !p34Ready;
-}
-
 function mantulBootstrapSave_(state) {
   PropertiesService.getScriptProperties().setProperty(MANTUL_BOOTSTRAP_STATE_KEY_, JSON.stringify(state));
 }
@@ -953,33 +750,6 @@ function mantulBootstrapRequireRegisteredCheckpointWithDeps_(loadCheckpoint,asse
 }
 function mantulBootstrapRequireRegisteredCheckpoint_() {
   return mantulBootstrapRequireRegisteredCheckpointWithDeps_(mantulBootstrapLoad_,mantulBootstrapAssertBuildSession_);
-}
-
-/** Fake-only tests for checkpoint/session admission. No Apps Script services are accessed. */
-function testMantulBootstrapGateIntegration() {
-  let tests=0;const failures=[];
-  const check=(name,ok,actual)=>{tests++;if(!ok)failures.push({test:name,actual:actual||null});};
-  let checkpoint={phase:'P2_INIT'},sessionValid=false,sessionChecks=0;
-  let orphanDenied=false;
-  try {
-    mantulBootstrapRequireRegisteredCheckpointWithDeps_(()=>checkpoint,()=>{
-      sessionChecks++;if(!sessionValid)throw new Error('MANTUL_BOOTSTRAP_BUILD_SESSION_MISSING');
-    });
-  } catch(err) { orphanDenied=String(err.message)==='MANTUL_BOOTSTRAP_BUILD_SESSION_MISSING'; }
-  check('ORPHAN_CHECKPOINT_DENIED_BEFORE_CONTINUATION',orphanDenied&&sessionChecks===1&&!!checkpoint,true);
-  sessionValid=true;sessionChecks=0;
-  const accepted=mantulBootstrapRequireRegisteredCheckpointWithDeps_(()=>checkpoint,()=>{
-    sessionChecks++;if(!sessionValid)throw new Error('MANTUL_BOOTSTRAP_BUILD_SESSION_MISSING');
-  });
-  check('REGISTERED_CHECKPOINT_ACCEPTED',accepted===checkpoint&&sessionChecks===1,true);
-  checkpoint=null;sessionChecks=0;let missingCheckpointDenied=false;
-  try {mantulBootstrapRequireRegisteredCheckpointWithDeps_(()=>checkpoint,()=>{sessionChecks++;});}
-  catch(err){missingCheckpointDenied=String(err.message)==='MANTUL_BOOTSTRAP_CHECKPOINT_MISSING';}
-  check('MISSING_CHECKPOINT_DOES_NOT_ADMIT_SESSION',missingCheckpointDenied&&sessionChecks===0,true);
-  const report={ok:failures.length===0,testOnly:true,tests:tests,failures:failures,
-    message:failures.length===0?'Bootstrap checkpoint/session fake integration tests passed. No Script Properties, trigger, spreadsheet, or worker was accessed.':'Bootstrap checkpoint/session fake integration tests failed.'};
-  Logger.log('MANTUL BOOTSTRAP GATE INTEGRATION TEST\\n'+JSON.stringify(report,null,2));
-  return report;
 }
 
 function mantulStartOrResumeBootstrap_(forceIndex,admittedLease) {

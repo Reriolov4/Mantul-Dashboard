@@ -431,6 +431,9 @@ const fakeBatch={batchId:'MNT-FAKE-PUBLISH',status:'APPROVED',blockers:[],
   {sourceKey:'GMP_DAILY',fileId:'file-gmp',md5Checksum:'md5-gmp',modifiedTime:'mtime-gmp'},
   {sourceKey:'STOCK_EPM',kind:'stock',fileId:'file-stock',md5Checksum:'stock-changed',modifiedTime:'stock-changed',skipped:false}
  ],warnings:[{code:'SNAPSHOT_REMOVES_OLD_RAW_ROWS',count:1}]};
+const savedInspectBatch=context.inspectMantulDriveImportBatch;
+const savedTransitionBatchStatus=context.mantulImportTransitionBatchStatus_;
+const savedSetBatchStatus=context.mantulImportSetBatchStatus_;
 context.inspectMantulDriveImportBatch=()=>fakeBatch;
 context.mantulImportReadBatchSalesRows_=()=>[p1RawA,octoberStaged,p1RawB];
 const publisherCalls={transitions:[],statuses:[],begin:null,chunks:[],finished:null};
@@ -468,6 +471,9 @@ const transitionCountAfterPublish=publisherCalls.transitions.length;
 sourceMeta['file-epm']={md5Checksum:'changed-content',modifiedTime:'mtime-epm-after-content-change'};
 assert.throws(()=>context.publishMantulDriveImportBatch('MNT-FAKE-PUBLISH'),/file sumber berubah setelah staging/);
 assert.strictEqual(publisherCalls.transitions.length,transitionCountAfterPublish);
+context.inspectMantulDriveImportBatch=savedInspectBatch;
+context.mantulImportTransitionBatchStatus_=savedTransitionBatchStatus;
+context.mantulImportSetBatchStatus_=savedSetBatchStatus;
 
 
 
@@ -490,36 +496,6 @@ const externalPreview=context.previewMantulDriveSourceImport(['DB_DAILY']);
 assert.strictEqual(externalPreview.ok,true);
 assert.strictEqual(externalPreview.previews[0]._parsedRows,undefined);
 
-
-// Structural sheet expansion may time out after the server has already
-// applied the change. The helper must re-read capacity and avoid double insert.
-context.Utilities={sleep(){}};
-let simulatedColumns=26,insertAttempts=0;
-const timeoutAfterApplySheet={
-  getMaxColumns(){return simulatedColumns;},
-  insertColumnsAfter(after,count){
-    insertAttempts++;
-    simulatedColumns=after+count;
-    throw new Error('Service timed out after server-side apply');
-  }
-};
-context.mantulImportEnsureColumnCapacity_(timeoutAfterApplySheet,34,'DRIVE_IMPORT_STAGING');
-assert.strictEqual(simulatedColumns,34);
-assert.strictEqual(insertAttempts,1);
-let retryColumns=26,retryAttempts=0;
-const retrySheet={
-  getMaxColumns(){return retryColumns;},
-  insertColumnsAfter(after,count){
-    retryAttempts++;
-    if(retryAttempts===1)throw new Error('Temporary Spreadsheet service timeout');
-    retryColumns=after+count;
-  }
-};
-context.mantulImportEnsureColumnCapacity_(retrySheet,34,'DRIVE_IMPORT_STAGING');
-assert.strictEqual(retryColumns,34);
-assert.strictEqual(retryAttempts,2);
-
-
 const driveStore={};
 function fakeDriveFile(name,body){
  return {getName:()=>name,getId:()=>name,getBlob:()=>({getDataAsString:()=>body}),
@@ -528,7 +504,9 @@ function fakeDriveFile(name,body){
 context.DriveApp={getFolderById(id){
  assert.strictEqual(id,'folder-test');
  return {getFilesByName(name){
-  let done=false;return {hasNext(){return !done&&!!driveStore[name];},next(){done=true;return driveStore[name];}};
+  const snapshot=driveStore[name]?[driveStore[name]]:[];
+  let idx=0;
+  return {hasNext(){return idx<snapshot.length;},next(){return snapshot[idx++];}};
  },createFile(name,body,mime){
   assert.strictEqual(mime,'text/plain');driveStore[name]=fakeDriveFile(name,body);return driveStore[name];
  },getFiles(){
@@ -536,6 +514,7 @@ context.DriveApp={getFolderById(id){
  }};
 }};
 context.MimeType={PLAIN_TEXT:'text/plain'};
+context.LockService={getScriptLock:()=>({waitLock(){},releaseLock(){}})};
 context.getDatabase_=()=>({});
 let fakeUuid=0;
 context.Utilities={getUuid:()=>('fake-stage-id-'+(++fakeUuid))};
