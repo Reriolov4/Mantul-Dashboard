@@ -125,7 +125,8 @@ function mantulImportBuildGate_(previewResult) {
       // These conditions remain visible in the batch report but do not prevent
       // importing valid source rows or replacing obsolete RAW rows.
       var soft=(code==='UNMAPPED_CUSTOMER'||code==='SOURCE_LINE_ID_FALLBACK'||
-        code==='EXACT_DUPLICATE_SOURCE_ROW'||(p.kind==='stock'&&code==='UNKNOWN_STOCK_SKU'));
+        code==='EXACT_DUPLICATE_SOURCE_ROW'||code==='NON_TENDER_EXACT_DUPLICATE_SOURCE_ROW'||
+        code==='NORMALIZED_STAGING_COLLISION'||(p.kind==='stock'&&code==='UNKNOWN_STOCK_SKU'));
       var item={code:soft?'SOURCE_REVIEW_'+code:'SOURCE_ISSUE_'+code,sourceKey:p.sourceKey,count:count};
       (soft?warnings:blockers).push(item);
     });
