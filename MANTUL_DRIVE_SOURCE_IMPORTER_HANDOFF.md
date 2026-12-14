@@ -1,3 +1,45 @@
+## Current verified status — 14 December 2026
+**This section supersedes the 9 December status below.**
+
+- Active source branch: `perf/page2-single-pass`.
+- Source code commit tested and synchronized: `ad35db6da8977f98757a0dd5aebe1bd7c0f95f76`.
+- GitHub Actions run #49225286251, job #151437199037: **SUCCESS**.
+- Drive importer contract suite: **240 tests, 0 failures**.
+- `clasp push --force`: **SUCCESS**, 23 Apps Script files pushed at 06:16 UTC.
+- This is source synchronization only. It is not a Web App deployment and does not prove live Drive parsing or production import.
+
+### Current November sales path
+- November source policy is exactly `EPM_MONTHLY + DB_DAILY + GMP_DAILY`; EPM Daily must not be combined with EPM Monthly.
+- `runMantulDriveNovember2026Import()` stages source rows as JSON shards in the configured Drive folder and returns a preview. It does not write RAW/P1/INDEX/FACT and does not auto-approve or auto-publish.
+- The stage manifest now records target-period row counts, values, quantities, latest transaction day, and entity coverage per sales source.
+- A hard gate blocks the batch if any required sales source has zero rows for November 2026. Publisher also checks the manifest period and verifies that manifest target-row counts equal the JSON-shard target-row count.
+- This prevents an October-only EPM Monthly file from being used to replace the November RAW snapshot.
+- The old zero-argument `publishExistingNovember2026Batch()` helper is disabled. Do not use old batch IDs; create a fresh preview.
+- After reviewing the preview and warnings, the owner must explicitly call `approveMantulDriveImportBatch(batchId, note)`, then separately call `publishMantulDriveImportBatch(batchId)`. Publisher rechecks source-file revisions before writing.
+- Publish replaces the complete November snapshot in `RAW_DATA_SALES` and `P1_FACT`, preserves P1 TARGET/BE only on exact aggregate-key matches, then runs `refreshMantulDashboard()`. Stock is not published by this sales path.
+
+### Verified versus not yet verified
+**Verified in source/CI:** parser contracts, period source policy, JSON shard staging, approval state, source revision checks, target-period coverage gate, monthly publisher contract, P1 target/BE preservation contract, and refresh invocation contract.
+
+**Not yet verified live:** Script Properties configuration, Google Drive authorization/read access, actual source file contents, live preview, owner approval, RAW/P1 write, rollback under live failure, INDEX/FACT completion, and dashboard reconciliation.
+
+### Remaining product gap
+Source-line identities and row signatures are stored in staged JSON shards, and preview exposes reconciliation diagnostics. A durable cross-batch `IMPORT_LINE_LEDGER` with persistent NEW/CHANGED/UNCHANGED/MISSING statuses is **not yet implemented**. Do not describe the importer as a completed general-purpose incremental reconciler. The November publisher is currently a controlled full-month snapshot replacement.
+
+### Immediate owner run sequence
+1. Run `configureMantulDriveSourceRegistry_(config)` once with the private folder/file IDs already supplied by the owner; this writes Script Properties only.
+2. Confirm Advanced Drive Service v3 is enabled and authorized.
+3. Run `runMantulDriveNovember2026Import()`.
+4. If status is `STAGED_BLOCKED`, stop and inspect blockers. Do not approve or publish.
+5. If status is `PREVIEW_READY_AWAITING_EXPLICIT_APPROVAL`, review `sourceCoverage`, partitions, warnings, excluded rows, and source revisions. Only then approve and publish.
+6. Wait for refresh completion and verify RAW/INDEX/FACT parity and Page 1–4 totals.
+
+### Repository/PR status
+PR #1 remains open and GitHub reports `mergeable=false`. The comparison against its `main` base is diverged (1,604 commits ahead, 12 behind). Do not merge PR #1 as-is. Its description also contains obsolete schema claims (27 columns A:Z and old fact-sheet names); reconcile branch history and update the PR description before any merge decision.
+
+---
+
+
 # MANTUL DRIVE SOURCE IMPORTER — HANDOFF
 
 ## Goal
