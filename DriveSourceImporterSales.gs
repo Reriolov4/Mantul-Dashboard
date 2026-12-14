@@ -85,8 +85,8 @@ function mantulDriveMakeLineIdentity_(sourceKey,x,documentNo,sourceRowNumber,occ
     mantulDriveCode_(x.sourceCustomerRef||x.customerCode),mantulDriveCode_(x.sourceItemRef||x.itemCode)].join('|');
   occurrences[base]=(occurrences[base]||0)+1;
   return {sourceLineKey:base+'|'+occurrences[base],documentNo:hasDocument?String(documentNo).trim():'',
-    sourceEntityRef:String(x.sourceEntityRef||''),sourceCustomerRef:String(x.sourceCustomerRef||''),
-    sourceItemRef:String(x.sourceItemRef||''),sourceRowNumber:sourceRowNumber,
+    sourceEntityRef:String(x.sourceEntityRef||x.subdist||''),sourceCustomerRef:String(x.sourceCustomerRef||x.customerCode||''),
+    sourceItemRef:String(x.sourceItemRef||x.itemCode||''),sourceRowNumber:sourceRowNumber,
     identityQuality:hasDocument?'DOCUMENT_COMPOSITE':'ROW_FALLBACK'};
 }
 
