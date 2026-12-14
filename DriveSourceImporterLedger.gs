@@ -79,8 +79,9 @@ function mantulImportBuildGate_(previewResult) {
 }
 
 /**
- * Reads the sources, rechecks metadata, then appends a durable batch snapshot.
- * Only IMPORT_* control/staging sheets are written. It does not publish sales.
+ * Reads the sources, rechecks metadata, then stores a durable batch snapshot.
+ * Only JSON manifest/shard files are written to the configured Drive folder.
+ * It does not create control sheets or publish sales.
  */
 /**
  * Compare a staged Drive source revision with the current file.
