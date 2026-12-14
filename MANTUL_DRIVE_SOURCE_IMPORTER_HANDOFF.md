@@ -35,7 +35,7 @@ Source-line identities and row signatures are stored in staged JSON shards, and 
 6. Wait for refresh completion and verify RAW/INDEX/FACT parity and Page 1–4 totals.
 
 ### Repository/PR status
-PR #1 remains open and GitHub reports `mergeable=false`. The comparison against its `main` base is diverged (1,604 commits ahead, 12 behind). Do not merge PR #1 as-is. Its description also contains obsolete schema claims (27 columns A:Z and old fact-sheet names); reconcile branch history and update the PR description before any merge decision.
+PR #1 remains open and GitHub reports `mergeable=false` with diverged head/base history. Do not merge PR #1 as-is. Its description also contains obsolete schema claims (27 columns A:Z and old fact-sheet names); reconcile branch history and update the PR description before any merge decision.
 
 ---
 
