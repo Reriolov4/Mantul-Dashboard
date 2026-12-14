@@ -94,6 +94,32 @@ assert.strictEqual(epmM.rows[0][11],111);
 assert.strictEqual(epmM.rows[0][8],'EPM BAC');
 assert.strictEqual(epmM.rows[0][15],'EPM BAC');
 
+const epmMonthlyDup=[
+ epmMonthly[0].slice(),
+ epmMonthly[1].slice(),
+ epmMonthly[1].slice(),
+ epmMonthly[1].slice(),
+ epmMonthly[2].slice(),
+ epmMonthly[2].slice()
+];
+// DPP differs in the third TENDER row, but DPP is not mapped into RAW A:Y.
+// It must be reported as a normalization collision, not a source duplicate.
+epmMonthlyDup[3][9]=80000;
+const epmDup=context.mantulDriveParseSales_('EPM_MONTHLY',epmMonthlyDup,masters);
+assert.strictEqual(epmDup.duplicateBreakdown.rawExtraTotal,2);
+assert.strictEqual(epmDup.duplicateBreakdown.rawExtraTender,1);
+assert.strictEqual(epmDup.duplicateBreakdown.rawExtraNonTender,1);
+assert.strictEqual(epmDup.duplicateBreakdown.stagedExtra,2);
+assert.strictEqual(epmDup.duplicateBreakdown.normalizationCollisions,1);
+assert.strictEqual(epmDup.duplicateBreakdown.invariantOk,true);
+assert.strictEqual(epmDup.duplicateBreakdown.deletedRows,0);
+assert.strictEqual(epmDup.exactDuplicateSourceRows,1);
+assert.strictEqual(epmDup.issues.filter(x=>x.code==='EXACT_DUPLICATE_SOURCE_ROW').length,1);
+assert.strictEqual(epmDup.issues.filter(x=>x.code==='NON_TENDER_EXACT_DUPLICATE_SOURCE_ROW').length,1);
+assert.strictEqual(epmDup.issues.filter(x=>x.code==='NORMALIZED_STAGING_COLLISION').length,1);
+assert.strictEqual(epmDup.rows.length,3);
+
+
 const gmp=[
  ['GMP COMPANY'],['Sales detail'],[],
  ['No. Urut','Ref','Tgl Ref','No. Ref','Kode Cust','Nama Cust','Kode Sales','Nama Sales','Keterangan','Kode','Nama','Nama Jns Brg','Nama Div Pabrik','Nama Grp Brg','Qty','Sat','Harga Unit(Mu)','Total(MU)','Subtot Net Pjk(Mu)','Nama Kota'],
