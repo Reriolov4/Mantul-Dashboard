@@ -212,6 +212,7 @@ function previewMantulDriveSourceImport(sourceKeys,includeParsedRows) {
         negativeRows:parsed.totals.negative||0,exactDuplicateSourceRows:parsed.exactDuplicateSourceRows||0,
         identityFallbackRows:parsed.identityFallbackRows||0,uniqueLineIdentityCount:parsed.uniqueLineIdentityCount||0,
         value:parsed.totals.value||0,qty:parsed.totals.qty||0,issueCounts:issueCounts,
+        duplicateBreakdown:parsed.duplicateBreakdown||null,
         assumptions:parsed.assumptions||[],sample:(parsed.rows||[]).slice(0,3),
         lineIdentitySamples:(parsed.lineIdentities||[]).slice(0,3),
         _parsedRows:includeParsedRows?(parsed.rows||[]):undefined,
