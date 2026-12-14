@@ -1,3 +1,19 @@
+# Current Page 3/4 contract correction — 14 December 2026
+
+The 25 November description below is historical and its Page 3 SO/SUB_DIST paragraph is superseded by the current user-approved UI contract.
+
+- Page 3 mode switch labels are **SALESMAN** and **TIM DIRECT**.
+- Both Page 3 modes read SOO transactions from `P34_EVENT_FACT` and display the entity from `SUBDIST`.
+- SALESMAN selects rows whose `TEAM` contains SALESMAN.
+- TIM DIRECT selects rows whose `TEAM` contains MOTORIS or CANVASER.
+- Page 3 displays the Top 25 customers and cumulative months through the last selected month. Its Total/AVG/GRW KPI contract is VALUE-based; the VALUE/KARTON toggle is for the trend table.
+- Page 4 uses `P34_EVENT_FACT`: SOO is restricted to SALES_TYPE=SOO; SO includes all sales types but only EPM BAC/EPM LSE and uses SUBDIST as the visible entity.
+- Current active read models are `P2_OUTLET_FACT` (16 columns) for Page 2 and `P34_EVENT_FACT` (19 columns) for Page 3/4. `P2_EVENT_INDEX` is the 25-column A:Y event copy of RAW.
+
+**Audit note:** the current Page 3 implementation's row-level KPI/growth calculations must still be checked against the VALUE-only contract when KARTON is selected. Do not treat the older statement “SO mode reads all sales types and uses SUB_DIST” as the current Page 3 requirement; that is not the SALESMAN/TIM DIRECT mode switch.
+
+---
+
 # Mantul Dashboard — Page 2/3/4 Revision
 
 Date: 25 November 2026
