@@ -318,6 +318,11 @@ assert.strictEqual(p1Built[0][1],'Nov');
 assert.strictEqual(p1Built[0][10],350);
 assert.strictEqual(p1Built[0][12],123456);
 assert.strictEqual(p1Built[0][13],654321);
+const periodSummary=context.mantulImportSummarizePeriodRows_([p1RawA,octoberStaged,p1RawB],2026,'NOV');
+assert.strictEqual(periodSummary.rows,2);
+assert.strictEqual(periodSummary.value,350);
+assert.strictEqual(periodSummary.latestDay,30);
+assert.strictEqual(periodSummary.entities['EPM BAC'],2);
 const p1New=p1RawA.slice();p1New[8]='GMP BAC';p1New[12]=75;
 const p1WithNew=context.mantulImportBuildP1MonthRows_([p1RawA,p1New],[p1Base],2026,'Nov');
 assert.strictEqual(p1WithNew.length,2);
@@ -408,6 +413,11 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportSourceKeysF
   ['EPM_DAILY','DB_DAILY','GMP_DAILY']);
 assert.throws(()=>context.mantulImportSourceKeysForPeriod_(2026,'OCT'),/PERIOD_SOURCE_POLICY_UNDEFINED/);
 assert.ok(!defaultSources.some(k=>context.MANTUL_DRIVE_SOURCE_REGISTRY_[k].kind==='stock'));
+assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportTargetPeriodForSources_(
+  ['EPM_MONTHLY','DB_DAILY','GMP_DAILY']))),{year:2026,month:'NOV'});
+assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportTargetPeriodForSources_(
+  ['EPM_DAILY','DB_DAILY','GMP_DAILY']))),{year:2026,month:'DEC'});
+assert.strictEqual(context.mantulImportTargetPeriodForSources_(['DB_DAILY','GMP_DAILY']),null);
 
 
 p1RawB[2]=30;
@@ -424,18 +434,20 @@ const sourceMeta={
 };
 context.Drive={Files:{get:(id)=>sourceMeta[id]}};
 const fakeBatch={batchId:'MNT-FAKE-PUBLISH',status:'APPROVED',blockers:[],
- sourceKeys:['EPM_MONTHLY','DB_DAILY','GMP_DAILY','STOCK_EPM'],stagedSalesRows:3,stagedStockRows:0,
+ targetPeriod:{year:2026,month:'NOV'},
+ sourceKeys:['EPM_MONTHLY','DB_DAILY','GMP_DAILY','STOCK_EPM'],stagedSalesRows:4,stagedStockRows:0,
  sourceSummary:[
-  {sourceKey:'EPM_MONTHLY',fileId:'file-epm',md5Checksum:'md5-epm',modifiedTime:'mtime-epm'},
-  {sourceKey:'DB_DAILY',fileId:'file-db',md5Checksum:'md5-db',modifiedTime:'mtime-db'},
-  {sourceKey:'GMP_DAILY',fileId:'file-gmp',md5Checksum:'md5-gmp',modifiedTime:'mtime-gmp'},
+  {sourceKey:'EPM_MONTHLY',kind:'sales',targetPeriodRows:1,fileId:'file-epm',md5Checksum:'md5-epm',modifiedTime:'mtime-epm'},
+  {sourceKey:'DB_DAILY',kind:'sales',targetPeriodRows:1,fileId:'file-db',md5Checksum:'md5-db',modifiedTime:'mtime-db'},
+  {sourceKey:'GMP_DAILY',kind:'sales',targetPeriodRows:1,fileId:'file-gmp',md5Checksum:'md5-gmp',modifiedTime:'mtime-gmp'},
   {sourceKey:'STOCK_EPM',kind:'stock',fileId:'file-stock',md5Checksum:'stock-changed',modifiedTime:'stock-changed',skipped:false}
  ],warnings:[{code:'SNAPSHOT_REMOVES_OLD_RAW_ROWS',count:1}]};
 const savedInspectBatch=context.inspectMantulDriveImportBatch;
 const savedTransitionBatchStatus=context.mantulImportTransitionBatchStatus_;
 const savedSetBatchStatus=context.mantulImportSetBatchStatus_;
 context.inspectMantulDriveImportBatch=()=>fakeBatch;
-context.mantulImportReadBatchSalesRows_=()=>[p1RawA,octoberStaged,p1RawB];
+const p1RawC=p1RawA.slice();p1RawC[2]=15;p1RawC[12]=100;
+context.mantulImportReadBatchSalesRows_=()=>[p1RawA,octoberStaged,p1RawB,p1RawC];
 const publisherCalls={transitions:[],statuses:[],begin:null,chunks:[],finished:null};
 context.mantulImportTransitionBatchStatus_=(id,from,to)=>{publisherCalls.transitions.push([from,to]);};
 context.mantulImportSetBatchStatus_=(id,status)=>{publisherCalls.statuses.push(status);};
@@ -447,7 +459,7 @@ const publishedFake=context.publishMantulDriveImportBatch('MNT-FAKE-PUBLISH');
 assert.strictEqual(publishedFake.ok,true);
 assert.strictEqual(publishedFake.status,'PUBLISHED');
 assert.strictEqual(publishedFake.latestTransactionDay,30);
-assert.strictEqual(publishedFake.rawRows,2);
+assert.strictEqual(publishedFake.rawRows,3);
 assert.strictEqual(publishedFake.excludedOutOfPeriodRows,1);
 assert.strictEqual(publishedFake.excludedPeriodCounts['2026|OCT'],1);
 assert.strictEqual(publishedFake.p1Rows,1);
@@ -457,17 +469,22 @@ assert.strictEqual(publishedFake.warnings.length,2);
 assert.ok(publishedFake.warnings.some(x=>x.code==='OUT_OF_TARGET_PERIOD_ROWS_EXCLUDED'));
 assert.strictEqual(publisherCalls.begin.year,2026);
 assert.strictEqual(publisherCalls.begin.month,'NOV');
-assert.strictEqual(publisherCalls.begin.rawTotal,2);
+assert.strictEqual(publisherCalls.begin.rawTotal,3);
 assert.strictEqual(publisherCalls.begin.p1Total,1);
 assert.strictEqual(publisherCalls.chunks.length,1);
-assert.strictEqual(publisherCalls.chunks[0].rawChunk.length,2);
-assert.strictEqual(publisherCalls.chunks[0].p1Chunk[0][10],350);
+assert.strictEqual(publisherCalls.chunks[0].rawChunk.length,3);
+assert.strictEqual(publisherCalls.chunks[0].p1Chunk[0][10],450);
 assert.strictEqual(publisherCalls.chunks[0].p1Chunk[0][12],123456);
 assert.strictEqual(publisherCalls.chunks[0].p1Chunk[0][13],654321);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(publisherCalls.finished)),{token:'fake-token'});
 assert.deepStrictEqual(JSON.parse(JSON.stringify(publisherCalls.transitions)),[['APPROVED','PUBLISHING']]);
 assert.ok(publisherCalls.statuses.includes('PUBLISHED'));
 const transitionCountAfterPublish=publisherCalls.transitions.length;
+context.inspectMantulDriveImportBatch=()=>Object.assign({},fakeBatch,{sourceSummary:fakeBatch.sourceSummary.map(s=>
+  s.sourceKey==='EPM_MONTHLY'?Object.assign({},s,{targetPeriodRows:0}):s)});
+assert.throws(()=>context.publishMantulDriveImportBatch('MNT-FAKE-PUBLISH'),/tidak memiliki baris target 2026-NOV/);
+assert.strictEqual(publisherCalls.transitions.length,transitionCountAfterPublish);
+context.inspectMantulDriveImportBatch=()=>fakeBatch;
 sourceMeta['file-epm']={md5Checksum:'changed-content',modifiedTime:'mtime-epm-after-content-change'};
 assert.throws(()=>context.publishMantulDriveImportBatch('MNT-FAKE-PUBLISH'),/file sumber berubah setelah staging/);
 assert.strictEqual(publisherCalls.transitions.length,transitionCountAfterPublish);
@@ -547,7 +564,16 @@ assert.strictEqual(context.inspectMantulDriveImportBatch(stagedFake.batchId).sta
 assert.ok(Object.keys(driveStore).some(n=>n.indexOf('MANTUL_DRIVE_IMPORT_V2_ROWS_')===0));
 assert.ok(Object.keys(driveStore).some(n=>n.indexOf('MANTUL_DRIVE_IMPORT_V2_BATCH_')===0));
 
-console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length,defaultSources:defaultSources}));
+const savedCoveragePreview=context.previewMantulDriveSourceImport;
+context.previewMantulDriveSourceImport=()=>({ok:true,previews:[{sourceKey:'EPM_MONTHLY',kind:'sales',
+ fileId:'file-db',md5Checksum:'db-md5',modifiedTime:'db-time',issueCounts:{},assumptions:[],
+ _parsedRows:[octoberStaged],_lineIdentities:[{sourceLineKey:'EPM|OCT-ONLY',identityQuality:'DOCUMENT_COMPOSITE',sourceRowNumber:2}],
+ reconciliation:[]}],sourcePrecedenceWarnings:[]});
+const octoberOnlyStage=context.stageMantulDriveSourceImport(['EPM_MONTHLY']);
+assert.strictEqual(octoberOnlyStage.status,'STAGED_BLOCKED');
+assert.strictEqual(octoberOnlyStage.sourceSummaries[0].targetPeriodRows,0);
+assert.ok(octoberOnlyStage.gate.blockers.some(x=>x.code==='SOURCE_MISSING_TARGET_PERIOD_ROWS'&&x.sourceKey==='EPM_MONTHLY'));
+context.previewMantulDriveSourceImport=savedCoveragePreview;
 
-// The already-approved November batch has a zero-argument Apps Script entrypoint.
-assert.strictEqual(typeof context.publishExistingNovember2026Batch,'function');
+assert.throws(()=>context.publishExistingNovember2026Batch(),/LEGACY_BATCH_ENTRYPOINT_DISABLED/);
+console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length,defaultSources:defaultSources}));
