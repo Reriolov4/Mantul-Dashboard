@@ -1,3 +1,21 @@
+# Current schema correction — 14 December 2026
+
+The original plan below is historical and contains obsolete sheet names and column counts. Use this section and the live `Config.gs` as the current schema contract.
+
+| Sheet | Current schema | Role |
+|---|---:|---|
+| `RAW_DATA_SALES` | 25 columns, A:Y | Canonical transaction source; updated only through controlled monthly importer |
+| `P1_FACT` | 14 columns, A:N | Page 1 actuals/target/BE table; TARGET and BE are preserved on exact aggregate-key matches |
+| `P2_EVENT_INDEX` | 25 columns, A:Y | Validated event-level copy of RAW A:Y |
+| `P2_OUTLET_FACT` | 16 columns | Page 2 materialized outlet fact |
+| `P34_EVENT_FACT` | 19 columns | Page 3 and Page 4 materialized event fact |
+
+Do not recreate the historical `P2_DASHBOARD_FACT`, `P2_SUBDIST_FACT`, or `P3_OUTLET_MONTHLY` schemas from this older plan. The active Page 2 service uses `P2_OUTLET_FACT`; Page 3 and Page 4 use `P34_EVENT_FACT`.
+
+The 9 December workbook snapshot confirms the 25-column RAW/INDEX, 14-column P1, 16-column P2 fact, and 19-column P34 fact layouts. The current Drive importer writes RAW/P1 only through the controlled monthly pipeline; derived INDEX/FACT tables are refreshed afterward.
+
+---
+
 # Mantul Dashboard — Database V2
 
 ## Keputusan schema
