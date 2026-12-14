@@ -64,10 +64,11 @@ function mantulImportBuildLineReconciliation_(currentRecords,previousRecords,bas
     else changedRows++;
   });
   if(baselineFound)Object.keys(previous).forEach(function(key){if(!current[key])missingRows++;});
-  return {baselineFound:!!baselineFound,baselineComparable:!!baselineFound&&previousUnreliableIdentityRows===0,
+  var baselineComparable=!!baselineFound&&previousUnreliableIdentityRows===0&&unreliableIdentityRows===0;
+  return {baselineFound:!!baselineFound,baselineComparable:baselineComparable,
     newRows:baselineFound?newRows:null,changedRows:baselineFound?changedRows:null,
     unchangedRows:baselineFound?unchangedRows:null,
-    missingRows:baselineFound&&previousUnreliableIdentityRows===0?missingRows:null,
+    missingRows:baselineComparable?missingRows:null,
     unreliableIdentityRows:unreliableIdentityRows,previousUnreliableIdentityRows:previousUnreliableIdentityRows,
     comparedCurrentRows:newRows+changedRows+unchangedRows};
 }
