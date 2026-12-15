@@ -190,3 +190,30 @@ Stock masih belum mempunyai staging/publisher atau integrasi live Page 4. Jangan
 2. Owner jalankan `auditMantulPage4SkuAttributeResolutionReadOnly()` satu kali dan kirim log `MANTUL PAGE4 SKU ATTRIBUTE RESOLUTION AUDIT READ-ONLY`.
 3. Putuskan mapping SUB_BRAND dua SKU hanya berdasarkan atribut transaksi dan konfirmasi bisnis; jangan edit master otomatis.
 4. Rancang perbaikan duplikasi 24 key P34 dengan staging terpisah dan rekonsiliasi VAL/CARTON/SOURCE ROWS sebelum publish. P2_OUTLET_FACT, Page 3, RAW, INDEX, P1, Page 1 dan Page 2 tetap di luar scope.
+
+
+## 15 Desember 2026 — Trace SUB_BRAND berdasarkan ITEM_CODE (lanjutan)
+
+### Hasil audit owner: `auditMantulPage4SkuAttributeResolutionReadOnly()`
+- `BEJO ANAK JAHE MERAH 12S`: 337 physical FACT rows, 373 sourceRows; source FACT berisi dua SUB_BRAND: `BEJO ANAK` dan `BEJO JAHE MERAH`.
+- `BEJO JAHE MERAH HERBAL 12 SC`: 10.001 physical FACT rows, 10.795 sourceRows; source FACT berisi dua SUB_BRAND yang sama.
+- BRAND konsisten `BEJO`; CATEGORY konsisten `NATURAL WELLNESS`.
+- CARTON agregat menunjukkan angka ekstrem/tidak wajar (termasuk negatif). Jangan gunakan CARTON untuk rekonsiliasi sebelum rumus/unit dan sumber kuantitas diaudit.
+- Kesimpulan: konflik SUB_BRAND ada di transaksi FACT, bukan hanya master SKU. Belum boleh menetapkan satu SUB_BRAND atau menghapus master row.
+
+### Kode audit lanjutan
+Ditambahkan fungsi read-only:
+`auditMantulPage4SkuItemCodeSubbrandReadOnly()`
+- Menelusuri SKU kanonis kolom Y di `P2_EVENT_INDEX` ke `KODE ITEM` kolom D.
+- Membandingkan SUB BRAND transaksi kolom F dengan `SKU.ITEM_CODE → SUB_BRAND`.
+- Menyajikan ringkasan per pasangan SKU + ITEM_CODE, termasuk nilai, CARTON, QTY, nama item, dan hasil mapping master.
+- Tidak menulis sheet, Script Properties, cache, atau trigger.
+- Canonical SKU tetap kolom Y; ITEM_CODE hanya dipakai untuk menelusuri atribut dan tidak mengganti grain Page 4.
+- Commit: `7024225a7a74b89576c740cbeb1a4cbc435f0abd`.
+- Workflow clasp: https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/49558288978 (status saat handoff diperbarui: masih berjalan; jangan klaim push selesai sebelum status SUCCESS).
+
+### Langkah berikutnya
+1. Pastikan workflow di atas SUCCESS.
+2. Owner jalankan `auditMantulPage4SkuItemCodeSubbrandReadOnly()` di Apps Script dan kirim log lengkap.
+3. Cocokkan source SUB BRAND vs mapping master per ITEM_CODE. Baru setelah itu tentukan apakah SUB_BRAND dapat diturunkan secara konsisten dari ITEM_CODE.
+4. Audit CARTON/QTY secara terpisah; jangan mengubah FACT atau SKU master sebelum kedua hasil audit jelas.
