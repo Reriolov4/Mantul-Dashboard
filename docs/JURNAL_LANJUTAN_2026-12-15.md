@@ -149,3 +149,20 @@ Catatan: preview stock tidak mem-publish data. Stock snapshot pipeline dan DOI/B
 - P34 duplikasi: 24 full-key groups, 24 extra rows, physicalRows 129.297. Sampel key lengkap sama; belum dilakukan perubahan data.
 - Commit 29287d03415073f11863ac340d250feb5b9fedd6 menambahkan auditMantulPage4SkuMasterCompactReadOnly() (read-only), yang merangkum pasangan E/Y terbanyak dan duplikasi master yang memiliki konflik atribut. Workflow #1582 masih berjalan saat catatan dibuat; jangan klaim clasp push selesai sebelum status SUCCESS.
 - Langkah: setelah workflow sukses, owner menjalankan auditMantulPage4SkuMasterCompactReadOnly(); hasilnya menjadi dasar keputusan SKU master. Setelah itu rancang konsolidasi P34 dengan staging dan rollback serta rekonsiliasi VAL/CARTON/SOURCE ROWS; Page 3 harus tetap identik. Tidak ada bootstrap ulang atau perubahan live saat ini.
+
+
+## 15 Desember 2026 — Hasil compact audit master SKU (20:59)
+
+Owner menjalankan `auditMantulPage4SkuMasterCompactReadOnly()`:
+- SKU mapping: 69 pasangan NAMA ITEM E dan SKU Y berbeda. Contoh frekuensi tertinggi: EXTRA JOSS ACTIVE 12SCH → EXTRA JOSS ACTIVE ISI 12 SACHET (819); KOMIX HERBAL ORI PACK → KOMIX HERBAL ORIGINAL PACK (704); ENTROSTOP 10'S → NEO ENTROSTOP 10 (159).
+- Master: 245 baris, 138 key unik, 53 key duplikat, 107 baris ekstra.
+- Hanya 2 key konflik atribut; keduanya konflik SUB_BRAND saja, sedangkan BRAND dan CATEGORY konsisten:
+  1. BEJO ANAK JAHE MERAH 12S, master rows 6–9: BEJO ANAK / BEJO JAHE MERAH.
+  2. BEJO JAHE MERAH HERBAL 12 SC, master rows 11–16: BEJO JAHE MERAH / BEJO ANAK.
+- Keputusan sementara: SKU Y adalah nama kanonis Page 4. Jangan pakai KODE ITEM D atau mengganti SKU Y dengan NAMA ITEM E.
+- Page4Service mengutamakan atribut yang ditemukan pada transaksi P34; master menjadi fallback. Perlu audit source attributes untuk dua key sebelum menentukan klasifikasi final.
+- Kode read-only `auditMantulPage4SkuAttributeResolutionReadOnly()` ditambahkan pada Code.gs, commit `da04fead156ebfc2294892346fe61ff8b4b0316c`. Menampilkan atribut transaksi, ringkasan source rows/value/carton, dan baris master lengkap untuk dua key konflik.
+- Belum ada perubahan spreadsheet live atau repair FACT. Tidak ada rebuild/bootstrap.
+
+### Next action
+Verifikasi workflow + clasp push untuk commit tersebut; kemudian owner jalankan fungsi audit baru dan kirim log. Setelah resolusi dua SUB_BRAND, rancang staging/rollback-safe consolidation untuk 24 duplicate keys P34, menjaga total VAL, CARTON, SOURCE ROWS. Jangan sentuh P2_OUTLET_FACT/Page 3 atau RAW/INDEX/P1/Page 1/Page 2.
