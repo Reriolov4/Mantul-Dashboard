@@ -546,7 +546,7 @@ assert.ok(publisherCalls.statuses.includes('PUBLISHED'));
 const transitionCountAfterPublish=publisherCalls.transitions.length;
 context.inspectMantulDriveImportBatch=()=>Object.assign({},fakeBatch,{sourceSummary:fakeBatch.sourceSummary.map(s=>
   s.sourceKey==='EPM_MONTHLY'?Object.assign({},s,{targetPeriodRows:0}):s)});
-assert.throws(()=>context.publishMantulDriveImportBatch('MNT-FAKE-PUBLISH'),/tidak memiliki baris target 2026-NOV/);
+assert.throws(()=>context.publishMantulDriveImportBatch('MNT-FAKE-PUBLISH'),/tidak memiliki baris pada target period 2026-NOV/);
 assert.strictEqual(publisherCalls.transitions.length,transitionCountAfterPublish);
 context.inspectMantulDriveImportBatch=()=>fakeBatch;
 sourceMeta['file-epm']={md5Checksum:'changed-content',modifiedTime:'mtime-epm-after-content-change'};
