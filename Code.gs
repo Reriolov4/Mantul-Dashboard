@@ -1747,3 +1747,86 @@ function auditMantulPage4SkuAttributeResolutionReadOnly() {
   Logger.log('MANTUL PAGE4 SKU ATTRIBUTE RESOLUTION AUDIT READ-ONLY: '+JSON.stringify(report));
   return report;
 }
+
+
+/**
+ * Read-only trace for conflicting Page 4 SKU subbrands.
+ * Traces canonical SKU (Y) to transaction ITEM_CODE (D), source SUB BRAND (F),
+ * and SKU master ITEM_CODE -> SUB_BRAND. No sheet/property/cache/trigger writes.
+ */
+function auditMantulPage4SkuItemCodeSubbrandReadOnly() {
+  const started=Date.now(),ss=getDatabase_();
+  const index=ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
+  const master=ss.getSheetByName(SKU_SHEET_NAME);
+  if(!index||index.getLastRow()<2)throw new Error('P2_EVENT_INDEX belum tersedia.');
+  if(!master||master.getLastRow()<2)throw new Error('SKU master belum tersedia.');
+
+  const targets=['BEJO ANAK JAHE MERAH 12S','BEJO JAHE MERAH HERBAL 12 SC'];
+  const wanted=new Set(targets.map(page2Key_));
+  const headers=index.getRange(1,1,1,RAW_SALES_COLUMN_COUNT).getDisplayValues()[0].map(page2HeaderKey_);
+  const col=name=>headers.indexOf(page2HeaderKey_(name));
+  const skuCol=col('SKU'),codeCol=col('KODE ITEM'),itemCol=col('NAMA ITEM');
+  const subbrandCol=col('SUB BRAND'),brandCol=col('BRAND'),categoryCol=col('CATEGORY');
+  const valueCol=col('VAL'),cartonCol=col('CARTON'),qtyCol=col('QTY');
+  if([skuCol,codeCol,itemCol,subbrandCol,brandCol,categoryCol,valueCol,cartonCol,qtyCol].some(x=>x<0))
+    throw new Error('Header sumber untuk audit SKU/ITEM_CODE/SUB BRAND tidak lengkap.');
+
+  const masterHeaders=master.getRange(1,1,1,master.getLastColumn()).getDisplayValues()[0].map(page2HeaderKey_);
+  const mCode=masterHeaders.indexOf(page2HeaderKey_('ITEM_CODE'));
+  const mSku=masterHeaders.indexOf(page2HeaderKey_('PRODUCT_DESC'));
+  const mSub=masterHeaders.indexOf(page2HeaderKey_('SUB_BRAND'));
+  const mBrand=masterHeaders.indexOf(page2HeaderKey_('BRAND'));
+  const mCategory=masterHeaders.indexOf(page2HeaderKey_('CATEGORY'));
+  if([mCode,mSku,mSub].some(x=>x<0))throw new Error('Header ITEM_CODE/PRODUCT_DESC/SUB_BRAND tidak lengkap pada SKU master.');
+
+  const masterByCode=new Map(),masterMatches=[];
+  for(let start=2;start<=master.getLastRow();start+=1000){
+    const n=Math.min(1000,master.getLastRow()-start+1);
+    const rows=master.getRange(start,1,n,master.getLastColumn()).getDisplayValues();
+    rows.forEach((r,i)=>{
+      const code=page2Text_(r[mCode]),sku=page2Text_(r[mSku]);
+      if(!code||!wanted.has(page2Key_(sku)))return;
+      const entry={row:start+i,itemCode:code,sku:sku,subbrand:page2Text_(r[mSub]),
+        brand:mBrand>=0?page2Text_(r[mBrand]):'',category:mCategory>=0?page2Text_(r[mCategory]):''};
+      masterMatches.push(entry);
+      const k=page2Key_(code),list=masterByCode.get(k)||[];
+      list.push(entry);masterByCode.set(k,list);
+    });
+  }
+
+  const groups=new Map(),batch=5000;
+  for(let start=2;start<=index.getLastRow();start+=batch){
+    const n=Math.min(batch,index.getLastRow()-start+1);
+    const rows=index.getRange(start,1,n,RAW_SALES_COLUMN_COUNT).getValues();
+    rows.forEach((r,i)=>{
+      const sku=page2Text_(r[skuCol]),skuKey=page2Key_(sku);
+      if(!wanted.has(skuKey))return;
+      const code=page2Text_(r[codeCol]),item=page2Text_(r[itemCol]);
+      const key=JSON.stringify([skuKey,page2Key_(code)]);
+      let g=groups.get(key);
+      if(!g){g={sku:sku,itemCode:code,physicalRows:0,sourceRows:0,value:0,carton:0,qty:0,
+        itemNames:new Set(),sourceSubbrands:new Set(),sourceBrands:new Set(),sourceCategories:new Set()};groups.set(key,g);}
+      g.physicalRows++;g.sourceRows++;
+      g.value+=Number(r[valueCol])||0;g.carton+=Number(r[cartonCol])||0;g.qty+=Number(r[qtyCol])||0;
+      if(item)g.itemNames.add(item);
+      [ [g.sourceSubbrands,r[subbrandCol]],[g.sourceBrands,r[brandCol]],[g.sourceCategories,r[categoryCol]] ]
+        .forEach(([set,v])=>{const x=page2Text_(v);if(x)set.add(x);});
+    });
+  }
+
+  const transactionGroups=Array.from(groups.values()).map(g=>{
+    const mapped=masterByCode.get(page2Key_(g.itemCode))||[];
+    return {sku:g.sku,itemCode:g.itemCode,physicalRows:g.physicalRows,sourceRows:g.sourceRows,
+      value:g.value,carton:g.carton,qty:g.qty,itemNames:Array.from(g.itemNames),
+      sourceSubbrands:Array.from(g.sourceSubbrands),sourceBrands:Array.from(g.sourceBrands),
+      sourceCategories:Array.from(g.sourceCategories),
+      masterMatches:mapped.map(x=>({row:x.row,subbrand:x.subbrand,brand:x.brand,category:x.category})),
+      masterSubbrands:Array.from(new Set(mapped.map(x=>x.subbrand).filter(Boolean)))};
+  }).sort((a,b)=>a.sku.localeCompare(b.sku)||a.itemCode.localeCompare(b.itemCode));
+
+  const report={ok:true,readOnly:true,elapsedMs:Date.now()-started,source:'P2_EVENT_INDEX',
+    rule:'KODE ITEM is used only to trace SKU master attributes; canonical SKU remains column Y.',
+    targets:targets,transactionGroups:transactionGroups,masterMatches:masterMatches};
+  Logger.log('MANTUL PAGE4 SKU ITEM CODE SUBBRAND TRACE READ-ONLY: '+JSON.stringify(report));
+  return report;
+}
