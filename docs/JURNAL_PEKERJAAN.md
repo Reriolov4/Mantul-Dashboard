@@ -1,4 +1,7 @@
 # JURNAL PEKERJAAN — MANTUL DASHBOARD
+
+> **Lanjutan jurnal:** seluruh kegiatan setelah bootstrap selesai, perbaikan publisher Desember, hasil CI, dan clasp push dicatat pada [JURNAL LANJUTAN](JURNAL_LANJUTAN_2026-12-15.md). Dokumen ini dipertahankan sebagai riwayat tahap rebuild.
+
 Tanggal mulai jurnal baru: 15 Desember 2026
 Repository: https://github.com/Reriolov4/Mantul-Dashboard
 Branch: `perf/page2-single-pass`
