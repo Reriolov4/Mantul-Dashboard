@@ -259,7 +259,14 @@ function refreshPage34EventFactMonthly_(indexRefresh){
 }
 
 function validateMantulDashboardSources() {
-  return Object.assign({readOnly:true}, mantulV2ValidateLiveDatabase_());
+  try {
+    const report = Object.assign({readOnly:true}, mantulV2ValidateLiveDatabase_());
+    Logger.log('MANTUL DASHBOARD SOURCE VALIDATION\\n' + JSON.stringify(report, null, 2));
+    return report;
+  } catch (err) {
+    Logger.log('MANTUL DASHBOARD SOURCE VALIDATION FAILED\\n' + (err && err.stack || String(err)));
+    throw err;
+  }
 }
 
 
