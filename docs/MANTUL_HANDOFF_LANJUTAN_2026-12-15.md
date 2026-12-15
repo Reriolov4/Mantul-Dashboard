@@ -107,3 +107,23 @@ Desember **tidak seharusnya menjalankan bootstrap penuh 134.969 baris** bila IND
 - Jangan approve/publish dari preview yang memiliki blocker atau sumber/periode salah.
 - Setiap pekerjaan berikutnya harus mencatat: commit SHA, workflow run, hasil tests, clasp push step, fungsi owner yang dijalankan, log hasil, serta status spreadsheet.
 - Fakta live hanya berasal dari log owner; status GitHub tidak membuktikan spreadsheet live sudah berubah.
+
+
+## 15 Desember 2026 — Compact sync audit owner 17:08:51
+
+Owner menjalankan `auditMantulDashboardSyncCompact()` (read-only). Hasil:
+- `ok=true`, `allMonthsMatch=true`; semua 24 bulan 2025-01 s.d. 2026-12 berstatus MATCH.
+- RAW_DATA_SALES dan P2_EVENT_INDEX: 134,969 physical/source rows; total value Rp84,998,937,912.98.
+- P2_OUTLET_FACT: 94,222 physical fact rows mewakili 134,969 source rows; total value sama.
+- P34_EVENT_FACT: 129,297 physical fact rows mewakili 134,969 source rows; total value sama.
+- Desember 2026: 2,887 source rows; value Rp1,185,205,824.80; latest date 2026-12-14; semua monthly source row/value deltas 0.
+
+Interpretasi: Desember 1–14 sudah ada di RAW dan ketiga turunan. Jangan menjalankan import/publish Desember tanpa memastikan file Drive memiliki transaksi tambahan setelah 14 Desember atau merupakan snapshot final yang memang harus menggantikan partisi. Compact audit membandingkan source-row representation dan total nilai; itu belum membuktikan RAW vs INDEX exact cell parity maupun keunikan grain FACT.
+
+### Validasi tersisa sebelum update/import
+1. Owner jalankan `auditMantulRawIndexParity()` (exact RAW A:Y vs INDEX).
+2. Owner jalankan `auditMantulFactGrainReadOnly()` (header, unique grain, duplicate keys, represented source rows/value/carton).
+3. Owner jalankan `auditPage4SourceIntegrity()` (SO/SOO, SKU master, sales history).
+4. Owner jalankan read-only stock preview: `previewMantulDriveSourceImport(['STOCK_EPM','STOCK_GMP_BAC','STOCK_GMP_LGS','STOCK_GMP_LSE','STOCK_DB_MBO','STOCK_DB_BAC'], false)`. Preview ini tidak menulis database; periksa source revision, reportDate, entity, row count, unknown SKU, good stock/BDP atau closing stock/UOM.
+
+Stock masih belum mempunyai staging/publisher atau integrasi live Page 4. Jangan hitung DOI/PO sebelum UOM dan definisi BDP disepakati.
