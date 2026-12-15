@@ -169,3 +169,24 @@ Stock masih belum mempunyai staging/publisher atau integrasi live Page 4. Jangan
 - P34_EVENT_FACT: 129.297 physical rows, 24 duplicate full-key groups dan 24 extra rows. Sampel memiliki seluruh dimensi termasuk SKU/Sub_Dist yang sama. Tidak ada penghapusan/repair dilakukan.
 - Ditambahkan auditMantulPage4SkuMasterCompactReadOnly() pada Code.gs, commit 29287d03415073f11863ac340d250feb5b9fedd6. Fungsi read-only merangkum frekuensi pasangan E/Y yang berbeda dan memeriksa duplicate SKU master serta konflik BRAND/SUB_BRAND/CATEGORY. Tunggu workflow #1582 (clasp push) SUCCESS sebelum owner menjalankan fungsi ini.
 - Langkah berikut: jalankan audit compact tersebut; tinjau apakah 53 duplicate master keys mempunyai atribut konflik. Setelah itu rancang repair P34 lintas batch secara staging/rollback-safe, dengan validasi total VAL, CARTON, SOURCE ROWS dan memastikan Page 3 tidak berubah. Jangan rebuild seluruh bootstrap, jangan ubah RAW/INDEX/P1/Page 1/Page 2.
+
+
+## Update 15 Desember 2026 — hasil audit master SKU dan langkah resolusi
+
+- Owner menjalankan `auditMantulPage4SkuMasterCompactReadOnly()` pada 20:59. Hasil: 245 baris master, 138 key SKU unik, 53 key duplikat, 107 baris ekstra, dan hanya 2 key dengan konflik atribut.
+- Dua konflik hanya pada SUB_BRAND:
+  - `BEJO ANAK JAHE MERAH 12S`: `BEJO ANAK` vs `BEJO JAHE MERAH` (master rows 6–9).
+  - `BEJO JAHE MERAH HERBAL 12 SC`: `BEJO JAHE MERAH` vs `BEJO ANAK` (master rows 11–16).
+  Brand dan Category konsisten pada kedua key.
+- Source mapping audit menunjukkan 69 pasangan NAMA ITEM (E) → SKU (Y) yang berbeda; perbedaan paling sering antara lain EXTRA JOSS ACTIVE 12SCH → EXTRA JOSS ACTIVE ISI 12 SACHET (819 baris), KOMIX HERBAL ORI PACK → KOMIX HERBAL ORIGINAL PACK (704), dan ENTROSTOP 10'S → NEO ENTROSTOP 10 (159).
+- Keputusan: kolom Y (SKU kanonis) tetap menjadi identitas Page 4; jangan ganti dengan NAMA ITEM E atau KODE ITEM D. Kode item bukan key SKU.
+- Page4Service membangun atribut dari transaksi FACT terlebih dahulu; master dipakai sebagai fallback. Untuk key dengan atribut transaksi konsisten, duplikasi master tidak otomatis mengubah hasil. Dua konflik SUB_BRAND tetap harus ditinjau dari atribut transaksi sebelum memilih klasifikasi final.
+- Ditambahkan fungsi read-only `auditMantulPage4SkuAttributeResolutionReadOnly()` pada Code.gs. Fungsi membandingkan brand/subbrand/category dan ringkasan nilai/source rows dari P34 untuk dua SKU konflik, serta menampilkan seluruh baris master yang cocok. Fungsi tidak mengubah sheet/properties/cache/triggers.
+- Commit fungsi audit: `da04fead156ebfc2294892346fe61ff8b4b0316c`. Tunggu workflow test dan step `Push source to Apps Script` sukses sebelum owner menjalankan fungsi.
+- Belum ada perbaikan atau konsolidasi FACT live, belum ada perubahan master SKU, dan belum ada bootstrap ulang.
+
+### Langkah berikutnya
+1. Verifikasi workflow untuk commit `da04fead156ebfc2294892346fe61ff8b4b0316c` dan clasp push.
+2. Owner jalankan `auditMantulPage4SkuAttributeResolutionReadOnly()` satu kali dan kirim log `MANTUL PAGE4 SKU ATTRIBUTE RESOLUTION AUDIT READ-ONLY`.
+3. Putuskan mapping SUB_BRAND dua SKU hanya berdasarkan atribut transaksi dan konfirmasi bisnis; jangan edit master otomatis.
+4. Rancang perbaikan duplikasi 24 key P34 dengan staging terpisah dan rekonsiliasi VAL/CARTON/SOURCE ROWS sebelum publish. P2_OUTLET_FACT, Page 3, RAW, INDEX, P1, Page 1 dan Page 2 tetap di luar scope.
