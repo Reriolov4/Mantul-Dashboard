@@ -562,16 +562,18 @@ function mantulGateAdmitBuildContinuationWithDeps_(deps,kind) {
     const state=mantulGateReadState_(deps.props);
     const normalizedKind=String(kind||'BOOTSTRAP').toUpperCase();
     const ordinaryPhase=['OPEN','CLOSING','QUIESCING'].indexOf(state.phase)>=0;
-    const maintenanceBootstrap=state.phase==='MAINTENANCE_READY'&&normalizedKind==='BOOTSTRAP';
-    if(!ordinaryPhase&&!maintenanceBootstrap)
-      throw new Error('MAINTENANCE_GATE_BUILD_CONTINUATION_CLOSED:'+state.phase);
     const raw=deps.props.getProperty(mantulGateBuildSessionKey_());
     if(!raw)throw new Error('MAINTENANCE_GATE_BUILD_SESSION_NOT_REGISTERED');
     let session;try{session=JSON.parse(raw);}catch(err){throw new Error('MAINTENANCE_GATE_BUILD_SESSION_CORRUPT');}
     if(session.type!=='BUILD'||session.status!=='ACTIVE'||!session.token)
       throw new Error('MAINTENANCE_GATE_BUILD_SESSION_INVALID');
-    // In maintenance mode, only the already-registered bootstrap session may
-    // continue. The gate remains closed to all normal dashboard traffic.
+    // During MAINTENANCE_READY, allow only the manual/trigger continuation
+    // paths for an already-registered BOOTSTRAP session. This does not admit
+    // dashboard traffic, imports, or any other build-session kind.
+    const maintenanceBootstrap=state.phase==='MAINTENANCE_READY'&&
+      session.kind==='BOOTSTRAP'&&['BOOTSTRAP','MANUAL','TRIGGER'].indexOf(normalizedKind)>=0;
+    if(!ordinaryPhase&&!maintenanceBootstrap)
+      throw new Error('MAINTENANCE_GATE_BUILD_CONTINUATION_CLOSED:'+state.phase);
     return mantulGateCreateLeaseRecord_(deps,'BUILD_CONTINUATION_'+normalizedKind,{buildToken:session.token});
   });
 }
