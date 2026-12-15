@@ -1951,3 +1951,87 @@ function auditMantulOperationEvidenceReadOnly() {
   Logger.log('MANTUL OPERATION EVIDENCE READ-ONLY: ' + JSON.stringify(report));
   return report;
 }
+
+
+/**
+ * READ-ONLY preflight for the rolling two-month refresh.
+ * Inspects month ordering, source/fact partition coverage, metadata,
+ * grid allocation, triggers and maintenance-gate blockers. No writes.
+ */
+function auditMantulRollingTwoMonthPreflightReadOnly() {
+  const started=Date.now(),ss=getDatabase_(),props=PropertiesService.getScriptProperties();
+  const close=(a,b)=>Math.abs(a-b)<=Math.max(.01,Math.abs(a)*1e-10);
+  function inspect(name,valueCol,sourceCountCol,cartonCol) {
+    const sh=ss.getSheetByName(name);
+    if(!sh)return {exists:false,name:name};
+    const last=sh.getLastRow(),out={exists:true,name:name,lastRow:last,dataRows:Math.max(0,last-1),
+      lastColumn:sh.getLastColumn(),periodOrder:[],byPeriod:{},invalidPeriodRows:0,nonContiguousPeriods:[]};
+    if(last<2)return out;
+    const batch=5000;let previous='';
+    for(let start=2;start<=last;start+=batch){
+      const n=Math.min(batch,last-start+1);
+      const dims=sh.getRange(start,1,n,2).getValues();
+      const vals=valueCol?sh.getRange(start,valueCol,n,1).getValues():null;
+      const counts=sourceCountCol?sh.getRange(start,sourceCountCol,n,1).getValues():null;
+      const cartons=cartonCol?sh.getRange(start,cartonCol,n,1).getValues():null;
+      for(let i=0;i<n;i++){
+        const period=mantulFactPeriod_(dims[i][0],dims[i][1]);
+        if(!period){out.invalidPeriodRows++;continue;}
+        if(!out.byPeriod[period]){
+          out.byPeriod[period]={physicalRows:0,sourceRows:0,value:0,carton:0};
+          out.periodOrder.push(period);
+        }
+        if(previous&&period!==previous&&out.periodOrder.indexOf(previous)!==out.periodOrder.lastIndexOf(previous))
+          out.nonContiguousPeriods.push(previous);
+        out.byPeriod[period].physicalRows++;
+        out.byPeriod[period].sourceRows+=counts?(Number(counts[i][0])||0):1;
+        out.byPeriod[period].value+=vals?(Number(vals[i][0])||0):0;
+        out.byPeriod[period].carton+=cartons?(Number(cartons[i][0])||0):0;
+        previous=period;
+      }
+    }
+    const seen={};
+    let prior='';
+    for(let i=0;i<out.periodOrder.length;i++){
+      const p=out.periodOrder[i];
+      if(seen[p])out.nonContiguousPeriods.push(p);
+      seen[p]=true;prior=p;
+    }
+    out.nonContiguousPeriods=Array.from(new Set(out.nonContiguousPeriods));
+    out.lastTwoPeriods=out.periodOrder.slice(-2);
+    return out;
+  }
+  const raw=inspect(RAW_DATA_SHEET_NAME,13,null,8);
+  const index=inspect(MANTUL_READ_INDEX_SHEET_,13,null,8);
+  const p2=inspect('P2_OUTLET_FACT',15,16,null);
+  const p34=inspect('P34_EVENT_FACT',15,19,16);
+  const targetPeriods=raw.lastTwoPeriods||[];
+  const parity={periods:targetPeriods,rawVsIndex:true,details:[]};
+  targetPeriods.forEach(period=>{
+    const a=raw.byPeriod&&raw.byPeriod[period],b=index.byPeriod&&index.byPeriod[period];
+    const ok=!!a&&!!b&&a.physicalRows===b.physicalRows&&close(a.value,b.value)&&close(a.carton,b.carton);
+    parity.rawVsIndex=parity.rawVsIndex&&ok;
+    parity.details.push({period:period,ok:ok,raw:a||null,index:b||null});
+  });
+  const sheets=ss.getSheets().map(sh=>({name:sh.getName(),rows:sh.getMaxRows(),columns:sh.getMaxColumns(),
+    allocatedCells:sh.getMaxRows()*sh.getMaxColumns()}));
+  const allocatedCells=sheets.reduce((sum,x)=>sum+x.allocatedCells,0);
+  let gate=null,gateError='';
+  try{gate=typeof mantulGateStatus_==='function'?mantulGateStatus_():null;}catch(e){gateError=String(e&&e.message||e);}
+  let checkpoint=null;
+  try{const state=mantulBootstrapLoad_();checkpoint=state?{exists:true,phase:state.phase,sourceRows:state.sourceRows,offset:state.offset,sourceIdMatches:state.sourceId===ss.getId()}:{exists:false};}
+  catch(e){checkpoint={exists:'UNKNOWN',error:String(e&&e.message||e)};}
+  const triggers=ScriptApp.getProjectTriggers().map(t=>t.getHandlerFunction());
+  const result={ok:true,readOnly:true,elapsedMs:Date.now()-started,spreadsheetId:ss.getId(),
+    targetPeriods:targetPeriods,raw:raw,index:index,p2:p2,p34:p34,rawIndexParityByPeriod:parity,
+    allocatedCells:allocatedCells,googleSheetsCellLimit:10000000,cellCapacityWithinLimit:allocatedCells<=10000000,
+    properties:{indexStatus:props.getProperty('MANTUL_READ_INDEX_STATUS'),
+      p2Status:props.getProperty('PAGE2_FACT_STATUS'),p34Status:props.getProperty('PAGE34_FACT_STATUS'),
+      indexTailPeriod:props.getProperty('MANTUL_READ_INDEX_TAIL_PERIOD'),
+      p2TailPeriod:props.getProperty('PAGE2_FACT_TAIL_PERIOD'),
+      p34TailPeriod:props.getProperty('PAGE34_FACT_TAIL_PERIOD')},
+    gate:gate,gateError:gateError,checkpoint:checkpoint,triggers:triggers,
+    note:'Read-only metrics comparison only; this audit does not authorize or perform a partition replacement.'};
+  Logger.log('MANTUL ROLLING TWO-MONTH PREFLIGHT READ-ONLY: '+JSON.stringify(result));
+  return result;
+}
