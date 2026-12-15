@@ -1705,3 +1705,45 @@ function auditMantulPage4SkuMasterCompactReadOnly() {
   Logger.log('MANTUL PAGE4 SKU MASTER COMPACT AUDIT READ-ONLY: '+JSON.stringify(report));
   return report;
 }
+
+
+/**
+ * Read-only resolution audit for the two SKU master keys with conflicting
+ * SUB_BRAND values. Compares source FACT attributes with every matching
+ * master row; does not modify sheets, properties, cache, or triggers.
+ */
+function auditMantulPage4SkuAttributeResolutionReadOnly() {
+  const started=Date.now(),ss=getDatabase_();
+  const targets=['BEJO ANAK JAHE MERAH 12S','BEJO JAHE MERAH HERBAL 12 SC'];
+  const wanted=new Set(targets.map(page2Key_));
+  const source=page34ReadEventIndex_(),sourceMap=new Map();
+  source.rows.forEach((r,i)=>{
+    const sku=page2Text_(r[16]),key=page2Key_(sku);
+    if(!wanted.has(key))return;
+    let g=sourceMap.get(key);
+    if(!g){g={sku:sku,rows:0,sourceRows:0,value:0,carton:0,brand:new Set(),subbrand:new Set(),category:new Set()};sourceMap.set(key,g);}
+    g.rows++;g.sourceRows+=Number(r[18])||1;g.value+=Number(r[14])||0;g.carton+=Number(r[15])||0;
+    [['brand',r[7]],['subbrand',r[8]],['category',r[9]]].forEach(([k,v])=>{const x=page2Text_(v);if(x)g[k].add(x);});
+  });
+  const master=ss.getSheetByName(SKU_SHEET_NAME);
+  if(!master||master.getLastRow()<2)throw new Error('SKU master belum tersedia.');
+  const headers=master.getRange(1,1,1,master.getLastColumn()).getDisplayValues()[0].map(v=>String(v||'').trim());
+  const find=aliases=>{for(const a of aliases){const i=headers.findIndex(h=>page2Key_(h)===page2Key_(a));if(i>=0)return i;}return -1;};
+  const keyCol=find(['SKU','PRODUCT_DESC']);
+  if(keyCol<0)throw new Error('Kolom SKU/PRODUCT_DESC tidak ditemukan di master.');
+  const masterRows=[];
+  for(let start=2;start<=master.getLastRow();start+=500){
+    const n=Math.min(500,master.getLastRow()-start+1),values=master.getRange(start,1,n,master.getLastColumn()).getDisplayValues();
+    values.forEach((row,i)=>{if(wanted.has(page2Key_(row[keyCol])))masterRows.push({row:start+i,values:row});});
+  }
+  const report={ok:true,readOnly:true,elapsedMs:Date.now()-started,source:source.source,
+    sourceAttributes:targets.map(name=>{
+      const g=sourceMap.get(page2Key_(name));
+      return g?{sku:g.sku,physicalRows:g.rows,sourceRows:g.sourceRows,value:g.value,carton:g.carton,
+        brand:Array.from(g.brand),subbrand:Array.from(g.subbrand),category:Array.from(g.category)}:
+        {sku:name,physicalRows:0,sourceRows:0,brand:[],subbrand:[],category:[]};
+    }),
+    masterHeaders:headers,masterRows:masterRows};
+  Logger.log('MANTUL PAGE4 SKU ATTRIBUTE RESOLUTION AUDIT READ-ONLY: '+JSON.stringify(report));
+  return report;
+}
