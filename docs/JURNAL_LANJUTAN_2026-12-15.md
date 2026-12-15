@@ -90,3 +90,19 @@ Tidak ada fungsi live yang dijalankan oleh asisten. Pengguna yang menjalankan fu
 
 ## Prinsip jurnal
 Pisahkan fakta, hasil test, hasil workflow, dan dugaan. Catat semua fungsi owner yang dijalankan dan hasil lognya. Jangan menyebut source sync sebagai Web App deployment atau source preview sebagai data publish.
+
+
+## 15 Desember 2026 — Compact sync audit hasil owner (17:08:51)
+
+Fungsi read-only: `auditMantulDashboardSyncCompact()`.
+- `ok=true`; `allMonthsMatch=true`; 24 bulan 2025-01 s.d. 2026-12 semuanya MATCH.
+- RAW dan P2_EVENT_INDEX: 134,969 physical/source rows, total value 84,998,937,912.98.
+- P2_OUTLET_FACT: 94,222 physical fact rows, mewakili 134,969 source rows.
+- P34_EVENT_FACT: 129,297 physical fact rows, mewakili 134,969 source rows.
+- 2026-12: 2,887 source rows; value 1,185,205,824.80; latestDate 2026-12-14; semua delta per bulan nol.
+
+Keputusan: Desember 1–14 sudah termasuk. Jangan import ulang sebelum memeriksa revision/coverage file Drive dan memastikan ada data tambahan setelah 14 Desember. Compact audit bukan exact cell parity dan bukan duplicate-grain audit.
+
+Belum dilakukan setelah compact audit: `auditMantulRawIndexParity()`, `auditMantulFactGrainReadOnly()`, `auditPage4SourceIntegrity()`, serta preview read-only enam source stock dengan `previewMantulDriveSourceImport(['STOCK_EPM','STOCK_GMP_BAC','STOCK_GMP_LGS','STOCK_GMP_LSE','STOCK_DB_MBO','STOCK_DB_BAC'], false)`.
+
+Catatan: preview stock tidak mem-publish data. Stock snapshot pipeline dan DOI/BDP/Saran PO Page 4 belum diimplementasikan.
