@@ -4,6 +4,10 @@ For final November 2026 sales from the fixed Google Drive source files, use the 
 
 - November sales source set: `EPM_MONTHLY + DB_DAILY + GMP_DAILY`.
 - December 2026 onward uses `EPM_DAILY + DB_DAILY + GMP_DAILY` under the explicit source policy.
+- For a controlled December preview, use `runMantulDrivePeriodImport(2026,'DEC','DAILY')`. It stages and returns a read-only replacement plan; it does not publish automatically.
+- After reviewing all source coverage, blockers, warnings, and the December-only replacement plan, the owner must separately call `approveMantulDriveImportBatch(batchId,note)` and `publishMantulDriveImportBatch(batchId)`.
+- The generic publisher must use the batch manifest's target year/month; never use the retired November-only entrypoint for December. Confirm the latest branch workflow's test and `Push source to Apps Script` steps are SUCCESS before running the December entrypoint.
+- Stock is a separate, unfinished Page 4 pipeline. The current sales batch does not publish stock (`stagedStockRows=0`); do not add stock source keys to a sales batch.
 - Stock source files are separate; they are not published by the November sales path.
 - The Drive importer stages a JSON snapshot and requires a read-only preview followed by explicit owner approval and a separate publish call.
 - The importer now blocks a November publish if any required source has no November rows. Never bypass this by approving an incomplete source set.
