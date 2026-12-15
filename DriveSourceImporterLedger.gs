@@ -401,7 +401,7 @@ function publishMantulDriveImportBatch(batchId) {
   (batch.sourceSummary||[]).forEach(function(source){
     if(source.kind==='stock'||source.skipped)return;
     if(!(Number(source.targetPeriodRows)>0))
-      throw new Error('PUBLISH_BLOCKED: '+source.sourceKey+' tidak memiliki baris target 2026-NOV. Periksa isi file sumber dan stage ulang; jangan mengganti snapshot November dengan sumber periode lain.');
+      throw new Error('PUBLISH_BLOCKED: '+source.sourceKey+' tidak memiliki baris pada target period '+year+'-'+month+'. Periksa isi file sumber dan stage ulang; jangan mengganti snapshot dengan periode lain.');
   });
   (batch.sourceSummary||[]).forEach(function(source){
     if(source.skipped||source.kind==='stock')return;
@@ -413,10 +413,9 @@ function publishMantulDriveImportBatch(batchId) {
   });
   var allStagedRows=mantulImportReadBatchSalesRows_(batch);
   if(!allStagedRows.length)throw new Error('PUBLISH_BLOCKED: tidak ada baris sales staged.');
-  var year=2026,month='NOV';
   var selected=mantulImportSelectTargetMonthRows_(allStagedRows,year,month);
   var rows=selected.rows;
-  if(!rows.length)throw new Error('PUBLISH_BLOCKED: tidak ada baris November 2026 pada batch.');
+  if(!rows.length)throw new Error('PUBLISH_BLOCKED: tidak ada baris '+year+'-'+month+' pada batch.');
   var expectedTargetRows=(batch.sourceSummary||[]).filter(function(s){return s.kind!=='stock'&&!s.skipped;})
     .reduce(function(total,s){return total+(Number(s.targetPeriodRows)||0);},0);
   if(expectedTargetRows!==rows.length)
@@ -430,7 +429,7 @@ function publishMantulDriveImportBatch(batchId) {
   var p1Rows=mantulImportBuildP1MonthRows_(rows,existingP1,year,month);
   var existingP1Keys={};existingP1.forEach(function(r){existingP1Keys[mantulImportP1Key_(r)]=true;});
   var preservedTargetBECount=p1Rows.filter(function(r){return !!existingP1Keys[mantulImportP1Key_(r)];}).length;
-  if(!p1Rows.length)throw new Error('PUBLISH_BLOCKED: hasil agregasi P1 November kosong.');
+  if(!p1Rows.length)throw new Error('PUBLISH_BLOCKED: hasil agregasi P1 '+year+'-'+month+' kosong.');
   var rawSOO=rows.filter(function(r){return mantulDriveNorm_(r[14])==='SOO';}).reduce(function(s,r){return s+(Number(r[12])||0);},0);
   var p1SOO=p1Rows.filter(function(r){return mantulDriveNorm_(r[11])==='SOO';}).reduce(function(s,r){return s+(Number(r[10])||0);},0);
   var rawSO=rows.filter(function(r){return mantulDriveNorm_(r[14])==='SO';}).reduce(function(s,r){return s+(Number(r[12])||0);},0);
@@ -439,7 +438,7 @@ function publishMantulDriveImportBatch(batchId) {
   if(!closeAmount(rawSOO,p1SOO)||!closeAmount(rawSO,p1SO))
     throw new Error('PUBLISH_BLOCKED: total VAL SO/SOO P1 hasil agregasi tidak sama dengan RAW.');
   var token=null,committed=false;
-  mantulImportTransitionBatchStatus_(batchId,'APPROVED','PUBLISHING','Menyiapkan penggantian partisi November 2026 melalui monthly importer.');
+  mantulImportTransitionBatchStatus_(batchId,'APPROVED','PUBLISHING','Menyiapkan penggantian partisi '+year+'-'+month+' melalui monthly importer.');
   try{
     var begun=beginMonthlyDataImport({year:year,month:month,p1Total:p1Rows.length,rawTotal:rows.length,
       filename:'MANTUL DRIVE IMPORT '+batchId});
@@ -450,7 +449,7 @@ function publishMantulDriveImportBatch(batchId) {
     }
     var result=finishMonthlyDataImport({token:token});
     committed=true;
-    mantulImportSetBatchStatus_(batchId,'PUBLISHED_REFRESH_PENDING','RAW_DATA_SALES dan P1_FACT November berhasil diganti. Menjalankan refresh INDEX/FACT.');
+    mantulImportSetBatchStatus_(batchId,'PUBLISHED_REFRESH_PENDING','RAW_DATA_SALES dan P1_FACT '+year+'-'+month+' berhasil diganti. Menjalankan refresh INDEX/FACT.');
     var refresh=null,refreshError='';
     try{refresh=refreshMantulDashboard();}
     catch(refreshErr){refreshError=String(refreshErr&&refreshErr.message||refreshErr);}
@@ -493,7 +492,7 @@ function diagnoseLatestMantulDriveImportPartitionKeyFailure() {
 
 
 /**
- * Single operator entrypoint for the authorized November 2026 sales refresh.
+ * Single operator entrypoint for an authorized target-period sales refresh.
  * It previews/stages the fixed Drive sources, records the user's prior
  * authorization, publishes P1 + RAW, and invokes the dashboard read-model refresh.
  * It never deploys the web app and never publishes stock rows.
@@ -614,7 +613,7 @@ function previewMantulDriveImportPublishPlan(batchId) {
  if(!batch.targetPeriod)throw new Error('PUBLISH PLAN BLOCKED: target period manifest tidak tersedia.');
  var staged=mantulImportReadBatchSalesRows_(batch),year=Number(batch.targetPeriod.year),month=mantulDriveMonthCode_(batch.targetPeriod.month);
  var selected=mantulImportSelectTargetMonthRows_(staged,year,month);
- if(!selected.rows.length)throw new Error('EMPTY_TARGET_MONTH_SNAPSHOT: tidak ada baris November 2026.');
+ if(!selected.rows.length)throw new Error('EMPTY_TARGET_MONTH_SNAPSHOT: tidak ada baris pada target period.');
  var ss=getDatabase_(),raw=ss.getSheetByName('RAW_DATA_SALES');
  if(!raw)throw new Error('RAW_DATA_SALES tidak ditemukan.');
  var last=mantulRawLastDataRow_(raw),rawValues=last<2?[]:raw.getRange(2,1,last-1,25).getValues();
