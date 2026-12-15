@@ -1830,3 +1830,27 @@ function auditMantulPage4SkuItemCodeSubbrandReadOnly() {
   Logger.log('MANTUL PAGE4 SKU ITEM CODE SUBBRAND TRACE READ-ONLY: '+JSON.stringify(report));
   return report;
 }
+
+
+/** Read-only Page 4 CARTON/QTY/UOM source audit. No writes. */
+function auditMantulPage4CartonQtyUomReadOnly(){
+ const started=Date.now(),ss=getDatabase_(),ixs=ss.getSheetByName(MANTUL_READ_INDEX_SHEET_),sku=ss.getSheetByName(SKU_SHEET_NAME);
+ if(!ixs||ixs.getLastRow()<2||ixs.getLastColumn()<RAW_SALES_COLUMN_COUNT)throw new Error('P2_EVENT_INDEX belum lengkap A:Y.');
+ if(!sku||sku.getLastRow()<2)throw new Error('SKU master belum tersedia.');
+ const h=ixs.getRange(1,1,1,RAW_SALES_COLUMN_COUNT).getDisplayValues()[0].map(page2HeaderKey_);
+ const ci=n=>{const x=h.indexOf(page2HeaderKey_(n));if(x<0)throw new Error('Header '+n+' tidak ditemukan.');return x;};
+ const c={y:ci('YEAR'),m:ci('MONTH'),d:ci('DD'),code:ci('KODE ITEM'),item:ci('NAMA ITEM'),carton:ci('CARTON'),value:ci('VAL'),qty:ci('QTY'),type:ci('SALES_TYPE'),subdist:ci('SUBDIST'),sku:ci('SKU')};
+ const sh=sku.getRange(1,1,1,sku.getLastColumn()).getDisplayValues()[0].map(page2HeaderKey_),ic=sh.indexOf(page2HeaderKey_('ITEM_CODE')),uc=sh.indexOf(page2HeaderKey_('UOM')),uom=new Map();
+ if(ic>=0&&uc>=0)sku.getRange(2,1,sku.getLastRow()-1,sku.getLastColumn()).getDisplayValues().forEach(r=>{const k=page2Key_(r[ic]),v=String(r[uc]||'').trim();if(k&&v){if(!uom.has(k))uom.set(k,new Set());uom.get(k).add(v);}});
+ const groups=new Map(),outliers=[],batch=5000,limit=1000;let rows=0,blank=0,nonNumeric=0,negative=0,zero=0,positive=0,over=0,totalC=0,totalQ=0,totalV=0,minC=Infinity,maxC=-Infinity,minQ=Infinity,maxQ=-Infinity;
+ for(let start=2;start<=ixs.getLastRow();start+=batch){const n=Math.min(batch,ixs.getLastRow()-start+1),data=ixs.getRange(start,1,n,RAW_SALES_COLUMN_COUNT).getValues();data.forEach((r,i)=>{
+  rows++;const raw=r[c.carton],nc=Number(raw),nq=Number(r[c.qty]),v=Number(r[c.value])||0,cv=Number.isFinite(nc)?nc:0,qv=Number.isFinite(nq)?nq:0;
+  if(raw===''||raw==null)blank++;if(raw!==''&&raw!=null&&!Number.isFinite(nc))nonNumeric++;totalC+=cv;totalQ+=qv;totalV+=v;minC=Math.min(minC,cv);maxC=Math.max(maxC,cv);minQ=Math.min(minQ,qv);maxQ=Math.max(maxQ,qv);
+  if(cv<0)negative++;else if(cv===0)zero++;else positive++;if(Math.abs(cv)>limit){over++;if(outliers.length<40)outliers.push({sourceRow:start+i,date:[r[c.y],r[c.m],r[c.d]].join('-'),itemCode:r[c.code],itemName:r[c.item],sku:r[c.sku],qty:qv,carton:cv,value:v,salesType:r[c.type],subdist:r[c.subdist]});}
+  const name=page2Text_(r[c.sku]),code=page2Text_(r[c.code]),key=JSON.stringify([page2Key_(name),page2Key_(code)]);let g=groups.get(key);if(!g)groups.set(key,g={sku:name,itemCode:code,rows:0,carton:0,qty:0,value:0,min:Infinity,max:-Infinity,negative:0,zero:0,positive:0,outliers:0,items:new Set(),types:new Set()});
+  g.rows++;g.carton+=cv;g.qty+=qv;g.value+=v;g.min=Math.min(g.min,cv);g.max=Math.max(g.max,cv);if(cv<0)g.negative++;else if(cv===0)g.zero++;else g.positive++;if(Math.abs(cv)>limit)g.outliers++;if(r[c.item])g.items.add(String(r[c.item]).trim());if(r[c.type])g.types.add(String(r[c.type]).trim());
+ });}
+ const top=Array.from(groups.values()).map(g=>({sku:g.sku,itemCode:g.itemCode,rows:g.rows,carton:g.carton,qty:g.qty,value:g.value,minCarton:g.min,maxCarton:g.max,negativeRows:g.negative,zeroRows:g.zero,positiveRows:g.positive,outlierRows:g.outliers,itemNames:Array.from(g.items).slice(0,4),salesTypes:Array.from(g.types),masterUOM:Array.from(uom.get(page2Key_(g.itemCode))||[])})).sort((a,b)=>Math.max(Math.abs(b.minCarton),Math.abs(b.maxCarton))-Math.max(Math.abs(a.minCarton),Math.abs(a.maxCarton))).slice(0,30);
+ const report={ok:true,readOnly:true,elapsedMs:Date.now()-started,source:'P2_EVENT_INDEX A:Y',rows,thresholdAbsCarton:limit,carton:{total:totalC,min:minC,max:maxC,blank,nonNumeric,negativeRows:negative,zeroRows:zero,positiveRows:positive,absOverThresholdRows:over},qty:{total:totalQ,min:minQ,max:maxQ},valueTotal:totalV,outlierSamples:outliers,topSkuItemCodeGroups:top,note:'CARTON dan QTY dibaca apa adanya; tidak ada konversi atau perubahan data.'};
+ Logger.log('MANTUL PAGE4 CARTON QTY UOM AUDIT READ-ONLY: '+JSON.stringify(report));return report;
+}
