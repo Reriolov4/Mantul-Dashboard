@@ -634,5 +634,5 @@ assert.strictEqual(octoberOnlyStage.sourceSummaries[0].targetPeriodRows,0);
 assert.ok(octoberOnlyStage.gate.blockers.some(x=>x.code==='SOURCE_MISSING_TARGET_PERIOD_ROWS'&&x.sourceKey==='EPM_MONTHLY'));
 context.previewMantulDriveSourceImport=savedCoveragePreview;
 
-assert.throws(()=>context.publishExistingNovember2026Batch(),/LEGACY_BATCH_ENTRYPOINT_DISABLED/);
+assert.strictEqual(typeof context.publishExistingNovember2026Batch,'undefined'); // legacy batch publisher must remain absent
 console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length,defaultSources:defaultSources}));
