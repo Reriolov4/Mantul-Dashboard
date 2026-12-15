@@ -1854,3 +1854,51 @@ function auditMantulPage4CartonQtyUomReadOnly(){
  const report={ok:true,readOnly:true,elapsedMs:Date.now()-started,source:'P2_EVENT_INDEX A:Y',rows,thresholdAbsCarton:limit,carton:{total:totalC,min:minC,max:maxC,blank,nonNumeric,negativeRows:negative,zeroRows:zero,positiveRows:positive,absOverThresholdRows:over},qty:{total:totalQ,min:minQ,max:maxQ},valueTotal:totalV,outlierSamples:outliers,topSkuItemCodeGroups:top,note:'CARTON dan QTY dibaca apa adanya; tidak ada konversi atau perubahan data.'};
  Logger.log('MANTUL PAGE4 CARTON QTY UOM AUDIT READ-ONLY: '+JSON.stringify(report));return report;
 }
+
+
+/**
+ * Read-only recovery preflight for Page 2/3/4 availability.
+ * Reports gate evidence, read-model statuses, and sheet row counts.
+ * Does not open the gate, modify data/properties/cache, create triggers, or deploy.
+ */
+function auditMantulRecoveryPreflightReadOnly() {
+  const started=Date.now();
+  const ss=getDatabase_();
+  const props=PropertiesService.getScriptProperties();
+  const gateEvidence=mantulGateEvidenceSnapshotWithDeps_(mantulGateRuntimeDeps_());
+  const gateStatus=mantulGateStatus_();
+  let auditLedger=null,auditLedgerError='';
+  try { auditLedger=inspectMantulGateOperationalAuditLedger(); }
+  catch(err) { auditLedgerError=String(err&&err.message||err); }
+  const raw=ss.getSheetByName(RAW_DATA_SHEET_NAME);
+  const index=ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
+  const p2=ss.getSheetByName('P2_OUTLET_FACT');
+  const p34=ss.getSheetByName('P34_EVENT_FACT');
+  const rowCount=sh=>sh?Math.max(0,sh.getLastRow()-1):null;
+  const rawLast=raw?mantulRawLastDataRow_(raw):1;
+  const indexLast=index?index.getLastRow():0;
+  const properties=props.getProperties();
+  const report={
+    ok:!!(gateEvidence&&gateEvidence.readOnly&&raw&&index&&p2&&p34),
+    readOnly:true,
+    elapsedMs:Date.now()-started,
+    gate:{status:gateStatus,evidence:gateEvidence},
+    auditLedger:auditLedger,
+    auditLedgerError:auditLedgerError||null,
+    readModels:{
+      databaseName:ss.getName(),
+      raw:{exists:!!raw,rows:rowCount(raw),lastDataRow:rawLast},
+      index:{exists:!!index,rows:rowCount(index),lastRow:indexLast,lastColumn:index?index.getLastColumn():null,
+        status:properties.MANTUL_READ_INDEX_STATUS||'',
+        sourceLastRow:Number(properties.MANTUL_READ_INDEX_SOURCE_LASTROW||0),
+        sourceIdMatches:properties.MANTUL_READ_INDEX_SOURCE_ID===ss.getId()},
+      page2Fact:{exists:!!p2,rows:rowCount(p2),status:properties.PAGE2_FACT_STATUS||'',
+        sourceRows:Number(properties.PAGE2_FACT_SOURCE_ROWS||0),written:Number(properties.PAGE2_FACT_WRITTEN||0)},
+      page34Fact:{exists:!!p34,rows:rowCount(p34),status:properties.PAGE34_FACT_STATUS||''}
+    },
+    operationEvidencePropertyPresent:Object.keys(properties).some(k=>/OPERATION_EVIDENCE/.test(k)),
+    note:'Read-only diagnostic. It does not authorize or perform gate opening, restoration, data repair, or deployment.'
+  };
+  Logger.log('MANTUL RECOVERY PREFLIGHT READ-ONLY: '+JSON.stringify(report));
+  return report;
+}
