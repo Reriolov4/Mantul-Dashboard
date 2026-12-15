@@ -127,3 +127,36 @@ Interpretasi: Desember 1–14 sudah ada di RAW dan ketiga turunan. Jangan menjal
 4. Owner jalankan read-only stock preview: `previewMantulDriveSourceImport(['STOCK_EPM','STOCK_GMP_BAC','STOCK_GMP_LGS','STOCK_GMP_LSE','STOCK_DB_MBO','STOCK_DB_BAC'], false)`. Preview ini tidak menulis database; periksa source revision, reportDate, entity, row count, unknown SKU, good stock/BDP atau closing stock/UOM.
 
 Stock masih belum mempunyai staging/publisher atau integrasi live Page 4. Jangan hitung DOI/PO sebelum UOM dan definisi BDP disepakati.
+
+
+## 15 Desember 2026 — Handoff lanjutan: identitas SKU Page 4 dan audit grain
+
+### Keputusan grain SKU
+- Keputusan owner: Page 4 mengidentifikasi produk menggunakan NAMA ITEM atau SKU, bukan KODE ITEM, karena kode item dapat berbeda-beda.
+- Hasil inspeksi source code: P2_EVENT_INDEX memiliki NAMA ITEM pada kolom E dan SKU pada kolom Y. Adapter page34ReadRawIndex_() saat ini memasukkan kolom Y ke posisi 17 (0-based) P34_EVENT_FACT; kolom D (KODE ITEM) tidak digunakan dalam kunci agregasi.
+- PAGE34_FACT_HEADERS_ menyimpan SKU pada kolom Q. Kunci agregasi bootstrap P34 adalah kolom 1–14 ditambah kolom 17 (SKU) dan 18 (SUB_DIST). Page4Service membaca r[16] sebagai SKU dan mengelompokkan tampilan berdasarkan SBU + nama SKU.
+- Belum diasumsikan bahwa kolom Y selalu identik dengan NAMA ITEM. Audit baru harus membandingkan nilai E dan Y di seluruh P2_EVENT_INDEX sebelum memutuskan apakah sumber identitas Page 4 tetap Y atau harus dialihkan ke E. Jangan mengubah mapping hanya berdasarkan nama header.
+
+### Temuan grain FACT
+- Audit auditMantulFactGrainReadOnly() menemukan 49 grup duplicate key pada P2_OUTLET_FACT dan 24 grup pada P34_EVENT_FACT; nilai/source-row total keseluruhan tetap cocok dengan RAW.
+- Screenshot owner menunjukkan bahwa pada tanggal/customer yang sama terdapat banyak NAMA ITEM berbeda. Ini menegaskan bahwa perbedaan SKU/item memang sah dan tidak boleh disatukan hanya berdasarkan customer/tanggal atau KODE ITEM.
+- Implementasi bootstrap P34 membuat Map baru untuk setiap batch, lalu packing menempelkan hasil tiap batch. Dengan demikian key yang sama dapat muncul lebih dari sekali lintas batch. Ini dugaan kuat penyebab duplicate FACT rows, tetapi nilai item harus dikonfirmasi dengan audit identitas SKU dan rekonsiliasi.
+- Jangan hapus duplicate rows. Jika dilakukan konsolidasi, VAL, CARTON, dan SOURCE ROWS harus dijumlahkan, sementara seluruh dimensi key dipertahankan.
+- Jangan jalankan bootstrap ulang dan jangan mengubah RAW, INDEX, P1, Page 1, atau Page 2.
+
+### Kode audit terbaru
+- Ditambahkan auditMantulPage4SkuIdentityReadOnly() pada Code.gs (commit 0fdb7acd19c0095fede3a264f285f15c0ca64ee8).
+- Fungsi read-only ini membandingkan kolom E NAMA ITEM dengan kolom Y SKU di seluruh P2_EVENT_INDEX, serta merangkum duplicate full-key di P34_EVENT_FACT. Fungsi tidak menulis sheet/properties/cache/trigger.
+- Setelah workflow source-sync terverifikasi, owner jalankan fungsi tersebut sekali dan kirim log MANTUL PAGE4 SKU IDENTITY AUDIT READ-ONLY. Hasilnya menentukan apakah SKU Page 4 memakai kolom Y atau NAMA ITEM kolom E.
+- Output audit duplicate sebelumnya terpotong oleh Logger. Gunakan fungsi baru yang output-nya ringkas; jangan ulangi fungsi audit lama.
+
+### Langkah selanjutnya
+1. Pastikan workflow untuk commit audit identitas selesai SUCCESS dan step Push source to Apps Script sukses.
+2. Owner jalankan auditMantulPage4SkuIdentityReadOnly() satu kali.
+3. Tinjau exactMatch, different, blank counts, dan sample pasangan NAMA ITEM/SKU. Tetapkan satu field identitas produk yang stabil.
+4. Setelah itu rancang konsolidasi P34 lintas batch dengan checkpoint, validasi total VAL/CARTON/SOURCE ROWS, serta rollback-safe publish. Tidak ada perubahan FACT live sebelum rancangan diuji.
+5. Verifikasi Page 4 SO/SOO dan jumlah SKU setelah repair. Page 3 harus tetap mempertahankan hasilnya.
+
+### Status saat handoff
+- Fungsi audit identitas SKU telah ditambahkan ke branch; status workflow/clasp untuk commit 0fdb7acd19c0095fede3a264f285f15c0ca64ee8 masih harus diverifikasi.
+- Belum ada perubahan data spreadsheet, belum ada rebuild, belum ada publish atau Web App deployment.
