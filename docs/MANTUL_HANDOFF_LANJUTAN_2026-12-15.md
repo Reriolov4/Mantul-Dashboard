@@ -1,0 +1,106 @@
+# MANTUL DASHBOARD — HANDOFF LANJUTAN
+Tanggal: 15 Desember 2026
+Branch aktif: `perf/page2-single-pass`
+Repository: https://github.com/Reriolov4/Mantul-Dashboard
+
+> Dokumen ini melanjutkan `docs/MANTUL_HANDOFF_TERBARU.md` setelah rebuild penuh 15 Desember. Baca dokumen ini terlebih dahulu untuk pekerjaan berikutnya.
+
+## 1. Status rebuild terakhir — fakta terverifikasi
+
+Pengguna menjalankan bootstrap penuh dari `RAW_DATA_SALES` yang sudah dikoreksi. Audit read-only 16:48:42 menunjukkan:
+
+| Sheet | Last row | Data rows (tanpa header) | Status |
+|---|---:|---:|---|
+| RAW_DATA_SALES | 134.970 | 134.969 | Source |
+| P2_EVENT_INDEX | 134.970 | 134.969 | COMPLETE |
+| P2_OUTLET_FACT | 94.223 | 94.222 | COMPLETE |
+| P34_EVENT_FACT | 129.298 | 129.297 | COMPLETE |
+
+Script Properties:
+- `readIndexStatus=COMPLETE`
+- `page2FactStatus=COMPLETE`
+- `page34FactStatus=COMPLETE`
+- `checkpoint=null`
+- Tidak ada trigger.
+- Semua staging/pack sheets tidak ada.
+- Maintenance gate `MAINTENANCE_READY`, active leases/import sessions = 0.
+- Recovery snapshot sebelumnya menyatakan `stagingConsistent=true`.
+
+`lastError` masih menyimpan timeout lama ketika inisialisasi P34, tetapi status COMPLETE, checkpoint kosong, dan staging sudah dibersihkan. Jangan mengulang bootstrap hanya karena properti lastError historis itu.
+
+**Belum dilakukan:** rekonsiliasi pasca-build penuh atas isi dan total. Sebelum publish Desember, jalankan read-only:
+1. `auditMantulRawIndexParity()` — exact row-by-row RAW A:Y vs INDEX.
+2. `auditMantulDashboardSyncCompact()` — jumlah SOURCE ROWS dan VAL per bulan untuk RAW/INDEX/P2/P34.
+3. `auditMantulFactGrainReadOnly()` — header, grain, dan duplicate keys pada P2/P34.
+4. `auditPage4SourceIntegrity()` — SO/SOO, SKU master, total bulanan Page 4.
+
+Jangan rebuild lagi kecuali audit membuktikan mismatch yang tidak dapat diperbaiki melalui refresh terkontrol.
+
+## 2. GitHub, clasp, dan batas deployment
+
+- Repo: `Reriolov4/Mantul-Dashboard`
+- Branch aktif: `perf/page2-single-pass`; jangan merge ke `main`.
+- `.github/workflows/deploy-apps-script.yml` berjalan pada push branch ini.
+- Workflow melakukan Node contract tests, konfigurasi clasp dari GitHub Secrets, lalu `clasp push --force`.
+- Workflow run #1563 (commit handoff docs) dan #1564 (commit jurnal docs) berhasil; step `Push source to Apps Script` SUCCESS. Ini bukti bahwa koneksi clasp pada workflow dapat bekerja.
+- Commit code generic publisher `b0d0d66dab75c49b15d9a9a52fe11e6ab6d2dcf7` memicu run #1565, tetapi test lama gagal karena masih mengharapkan pesan error khusus November. Test diperbarui pada commit `2befd82007b84ebcb54b9c20d1979b6d92b7837f`. Tunggu workflow hijau sebelum menyatakan patch terbaru sudah di-clasp-push.
+- `clasp push` hanya menyinkronkan source ke Apps Script. Itu **bukan** versi/deployment Web App. Pemilik tetap mengelola deployment bila perubahan UI/versi Web App memang diperlukan.
+- Asisten dapat mengubah GitHub dan memeriksa workflow; tidak dapat menjalankan fungsi Apps Script sebagai akun Google pemilik. Jangan pernah mengklaim fungsi live sudah dijalankan oleh asisten.
+
+## 3. Update sales Desember 2026
+
+### Sumber yang benar
+Kebijakan sumber Desember adalah:
+- `EPM_DAILY`
+- `DB_DAILY`
+- `GMP_DAILY`
+
+Jangan masukkan `EPM_MONTHLY` bersama `EPM_DAILY`. November memakai EPM Monthly; Desember kembali ke EPM Daily. Sumber stock adalah jalur terpisah dan tidak boleh dicampur ke batch sales.
+
+### Bug publisher yang ditemukan dan diperbaiki di branch
+`runMantulDrivePeriodImport(year, month, mode)` sudah menerima periode dinamis, tetapi `publishMantulDriveImportBatch(batchId)` masih meng-hardcode `2026-NOV`. Patch mengubah publisher agar memakai `batch.targetPeriod.year/month`, termasuk validasi target rows, pemilihan bulan, P1 aggregation, dan pesan status. Regression test ditambah untuk source policy Desember dan mencegah konstanta November kembali masuk.
+
+Patch ini belum boleh dipakai live sampai workflow test + clasp push untuk commit terbaru berstatus SUCCESS.
+
+### Urutan operasional setelah source sync terkonfirmasi
+1. Pastikan `mantulDriveImporterSetupStatus()` menunjukkan seluruh source terkonfigurasi dan folder tersedia.
+2. Jalankan `inspectMantulDriveSourceRegistryReadOnly()`; pastikan file ID unik, accessible, dan file revision sesuai sumber Desember terbaru.
+3. Jalankan `runMantulDrivePeriodImport(2026,'DEC','DAILY')`. Fungsi ini hanya staging/preview, tidak langsung publish.
+4. Baca `sourceCoverage`, tanggal transaksi terakhir, entity, warnings, blockers, serta reconciliation per source. Stop jika ada blocker, source 0 baris Desember, customer-key mismatch, CARTON mismatch, unmapped SKU/customer, duplicate, atau identitas baris tidak memadai yang belum ditinjau.
+5. Jalankan `previewMantulDriveImportPublishPlan(batchId)` dan pastikan seluruh partisi/row replacement hanya untuk 2026-DEC; bulan lain dipertahankan.
+6. Hanya setelah owner menyetujui preview: `approveMantulDriveImportBatch(batchId, note)`, lalu terpisah `publishMantulDriveImportBatch(batchId)`.
+7. Publisher mengganti snapshot penuh bulan Desember pada RAW/P1; mempertahankan TARGET/BE P1 hanya pada exact aggregate-key match. Kemudian `refreshMantulDashboard()` menyinkronkan tail bulan aktif ke INDEX/P2/P34.
+8. Verifikasi status batch `PUBLISHED` (atau `PUBLISHED_REFRESH_PENDING` jika refresh belum selesai), lalu ulangi audit RAW/INDEX/FACT dan Page 4.
+
+### Estimasi proses
+Desember **tidak seharusnya menjalankan bootstrap penuh 134.969 baris** bila INDEX/P2/P34 pasca-build valid dan Desember ditambahkan sebagai partisi terakhir yang kontigu. Kode refresh memiliki jalur monthly-tail yang hanya membaca/memperbarui partisi terakhir dan materialisasi fact bulan tersebut. Durasi nyata bergantung pada jumlah transaksi Desember, ukuran file, Drive parsing, dan jumlah grup SKU/outlet. Jangan menjanjikan angka durasi sebelum preview/refresh live; jika metadata base tidak valid atau bulan historis diubah, sistem dapat meminta bootstrap penuh/repair.
+
+## 4. Stock Page 4 — status dan gap implementasi
+
+### Yang sudah ada
+- Registry Drive memiliki enam source stock: `STOCK_EPM`, `STOCK_GMP_BAC`, `STOCK_GMP_LGS`, `STOCK_GMP_LSE`, `STOCK_DB_MBO`, `STOCK_DB_BAC`.
+- `DriveSourceImporterStock.gs` dapat parse snapshot EPM (good stock + BDP) dan snapshot GMP/DB (closing stock + UOM labels).
+- `previewMantulDriveSourceImport(stockKeys, true)` dapat melakukan preview read-only, menampilkan jumlah baris, entity, sample, asumsi, dan SKU yang tidak ditemukan di master.
+
+### Yang belum ada (jangan diklaim selesai)
+- `stageMantulDriveSourceImport` hanya menyimpan sales rows; `stagedStockRows` selalu 0.
+- `publishMantulDriveImportBatch` tidak mem-publish stock; hasilnya secara eksplisit `STAGED_ONLY_NOT_PUBLISHED`.
+- `Page4Service.gs` hanya membaca `P34_EVENT_FACT` dan master SKU. Kolom STOCK, DOI, BDP, DOI AKHIR, SARAN PO di `Page4Scripts.html` masih placeholder kosong.
+- Belum ada stock snapshot table, approval/publisher khusus stock, pemetaan satuan stock ke CARTON, atau kalkulasi DOI/PO live.
+
+### Rencana aman implementasi stock
+1. Preview metadata dan parsing keenam file stock secara read-only.
+2. Validasi tanggal snapshot per source, entity, SKU mapping, unit standard/transaksi, dan arti good stock/BDP/closing stock.
+3. Rancang sheet snapshot terpisah (jangan menulis ke RAW/P1/INDEX/FACT) dengan sumber, tanggal snapshot, entity, SKU/item code, stok baik, BDP, satuan, dan waktu import.
+4. Implementasikan staging + approval + publisher idempotent khusus stock. Jangan memasukkan stock ke sales batch.
+5. Integrasikan Page 4 dengan master SKU dan P34 sales history. Perhitungan DOI harus berbasis volume/carton harian dari 6 bulan yang tersedia; validasi faktor UOM dahulu. Target cover 50 hari; usulan PO hanya untuk SKU yang DOI stok baik <30 hari, dengan BDP ikut dihitung pada DOI akhir/Saran PO sesuai definisi bisnis yang disetujui.
+6. Uji hasil per entity: SO (EPM BAC/EPM LSE), SOO (GMP BAC/LSE/LGS dan DB MBO/BAC); jangan memasukkan SUB_DIST 0 pada filter stock/SO scope bila itu aturan aktif.
+7. Baru push, clasp sync, audit, dan owner deploy Web App bila diperlukan.
+
+## 5. Aturan keselamatan dan handoff
+- Jangan menyentuh Page 1, P1_FACT, RAW historis, atau stock live tanpa preview/approval yang jelas.
+- Jangan jalankan bootstrap kedua untuk update bulanan biasa.
+- Jangan menjalankan sales import dan stock import dalam batch yang sama.
+- Jangan approve/publish dari preview yang memiliki blocker atau sumber/periode salah.
+- Setiap pekerjaan berikutnya harus mencatat: commit SHA, workflow run, hasil tests, clasp push step, fungsi owner yang dijalankan, log hasil, serta status spreadsheet.
+- Fakta live hanya berasal dari log owner; status GitHub tidak membuktikan spreadsheet live sudah berubah.
