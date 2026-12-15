@@ -1902,3 +1902,52 @@ function auditMantulRecoveryPreflightReadOnly() {
   Logger.log('MANTUL RECOVERY PREFLIGHT READ-ONLY: '+JSON.stringify(report));
   return report;
 }
+
+
+/**
+ * Read-only inspection of the stored maintenance backup/currentness evidence.
+ * This validates the evidence record against the active database identity and
+ * its SHA-256 binding; it does not authorize or perform any gate transition/write.
+ */
+function auditMantulOperationEvidenceReadOnly() {
+  const ss = getDatabase_();
+  const deps = {
+    props: PropertiesService.getScriptProperties(),
+    lockFactory: () => LockService.getScriptLock(),
+    expectedSourceId: ss.getId(),
+    digest: payload => mantulGateSha256Hex_(payload)
+  };
+  const evidence = mantulGateReadOperationEvidenceWithDeps_(deps);
+  const gate = mantulGateStatus_();
+  const record = evidence && evidence.record;
+  const report = {
+    ok: !!(evidence && evidence.ok),
+    readOnly: true,
+    databaseName: ss.getName(),
+    gate: {
+      phase: gate.phase,
+      activeLeases: gate.activeLeases,
+      activeImportSessions: gate.activeImportSessions,
+      beginFailure: gate.beginFailure
+    },
+    operationEvidence: {
+      exists: !!(evidence && evidence.exists),
+      valid: !!record,
+      status: record ? record.status : null,
+      operationId: record ? record.operationId : null,
+      sourceIdMatches: !!record && record.sourceId === ss.getId(),
+      backupId: record ? record.backupId : null,
+      backupName: record ? record.backupName : null,
+      sourceRevision: record ? record.sourceRevision : null,
+      backupVerifiedAt: record ? record.backupVerifiedAt : null,
+      sheets: record ? record.sheets : [],
+      currentness: record ? record.currentness : null,
+      fingerprintStrength: record ? record.fingerprintStrength : null
+    },
+    gateTransitionAllowed: false,
+    productionMutationAllowed: false,
+    note: 'Read-only validation only. A valid backup evidence record does not itself complete SNAPSHOT_VERIFIED/RESTORE/VERIFY/OPEN lifecycle.'
+  };
+  Logger.log('MANTUL OPERATION EVIDENCE READ-ONLY: ' + JSON.stringify(report));
+  return report;
+}
