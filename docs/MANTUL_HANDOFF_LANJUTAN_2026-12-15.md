@@ -217,3 +217,17 @@ Ditambahkan fungsi read-only:
 2. Owner jalankan `auditMantulPage4SkuItemCodeSubbrandReadOnly()` di Apps Script dan kirim log lengkap.
 3. Cocokkan source SUB BRAND vs mapping master per ITEM_CODE. Baru setelah itu tentukan apakah SUB_BRAND dapat diturunkan secara konsisten dari ITEM_CODE.
 4. Audit CARTON/QTY secara terpisah; jangan mengubah FACT atau SKU master sebelum kedua hasil audit jelas.
+
+
+## Keputusan bisnis owner — SUB_BRAND BEJO (15 Desember 2026)
+
+Owner mengonfirmasi bahwa perbedaan SUB_BRAND pada dua SKU BEJO tidak perlu dipertahankan sebagai pemisahan analitik. Kode item `CNJAB` dan `CNXTA` sudah discontinue; variasi atribusi `BEJO ANAK` vs `BEJO JAHE MERAH` dapat diterima selama seluruh transaksi tetap masuk BRAND `BEJO`.
+
+Implikasi:
+- Tidak perlu mengubah SKU master untuk menyamakan SUB_BRAND.
+- Tidak perlu mengubah canonical SKU kolom Y atau grain Page 4.
+- Untuk dua SKU yang diaudit, atribut BRAND `BEJO` dan CATEGORY `NATURAL WELLNESS` sudah konsisten.
+- Jangan membuat koreksi data hanya untuk memaksakan SUB_BRAND tunggal.
+- Tetap pisahkan isu CARTON: audit menemukan nilai agregat yang tidak masuk akal (termasuk nilai negatif dan sangat besar). Ini harus ditelusuri sebagai masalah kuantitas/UOM/konversi sebelum dipakai untuk DOI, stock cover, atau saran PO.
+
+Status: konflik SUB_BRAND dianggap selesai berdasarkan keputusan bisnis owner; audit CARTON masih terbuka.
