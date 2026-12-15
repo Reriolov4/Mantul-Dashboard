@@ -5733,3 +5733,38 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Hasil publish dicetak eksplisit ke Logger dan console agar mudah dibaca di Execution log.
 - Regression assertion memastikan entrypoint tersedia. Source commit `2446625b5510b3a11a226a5c1fe28e0c706a9c0d`; test commit `971696ddca781d232619a117d290b44569711481`.
 - Menunggu GitHub Actions test dan exact step `Push source to Apps Script`. Belum ada publish runtime atau perubahan RAW/P1/INDEX/FACT.
+
+
+## 15 Desember 2026 — Recovery dashboard read model + CARTON investigation
+
+### Current production state
+- Production spreadsheet ID is held in private Apps Script configuration; do not put it in public handoff.
+- User-reported Maintenance Gate status: `MAINTENANCE_READY`, 0 active leases, 0 active import sessions, no sessions, `beginFailure:null`.
+- Page 2/3/4 RPCs are wrapped by `mantulGateRunRead_()`; dashboard reads are rejected while the gate is not OPEN. This explains why the pages can appear empty despite completed read models.
+- Do NOT force OPEN. Gate transition contract requires verified snapshot/restore/recovery state and explicit operator approval; `MAINTENANCE_READY` alone is not authorization.
+- Read model rebuild was previously completed: INDEX/P2 FACT/P34 FACT statuses COMPLETE; raw/index parity audit reported 134,969 matching rows and 3,374,225 matching cells. Monthly source/value checks passed.
+- Existing GitHub workflow only runs tests and `clasp push --force`; it does not create a new Web App deployment. Push success is not deployment success.
+
+### Latest source sync evidence
+- Branch: `perf/page2-single-pass`.
+- Before this handoff addition, CARTON audit commit `3834c7a70c22bd7339e662c57c38f4dd3db1ad20` had workflow run #1593, conclusion SUCCESS, including clasp push.
+- Added public read-only function `auditMantulRecoveryPreflightReadOnly()` to `Code.gs` in commit `a5522d428a187cdeb2b83a739a57697d64e441ae`.
+- Function reports gate evidence/status, operational audit ledger inspection, source/index/fact row counts, and Script Property readiness. It performs no writes, does not open gate, and does not deploy.
+- Wait for the workflow for commit `a5522d4...` to finish; verify its test and exact “Push source to Apps Script” step before asking user to run the function.
+
+### CARTON workbook audit — preliminary findings only
+- Uploaded workbook `SALES PERFORMANCE DATABASE 2026 (15 dec).xlsx` was read directly. Sheets include RAW_DATA_SALES, P2_EVENT_INDEX, P2_OUTLET_FACT, P34_EVENT_FACT, SKU, P1_FACT, and stock staging.
+- In 2026 Nov/Dec, CARTON cells are mixed-type in the Excel workbook: numeric values, numeric text strings (e.g. decimal strings), and date-typed cells. Therefore this is not only a display-format issue.
+- 68 Nov/Dec CARTON cells were date-typed in the workbook; many decimal-text values are parseable decimals and should not be blindly re-scaled.
+- Large CARTON values show multiple scale patterns (×1,000, ×1,000,000, ×1,000,000,000) and some unmatched rows. Never divide the whole column by one factor.
+- SKU master UOM is unique per ITEM_CODE in the inspected workbook, but historic carton-per-QTY behavior varies by SUBDIST + ITEM_CODE. Use 3/6 months of valid prior transactions to infer a subdist-specific factor; keep exceptions where no reliable history exists.
+- VALUE/HARGA is not a universal carton formula: on many rows it does not equal QTY or QTY/UOM. Use VALUE only as a cross-check / possible source where per-carton price semantics are independently validated. Preserve VALUE and negative returns.
+- No production source, FACT, stock sheet, Script Properties, gate state, or deployment was changed during this audit.
+
+### Immediate next steps
+1. Verify GitHub Actions for commit `a5522d4...` and confirm clasp push.
+2. User runs `auditMantulRecoveryPreflightReadOnly()` once in Apps Script and shares the compact execution log.
+3. Review evidence/ledger/snapshot prerequisites; do not manually change gate properties.
+4. Follow the audited recovery lifecycle. Open gate only after required verification and explicit approval.
+5. Test Page 2, Page 3, Page 4 server RPCs; then create a new Web App deployment and verify the deployed URL.
+6. Separately design a CARTON correction proposal from stable 3/6-month SUBDIST + ITEM_CODE history, including the 68 date-typed cells and scale anomalies. Do not mutate RAW or FACT until a reconciliation preview and totals pass.
