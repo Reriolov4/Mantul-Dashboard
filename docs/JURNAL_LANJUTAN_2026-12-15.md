@@ -65,9 +65,13 @@ Tidak ada fungsi live yang dijalankan oleh asisten. Pengguna yang menjalankan fu
 - Commit `2befd82007b84ebcb54b9c20d1979b6d92b7837f`: perbaikan regex assertion lama yang masih mengharapkan pesan error khusus November.
 
 ### Hasil workflow
-- Workflow run #1565 pada commit publisher gagal di step `Test Drive source importer contracts`, karena test lama mengharapkan string error `tidak memiliki baris target 2026-NOV`, sementara pesan sudah digeneralisasi.
-- Test diperbarui. Belum ada workflow hijau untuk commit test terbaru pada saat jurnal ini ditulis.
-- **Jangan mengklaim patch sudah clasp-push** sampai workflow yang mengambil commit terbaru berstatus SUCCESS dan step `Push source to Apps Script` SUCCESS.
+- Workflow run #1565 gagal di step test karena assertion lama mengharapkan pesan khusus November.
+- Attempt pertama run #1568 juga gagal: assertion regression baru keliru mengharapkan EPM Monthly untuk Desember ditolak meskipun mode MONTHLY dipilih eksplisit. Assertion diperbaiki agar menguji larangan menggabungkan EPM Daily dan EPM Monthly dalam satu batch.
+- Commit test correction terakhir: `a13b80015853b4ede1b6a708bba52119f32e1b6a`.
+- Dokumentasi panduan Desember: commit `e0f57b62eb72f457ada0038f663af737323fc3dd`.
+- Workflow run #1568 (`49513387918`), attempt 2, checkout branch head `e0f57b62eb72f457ada0038f663af737323fc3dd`: **SUCCESS**.
+- Test Drive Source Importer Contracts: SUCCESS; Configure clasp credentials: SUCCESS; Push source to Apps Script: SUCCESS; log menyatakan `Pushed 23 files`.
+- **Patch publisher Desember sudah clasp-push ke Apps Script.** Ini source sync, bukan Web App deployment atau import live.
 
 ## Status Stock Page 4
 
