@@ -5768,3 +5768,32 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 4. Follow the audited recovery lifecycle. Open gate only after required verification and explicit approval.
 5. Test Page 2, Page 3, Page 4 server RPCs; then create a new Web App deployment and verify the deployed URL.
 6. Separately design a CARTON correction proposal from stable 3/6-month SUBDIST + ITEM_CODE history, including the 68 date-typed cells and scale anomalies. Do not mutate RAW or FACT until a reconciliation preview and totals pass.
+
+## 15 Desember 2026 — CARTON parity repair: gate and builder source audit (lanjutan)
+
+### Temuan parity yang harus dipertahankan
+- RAW_DATA_SALES dan P2_EVENT_INDEX memiliki 134,969 baris data dan header sama.
+- Parity audit setelah koreksi manual CARTON oleh operator menemukan 8,781 baris / 8,781 sel berbeda, seluruhnya hanya kolom CARTON (kolom H). Jangan rebuild INDEX penuh.
+- P2_OUTLET_FACT tetap valid untuk grain dan VALUE; CARTON bukan bagian dari schema P2 fact. Jangan rebuild P2_OUTLET_FACT hanya karena CARTON.
+- P34_EVENT_FACT menyimpan VALUE di O, CARTON di P, dan source row count di S. Grain grouping yang dipakai builder adalah A:N + Q:R.
+- Builder P34 bootstrap membaca page34ReadRawIndex_(), mengelompokkan key A:N + Q:R, lalu menjumlahkan VALUE, CARTON, dan source count. Fungsi refresh bulanan hanya mengganti partisi bulan aktif; tidak cocok untuk koreksi historis tersebar.
+
+### Maintenance Gate — hasil inspeksi source branch perf/page2-single-pass
+- MaintenanceGateCore.gs mendefinisikan lifecycle CLOSE -> QUIESCE -> MAINTENANCE_READY -> SNAPSHOT_VERIFIED -> RESTORING -> VERIFYING -> READY_TO_OPEN -> OPEN; OPEN mensyaratkan explicitApproval.
+- MaintenanceGateAdapter.gs memang memiliki runtime operator wrappers untuk INITIALIZE, CLOSE, QUIESCE, STATUS, MARK_FAILURE, dan OPEN, serta audited operator identity + audit ledger.
+- Namun entrypoint editor yang tersedia pada akhir file hanya runMantulInitializeMaintenanceGate(), runMantulCloseMaintenanceGate(), dan runMantulQuiesceMaintenanceGate(). Tidak ditemukan editor/runtime entrypoint yang menyelesaikan BIND_BACKUP_EVIDENCE, SNAPSHOT_VERIFIED, RESTORE_START, VERIFY_START, VERIFY_PASS, RECOVERY_VERIFIED, atau OPEN lifecycle.
+- mantulGateExecuteOperatorActionWithDeps_ dan operation-evidence helpers masih berupa dependency-injected/test-oriented helper; komentar source secara eksplisit menyebut belum terhubung ke runtime transition wrappers. Jangan memanggil helper dependency-injected sebagai production entrypoint.
+- gateTransitionAllowed:false dan productionMutationAllowed:false pada evidence snapshot adalah flag read-only yang memang selalu false, bukan bukti mandiri bahwa operator runtime tidak ada. Keputusan tetap harus didasarkan pada gate phase, blocker counts, lifecycle evidence, dan wrapper yang benar-benar terintegrasi.
+- Preflight terakhir dari operator: phase MAINTENANCE_READY, activeLeases=0, activeImportSessions=0, beginFailure=null, audit ledger schema/allowlist valid, read models complete. Property OPERATION_EVIDENCE ada, tetapi preflight hanya melaporkan keberadaan property; belum membuktikan backup/currentness record valid atau bahwa restore lifecycle telah diselesaikan.
+
+### Tindakan yang dilarang
+- Jangan mengubah Script Properties gate secara manual, memanggil mantulGateOpen_ langsung, atau memaksa phase OPEN.
+- Jangan jalankan bootstrap penuh, refresh monthly-tail, atau hapus staging/fact rows untuk menyelesaikan CARTON historis.
+- Jangan menulis RAW_DATA_SALES, P1_FACT, atau P2_OUTLET_FACT.
+
+### Langkah implementasi berikutnya
+1. Implementasikan dan uji wrapper editor terotorisasi untuk backup evidence binding + snapshot/restore/verify lifecycle, dengan actor identity, allowlist, audit STARTED/terminal, generation binding, dan fail-closed behavior. Jangan mengubah phase gate sampai seluruh bukti backup/currentness tervalidasi.
+2. Tambahkan repair runner khusus yang hanya meng-copy kolom H RAW_DATA_SALES -> P2_EVENT_INDEX secara row-aligned dan chunked, dengan validasi sumber/tujuan dan checkpoint idempotent.
+3. Bangun P34_EVENT_FACT melalui staging terpisah memakai grain dan reducer persis dari builder yang ada; validasi source count, VALUE, CARTON, serta row count sebelum publish atomik.
+4. Setelah repair dan verifikasi berhasil, selesaikan gate lifecycle dengan operator wrapper resmi dan explicit approval; kemudian audit P3/P4. P1/P2 UI tidak diubah.
+5. Push melalui workflow branch dan verifikasi job clasp push; jangan menyebut Web App deployed kecuali deployment Web App terpisah benar-benar dilakukan.
