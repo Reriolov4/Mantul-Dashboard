@@ -156,8 +156,28 @@ function mantulGateCreateLeaseRecord_(deps, kind, extra) {
 function mantulGateAcquireLeaseWithDeps_(deps, kind) {
   return mantulGateWithLock_(deps, () => {
     const state = mantulGateReadState_(deps.props);
-    if (state.phase !== 'OPEN') throw new Error('MAINTENANCE_GATE_CLOSED:' + state.phase);
-    return mantulGateCreateLeaseRecord_(deps, kind);
+    const normalizedKind = String(kind || '').trim().toUpperCase();
+    if (state.phase === 'OPEN') {
+      return mantulGateCreateLeaseRecord_(deps, kind);
+    }
+    // A full derived-index bootstrap is the one permitted write while the
+    // dashboard is quiesced. It may start only from MAINTENANCE_READY and only
+    // when every other lease/import/build blocker is absent. This does NOT
+    // reopen dashboard admission or permit imports/refreshes.
+    if (state.phase === 'MAINTENANCE_READY' &&
+        normalizedKind === 'BUILD_BEGIN_BOOTSTRAP') {
+      const activeLeases = mantulGateLeaseKeys_(deps.props).length;
+      const activeImports = mantulGateImportSessionCount_(deps.props);
+      const activeBuild = deps.props.getProperty(mantulGateBuildSessionKey_());
+      const failedBegin = deps.props.getProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_);
+      if (activeLeases || activeImports || activeBuild || failedBegin ||
+          deps.props.getProperty(mantulGateLegacyImportTokenKey_('FULL')) ||
+          deps.props.getProperty(mantulGateLegacyImportTokenKey_('MONTHLY'))) {
+        throw new Error('MAINTENANCE_GATE_BOOTSTRAP_BLOCKED_BY_ACTIVITY');
+      }
+      return mantulGateCreateLeaseRecord_(deps, kind);
+    }
+    throw new Error('MAINTENANCE_GATE_CLOSED:' + state.phase);
   });
 }
 
@@ -540,14 +560,19 @@ function mantulGateBeginBuildSessionWithDeps_(deps,kind,work) {
 function mantulGateAdmitBuildContinuationWithDeps_(deps,kind) {
   return mantulGateWithLock_(deps,()=>{
     const state=mantulGateReadState_(deps.props);
-    if(['OPEN','CLOSING','QUIESCING'].indexOf(state.phase)<0)
+    const normalizedKind=String(kind||'BOOTSTRAP').toUpperCase();
+    const ordinaryPhase=['OPEN','CLOSING','QUIESCING'].indexOf(state.phase)>=0;
+    const maintenanceBootstrap=state.phase==='MAINTENANCE_READY'&&normalizedKind==='BOOTSTRAP';
+    if(!ordinaryPhase&&!maintenanceBootstrap)
       throw new Error('MAINTENANCE_GATE_BUILD_CONTINUATION_CLOSED:'+state.phase);
     const raw=deps.props.getProperty(mantulGateBuildSessionKey_());
     if(!raw)throw new Error('MAINTENANCE_GATE_BUILD_SESSION_NOT_REGISTERED');
     let session;try{session=JSON.parse(raw);}catch(err){throw new Error('MAINTENANCE_GATE_BUILD_SESSION_CORRUPT');}
     if(session.type!=='BUILD'||session.status!=='ACTIVE'||!session.token)
       throw new Error('MAINTENANCE_GATE_BUILD_SESSION_INVALID');
-    return mantulGateCreateLeaseRecord_(deps,'BUILD_CONTINUATION_'+String(kind||'BOOTSTRAP').toUpperCase(),{buildToken:session.token});
+    // In maintenance mode, only the already-registered bootstrap session may
+    // continue. The gate remains closed to all normal dashboard traffic.
+    return mantulGateCreateLeaseRecord_(deps,'BUILD_CONTINUATION_'+normalizedKind,{buildToken:session.token});
   });
 }
 function mantulGateCompleteBuildSessionWithDeps_(deps,checkpointExists) {
