@@ -160,3 +160,12 @@ Stock masih belum mempunyai staging/publisher atau integrasi live Page 4. Jangan
 ### Status saat handoff
 - Fungsi audit identitas SKU telah ditambahkan ke branch; status workflow/clasp untuk commit 0fdb7acd19c0095fede3a264f285f15c0ca64ee8 masih harus diverifikasi.
 - Belum ada perubahan data spreadsheet, belum ada rebuild, belum ada publish atau Web App deployment.
+
+
+## 15 Desember 2026 — Hasil audit SKU Page 4 (20:56)
+
+- Owner menjalankan auditMantulPage4SkuIdentityReadOnly(): 134.969 baris; NAMA ITEM kolom E kosong 0; SKU kolom Y kosong 0; sama persis 131.182; berbeda 3.787.
+- Contoh perbedaan menunjukkan Y merupakan label SKU terstandar/kanonis (mis. ENTROSTOP 10'S -> NEO ENTROSTOP 10; KALPANAX KRIM 5 GR -> KALPANAX K CREAM 5 GR). Keputusan sementara: jangan menimpa Y dengan E secara massal dan jangan gunakan KODE ITEM D sebagai key. Y tetap kandidat field identitas Page 4 karena dipakai Page4Service dan SKU master; validasi konflik master perlu dilanjutkan.
+- P34_EVENT_FACT: 129.297 physical rows, 24 duplicate full-key groups dan 24 extra rows. Sampel memiliki seluruh dimensi termasuk SKU/Sub_Dist yang sama. Tidak ada penghapusan/repair dilakukan.
+- Ditambahkan auditMantulPage4SkuMasterCompactReadOnly() pada Code.gs, commit 29287d03415073f11863ac340d250feb5b9fedd6. Fungsi read-only merangkum frekuensi pasangan E/Y yang berbeda dan memeriksa duplicate SKU master serta konflik BRAND/SUB_BRAND/CATEGORY. Tunggu workflow #1582 (clasp push) SUCCESS sebelum owner menjalankan fungsi ini.
+- Langkah berikut: jalankan audit compact tersebut; tinjau apakah 53 duplicate master keys mempunyai atribut konflik. Setelah itu rancang repair P34 lintas batch secara staging/rollback-safe, dengan validasi total VAL, CARTON, SOURCE ROWS dan memastikan Page 3 tidak berubah. Jangan rebuild seluruh bootstrap, jangan ubah RAW/INDEX/P1/Page 1/Page 2.
