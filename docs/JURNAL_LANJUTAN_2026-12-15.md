@@ -106,3 +106,36 @@ Keputusan: Desember 1–14 sudah termasuk. Jangan import ulang sebelum memeriksa
 Belum dilakukan setelah compact audit: `auditMantulRawIndexParity()`, `auditMantulFactGrainReadOnly()`, `auditPage4SourceIntegrity()`, serta preview read-only enam source stock dengan `previewMantulDriveSourceImport(['STOCK_EPM','STOCK_GMP_BAC','STOCK_GMP_LGS','STOCK_GMP_LSE','STOCK_DB_MBO','STOCK_DB_BAC'], false)`.
 
 Catatan: preview stock tidak mem-publish data. Stock snapshot pipeline dan DOI/BDP/Saran PO Page 4 belum diimplementasikan.
+
+
+## 15 Desember 2026 — Audit identitas SKU Page 4 dan tindak lanjut grain
+
+### Inspeksi source code
+- RAW_SALES_HEADERS di Config.gs menyatakan kolom D = KODE ITEM, E = NAMA ITEM, dan Y = SKU.
+- page34ReadRawIndex_() di Page3Service.gs mengadaptasi kolom Y ke field SKU pada P34_EVENT_FACT; KODE ITEM tidak masuk ke fact row maupun key.
+- PAGE34_FACT_HEADERS_: kolom Q = SKU, R = SUB_DIST, S = SOURCE ROWS.
+- Bootstrap P34 mengelompokkan per batch dengan key kolom 1–14 + 17 + 18, lalu menempelkan output batch tanpa global merge. Hal ini dapat menyebabkan key sama terulang lintas batch.
+- Page4Service.gs membaca field SKU dari P34 kolom Q dan menampilkan agregasi berdasarkan SBU + SKU. Jadi keputusan user untuk tidak memakai KODE ITEM sudah sesuai desain saat ini; tetapi perlu diverifikasi apakah nilai kolom Y (SKU) identik/lebih konsisten daripada NAMA ITEM kolom E.
+
+### Keputusan dan batas aman
+- Identitas Page 4 harus menggunakan satu nama produk yang stabil: NAMA ITEM atau SKU; jangan gunakan KODE ITEM sebagai key.
+- Screenshot P2_EVENT_INDEX menunjukkan satu customer/tanggal memiliki banyak item berbeda. Itu variasi transaksi yang valid, bukan duplicate hanya karena customer/tanggal sama.
+- Jangan menghapus 49 duplicate groups P2 atau 24 duplicate groups P34. Nilai negatif juga tidak boleh dibuang otomatis.
+- Belum ada patch konsolidasi FACT dan belum ada perubahan spreadsheet live.
+
+### Perubahan kode
+- Commit 0fdb7acd19c0095fede3a264f285f15c0ca64ee8: menambahkan auditMantulPage4SkuIdentityReadOnly() ke Code.gs.
+- Fungsi membandingkan NAMA ITEM kolom E dan SKU kolom Y pada P2_EVENT_INDEX, serta memberi ringkasan duplicate key P34. Read-only; tidak menulis database.
+- Workflow run untuk commit ini belum terverifikasi pada saat jurnal ditulis. Jangan menyatakan clasp push berhasil sebelum run menunjukkan job/step sukses.
+
+### Langkah operasional berikutnya
+1. Verifikasi GitHub Actions run dan step Push source to Apps Script.
+2. Owner menjalankan auditMantulPage4SkuIdentityReadOnly() satu kali.
+3. Kirim hasil log ringkas untuk menetapkan apakah Page 4 harus memakai kolom E atau Y.
+4. Implementasikan konsolidasi P34 lintas batch hanya setelah grain dan field SKU disepakati. Wajib mempertahankan total VAL, CARTON, SOURCE ROWS; lakukan publish dengan staging dan rollback.
+5. Uji Page 4 SO/SOO dan pastikan Page 3 tidak berubah.
+
+### Status
+- Kode audit ditambahkan ke GitHub branch.
+- Tidak ada fungsi Apps Script live yang dijalankan oleh asisten.
+- Tidak ada sheet live yang diubah, tidak ada bootstrap, import sales, atau stock publish.
