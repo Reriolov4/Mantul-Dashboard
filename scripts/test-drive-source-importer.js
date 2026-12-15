@@ -66,6 +66,13 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulDriveDateParts_('
 assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulDriveDateParts_('October 01, 2026'))),{year:2026,month:10,day:1});
 assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulDriveDateParts_('November 30, 2026'))),{year:2026,month:11,day:30});
 
+const decemberSources=context.mantulImportSourceKeysForPeriod_(2026,'DEC','DAILY');
+assert.deepStrictEqual(JSON.parse(JSON.stringify(decemberSources)),['EPM_DAILY','DB_DAILY','GMP_DAILY']);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportTargetPeriodForSources_(decemberSources,2026,'DEC'))),{year:2026,month:'DEC'});
+assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportTargetPeriodForSources_(decemberSources))),{year:2026,month:'DEC'});
+assert.throws(()=>context.mantulImportTargetPeriodForSources_(['EPM_MONTHLY','DB_DAILY','GMP_DAILY'],2026,'DEC'),/SOURCE_PERIOD_POLICY_MISMATCH/);
+assert.ok(!source.includes("var year=2026,month='NOV'"),'Publisher must use the batch target period, not a November constant.');
+
 const epmDaily=[
  ['TRX_DATE','ITEM','BANYAK','TOTAL_HARGA','KODE_CABANG','SHIP_TO_ADDRESS','KODE_SALUR','LANGGANAN'],
  ['2-Nov-26','ABC01 - PRODUCT ABC',5,50000,'BAC','123456 - ADDRESS','111','CUSTOMER A']
