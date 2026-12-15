@@ -1600,3 +1600,56 @@ function auditMantulDuplicateDetailReadOnly() {
   Logger.log('MANTUL DUPLICATE DETAIL AUDIT READ-ONLY: '+JSON.stringify(report));
   return report;
 }
+
+
+/**
+ * Read-only Page 4 SKU identity audit.
+ * Compares RAW NAMA ITEM (E) with canonical SKU (Y) in P2_EVENT_INDEX
+ * and summarizes full-key duplicates in P34_EVENT_FACT. No writes.
+ */
+function auditMantulPage4SkuIdentityReadOnly() {
+  const started=Date.now(),ss=getDatabase_();
+  const index=ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
+  const fact=ss.getSheetByName(PAGE34_FACT_SHEET_);
+  if(!index||index.getLastRow()<2)throw new Error('P2_EVENT_INDEX belum tersedia.');
+  if(!fact||fact.getLastRow()<2)throw new Error('P34_EVENT_FACT belum tersedia.');
+  const headers=index.getRange(1,1,1,RAW_SALES_COLUMN_COUNT).getDisplayValues()[0].map(page2HeaderKey_);
+  const itemIndex=headers.indexOf(page2HeaderKey_('NAMA ITEM'));
+  const skuIndex=headers.indexOf(page2HeaderKey_('SKU'));
+  if(itemIndex<0||skuIndex<0)throw new Error('Header NAMA ITEM/SKU tidak ditemukan di P2_EVENT_INDEX.');
+  let rows=0,itemBlank=0,skuBlank=0,bothBlank=0,exactMatch=0,different=0;
+  const pairSamples=[],pairCounts=new Map(),batch=5000;
+  for(let start=2;start<=index.getLastRow();start+=batch){
+    const n=Math.min(batch,index.getLastRow()-start+1);
+    const items=index.getRange(start,itemIndex+1,n,1).getDisplayValues();
+    const skus=index.getRange(start,skuIndex+1,n,1).getDisplayValues();
+    for(let i=0;i<n;i++){
+      const item=String(items[i][0]||'').trim(),sku=String(skus[i][0]||'').trim();
+      const ik=page2Key_(item),sk=page2Key_(sku);
+      rows++;
+      if(!ik)itemBlank++;if(!sk)skuBlank++;if(!ik&&!sk)bothBlank++;
+      if(ik&&sk&&ik===sk)exactMatch++;
+      else if(ik&&sk){different++;const pair=JSON.stringify([item,sku]);pairCounts.set(pair,(pairCounts.get(pair)||0)+1);if(pairSamples.length<12)pairSamples.push({sourceRow:start+i,namaItem:item,sku:sku});}
+    }
+  }
+  const duplicateMap=new Map(),factSamples=[];
+  let duplicateGroups=0,duplicateExtraRows=0,factRows=0;
+  for(let start=2;start<=fact.getLastRow();start+=2000){
+    const n=Math.min(2000,fact.getLastRow()-start+1),values=fact.getRange(start,1,n,PAGE34_FACT_HEADERS_.length).getValues();
+    for(let i=0;i<values.length;i++){
+      const r=values[i],key=JSON.stringify(r.slice(0,14).concat([r[16],r[17]])),rowNo=start+i;
+      factRows++;
+      const prev=duplicateMap.get(key);
+      if(prev){prev.count++;prev.rows.push(rowNo);prev.sourceRows+=Number(r[18])||0;prev.value+=Number(r[14])||0;prev.carton+=Number(r[15])||0;duplicateExtraRows++;
+        if(prev.count===2)duplicateGroups++;
+      }else duplicateMap.set(key,{count:1,rows:[rowNo],sourceRows:Number(r[18])||0,value:Number(r[14])||0,carton:Number(r[15])||0,key:r.slice(0,14).concat([r[16],r[17]])});
+    }
+  }
+  duplicateMap.forEach(v=>{if(v.count>1&&factSamples.length<8)factSamples.push({key:v.key,occurrences:v.count,rows:v.rows.slice(0,5),sourceRows:v.sourceRows,value:v.value,carton:v.carton});});
+  const report={ok:true,readOnly:true,elapsedMs:Date.now()-started,
+    skuIdentity:{source:'P2_EVENT_INDEX',namaItemColumn:'E',skuColumn:'Y',rows,itemBlank,skuBlank,bothBlank,exactMatch,different,pairSamples},
+    p34:{physicalRows:factRows,duplicateGroups,duplicateExtraRows,samples:factSamples},
+    rule:'Page 4 FACT grain currently uses canonical SKU from RAW column Y; KODE ITEM column D is not part of the key. This audit does not modify data.'};
+  Logger.log('MANTUL PAGE4 SKU IDENTITY AUDIT READ-ONLY: '+JSON.stringify(report));
+  return report;
+}
