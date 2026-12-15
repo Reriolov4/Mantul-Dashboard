@@ -517,12 +517,6 @@ function runMantulDrivePeriodImport(year,month,mode) {
   nextStep:'Review source coverage, reconciliation and replacement delta. Then explicitly call approveMantulDriveImportBatch(batchId,note), followed by publishMantulDriveImportBatch(batchId).'};
 }
 
-/** Backward-compatible November closing entrypoint. */
-function runMantulDriveNovember2026Import() {
- return runMantulDrivePeriodImport(2026,'NOV','MONTHLY');
-}
-
-
 /**
  * Build a deterministic replacement plan for the exact entity-period partitions
  * represented by a staged sales snapshot. Rows outside those partitions survive
@@ -641,13 +635,3 @@ function previewMantulDriveImportPublishPlan(batchId) {
   warning:'Read-only plan. Approval required before publish.'};
 }
 
-/**
- * Zero-argument Apps Script menu entrypoint for publishing the already-approved
- * November 2026 batch. This reuses the durable batch; it does not stage, approve,
- * or create a new batch. The publisher itself verifies APPROVED status and the
- * current source content revisions before touching RAW_DATA_SALES/P1_FACT.
- */
-/** Legacy helper for a batch created by the retired sheet-backed staging flow. */
-function publishExistingNovember2026Batch() {
-  throw new Error('LEGACY_BATCH_ENTRYPOINT_DISABLED: batch ID lama berasal dari workflow staging sebelumnya. Buat preview baru melalui runMantulDriveNovember2026Import(); jangan publish batch lama.');
-}
