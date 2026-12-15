@@ -1,4 +1,7 @@
 # MANTUL DASHBOARD — HANDOFF TERBARU
+
+> **Pembaruan:** catatan status rebuild dan pekerjaan lanjutan setelah 16:48 tanggal 15 Desember 2026 telah dipindahkan ke [HANDOFF LANJUTAN](MANTUL_HANDOFF_LANJUTAN_2026-12-15.md). Gunakan dokumen lanjutan tersebut sebagai sumber instruksi operasional terbaru; bagian di bawah ini dipertahankan sebagai riwayat proses rebuild.
+
 Tanggal: 15 Desember 2026
 Branch aktif: `perf/page2-single-pass`
 Repository: https://github.com/Reriolov4/Mantul-Dashboard
