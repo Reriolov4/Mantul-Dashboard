@@ -43,7 +43,10 @@ Jangan rebuild lagi kecuali audit membuktikan mismatch yang tidak dapat diperbai
 - `.github/workflows/deploy-apps-script.yml` berjalan pada push branch ini.
 - Workflow melakukan Node contract tests, konfigurasi clasp dari GitHub Secrets, lalu `clasp push --force`.
 - Workflow run #1563 (commit handoff docs) dan #1564 (commit jurnal docs) berhasil; step `Push source to Apps Script` SUCCESS. Ini bukti bahwa koneksi clasp pada workflow dapat bekerja.
-- Commit code generic publisher `b0d0d66dab75c49b15d9a9a52fe11e6ab6d2dcf7` memicu run #1565, tetapi test lama gagal karena masih mengharapkan pesan error khusus November. Test diperbarui pada commit `2befd82007b84ebcb54b9c20d1979b6d92b7837f`. Tunggu workflow hijau sebelum menyatakan patch terbaru sudah di-clasp-push.
+- Perbaikan publisher dinamis ada pada commit `b0d0d66dab75c49b15d9a9a52fe11e6ab6d2dcf7`; regression tests diperbarui pada commit `f5a136785346fd79f19395cadc820a6f0559cd3c`, `2befd82007b84ebcb54b9c20d1979b6d92b7837f`, dan `a13b80015853b4ede1b6a708bba52119f32e1b6a`.
+- Branch source terakhir yang diambil workflow: `e0f57b62eb72f457ada0038f663af737323fc3dd`.
+- GitHub Actions run #1568 (`49513387918`), attempt 2: **SUCCESS**. Test Drive Source Importer Contracts: **SUCCESS**; Configure clasp credentials: **SUCCESS**; Push source to Apps Script: **SUCCESS**, `Pushed 23 files`.
+- Dengan demikian patch publisher Desember sudah tersinkron ke Apps Script melalui clasp. Ini tetap source sync, bukan Web App deployment atau bukti import live.
 - `clasp push` hanya menyinkronkan source ke Apps Script. Itu **bukan** versi/deployment Web App. Pemilik tetap mengelola deployment bila perubahan UI/versi Web App memang diperlukan.
 - Asisten dapat mengubah GitHub dan memeriksa workflow; tidak dapat menjalankan fungsi Apps Script sebagai akun Google pemilik. Jangan pernah mengklaim fungsi live sudah dijalankan oleh asisten.
 
