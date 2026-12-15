@@ -166,3 +166,16 @@ Owner menjalankan `auditMantulPage4SkuMasterCompactReadOnly()`:
 
 ### Next action
 Verifikasi workflow + clasp push untuk commit tersebut; kemudian owner jalankan fungsi audit baru dan kirim log. Setelah resolusi dua SUB_BRAND, rancang staging/rollback-safe consolidation untuk 24 duplicate keys P34, menjaga total VAL, CARTON, SOURCE ROWS. Jangan sentuh P2_OUTLET_FACT/Page 3 atau RAW/INDEX/P1/Page 1/Page 2.
+
+
+## 15 Desember 2026 — Trace SUB_BRAND Page 4 berdasarkan ITEM_CODE
+
+Owner menjalankan `auditMantulPage4SkuAttributeResolutionReadOnly()`. Hasil:
+- `BEJO ANAK JAHE MERAH 12S`: 337 physical FACT rows / 373 sourceRows; source SUB_BRAND = BEJO ANAK dan BEJO JAHE MERAH.
+- `BEJO JAHE MERAH HERBAL 12 SC`: 10.001 physical FACT rows / 10.795 sourceRows; source SUB_BRAND = BEJO JAHE MERAH dan BEJO ANAK.
+- BRAND = BEJO dan CATEGORY = NATURAL WELLNESS konsisten.
+- Nilai CARTON ekstrem/tidak wajar; perlu audit terpisah untuk konversi/unit. Tidak ada perubahan data live.
+
+Ditambahkan `auditMantulPage4SkuItemCodeSubbrandReadOnly()` untuk membandingkan SKU Y + KODE ITEM D + SUB BRAND transaksi F dengan SKU master ITEM_CODE → SUB_BRAND. Fungsi read-only, tidak menulis sheet/properties/cache/trigger. Commit `7024225a7a74b89576c740cbeb1a4cbc435f0abd`. Workflow clasp # berikutnya: https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/49558288978 (saat dicatat masih IN_PROGRESS).
+
+Tindakan berikutnya: tunggu workflow SUCCESS, minta owner menjalankan fungsi trace baru, lalu tetapkan mapping subbrand hanya jika hasil per ITEM_CODE konsisten. Jangan edit master atau FACT dan jangan gunakan angka CARTON sebelum audit unit selesai.
