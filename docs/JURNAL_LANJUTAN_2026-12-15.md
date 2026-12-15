@@ -139,3 +139,13 @@ Catatan: preview stock tidak mem-publish data. Stock snapshot pipeline dan DOI/B
 - Kode audit ditambahkan ke GitHub branch.
 - Tidak ada fungsi Apps Script live yang dijalankan oleh asisten.
 - Tidak ada sheet live yang diubah, tidak ada bootstrap, import sales, atau stock publish.
+
+
+## 15 Desember 2026 — Hasil audit identitas SKU dan pemeriksaan master
+
+- Hasil audit SKU: 134.969 rows; E (NAMA ITEM) blank 0; Y (SKU) blank 0; exact match 131.182; different 3.787.
+- Sampel menunjukkan SKU Y merupakan nama produk terstandardisasi, tidak identik literal dengan nama transaksi E. Contoh: ENTROSTOP 10'S -> NEO ENTROSTOP 10; KALPANAX KRIM 5 GR -> KALPANAX K CREAM 5 GR. Jangan mengganti Y dengan E secara massal; KODE ITEM D bukan identitas SKU.
+- Page4Service membaca P34 kolom Q (SKU) dan master SKU kolom SKU/PRODUCT_DESC; audit sebelumnya menunjukkan missingFactSkuKeys=0. Ini mendukung Y sebagai field kanonis sementara, dengan syarat konflik master diperiksa.
+- P34 duplikasi: 24 full-key groups, 24 extra rows, physicalRows 129.297. Sampel key lengkap sama; belum dilakukan perubahan data.
+- Commit 29287d03415073f11863ac340d250feb5b9fedd6 menambahkan auditMantulPage4SkuMasterCompactReadOnly() (read-only), yang merangkum pasangan E/Y terbanyak dan duplikasi master yang memiliki konflik atribut. Workflow #1582 masih berjalan saat catatan dibuat; jangan klaim clasp push selesai sebelum status SUCCESS.
+- Langkah: setelah workflow sukses, owner menjalankan auditMantulPage4SkuMasterCompactReadOnly(); hasilnya menjadi dasar keputusan SKU master. Setelah itu rancang konsolidasi P34 dengan staging dan rollback serta rekonsiliasi VAL/CARTON/SOURCE ROWS; Page 3 harus tetap identik. Tidak ada bootstrap ulang atau perubahan live saat ini.
