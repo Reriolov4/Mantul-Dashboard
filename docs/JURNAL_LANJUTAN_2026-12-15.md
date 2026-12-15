@@ -179,3 +179,10 @@ Owner menjalankan `auditMantulPage4SkuAttributeResolutionReadOnly()`. Hasil:
 Ditambahkan `auditMantulPage4SkuItemCodeSubbrandReadOnly()` untuk membandingkan SKU Y + KODE ITEM D + SUB BRAND transaksi F dengan SKU master ITEM_CODE → SUB_BRAND. Fungsi read-only, tidak menulis sheet/properties/cache/trigger. Commit `7024225a7a74b89576c740cbeb1a4cbc435f0abd`. Workflow clasp # berikutnya: https://github.com/Reriolov4/Mantul-Dashboard/actions/runs/49558288978 (saat dicatat masih IN_PROGRESS).
 
 Tindakan berikutnya: tunggu workflow SUCCESS, minta owner menjalankan fungsi trace baru, lalu tetapkan mapping subbrand hanya jika hasil per ITEM_CODE konsisten. Jangan edit master atau FACT dan jangan gunakan angka CARTON sebelum audit unit selesai.
+
+
+## Keputusan owner: variasi SUB_BRAND BEJO dapat diterima
+
+Owner menegaskan kode item CNJAB dan CNXTA sudah discontinue. Perbedaan atribusi BEJO ANAK vs BEJO JAHE MERAH tidak menjadi masalah selama semuanya tetap masuk BRAND BEJO. Tidak perlu edit SKU master, canonical SKU Y, atau transaksi untuk memaksa satu SUB_BRAND. BRAND BEJO dan CATEGORY NATURAL WELLNESS konsisten.
+
+Isu yang tetap terbuka: agregat CARTON pada audit menunjukkan angka ekstrem/tidak wajar (positif sangat besar dan negatif). Jangan gunakan angka CARTON tersebut untuk DOI/stock cover/saran PO sebelum audit sumber CARTON, QTY, dan UOM selesai.
