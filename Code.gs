@@ -1653,3 +1653,55 @@ function auditMantulPage4SkuIdentityReadOnly() {
   Logger.log('MANTUL PAGE4 SKU IDENTITY AUDIT READ-ONLY: '+JSON.stringify(report));
   return report;
 }
+
+
+/**
+ * Compact read-only audit for Page 4 canonical SKU and SKU master conflicts.
+ * No writes to spreadsheet, properties, cache, or triggers.
+ */
+function auditMantulPage4SkuMasterCompactReadOnly() {
+  const started=Date.now(),ss=getDatabase_();
+  const index=ss.getSheetByName(MANTUL_READ_INDEX_SHEET_),master=ss.getSheetByName(SKU_SHEET_NAME);
+  if(!index||index.getLastRow()<2)throw new Error('P2_EVENT_INDEX belum tersedia.');
+  if(!master||master.getLastRow()<2)throw new Error('SKU master belum tersedia.');
+  const ih=index.getRange(1,1,1,RAW_SALES_COLUMN_COUNT).getDisplayValues()[0].map(page2HeaderKey_);
+  const itemCol=ih.indexOf(page2HeaderKey_('NAMA ITEM'))+1,skuCol=ih.indexOf(page2HeaderKey_('SKU'))+1;
+  if(!itemCol||!skuCol)throw new Error('Kolom NAMA ITEM/SKU tidak ditemukan.');
+  const pairCounts=new Map(),batch=5000;
+  for(let start=2;start<=index.getLastRow();start+=batch){
+    const n=Math.min(batch,index.getLastRow()-start+1),items=index.getRange(start,itemCol,n,1).getDisplayValues(),skus=index.getRange(start,skuCol,n,1).getDisplayValues();
+    for(let i=0;i<n;i++){
+      const item=String(items[i][0]||'').trim(),sku=String(skus[i][0]||'').trim();
+      if(!item||!sku||page2Key_(item)===page2Key_(sku))continue;
+      const k=JSON.stringify([item,sku]),v=pairCounts.get(k)||{namaItem:item,sku:sku,count:0};
+      v.count++;pairCounts.set(k,v);
+    }
+  }
+  const topPairs=Array.from(pairCounts.values()).sort((a,b)=>b.count-a.count).slice(0,15);
+  const headers=master.getRange(1,1,1,master.getLastColumn()).getDisplayValues()[0].map(v=>String(v||'').trim());
+  const norm=h=>page2Key_(h),find=aliases=>{for(const a of aliases){const x=headers.findIndex(h=>norm(h)===norm(a));if(x>=0)return x;}return -1;};
+  const keyCol=find(['SKU','PRODUCT_DESC']),brandCol=find(['BRAND']),subbrandCol=find(['SUB_BRAND','SUB BRAND','SUBBRAND']),categoryCol=find(['CATEGORY']);
+  if(keyCol<0)throw new Error('Kolom SKU/PRODUCT_DESC tidak ditemukan di master.');
+  const groups=new Map();
+  for(let start=2;start<=master.getLastRow();start+=1000){
+    const n=Math.min(1000,master.getLastRow()-start+1),rows=master.getRange(start,1,n,master.getLastColumn()).getDisplayValues();
+    rows.forEach((r,i)=>{
+      const key=page2Key_(r[keyCol]);if(!key)return;
+      let g=groups.get(key);if(!g){g={sku:r[keyCol],rows:[],brand:new Set(),subbrand:new Set(),category:new Set()};groups.set(key,g);}
+      g.rows.push(start+i);
+      if(brandCol>=0&&r[brandCol])g.brand.add(r[brandCol].trim());
+      if(subbrandCol>=0&&r[subbrandCol])g.subbrand.add(r[subbrandCol].trim());
+      if(categoryCol>=0&&r[categoryCol])g.category.add(r[categoryCol].trim());
+    });
+  }
+  const duplicate=Array.from(groups.values()).filter(g=>g.rows.length>1);
+  const conflict=duplicate.filter(g=>g.brand.size>1||g.subbrand.size>1||g.category.size>1);
+  const report={ok:true,readOnly:true,elapsedMs:Date.now()-started,
+    skuMapping:{distinctDifferentPairs:pairCounts.size,topDifferentPairs:topPairs},
+    skuMaster:{rows:master.getLastRow()-1,distinctKeys:groups.size,duplicateKeys:duplicate.length,
+      duplicateExtraRows:duplicate.reduce((s,g)=>s+g.rows.length-1,0),conflictingAttributeKeys:conflict.length,
+      conflictSamples:conflict.slice(0,12).map(g=>({sku:g.sku,rows:g.rows.slice(0,8),brand:Array.from(g.brand),subbrand:Array.from(g.subbrand),category:Array.from(g.category)})),
+      duplicateSamples:duplicate.slice(0,8).map(g=>({sku:g.sku,rows:g.rows.slice(0,8)}))}};
+  Logger.log('MANTUL PAGE4 SKU MASTER COMPACT AUDIT READ-ONLY: '+JSON.stringify(report));
+  return report;
+}
