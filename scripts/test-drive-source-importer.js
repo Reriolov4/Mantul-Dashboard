@@ -70,7 +70,7 @@ const decemberSources=context.mantulImportSourceKeysForPeriod_(2026,'DEC','DAILY
 assert.deepStrictEqual(JSON.parse(JSON.stringify(decemberSources)),['EPM_DAILY','DB_DAILY','GMP_DAILY']);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportTargetPeriodForSources_(decemberSources,2026,'DEC'))),{year:2026,month:'DEC'});
 assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulImportTargetPeriodForSources_(decemberSources))),{year:2026,month:'DEC'});
-assert.throws(()=>context.mantulImportTargetPeriodForSources_(['EPM_MONTHLY','DB_DAILY','GMP_DAILY'],2026,'DEC'),/SOURCE_PERIOD_POLICY_MISMATCH/);
+assert.throws(()=>context.mantulImportAssertSourceSelection_(['EPM_DAILY','EPM_MONTHLY','DB_DAILY','GMP_DAILY']),/SOURCE SELECTION BLOCKED/);
 assert.ok(!source.includes("var year=2026,month='NOV'"),'Publisher must use the batch target period, not a November constant.');
 
 const epmDaily=[
