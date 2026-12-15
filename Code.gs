@@ -1967,7 +1967,7 @@ function auditMantulRollingTwoMonthPreflightReadOnly() {
     const last=sh.getLastRow(),out={exists:true,name:name,lastRow:last,dataRows:Math.max(0,last-1),
       lastColumn:sh.getLastColumn(),periodOrder:[],byPeriod:{},invalidPeriodRows:0,nonContiguousPeriods:[]};
     if(last<2)return out;
-    const batch=5000;let previous='';
+    const batch=5000;let previous='';const seenPeriods={};
     for(let start=2;start<=last;start+=batch){
       const n=Math.min(batch,last-start+1);
       const dims=sh.getRange(start,1,n,2).getValues();
@@ -1981,21 +1981,14 @@ function auditMantulRollingTwoMonthPreflightReadOnly() {
           out.byPeriod[period]={physicalRows:0,sourceRows:0,value:0,carton:0};
           out.periodOrder.push(period);
         }
-        if(previous&&period!==previous&&out.periodOrder.indexOf(previous)!==out.periodOrder.lastIndexOf(previous))
-          out.nonContiguousPeriods.push(previous);
+        if(period!==previous&&seenPeriods[period])out.nonContiguousPeriods.push(period);
+        seenPeriods[period]=true;
         out.byPeriod[period].physicalRows++;
         out.byPeriod[period].sourceRows+=counts?(Number(counts[i][0])||0):1;
         out.byPeriod[period].value+=vals?(Number(vals[i][0])||0):0;
         out.byPeriod[period].carton+=cartons?(Number(cartons[i][0])||0):0;
         previous=period;
       }
-    }
-    const seen={};
-    let prior='';
-    for(let i=0;i<out.periodOrder.length;i++){
-      const p=out.periodOrder[i];
-      if(seen[p])out.nonContiguousPeriods.push(p);
-      seen[p]=true;prior=p;
     }
     out.nonContiguousPeriods=Array.from(new Set(out.nonContiguousPeriods));
     out.lastTwoPeriods=out.periodOrder.slice(-2);
