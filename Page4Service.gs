@@ -98,6 +98,11 @@ function page4BuildMeta_(src){
  const skuMaster=Array.from(names).map(name=>{const raw=skuAttrs.get(name)||{},master=masterMap.get(name)||{};return {sku:name,subbrand:choose(raw.subbrand,choose(master.subbrand,'')),brand:choose(raw.brand,choose(master.brand,'')),category:choose(raw.category,choose(master.category,''))};}).sort((a,b)=>a.sku.localeCompare(b.sku,'id'));
  return {years:Array.from(years).sort((a,b)=>Number(a)-Number(b)),monthsByYear:Object.fromEntries(Object.keys(monthsByYear).map(y=>[y,PAGE4_MONTHS_.filter(m=>monthsByYear[y].has(m))])),subdists:PAGE34_ENTITIES_.slice(),customers:Array.from(customers).sort((a,b)=>a.localeCompare(b,'id')),pics:Array.from(pics).sort((a,b)=>a.localeCompare(b,'id')),brands:Array.from(brands).sort((a,b)=>a.localeCompare(b,'id')),subbrands:Array.from(subbrands).sort((a,b)=>a.localeCompare(b,'id')),categories:Array.from(categories).sort((a,b)=>a.localeCompare(b,'id')),dateKeys:Array.from(dateKeys).sort(),skuMaster:skuMaster,skuMasterCount:skuMaster.length,sourceRows:sourceRows,sooRows:sooRows,soModeRows:soModeRows};
 }
+function page4SuggestedPoCarton_(avg6Value,harga,availableStockCarton,targetDays){
+ const avg=Number(avg6Value),price=Number(harga),stock=Number(availableStockCarton),days=Number(targetDays);
+ if(avg6Value===null||avg6Value===undefined||harga===null||harga===undefined||availableStockCarton===null||availableStockCarton===undefined||!Number.isFinite(avg)||avg<=0||!Number.isFinite(price)||price<=0||!Number.isFinite(stock)||!Number.isFinite(days)||days<=0)return null;
+ return Math.max(0,Math.ceil((avg/30*days)/price-stock));
+}
 function page4BuildData_(src,meta,filters){
  filters=filters||{};
  const mode=String(filters.mode||'SOO').toUpperCase()==='SO'?'SO':'SOO';
@@ -157,8 +162,7 @@ function page4BuildData_(src,meta,filters){
   x.doiAkhir=availableValue!==null&&x.avg6>0?availableValue/x.avg6*30:null;
   // Convert the 45-day sales value target into cartons using SKU price,
   // then subtract the available Good Stock + BDP cartons.
-  const targetCarton=availableValue!==null&&x.avg6>0?(x.avg6/30*45)/stock.price:null;
-  x.saranPO=targetCarton!==null?Math.max(0,Math.ceil(targetCarton-stock.stockCarton)):null;
+  x.saranPO=availableValue!==null?page4SuggestedPoCarton_(x.avg6,stock.price,stock.stockCarton,45):null;
   const sumPeriod=(start,end)=>{let total=0;for(let p=start;p<=end;p++)total+=Number(x.periodValues[p])||0;return total;};
   x.growth={ytd:sumPeriod(year*12,lastPeriod),lyYtd:sumPeriod((year-1)*12,(year-1)*12+lastMonthIndex),
    currentMonth:lastMonthIndex<0?0:(Number(x.periodValues[lastPeriod])||0),
