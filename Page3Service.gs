@@ -77,6 +77,52 @@ function page34ReadEventIndex_(){
  }
  return page34ReadRawIndex_();
 }
+
+/**
+ * Versioned cache for Page 3/4 read payloads.
+ * Page 4 fingerprints the selected SKU master columns to prevent stale metadata.
+ */
+function page34ReadModelCacheVersion_(includeSkuMaster) {
+  const ss=getDatabase_(),index=mantulGetReadyReadIndex_();
+  if(!index||index.getLastRow()<2)throw new Error('P2_EVENT_INDEX belum siap atau kedaluwarsa.');
+  const fact=page34FactReady_(ss,index),source=fact||index,props=PropertiesService.getScriptProperties();
+  const parts=['p34-read-cache-v1',ss.getId(),source.getName(),source.getSheetId(),source.getLastRow(),source.getLastColumn(),
+    index.getSheetId(),index.getLastRow(),index.getLastColumn(),props.getProperty('MANTUL_READ_INDEX_STATUS')||'',
+    props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW')||'',props.getProperty('PAGE34_FACT_STATUS')||'',
+    props.getProperty('PAGE34_FACT_SOURCE_ROWS')||'',props.getProperty('PAGE34_FACT_WRITTEN')||'',
+    props.getProperty('PAGE2_RAW_UPDATED')||'',getDatabaseRevision_()];
+  if(includeSkuMaster){
+    page4AssertReadModelFresh_();
+    const sku=ss.getSheetByName(SKU_SHEET_NAME);
+    if(!sku||sku.getLastRow()<2)throw new Error('Sheet SKU belum tersedia atau belum berisi master produk.');
+    const headers=sku.getRange(1,1,1,sku.getLastColumn()).getDisplayValues()[0].map(v=>String(v||'').trim());
+    const map={sku:page4HeaderIndex_(headers,['SKU','PRODUCT_DESC'],'SKU master SKU / PRODUCT_DESC'),
+      subbrand:page4HeaderIndex_(headers,['SUB_BRAND','SUB BRAND','SUBBRAND'],'SKU master SUB_BRAND'),
+      brand:page4HeaderIndex_(headers,['BRAND'],'SKU master BRAND'),
+      category:page4HeaderIndex_(headers,['CATEGORY'],'SKU master CATEGORY')};
+    const n=sku.getLastRow()-1,selected={};
+    Object.keys(map).forEach(k=>selected[k]=sku.getRange(2,map[k]+1,n,1).getValues().map(r=>r[0]));
+    const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,JSON.stringify(selected),Utilities.Charset.UTF_8);
+    parts.push('sku-master',sku.getSheetId(),sku.getLastRow(),sku.getLastColumn(),Utilities.base64EncodeWebSafe(digest));
+  }
+  const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,parts.join('|'),Utilities.Charset.UTF_8);
+  return Utilities.base64EncodeWebSafe(digest).replace(/=+$/g,'');
+}
+function page34CachedPayload_(prefix,payload,includeSkuMaster,builder,ttlSeconds) {
+  const started=Date.now(),version=page34ReadModelCacheVersion_(!!includeSkuMaster);
+  const key=page2CacheKey_('p34_'+prefix,JSON.stringify(payload||{}),version),cache=CacheService.getScriptCache();
+  const lookupStarted=Date.now(),cached=cache.get(key)||page2CacheGetChunked_(cache,key),cacheLookupMs=Date.now()-lookupStarted;
+  if(cached){try{
+    const result=JSON.parse(cached),diagnostics=result.diagnostics||{};
+    diagnostics.cacheHit=true;diagnostics.cacheLookupMs=cacheLookupMs;diagnostics.totalMs=Date.now()-started;
+    result.diagnostics=diagnostics;return result;
+  }catch(err){cache.remove(key);cache.remove(key+'_manifest');}}
+  const result=builder(),diagnostics=result.diagnostics||{};
+  diagnostics.cacheHit=false;diagnostics.cacheLookupMs=cacheLookupMs;result.diagnostics=diagnostics;
+  try{page2CachePutChunked_(cache,key,JSON.stringify(result),ttlSeconds||120);}catch(err){/* Cache hanya optimasi. */}
+  return result;
+}
+
 function page34Mode_(v){return String(v||'SOO').trim().toUpperCase()==='SO'?'SO':'SOO';}
 function page34Entity_(row,mode){
  // Page 3 selalu bersumber dari SOO seperti Page 2; entitas SOO mengikuti SUBDIST.
@@ -134,19 +180,22 @@ function page3BuildData_(rows,filters,meta){
  return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'Semua',label:'SUBDIST',year:year,months:months,metric:metric,rows:displayRows.slice(0,25),totalRows:displayRows.length,page:1,pageSize:25,totals:totals,monthTotals:monthTotals,summary:summary,matchedSourceRows:matchedSourceRows,noTrxOnly:!!filters.noTrxOnly,noTrxMonth:calendarMonth,source:'P34_EVENT_FACT'};
 }
 function getPage3InitialPayloadUngated_(mode){
- const started=Date.now(),readStarted=Date.now(),src=page34ReadEventIndex_(),readMs=Date.now()-readStarted;
- const metaStarted=Date.now(),meta=page3BuildMeta_(src.rows),metaMs=Date.now()-metaStarted;
- const selectedMode=page34Mode_(mode),year=meta.years.includes('2026')?'2026':meta.years[meta.years.length-1],months=meta.monthsByYear[year]||[];
- const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,{mode:selectedMode,year:year,months:months,page:1,pageSize:25,metric:'value'},meta),aggregateMs=Date.now()-aggregateStarted;
- return {meta:meta,data:data,diagnostics:{source:src.sheet.getName(),sourceRows:src.rows.length,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started}};
+ return page34CachedPayload_('p3initial',{mode:page34Mode_(mode)},false,function(){
+  const started=Date.now(),readStarted=Date.now(),src=page34ReadEventIndex_(),readMs=Date.now()-readStarted;
+  const metaStarted=Date.now(),meta=page3BuildMeta_(src.rows),metaMs=Date.now()-metaStarted;
+  const selectedMode=page34Mode_(mode),year=meta.years.includes('2026')?'2026':meta.years[meta.years.length-1],months=meta.monthsByYear[year]||[];
+  const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,{mode:selectedMode,year:year,months:months,page:1,pageSize:25,metric:'value'},meta),aggregateMs=Date.now()-aggregateStarted;
+  return {meta:meta,data:data,diagnostics:{source:src.sheet.getName(),sourceRows:src.rows.length,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started}};
+ },180);
 }
 function getPage3OutletDataUngated_(filters){
- const started=Date.now(),readStarted=Date.now(),src=page34ReadEventIndex_(),readMs=Date.now()-readStarted;
- const metaStarted=Date.now(),meta=page3BuildMeta_(src.rows),metaMs=Date.now()-metaStarted;
- const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,filters,meta),aggregateMs=Date.now()-aggregateStarted;
- data.diagnostics={source:src.sheet.getName(),sourceRows:src.rows.length,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started};return data;
+ return page34CachedPayload_('p3outlet',filters||{},false,function(){
+  const started=Date.now(),readStarted=Date.now(),src=page34ReadEventIndex_(),readMs=Date.now()-readStarted;
+  const metaStarted=Date.now(),meta=page3BuildMeta_(src.rows),metaMs=Date.now()-metaStarted;
+  const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,filters,meta),aggregateMs=Date.now()-aggregateStarted;
+  data.diagnostics={source:src.sheet.getName(),sourceRows:src.rows.length,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started};return data;
+ },90);
 }
-
 
 /* Maintenance Gate wrappers: admission is checked before source resolution or cache access. */
 function getPage3InitialPayload(mode) {
