@@ -5,7 +5,7 @@ const PAGE3_MONTHS_=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT'
 const PAGE34_ENTITIES_=['EPM BAC','EPM LSE','GMP BAC','GMP LSE','GMP LGS','DB MBO','DB BAC'];
 function page34ReadRawIndex_(startRow, requestedRows) {
   const ss = getDatabase_();
-  const sh = mantulGetReadyReadIndex_();
+  const sh = mantulGetReadyReadIndex_(null,ss);
   if (!sh || sh.getLastRow() < 2) {
     throw new Error('P2_EVENT_INDEX belum siap atau kedaluwarsa. Jalankan refreshMantulDashboard() terlebih dahulu.');
   }
@@ -68,7 +68,7 @@ function page34FactReady_(ss,index){
  return fact;
 }
 function page34ReadEventIndex_(){
- const ss=getDatabase_(),index=mantulGetReadyReadIndex_();
+ const ss=getDatabase_(),index=mantulGetReadyReadIndex_(null,ss);
  if(!index||index.getLastRow()<2)throw new Error('P2_EVENT_INDEX belum siap atau kedaluwarsa. Jalankan refreshMantulDashboard() terlebih dahulu.');
  const fact=page34FactReady_(ss,index);
  if(fact){
@@ -97,7 +97,7 @@ function page34ReadEventIndex_(){
  * Page 4 fingerprints the selected SKU master columns to prevent stale metadata.
  */
 function page34ReadModelCacheVersion_(includeSkuMaster) {
-  const ss=getDatabase_(),index=mantulGetReadyReadIndex_();
+  const ss=getDatabase_(),index=mantulGetReadyReadIndex_(null,ss);
   if(!index||index.getLastRow()<2)throw new Error('P2_EVENT_INDEX belum siap atau kedaluwarsa.');
   const fact=page34FactReady_(ss,index),source=fact||index,props=PropertiesService.getScriptProperties();
   const parts=['p34-read-cache-v1',ss.getId(),source.getName(),source.getSheetId(),source.getLastRow(),source.getLastColumn(),
@@ -106,7 +106,7 @@ function page34ReadModelCacheVersion_(includeSkuMaster) {
     props.getProperty('PAGE34_FACT_SOURCE_ROWS')||'',props.getProperty('PAGE34_FACT_WRITTEN')||'',
     props.getProperty('PAGE2_RAW_UPDATED')||'',getDatabaseRevision_()];
   if(includeSkuMaster){
-    page4AssertReadModelFresh_();
+    page4AssertReadModelFresh_(ss);
     const sku=ss.getSheetByName(SKU_SHEET_NAME);
     if(!sku||sku.getLastRow()<2)throw new Error('Sheet SKU belum tersedia atau belum berisi master produk.');
     const headers=sku.getRange(1,1,1,sku.getLastColumn()).getDisplayValues()[0].map(v=>String(v||'').trim());
