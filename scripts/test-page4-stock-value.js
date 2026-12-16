@@ -22,7 +22,7 @@ check('Invalid UOM remains null', context.page4StockValue_(360, 0, 1000), null);
 check('PO uses 45-day value target divided by carton price', context.page4SuggestedPoCarton_(180000, 12000, 5, 45), 18);
 check('PO is zero when available cartons cover target', context.page4SuggestedPoCarton_(180000, 12000, 30, 45), 0);
 check('PO rounds upward to whole cartons', context.page4SuggestedPoCarton_(180001, 12000, 5, 45), 18);
-check('PO suppressed when average sales is zero', context.page4SuggestedPoCarton_(0, 1000, 0, 45), null);
+check('PO is zero when valid average sales is zero', context.page4SuggestedPoCarton_(0, 12000, 0, 45), 0);
 check('PO suppressed when price is inactive', context.page4SuggestedPoCarton_(180000, 0, 250, 45), null);
 if (!stockSource.includes('Value Stock = Stock QTY × SKU HARGA per unit')) throw new Error('Stock note does not describe unit-price valuation');
 if (!page4Source.includes('goodStockValue/x.avg6*30')) throw new Error('DOI must use Good Stock value');
