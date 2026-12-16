@@ -372,9 +372,9 @@ function mantulAdvanceRawRevision_() {
   props.setProperty('MANTUL_RAW_REVISION', String(next));
   return String(next);
 }
-function mantulGetReadyReadIndex_(trace) {
+function mantulGetReadyReadIndex_(trace,database) {
   const t0 = Date.now();
-  const ss = getDatabase_();
+  const ss = database||getDatabase_();
   if (trace) trace.databaseOpenMs = Date.now() - t0;
   const t1 = Date.now();
   const props = PropertiesService.getScriptProperties();
