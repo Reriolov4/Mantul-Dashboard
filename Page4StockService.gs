@@ -21,29 +21,43 @@ function getPage4StockMonitoringUngated_() {
   if(missing.length)throw new Error('ACTIVE_STOCK_SNAPSHOT_SCHEMA_INVALID: '+missing.join(','));
   var ix={};required.forEach(function(k){ix[k]=headers.indexOf(k);});
   var values=sheet.getRange(2,1,lastRow-1,lastCol).getValues();
-  var rows=[],bySource={},mapped=0,unknown=0,zeroGood=0,zeroBdp=0,zeroClosing=0,blankGood=0,blankBdp=0,blankClosing=0;
+  var skuSheet=ss.getSheetByName(SKU_SHEET_NAME);
+  if(!skuSheet||skuSheet.getLastRow()<2)throw new Error('SKU_MASTER_NOT_READY');
+  var skuHeaders=skuSheet.getRange(1,1,1,skuSheet.getLastColumn()).getDisplayValues()[0].map(function(v){return String(v||'').trim().toUpperCase().replace(/[ _-]+/g,' ');});
+  function skuCol(name){var at=skuHeaders.indexOf(name);if(at<0)throw new Error('SKU_MASTER_COLUMN_MISSING: '+name);return at;}
+  var sm={code:skuCol('ITEM CODE'),name:skuCol('PRODUCT DESC'),uom:skuCol('UOM'),price:skuCol('HARGA')};
+  var skuValues=skuSheet.getRange(2,1,skuSheet.getLastRow()-1,skuSheet.getLastColumn()).getValues(),skuMap=new Map();
+  skuValues.forEach(function(r){var code=String(r[sm.code]||'').trim().toUpperCase();if(!code)return;skuMap.set(code,{name:String(r[sm.name]||''),uom:r[sm.uom],price:r[sm.price]});});
+  var rows=[],bySource={},mapped=0,unknown=0,zeroGood=0,zeroBdp=0,zeroClosing=0,blankGood=0,blankBdp=0,blankClosing=0,invalidUom=0,inactive=0;
   function quantity(v){return v===null||v===undefined||v===''?null:(typeof v==='number'?v:Number(v));}
+  function carton(v,uom){if(v===null)return null;var factor=quantity(uom);return factor===null||!Number.isFinite(factor)||factor<=0?null:v/factor;}
   values.forEach(function(r){
-    var isMapped=r[ix.SKU_MAPPED]===true||String(r[ix.SKU_MAPPED]).toUpperCase()==='TRUE';
+    var code=String(r[ix.ITEM_CODE]||'').trim(),master=skuMap.get(code.toUpperCase())||null;
+    var isMapped=(r[ix.SKU_MAPPED]===true||String(r[ix.SKU_MAPPED]).toUpperCase()==='TRUE')&&!!master;
     var good=quantity(r[ix.GOOD_STOCK]),bdp=quantity(r[ix.BDP]),closing=quantity(r[ix.CLOSING_STOCK]);
+    var factor=master?quantity(master.uom):null,price=master?quantity(master.price):null;
+    var goodCarton=isMapped?carton(good,factor):null,bdpCarton=isMapped?carton(bdp,factor):null,closingCarton=isMapped?carton(closing,factor):null;
     if(isMapped)mapped++;else unknown++;
+    if(isMapped&&(!Number.isFinite(factor)||factor<=0))invalidUom++;
+    if(isMapped&&price===0)inactive++;
     if(good===0)zeroGood++;if(bdp===0)zeroBdp++;if(closing===0)zeroClosing++;
     if(good===null)blankGood++;if(bdp===null)blankBdp++;if(closing===null)blankClosing++;
-    var source=String(r[ix.SOURCE_KEY]||'');
-    bySource[source]=(bySource[source]||0)+1;
+    var source=String(r[ix.SOURCE_KEY]||'');bySource[source]=(bySource[source]||0)+1;
     rows.push({sourceKey:source,sourceName:String(r[ix.SOURCE_NAME]||''),entity:String(r[ix.ENTITY]||''),
-      itemCode:String(r[ix.ITEM_CODE]||''),itemName:String(r[ix.ITEM_NAME]||''),
-      goodStock:good,bdp:bdp,closingStock:closing,uomStd:String(r[ix.UOM_STD]||''),
-      uomTrans:String(r[ix.UOM_TRANS]||''),reportDate:String(r[ix.REPORT_DATE]||''),
-      skuMapped:isMapped});
+      itemCode:code,itemName:String(r[ix.ITEM_NAME]||master&&master.name||''),
+      goodStock:good,bdp:bdp,closingStock:closing,uomStd:String(r[ix.UOM_STD]||''),uomTrans:String(r[ix.UOM_TRANS]||''),
+      skuUom:factor,goodStockCarton:goodCarton,bdpCarton:bdpCarton,closingStockCarton:closingCarton,
+      harga:price,valueStock:closingCarton!==null&&price!==null?closingCarton*price:null,inactiveSku:price===0,
+      reportDate:String(r[ix.REPORT_DATE]||''),skuMapped:isMapped,conversionReady:isMapped&&Number.isFinite(factor)&&factor>0});
   });
   rows.sort(function(a,b){return a.entity.localeCompare(b.entity,'id')||a.itemCode.localeCompare(b.itemCode,'id');});
   return {ok:true,readOnly:true,snapshot:name,batchId:String(pointer.batchId||''),
     importedAt:String(pointer.importedAt||''),signature:String(pointer.signature||''),
     rowCount:rows.length,sourceCount:Object.keys(bySource).length,bySource:bySource,
-    mappedRows:mapped,unknownRows:unknown,zeroCounts:{goodStock:zeroGood,bdp:zeroBdp,closingStock:zeroClosing},
+    mappedRows:mapped,unknownRows:unknown,invalidUomRows:invalidUom,inactiveSkuRows:inactive,
+    zeroCounts:{goodStock:zeroGood,bdp:zeroBdp,closingStock:zeroClosing},
     blankCounts:{goodStock:blankGood,bdp:blankBdp,closingStock:blankClosing},rows:rows,
-    note:'Hanya snapshot aktif yang dibaca. Good Stock, BDP, dan Closing Stock tidak dijumlahkan lintas sumber/UOM. DOI dan Saran PO belum dihitung.'};
+    note:'Membaca hanya snapshot aktif. Kuantitas sumber dikonversi menjadi karton per baris memakai UOM SKU Master, lalu ditampilkan bersama HARGA dan Value Stock. Nilai kosong tetap null; HARGA 0 ditandai SKU tidak aktif.'};
 }
 function getPage4StockMonitoring() {
   return mantulGateRunRead_('PAGE4_STOCK_MONITORING',function(){return getPage4StockMonitoringUngated_();});
