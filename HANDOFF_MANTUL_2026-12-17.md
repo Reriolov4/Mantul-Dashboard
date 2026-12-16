@@ -85,3 +85,5 @@ Functional scope is substantially built, but the remaining work is release-criti
 - Syntax checks passed for the four changed runtime files. Live Apps Script execution and production row-level numeric parity remain pending.
 - Owner's latest agreed DOI formula: `Value Stock / average six-month sales VALUE × 30`; PO target: 45 days. DOI/DOI Akhir/Saran PO are not yet wired into the table and must be completed/validated before claiming Page 4 stock integration is finished.
 - Page 2/3/4 filtered-read performance remains unresolved; target is below 5 seconds per page and must be measured, not assumed. No sales rebuild, stock re-import, or Web App deployment was performed.
+
+- Isolated Page 4 Stock service test: 7/7 assertions passed for carton conversion, Value Stock, blank-vs-zero preservation, and exclusion of unmapped SKU quantities. This does not replace live Apps Script or production data verification.
