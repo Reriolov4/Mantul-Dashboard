@@ -62,11 +62,11 @@ function page4ReadSource_() {
   // to cartons by the SKU master UOM in getPage4StockMonitoringUngated_().
   const stockPayload=getPage4StockMonitoringUngated_(),stockBySku=new Map();
   (stockPayload.rows||[]).forEach(r=>{
-    if(!r.skuMapped||!r.conversionReady||r.inactiveSku)return;
+    if(!r.skuMapped)return;
     const key=page2Key_(r.itemCode);if(!key)return;
     let x=stockBySku.get(key);
-    if(!x){x={rows:0,good:0,bdp:0,closing:0,value:0,goodValid:0,bdpValid:0,closingValid:0,valueValid:0,price:r.harga};stockBySku.set(key,x);}
-    x.rows++;
+    if(!x){x={rows:0,conversionReadyRows:0,good:0,bdp:0,closing:0,value:0,goodValid:0,bdpValid:0,closingValid:0,valueValid:0,price:r.harga};stockBySku.set(key,x);}
+    x.rows++;if(r.conversionReady)x.conversionReadyRows++;
     if(r.goodStockCarton!==null){x.good+=r.goodStockCarton;x.goodValid++;}
     if(r.bdpCarton!==null){x.bdp+=r.bdpCarton;x.bdpValid++;}
     if(r.closingStockCarton!==null){x.closing+=r.closingStockCarton;x.closingValid++;}
@@ -77,7 +77,7 @@ function page4ReadSource_() {
     x.bdpCarton=x.bdpValid===x.rows?x.bdp:null;
     x.closingStockCarton=x.closingValid===x.rows?x.closing:null;
     x.valueStock=x.valueValid===x.rows?x.value:null;
-    x.stockReady=x.goodStockCarton!==null&&x.bdpCarton!==null&&x.closingStockCarton!==null&&x.valueStock!==null;
+    x.stockReady=x.conversionReadyRows===x.rows&&Number(x.price)>0&&x.goodStockCarton!==null&&x.bdpCarton!==null&&x.closingStockCarton!==null&&x.valueStock!==null;
   });
   return {sourceRows:n,columns:columns,master:masterData.columns,masterRows:masterData.rows,masterKey:mh[mm.sku],sourceName:sourceName,stockBySku:stockBySku,stockSnapshot:stockPayload.snapshot,stockRows:stockPayload.rowCount};
 }
