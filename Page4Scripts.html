@@ -68,10 +68,22 @@ function p4GrowthCells(items){
  const cell=(current,base)=>{if(!(base>0))return '<td class="p4-na">—</td>';const pct=(current/base-1)*100,cls=pct>=0?'p4-growth-positive':'p4-growth-negative';return '<td class="'+cls+'">'+pct.toFixed(1)+'%</td>'};
  return cell(sum('ytd'),sum('lyYtd'))+cell(sum('currentMonth'),sum('previousMonth'))+cell(sum('currentMonth'),sum('previous3Avg'));
 }
+function p4StockCells(items){
+ const blank='<td class="p4-na">—</td>';
+ if(!items.length||!items.every(r=>r.stockReady))return blank.repeat(7);
+ const sum=k=>items.reduce((a,r)=>a+(Number(r[k])||0),0);
+ const avg6=sum('avg6'),value=sum('valueStock'),available=sum('availableValue');
+ const doi=avg6>0?value/avg6*30:null,doiAkhir=avg6>0?available/avg6*30:null;
+ const po=items.every(r=>r.saranPO!==null)?sum('saranPO'):null;
+ const qty=v=>'<td class="num">'+p4StockQty(v)+'</td>';
+ const val=v=>'<td class="num">'+p4FmtValue(v)+'</td>';
+ const days=v=>v===null?blank:'<td class="num">'+v.toFixed(1)+'</td>';
+ return qty(sum('goodStockCarton'))+qty(sum('bdpCarton'))+qty(sum('closingStockCarton'))+val(value)+days(doi)+days(doiAkhir)+(po===null?blank:qty(po));
+}
 function p4RenderOne(data,tableId,mode){
  const table=p4$(tableId);if(!table||!data)return;const scroll=table.closest('.p4-scroll');if(scroll){scroll.classList.remove('p4-expanded');scroll.style.removeProperty('--p4-initial-height');scroll.style.height='auto';scroll.style.maxHeight='none';}
  const allMonths=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'],months=data.monthsVisible||data.monthsUsed||allMonths,monthIndexes=months.map(m=>allMonths.indexOf(m));
- const heads=['BRAND / SKU',...months,'AVG 3M (VAL)','AVG 6M (VAL)','CTR','GRW vs LY','GRW vs LM','GRW vs L3M','STOCK','DOI','BDP','DOI AKHIR','SARAN PO'];
+ const heads=['BRAND / SKU',...months,'AVG 3M (VAL)','AVG 6M (VAL)','CTR','GRW vs LY','GRW vs LM','GRW vs L3M','GOOD STOCK (KARTON)','BDP (KARTON)','CLOSING STOCK (KARTON)','VALUE STOCK','DOI','DOI AKHIR','SARAN PO (KARTON)'];
  table.querySelector('thead').innerHTML='<tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr>';
  const allRows=data.rows||[],total=p4Num(data.totals?.value),rows=[],blank='<td class="p4-na">—</td>',money=v=>'<td>'+p4FmtValue(v)+'</td>';
  const sbuOrder=['B7','SAKA'],sbuMap=new Map();
@@ -91,13 +103,13 @@ function p4RenderOne(data,tableId,mode){
   const brands=brandOrder([...brandMap.entries()].map(([brand,items])=>({brand,items,totalValue:items.reduce((a,r)=>a+p4Num(r.totalValue),0)})));
   for(const group of brands){
    const items=group.items,sumMonth=monthIndexes.map(i=>items.reduce((a,r)=>a+p4Num(r.months?.[i]),0)),avg3=items.reduce((a,r)=>a+p4Num(r.avg3),0),avg6=items.reduce((a,r)=>a+p4Num(r.avg6),0),id='p4-'+mode+'-'+rows.length;
-   rows.push('<tr class="p4-brand-row" data-brand="'+id+'" onclick="p4ToggleBrand(\''+id+'\')"><td><b>▸ '+p4Esc(group.brand)+'</b> <small>('+items.length+' SKU)</small></td>'+sumMonth.map(money).join('')+money(avg3)+money(avg6)+'<td>'+(total?((group.totalValue/total)*100).toFixed(2)+'%':'—')+'</td>'+p4GrowthCells(items)+blank.repeat(5)+'</tr>');
-   items.sort((a,b)=>b.totalValue-a.totalValue||a.sku.localeCompare(b.sku,'id')).forEach(r=>rows.push('<tr class="p4-sku-row '+id+'" hidden><td class="p4-sku-indent">↳ '+p4Esc(r.sku)+'</td>'+monthIndexes.map(i=>money(r.months?.[i])).join('')+money(r.avg3)+money(r.avg6)+'<td>'+(total?((r.totalValue/total)*100).toFixed(2)+'%':'—')+'</td>'+p4GrowthCells([r])+blank.repeat(5)+'</tr>'));
+   rows.push('<tr class="p4-brand-row" data-brand="'+id+'" onclick="p4ToggleBrand(\''+id+'\')"><td><b>▸ '+p4Esc(group.brand)+'</b> <small>('+items.length+' SKU)</small></td>'+sumMonth.map(money).join('')+money(avg3)+money(avg6)+'<td>'+(total?((group.totalValue/total)*100).toFixed(2)+'%':'—')+'</td>'+p4GrowthCells(items)+p4StockCells(items)+'</tr>');
+   items.sort((a,b)=>b.totalValue-a.totalValue||a.sku.localeCompare(b.sku,'id')).forEach(r=>rows.push('<tr class="p4-sku-row '+id+'" hidden><td class="p4-sku-indent">↳ '+p4Esc(r.sku)+'</td>'+monthIndexes.map(i=>money(r.months?.[i])).join('')+money(r.avg3)+money(r.avg6)+'<td>'+(total?((r.totalValue/total)*100).toFixed(2)+'%':'—')+'</td>'+p4GrowthCells([r])+p4StockCells(items)+'</tr>'));
   }
-  rows.push('<tr class="p4-sbu-total" data-sbu="'+p4Esc(sbu)+'"><td>TOTAL SBU '+p4Esc(sbu)+'</td>'+sbuMonth.map(money).join('')+money(sbuAvg3)+money(sbuAvg6)+'<td>'+(total?((sbuTotal/total)*100).toFixed(2)+'%':'—')+'</td>'+p4GrowthCells(sbuItems)+blank.repeat(5)+'</tr>');
+  rows.push('<tr class="p4-sbu-total" data-sbu="'+p4Esc(sbu)+'"><td>TOTAL SBU '+p4Esc(sbu)+'</td>'+sbuMonth.map(money).join('')+money(sbuAvg3)+money(sbuAvg6)+'<td>'+(total?((sbuTotal/total)*100).toFixed(2)+'%':'—')+'</td>'+p4GrowthCells(sbuItems)+p4StockCells(sbuItems)+'</tr>');
  }
  const totalsMonth=monthIndexes.map(i=>allRows.reduce((a,r)=>a+p4Num(r.months?.[i]),0));
- rows.push('<tr class="p4-total"><td>GRAND TOTAL</td>'+totalsMonth.map(money).join('')+money(allRows.reduce((a,r)=>a+p4Num(r.avg3),0))+money(allRows.reduce((a,r)=>a+p4Num(r.avg6),0))+'<td>'+(total?'100%':'—')+'</td>'+p4GrowthCells(allRows)+blank.repeat(5)+'</tr>');
+ rows.push('<tr class="p4-total"><td>GRAND TOTAL</td>'+totalsMonth.map(money).join('')+money(allRows.reduce((a,r)=>a+p4Num(r.avg3),0))+money(allRows.reduce((a,r)=>a+p4Num(r.avg6),0))+'<td>'+(total?'100%':'—')+'</td>'+p4GrowthCells(allRows)+p4StockCells(allRows)+'</tr>');
  table.querySelector('tbody').innerHTML=rows.join('');
  if(scroll){requestAnimationFrame(()=>{const h=Math.max(180,Math.round(scroll.getBoundingClientRect().height));scroll.style.setProperty('--p4-initial-height',h+'px');scroll.dataset.p4InitialHeight=String(h)})}
 }
