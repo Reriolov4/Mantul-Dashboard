@@ -44,7 +44,7 @@ function getPage4StockMonitoringUngated_(database) {
     if(good===null)blankGood++;if(bdp===null)blankBdp++;if(closing===null)blankClosing++;
     var source=String(r[ix.SOURCE_KEY]||'');bySource[source]=(bySource[source]||0)+1;
     rows.push({sourceKey:source,sourceName:String(r[ix.SOURCE_NAME]||''),entity:String(r[ix.ENTITY]||''),
-      itemCode:code,itemName:String(r[ix.ITEM_NAME]||master&&master.name||''),
+      itemCode:code,itemName:String((master&&master.name)||r[ix.ITEM_NAME]||''),
       goodStock:good,bdp:bdp,closingStock:closing,uomStd:String(r[ix.UOM_STD]||''),uomTrans:String(r[ix.UOM_TRANS]||''),
       skuUom:factor,goodStockCarton:goodCarton,bdpCarton:bdpCarton,closingStockCarton:closingCarton,
       harga:price,valueStock:closingCarton!==null&&Number.isFinite(closingCarton)&&price!==null?closingCarton*price:null,inactiveSku:price===0,
