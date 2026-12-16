@@ -58,7 +58,28 @@ function page4ReadSource_() {
     category:page4HeaderIndex_(mh,['CATEGORY'],'SKU master CATEGORY'),
   };
   const masterData=page4ReadSelectedColumns_(sku,mm);
-  return {sourceRows:n,columns:columns,master:masterData.columns,masterRows:masterData.rows,masterKey:mh[mm.sku],sourceName:sourceName};
+  // Join only the active snapshot by ITEM_CODE. Quantities are already normalized
+  // to cartons by the SKU master UOM in getPage4StockMonitoringUngated_().
+  const stockPayload=getPage4StockMonitoringUngated_(),stockBySku=new Map();
+  (stockPayload.rows||[]).forEach(r=>{
+    if(!r.skuMapped||!r.conversionReady||r.inactiveSku)return;
+    const key=page2Key_(r.itemCode);if(!key)return;
+    let x=stockBySku.get(key);
+    if(!x){x={rows:0,good:0,bdp:0,closing:0,value:0,goodValid:0,bdpValid:0,closingValid:0,valueValid:0,price:r.harga};stockBySku.set(key,x);}
+    x.rows++;
+    if(r.goodStockCarton!==null){x.good+=r.goodStockCarton;x.goodValid++;}
+    if(r.bdpCarton!==null){x.bdp+=r.bdpCarton;x.bdpValid++;}
+    if(r.closingStockCarton!==null){x.closing+=r.closingStockCarton;x.closingValid++;}
+    if(r.valueStock!==null){x.value+=r.valueStock;x.valueValid++;}
+  });
+  stockBySku.forEach(x=>{
+    x.goodStockCarton=x.goodValid===x.rows?x.good:null;
+    x.bdpCarton=x.bdpValid===x.rows?x.bdp:null;
+    x.closingStockCarton=x.closingValid===x.rows?x.closing:null;
+    x.valueStock=x.valueValid===x.rows?x.value:null;
+    x.stockReady=x.goodStockCarton!==null&&x.bdpCarton!==null&&x.closingStockCarton!==null&&x.valueStock!==null;
+  });
+  return {sourceRows:n,columns:columns,master:masterData.columns,masterRows:masterData.rows,masterKey:mh[mm.sku],sourceName:sourceName,stockBySku:stockBySku,stockSnapshot:stockPayload.snapshot,stockRows:stockPayload.rowCount};
 }
 function page4BuildMeta_(src){
  const years=new Set(),monthsByYear={},skuAttrs=new Map(),customers=new Set(),pics=new Set(),brands=new Set(),subbrands=new Set(),categories=new Set(),dateKeys=new Set();let sooRows=0,soModeRows=0,sourceRows=0;const c=src.columns;
@@ -117,6 +138,16 @@ function page4BuildData_(src,meta,filters){
   const tail6=lastMonthIndex<0?[]:PAGE4_MONTHS_.slice(Math.max(0,lastMonthIndex-5),lastMonthIndex+1);
   x.avg3=tail3.length?tail3.reduce((a,m)=>a+x.monthly[m],0)/3:0;
   x.avg6=tail6.length?tail6.reduce((a,m)=>a+x.monthly[m],0)/6:0;
+  const stock=src.stockBySku&&src.stockBySku.get(page2Key_(x.sku));
+  x.goodStockCarton=stock?stock.goodStockCarton:null;
+  x.bdpCarton=stock?stock.bdpCarton:null;
+  x.closingStockCarton=stock?stock.closingStockCarton:null;
+  x.valueStock=stock?stock.valueStock:null;
+  x.stockReady=!!(stock&&stock.stockReady);
+  x.doi=x.stockReady&&x.avg6>0?x.valueStock/x.avg6*30:null;
+  const availableValue=x.stockReady&&stock.price>0?(x.goodStockCarton+x.bdpCarton)*stock.price:null;
+  x.doiAkhir=availableValue!==null&&x.avg6>0?availableValue/x.avg6*30:null;
+  x.saranPO=availableValue!==null&&x.avg6>0?Math.max(0,Math.ceil((x.avg6/30*45-availableValue)/stock.price)):null;
   const sumPeriod=(start,end)=>{let total=0;for(let p=start;p<=end;p++)total+=Number(x.periodValues[p])||0;return total;};
   x.growth={ytd:sumPeriod(year*12,lastPeriod),lyYtd:sumPeriod((year-1)*12,(year-1)*12+lastMonthIndex),
    currentMonth:lastMonthIndex<0?0:(Number(x.periodValues[lastPeriod])||0),
