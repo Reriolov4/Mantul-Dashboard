@@ -31,7 +31,7 @@ function page4ReadSource_() {
   // Page 4 needs only 14 of the 19 P34 fact columns. Read those columns
   // directly instead of materializing every 19-cell transaction row first.
   // Keep the validated P2_EVENT_INDEX adapter as a compatibility fallback.
-  const index=mantulGetReadyReadIndex_(),fact=page34FactReady_(ss,index);
+  const index=mantulGetReadyReadIndex_(null,ss),fact=page34FactReady_(ss,index);
   let columns,n,sourceName;
   if(fact){
     const selected=page4ReadSelectedColumns_(fact,{
