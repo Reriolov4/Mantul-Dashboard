@@ -29,8 +29,8 @@ function getPage4StockMonitoringUngated_() {
   var skuValues=skuSheet.getRange(2,1,skuSheet.getLastRow()-1,skuSheet.getLastColumn()).getValues(),skuMap=new Map();
   skuValues.forEach(function(r){var code=String(r[sm.code]||'').trim().toUpperCase();if(!code)return;skuMap.set(code,{name:String(r[sm.name]||''),uom:r[sm.uom],price:r[sm.price]});});
   var rows=[],bySource={},mapped=0,unknown=0,zeroGood=0,zeroBdp=0,zeroClosing=0,blankGood=0,blankBdp=0,blankClosing=0,invalidUom=0,inactive=0;
-  function quantity(v){return v===null||v===undefined||v===''?null:(typeof v==='number'?v:Number(v));}
-  function carton(v,uom){if(v===null)return null;var factor=quantity(uom);return factor===null||!Number.isFinite(factor)||factor<=0?null:v/factor;}
+  function quantity(v){if(v===null||v===undefined||v==='')return null;var n=typeof v==='number'?v:Number(v);return Number.isFinite(n)?n:null;}
+  function carton(v,uom){if(v===null||!Number.isFinite(v))return null;var factor=quantity(uom);return factor===null||factor<=0?null:v/factor;}
   values.forEach(function(r){
     var code=String(r[ix.ITEM_CODE]||'').trim(),master=skuMap.get(code.toUpperCase())||null;
     var isMapped=(r[ix.SKU_MAPPED]===true||String(r[ix.SKU_MAPPED]).toUpperCase()==='TRUE')&&!!master;
@@ -47,7 +47,7 @@ function getPage4StockMonitoringUngated_() {
       itemCode:code,itemName:String(r[ix.ITEM_NAME]||master&&master.name||''),
       goodStock:good,bdp:bdp,closingStock:closing,uomStd:String(r[ix.UOM_STD]||''),uomTrans:String(r[ix.UOM_TRANS]||''),
       skuUom:factor,goodStockCarton:goodCarton,bdpCarton:bdpCarton,closingStockCarton:closingCarton,
-      harga:price,valueStock:closingCarton!==null&&price!==null?closingCarton*price:null,inactiveSku:price===0,
+      harga:price,valueStock:closingCarton!==null&&Number.isFinite(closingCarton)&&price!==null?closingCarton*price:null,inactiveSku:price===0,
       reportDate:String(r[ix.REPORT_DATE]||''),skuMapped:isMapped,conversionReady:isMapped&&Number.isFinite(factor)&&factor>0});
   });
   rows.sort(function(a,b){return a.entity.localeCompare(b.entity,'id')||a.itemCode.localeCompare(b.itemCode,'id');});
