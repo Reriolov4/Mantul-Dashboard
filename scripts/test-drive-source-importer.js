@@ -651,6 +651,8 @@ assert.ok(source.includes("MANTUL_STOCK_ACTIVE_SNAPSHOT"));
 assert.ok(source.includes("STOCK_SNAPSHOT_READBACK_MISMATCH"));
 assert.ok(!source.includes('rowsIndex_'),'Stock snapshot publisher must not reference an undefined rowsIndex_ variable.');
 assert.ok(source.includes('sourceRowIndex:rowIndex+1'),'Stock source row index must be local to each parsed source.');
+assert.ok(source.includes("value===null||value===undefined||value===''"),'Stock snapshot signature must normalize spreadsheet blank-cell representations.');
+assert.ok(source.includes("value instanceof Date"),'Stock snapshot signature must canonicalize Date read-back values.');
 const stockKeys=Object.keys(context.MANTUL_DRIVE_SOURCE_REGISTRY_).filter(k=>context.MANTUL_DRIVE_SOURCE_REGISTRY_[k].kind==='stock').sort();
 const completeStock=stockKeys.map(k=>({sourceKey:k,revisionStable:true,rows:[{
  entity:context.MANTUL_DRIVE_SOURCE_REGISTRY_[k].entity||k,itemCode:'ABC01',itemName:'PRODUCT ABC',
