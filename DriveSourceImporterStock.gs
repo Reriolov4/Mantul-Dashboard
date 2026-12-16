@@ -370,7 +370,7 @@ function publishMantulLatestStockSnapshot() {
           closingStock:r.closingStock===undefined?null:r.closingStock,
           uomStd:String(r.uomStd||''),uomTrans:String(r.uomTrans||''),
           reportDate:r.reportDate?JSON.stringify(r.reportDate):'',
-          skuMapped:!!(masters.sku&&masters.sku[code]),sourceRowIndex:rowsIndex_++};
+          skuMapped:!!(masters.sku&&masters.sku[code]),sourceRowIndex:rowIndex+1};
       });
       sources.push({sourceKey:key,sourceName:after.name||before.name||'',fileId:fileId,
         modifiedTime:after.modifiedTime||'',md5Checksum:after.md5Checksum||'',revisionStable:stable,rows:rows});
