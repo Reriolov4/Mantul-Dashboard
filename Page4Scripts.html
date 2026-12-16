@@ -1,5 +1,35 @@
 <script>
 let p4Meta=null,p4Data=null,p4DataSO=null,p4InitBusy=false,p4RequestSO=0,p4RequestSOO=0,p4Year=0,p4SubdistSO='ALL',p4SubdistSOO='ALL';
+let p4StockData=null,p4StockBusy=false;
+function p4StockQty(v){return v===null||v===undefined||v===''?'—':Number(v).toLocaleString('id-ID',{maximumFractionDigits:2})}
+function p4StockLoad(){
+ if(p4StockBusy)return;p4StockBusy=true;
+ const body=p4$('p4StockBody');if(body)body.innerHTML='<tr><td colspan="10">Memuat snapshot Stock aktif...</td></tr>';
+ google.script.run.withSuccessHandler(data=>{
+  p4StockBusy=false;p4StockData=data;
+  if(!data||!data.ok){if(body)body.innerHTML='<tr><td colspan="10">Payload Stock tidak valid.</td></tr>';return}
+  p4$('p4StockRows').textContent=p4Fmt(data.rowCount);
+  p4$('p4StockMapped').textContent=p4Fmt(data.mappedRows);
+  p4$('p4StockUnknown').textContent=p4Fmt(data.unknownRows);
+  p4$('p4StockSources').textContent=p4Fmt(data.sourceCount);
+  p4$('p4StockMeta').textContent=data.snapshot+' • Import '+(data.importedAt||'—')+' • '+p4Fmt(data.rowCount)+' baris aktif';
+  const select=p4$('p4StockSource'),old=select.value;
+  select.innerHTML='<option value="">Semua Sumber</option>'+Object.keys(data.bySource||{}).sort().map(k=>'<option value="'+p4Esc(k)+'">'+p4Esc(k)+' ('+p4Fmt(data.bySource[k])+')</option>').join('');
+  select.value=old;p4StockRender();
+ }).withFailureHandler(e=>{
+  p4StockBusy=false;if(body)body.innerHTML='<tr><td colspan="10">Gagal membaca snapshot: '+p4Esc(e.message||e)+'</td></tr>';
+  p4$('p4StockMeta').textContent='Stock tidak dapat dimuat';
+ }).getPage4StockMonitoring();
+}
+function p4StockRender(){
+ const body=p4$('p4StockBody');if(!body||!p4StockData)return;
+ const source=p4$('p4StockSource').value,map=p4$('p4StockMap').value,q=p4NormalizeSearch_(p4$('p4StockSearch').value);
+ const rows=p4StockData.rows.filter(r=>(!source||r.sourceKey===source)&&(!map||(map==='mapped'?r.skuMapped:!r.skuMapped))&&(!q||p4NormalizeSearch_([r.itemCode,r.itemName,r.entity,r.sourceKey].join(' ')).includes(q)));
+ if(!rows.length){body.innerHTML='<tr><td colspan="10">Tidak ada data sesuai filter.</td></tr>'}
+ else body.innerHTML=rows.map(r=>'<tr><td>'+p4Esc(r.sourceKey)+'</td><td>'+p4Esc(r.entity)+'</td><td>'+p4Esc(r.itemCode)+'</td><td>'+p4Esc(r.itemName)+'</td><td class="num '+(r.goodStock===0?'p4-stock-zero':'')+'">'+p4StockQty(r.goodStock)+'</td><td class="num '+(r.bdp===0?'p4-stock-zero':'')+'">'+p4StockQty(r.bdp)+'</td><td class="num '+(r.closingStock===0?'p4-stock-zero':'')+'">'+p4StockQty(r.closingStock)+'</td><td>'+p4Esc(r.uomStd||'—')+'</td><td>'+p4Esc(r.uomTrans||'—')+'</td><td class="'+(r.skuMapped?'':'p4-stock-unknown')+'">'+(r.skuMapped?'Mapped':'Unmapped')+'</td></tr>').join('');
+ p4$('p4StockFoot').textContent='Menampilkan '+p4Fmt(rows.length)+' dari '+p4Fmt(p4StockData.rowCount)+' baris • Nol Good Stock: '+p4Fmt(p4StockData.zeroCounts.goodStock)+' • Nol BDP: '+p4Fmt(p4StockData.zeroCounts.bdp)+' • Nol Closing Stock: '+p4Fmt(p4StockData.zeroCounts.closingStock)+' • Nilai kosong tetap dibedakan dari 0.';
+}
+
 const p4$=id=>document.getElementById(id),p4Num=v=>Number(v||0),p4Esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const p4Fmt=v=>p4Num(v).toLocaleString('id-ID',{maximumFractionDigits:1}),p4FmtValue=v=>p4Num(v).toLocaleString('id-ID',{maximumFractionDigits:0});
 const p4SOOptions=['EPM LSE','EPM BAC'],p4SOOOptions=['GMP BAC','GMP LSE','GMP LGS','DB MBO','DB BAC'];
@@ -11,7 +41,7 @@ function p4RenderFilters(){const fill=(id,values)=>{p4$(id).innerHTML=(values||[
 function p4SetDateDefaults(){const keys=(p4Meta?.dateKeys||[]).filter(k=>k.startsWith(String(p4Year)+'-')),max=keys.length?Math.max(...keys.map(k=>Number(k.slice(8,10)))):0,box=p4$('p4Dates');if(!box)return;box.innerHTML='';delete box._p4SearchItems;for(let d=1;d<=31;d++){const v=String(d).padStart(2,'0');box.insertAdjacentHTML('beforeend','<label class="p4-checkitem"><input type="checkbox" value="'+v+'" '+(d<=max?'checked':'')+'><span>'+v+'</span></label>')}p4UpdateTrigger('p4Dates')}
 function p4Filters(mode){const selected=mode==='SO'?p4SubdistSO:p4SubdistSOO;return {mode:mode,year:p4Year,dates:p4SelectedFilter('p4Dates'),pics:p4SelectedFilter('p4Pics'),categories:p4SelectedFilter('p4Categories'),subdists:selected==='ALL'?[]:[selected]}}
 function p4Busy(b,label){const v=p4$('p4View');if(b){v.setAttribute('aria-busy','true');const t=p4$('p4LoadingText');if(t&&label)t.textContent=label}else v.removeAttribute('aria-busy')}
-function page4Init(){if(p4Meta||p4InitBusy)return;p4InitBusy=true;p4Busy(true,'Memuat data SO dan SOO dari P34_EVENT_FACT...');p4$('p4Status').textContent='Memuat P34_EVENT_FACT dan master SKU...';google.script.run.withSuccessHandler(x=>{p4InitBusy=false;p4Busy(false);if(!x?.meta||!x?.data||!x?.dataSO){p4$('p4Status').textContent='Payload Page 4 tidak lengkap.';return}p4Meta=x.meta;p4RenderFilters();p4Data=x.data;p4DataSO=x.dataSO;p4Render();p4$('p4Status').textContent='Sumber '+x.diagnostics.source+' • '+p4Fmt(p4Meta.sourceRows)+' baris sumber • Server '+p4Fmt(x.diagnostics.totalMs)+' ms (baca '+p4Fmt(x.diagnostics.readMs)+' • metadata '+p4Fmt(x.diagnostics.metaMs)+' • agregasi '+p4Fmt(x.diagnostics.aggregateMs)+' ms)'}).withFailureHandler(e=>{p4InitBusy=false;p4Busy(false);p4$('p4Status').textContent='Gagal memuat Page 4: '+(e.message||e)}).getPage4InitialPayload('SOO')}
+function page4Init(){if(p4Meta||p4InitBusy)return;p4InitBusy=true;p4Busy(true,'Memuat data SO dan SOO dari P34_EVENT_FACT...');p4$('p4Status').textContent='Memuat P34_EVENT_FACT dan master SKU...';google.script.run.withSuccessHandler(x=>{p4InitBusy=false;p4Busy(false);if(!x?.meta||!x?.data||!x?.dataSO){p4$('p4Status').textContent='Payload Page 4 tidak lengkap.';return}p4Meta=x.meta;p4RenderFilters();p4Data=x.data;p4DataSO=x.dataSO;p4Render();p4StockLoad();p4$('p4Status').textContent='Sumber '+x.diagnostics.source+' • '+p4Fmt(p4Meta.sourceRows)+' baris sumber • Server '+p4Fmt(x.diagnostics.totalMs)+' ms (baca '+p4Fmt(x.diagnostics.readMs)+' • metadata '+p4Fmt(x.diagnostics.metaMs)+' • agregasi '+p4Fmt(x.diagnostics.aggregateMs)+' ms)'}).withFailureHandler(e=>{p4InitBusy=false;p4Busy(false);p4$('p4Status').textContent='Gagal memuat Page 4: '+(e.message||e)}).getPage4InitialPayload('SOO')}
 function page4ApplyMode(mode){if(!p4Meta)return;const seq=mode==='SO'?++p4RequestSO:++p4RequestSOO,started=Date.now();p4Busy(true,'Menerapkan filter '+mode+' SUBDIST...');google.script.run.withSuccessHandler(data=>{if(seq!==(mode==='SO'?p4RequestSO:p4RequestSOO))return;if(mode==='SO'){p4DataSO=data;p4RenderOne(data,'p4SkuTableSO','SO')}else{p4Data=data;p4RenderOne(data,'p4SkuTableSOO','SOO')}p4$('p4Status').textContent=mode+' SUBDIST • '+p4Fmt(data.skuCount)+' SKU • '+((Date.now()-started)/1000).toFixed(1)+' detik';p4Busy(false)}).withFailureHandler(e=>{if(seq!==(mode==='SO'?p4RequestSO:p4RequestSOO))return;p4Busy(false);p4$('p4Status').textContent='Gagal memuat tabel '+mode+': '+(e.message||e)}).getPage4SkuData(p4Filters(mode))}
 function page4Apply(){
  if(!p4Meta)return;
@@ -30,7 +60,7 @@ function page4Apply(){
   p4Busy(false);p4$('p4Status').textContent='Gagal menerapkan filter Page 4: '+(e.message||e);
  }).getPage4BothSkuData({so:p4Filters('SO'),soo:p4Filters('SOO')});
 }
-function page4InvalidateCache(){
+function page4InvalidateCache(){p4StockData=null;
  p4RequestSO++;p4RequestSOO++;p4Meta=null;p4Data=null;p4DataSO=null;p4InitBusy=false;
 }
 function p4RenderOne(data,tableId,mode){
@@ -74,4 +104,8 @@ document.addEventListener('click',e=>{const root=p4$('p4View');if(!root)return;c
 document.addEventListener('change',e=>{if(e.target.closest('#p4View .p4-checklist,#mantulFilterDrawer .p4-checklist'))['p4Dates','p4Pics','p4Categories'].forEach(p4UpdateTrigger)});
 function p4NormalizeSearch_(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('id')}
 document.addEventListener('input',e=>{const search=e.target.closest('#p4View [data-search],#mantulFilterDrawer [data-search]');if(!search)return;const id=search.dataset.search,box=p4$(id);if(!box)return;const q=p4NormalizeSearch_(search.value),items=box._p4SearchItems||(box._p4SearchItems=[...box.querySelectorAll('.p4-checkitem')]);items.forEach(x=>{const cb=x.querySelector('input[type="checkbox"]'),rawDay=String(cb?.value||''),key=x.dataset.searchKey||(x.dataset.searchKey=p4NormalizeSearch_(x.textContent)),dateQuery=id==='p4Dates'&&/^\d+$/.test(q),dayQuery=q.replace(/^0+(?=\d)/,''),match=!q||(dateQuery?String(Number(rawDay)).includes(dayQuery):key.includes(q));if(match)x.style.removeProperty('display');else x.style.setProperty('display','none','important');if(q&&cb)cb.checked=match;});['p4Dates','p4Pics','p4Categories'].forEach(p4UpdateTrigger);});
+
+document.addEventListener('input',e=>{if(e.target.matches('#p4StockSearch'))p4StockRender()});
+document.addEventListener('change',e=>{if(e.target.matches('#p4StockSource,#p4StockMap'))p4StockRender()});
+document.addEventListener('click',e=>{if(e.target.closest('#p4StockRefresh'))p4StockLoad()});
 </script>
