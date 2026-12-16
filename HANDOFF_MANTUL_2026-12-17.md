@@ -123,3 +123,9 @@ This section supersedes the earlier immediate-work-order statements that DOI/PO 
 - Improved Page 4 table legibility with softer row striping/hover, clearer headers, numeric alignment, and more readable Stock Monitoring layout. Existing SO/SOO grouping, filters, sticky panes, and horizontally scrollable behavior are retained.
 - Added focused Node contract tests for carton-based Value Stock, blank/zero handling, invalid UOM, 45-day PO conversion, zero PO coverage, and upward carton rounding. Workflow now runs these tests before clasp push.
 - No stock/sales import, RAW/P1/INDEX/FACT write, or Web App deployment was performed. Production row-level parity and runtime timing remain pending after manual Web App deployment.
+## 2026-12-17 — Stock order and SO/SOO accordion layout correction
+- Stock Monitoring display order is now explicitly fixed to EPM BAC, EPM LSE, GMP BAC, GMP LSE, GMP LGS, DB MBO, DB BAC. Within each entity, rows sort by ITEM_CODE. Entity group starts receive a subtle separator.
+- Both SO and SOO matrices continue to use the same shared eight stock columns and the same stock-cell renderer, so stock quantities/value/DOI/DOI Akhir/PO are presented consistently in both modes while their sales averages remain mode-specific.
+- Fixed the Brand accordion defect: SKU rows are already generated immediately after their Brand header; the previous click handler incorrectly moved them before the SBU subtotal. The DOM-reordering step is removed, so expanded SKU rows remain directly beneath their own Brand.
+- Removed the fixed-height expansion behavior that constrained matrix height. Both matrices now expand naturally when Brand details are opened; no fixed inner height is applied to the expanded matrix area.
+- Added regression contracts for entity order, both matrix render paths/shared stock columns, accordion DOM position, and natural-height expansion. No import or RAW/P1/INDEX/FACT mutation.
