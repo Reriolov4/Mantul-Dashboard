@@ -62,7 +62,7 @@ function auditMantulStockSourcesReadOnly() {
       var fileId=mantulDriveSourceFileId_(key);
       var loaded=mantulDriveReadMatrix_(fileId);
       var parsed=mantulDriveParseStock_(key,loaded.sheets);
-      var byEntity={},byDate={},unknown=[],blankCode=0,negative=0,duplicateKeys={};
+      var byEntity={},byDate={},unknown=[],unknownCount=0,uomPairs={},blankCode=0,negative=0,duplicateKeys={};
       var totals={rows:0,goodStock:0,bdp:0,closingStock:0,goodStockRows:0,bdpRows:0,closingStockRows:0};
       (parsed.rows||[]).forEach(function(row){
         totals.rows++;
@@ -75,7 +75,8 @@ function auditMantulStockSourcesReadOnly() {
         if(!code){blankCode++;return;}
         var skuKey=entity+'|'+code;
         duplicateKeys[skuKey]=(duplicateKeys[skuKey]||0)+1;
-        if(!masters.sku[code]&&unknown.length<30)unknown.push({itemCode:code,itemName:row.itemName,entity:entity});
+        if(!masters.sku[code]){unknownCount++;if(unknown.length<8)unknown.push({itemCode:code,itemName:row.itemName,entity:entity});}
+        var uom=String(row.uomStd||'')+'|'+String(row.uomTrans||'');uomPairs[uom]=(uomPairs[uom]||0)+1;
         if(row.goodStock!==null&&row.goodStock!==undefined){
           totals.goodStock+=Number(row.goodStock)||0;totals.goodStockRows++;
           byEntity[entity].goodStock+=Number(row.goodStock)||0;
@@ -96,9 +97,9 @@ function auditMantulStockSourcesReadOnly() {
       sources.push({sourceKey:key,entity:cfg.entity||'',parser:cfg.parser,fileId:fileId,
         sourceName:loaded.meta.name,sourceModifiedTime:loaded.meta.modifiedTime||'',
         sourceMd5:loaded.meta.md5Checksum||'',parsedRows:totals.rows,totals:totals,
-        byEntity:byEntity,reportDateDistribution:byDate,unknownSkuCountEstimate:unknown.length,
+        byEntity:byEntity,reportDateDistribution:byDate,uomDistribution:uomPairs,unknownSkuCount:unknownCount,
         unknownSkuSamples:unknown,blankCodeRows:blankCode,duplicateSkuRows:duplicateSkuRows,
-        negativeQuantityRows:negative,sample:(parsed.rows||[]).slice(0,3)});
+        negativeQuantityRows:negative});
     }catch(err){
       errors.push({sourceKey:key,error:String(err&&err.message||err)});
     }
@@ -136,6 +137,8 @@ function auditMantulStockSourcesReadOnly() {
       'Angka lintas sumber belum boleh dijumlahkan atau dipakai menghitung DOI sebelum UOM dan aturan konversi SKU diverifikasi.',
       'Audit ini hanya membaca Drive dan spreadsheet; tidak menulis staging, RAW, FACT, atau dashboard.'
     ]};
-  Logger.log('MANTUL STOCK SOURCE AUDIT READ-ONLY: '+JSON.stringify(auditResult));
+  var compact={ok:auditResult.ok,readOnly:true,audit:auditResult.audit,importedAt:auditResult.importedAt,elapsedMs:auditResult.elapsedMs,sourceCount:auditResult.sourceCount,
+    sources:sources.map(function(s){return {sourceKey:s.sourceKey,sourceName:s.sourceName,sourceModifiedTime:s.sourceModifiedTime,parsedRows:s.parsedRows,totals:s.totals,byEntity:s.byEntity,reportDateDistribution:s.reportDateDistribution,uomDistribution:s.uomDistribution,unknownSkuCount:s.unknownSkuCount,unknownSkuSamples:s.unknownSkuSamples,blankCodeRows:s.blankCodeRows,duplicateSkuRows:s.duplicateSkuRows,negativeQuantityRows:s.negativeQuantityRows};}),sourceErrors:errors,staging:stageSummary,notes:auditResult.notes};
+  Logger.log('MANTUL STOCK SOURCE AUDIT READ-ONLY: '+JSON.stringify(compact));
   return auditResult;
 }
