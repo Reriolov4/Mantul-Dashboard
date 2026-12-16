@@ -1994,3 +1994,54 @@ function auditMantulRollingTwoMonthPreflightReadOnly() {
   Logger.log('MANTUL ROLLING TWO-MONTH PREFLIGHT READ-ONLY: '+JSON.stringify(result));
   return result;
 }
+
+/**
+ * Read-only per-sheet grid capacity detail for safe spreadsheet-capacity planning.
+ * Reports used bounds and removable grid slack; never trims rows/columns or changes data.
+ */
+function auditMantulGridCapacityDetailReadOnly() {
+  const ss = getDatabase_();
+  const sheets = ss.getSheets().map(sh => {
+    const maxRows = sh.getMaxRows();
+    const maxColumns = sh.getMaxColumns();
+    const lastRow = Math.max(1, sh.getLastRow());
+    const lastColumn = Math.max(1, sh.getLastColumn());
+    const keepRows = Math.min(maxRows, lastRow);
+    const keepColumns = Math.min(maxColumns, lastColumn);
+    const allocatedCells = maxRows * maxColumns;
+    const minimumUsedGridCells = keepRows * keepColumns;
+    return {
+      name: sh.getName(),
+      sheetId: sh.getSheetId(),
+      hidden: sh.isSheetHidden(),
+      maxRows: maxRows,
+      maxColumns: maxColumns,
+      lastRow: lastRow,
+      lastColumn: lastColumn,
+      allocatedCells: allocatedCells,
+      rowSlack: Math.max(0, maxRows - keepRows),
+      columnSlack: Math.max(0, maxColumns - keepColumns),
+      minimumUsedGridCells: minimumUsedGridCells,
+      theoreticalSlackCells: Math.max(0, allocatedCells - minimumUsedGridCells),
+      trimCandidateOnly: maxRows > keepRows || maxColumns > keepColumns
+    };
+  });
+  sheets.sort((a, b) => b.allocatedCells - a.allocatedCells);
+  const allocatedCells = sheets.reduce((sum, x) => sum + x.allocatedCells, 0);
+  const theoreticalUsedCells = sheets.reduce((sum, x) => sum + x.minimumUsedGridCells, 0);
+  const report = {
+    ok: true,
+    readOnly: true,
+    spreadsheetId: ss.getId(),
+    sheetCount: sheets.length,
+    allocatedCells: allocatedCells,
+    googleSheetsCellLimit: 10000000,
+    cellsOverLimit: Math.max(0, allocatedCells - 10000000),
+    theoreticalUsedCells: theoreticalUsedCells,
+    theoreticalSlackCells: Math.max(0, allocatedCells - theoreticalUsedCells),
+    sheets: sheets,
+    warning: 'TRIM_CANDIDATE_ONLY is diagnostic. No rows/columns are removed; review formatting, formulas, named ranges, and dependencies before any trim.'
+  };
+  Logger.log('MANTUL GRID CAPACITY DETAIL READ-ONLY: ' + JSON.stringify(report));
+  return report;
+}
