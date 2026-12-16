@@ -37,7 +37,7 @@ function getPage4StockMonitoringUngated_(database) {
     // Business definition: Good Stock is the sum of GOOD_STOCK + CLOSING_STOCK.
     // GMP and DB have no BDP balance in this model; force BDP to numeric zero.
     var goodPart=quantity(r[ix.GOOD_STOCK]),closingPart=quantity(r[ix.CLOSING_STOCK]),closing=closingPart;
-    var good=(goodPart===null&&closingPart===null)?null:(goodPart||0)+(closingPart||0);
+    var good=(goodPart===null||closingPart===null)?null:goodPart+closingPart;
     var sourceKey=String(r[ix.SOURCE_KEY]||'').toUpperCase(),entityKey=String(r[ix.ENTITY]||'').toUpperCase();
     var isGmpDb=/GMP|DB/.test(sourceKey+' '+entityKey);
     var bdp=isGmpDb?0:quantity(r[ix.BDP]);
@@ -56,8 +56,8 @@ function getPage4StockMonitoringUngated_(database) {
       goodStock:good,goodStockSourceQty:goodPart,closingStockSourceQty:closingPart,bdp:bdp,stock:stock,
       uomStd:String(r[ix.UOM_STD]||''),uomTrans:String(r[ix.UOM_TRANS]||''),
       skuUom:factor,goodStockCarton:goodCarton,bdpCarton:bdpCarton,stockCarton:stockCarton,
-      harga:price,valueStock:stock!==null&&price!==null?stock*price:null,
-      goodStockValue:good!==null&&price!==null?good*price:null,inactiveSku:price===0,
+      harga:price,valueStock:page4StockValue_(stock,factor,price),
+      goodStockValue:page4StockValue_(good,factor,price),inactiveSku:price===0,
       reportDate:String(r[ix.REPORT_DATE]||''),skuMapped:isMapped,conversionReady:isMapped&&Number.isFinite(factor)&&factor>0});
   });
   rows.sort(function(a,b){return a.entity.localeCompare(b.entity,'id')||a.itemCode.localeCompare(b.itemCode,'id');});
@@ -67,7 +67,13 @@ function getPage4StockMonitoringUngated_(database) {
     mappedRows:mapped,unknownRows:unknown,invalidUomRows:invalidUom,inactiveSkuRows:inactive,
     zeroCounts:{goodStock:zeroGood,bdp:zeroBdp,closingStock:zeroClosing},
     blankCounts:{goodStock:blankGood,bdp:blankBdp,closingStock:blankClosing},rows:rows,
-    note:'Good Stock = GOOD_STOCK + CLOSING_STOCK; BDP GMP/DB = 0. Stock = Good Stock + BDP; Stock in Carton = Stock / SKU UOM; Value Stock = Stock × SKU HARGA. Nilai kosong tetap null.'};
+    note:'Good Stock = GOOD_STOCK + CLOSING_STOCK; BDP GMP/DB = 0. Stock = Good Stock + BDP; Stock in Carton = Stock / SKU UOM; Value Stock = Stock in Carton × SKU HARGA. Nilai kosong tetap null.'};
+}
+function page4StockValue_(qty,uom,harga) {
+  if(qty===null||qty===undefined||qty===''||uom===null||uom===undefined||uom===''||harga===null||harga===undefined||harga==='')return null;
+  var q=Number(qty),u=Number(uom),p=Number(harga);
+  if(!Number.isFinite(q)||!Number.isFinite(u)||u<=0||!Number.isFinite(p))return null;
+  return (q/u)*p;
 }
 function getPage4StockMonitoring() {
   return mantulGateRunRead_('PAGE4_STOCK_MONITORING',function(){return getPage4StockMonitoringUngated_();});
