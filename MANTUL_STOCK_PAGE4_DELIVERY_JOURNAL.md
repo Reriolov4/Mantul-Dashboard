@@ -123,3 +123,14 @@ Branch: `perf/page2-single-pass`
 - Do not manually change gate Script Properties or force the phase to OPEN.
 - The existing GitHub workflow performs source push only. A new versioned Web App deployment remains a separate step if the live `/exec` URL is still on an older deployment.
 - Diagnostic and contract-test functions are retained; they are operational evidence and regression protection, not duplicate production read paths.
+
+
+## 2026-12-17 — Page 4 Stock master join and carton display
+- Updated `Page4StockService.gs` to join the active snapshot to Sheet SKU by exact `ITEM_CODE`, using SKU master `UOM` and `HARGA`; the last duplicate master key wins.
+- Good Stock, BDP, and Closing Stock are converted row-by-row to cartons using source quantity / SKU master UOM. Null/blank source quantities remain null; invalid/zero UOM is not converted; no raw quantities are summed across UOMs.
+- The payload now exposes carton measures, HARGA, Value Stock (Closing Stock Karton × HARGA), inactive SKU marker for HARGA=0, and invalid-UOM counts. Unknown/unmapped rows remain visible but are not converted.
+- Updated Stock Monitoring UI to the agreed seven visible columns: Subdist, Kode Item, Nama SKU, Good Stock (Karton), BDP (Karton), Closing Stock (Karton), Value Stock. Source and mapping filters remain available.
+- Corrected Page 4 sales master lookup key from description aliases to exact `ITEM_CODE`.
+- Commits: `6828075` (stock/master carton integration), `6731be3` (stock UI), `bab304c` (table headers), `91495a6` (Page 4 ITEM_CODE master key), `4ca3a7a` (numeric guards).
+- Syntax checks passed for `Page4StockService.gs`, `Page4Service.gs`, `Page4Scripts.html`, and `Page4.html` using V8 compilation.
+- Not yet verified against live Apps Script execution or representative production SKU rows. DOI/DOI Akhir/Saran PO and the Page 2/3/4 <5-second read target remain outstanding; do not describe those as complete. The owner’s latest DOI basis is Value Stock / average six-month sales VALUE × 30, and the PO target is 45 days; use these in the next integration step. Sales rebuild and Stock snapshot import were not rerun.
