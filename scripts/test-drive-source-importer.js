@@ -683,3 +683,5 @@ assert.ok(source.includes("firstMismatch=mismatch")||source.includes("firstMisma
 assert.ok(source.includes("expectedSignature:expectedSig")&&source.includes("actualSignature:actualSig"),'Stock snapshot read-back mismatch must report both signatures.');
 
 assert.ok(source.includes("setNumberFormat('@')")&&source.includes("'ITEM_CODE'"),'Stock snapshot publisher must format item identifiers as text before writing.');
+
+assert.ok(!source.includes("'UOM_STD','UOM_TRANS','SKU_MAPPED'"),'Stock SKU_MAPPED must remain boolean, not be formatted as text.');
