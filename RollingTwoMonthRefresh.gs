@@ -56,7 +56,7 @@ function mantulRollingSourceTail_(raw) {
 }
 function mantulRollingFindTail_(sheet, periods, label) {
   const last=sheet.getLastRow();
-  if(last<2)throw new Error('ROLLING_TARGET_EMPTY:'+label);
+  if(last<2)return {startRow:2,lastRow:1,rows:0,append:true};
   const pairs=sheet.getRange(2,1,last-1,2).getValues(),target=new Set(periods);
   let first=-1;
   for(let i=0;i<pairs.length;i++){
@@ -188,8 +188,6 @@ function mantulRollingRefreshCore_(admittedLease) {
     const indexTail=mantulRollingFindTail_(index,periods,'P2_EVENT_INDEX');
     const p2Tail=mantulRollingFindTail_(p2,periods,'P2_OUTLET_FACT');
     const p34Tail=mantulRollingFindTail_(p34,periods,'P34_EVENT_FACT');
-    if(indexTail.append||p2Tail.append||p34Tail.append)
-      throw new Error('ROLLING_EXISTING_PARTITION_NOT_FOUND:initial rolling build needs explicit bootstrap handling');
 
     const rawRows=source.values;
     const p2Input=page2Read_(raw,source.startRow,source.rows);
