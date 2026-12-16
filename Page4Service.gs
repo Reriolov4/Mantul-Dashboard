@@ -12,8 +12,8 @@ function page4ReadSelectedColumns_(sheet,headerMap){
  groups.forEach(g=>{g.values=sheet.getRange(2,g.start+1,n,g.end-g.start+1).getValues();});
  const result={};keys.forEach(key=>{const col=headerMap[key],g=groups.find(x=>col>=x.start&&col<=x.end);result[key]=g.values.map(row=>row[col-g.start]);});return {rows:n,columns:result};
 }
-function page4AssertReadModelFresh_() {
-  const ss=getDatabase_(),raw=ss.getSheetByName(RAW_DATA_SHEET_NAME),index=ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
+function page4AssertReadModelFresh_(database) {
+  const ss=database||getDatabase_(),raw=ss.getSheetByName(RAW_DATA_SHEET_NAME),index=ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
   const props=PropertiesService.getScriptProperties(),rawLast=raw?mantulRawLastDataRow_(raw):1;
   const indexedLast=index?index.getLastRow():0;
   const ready=raw&&index&&props.getProperty('MANTUL_READ_INDEX_STATUS')==='COMPLETE'&&
@@ -24,8 +24,8 @@ function page4AssertReadModelFresh_() {
   return {rawLastRow:rawLast,indexLastRow:indexedLast,indexStatus:props.getProperty('MANTUL_READ_INDEX_STATUS')};
 }
 function page4ReadSource_() {
-  page4AssertReadModelFresh_();
-  const ss=getDatabase_(),sku=ss.getSheetByName(SKU_SHEET_NAME);
+  const ss=getDatabase_();page4AssertReadModelFresh_(ss);
+  const sku=ss.getSheetByName(SKU_SHEET_NAME);
   if(!sku||sku.getLastRow()<2)throw new Error('Sheet SKU belum tersedia atau belum berisi master produk.');
 
   // Page 4 needs only 14 of the 19 P34 fact columns. Read those columns
@@ -60,7 +60,7 @@ function page4ReadSource_() {
   const masterData=page4ReadSelectedColumns_(sku,mm);
   // Join only the active snapshot by ITEM_CODE. Quantities are already normalized
   // to cartons by the SKU master UOM in getPage4StockMonitoringUngated_().
-  const stockPayload=getPage4StockMonitoringUngated_(),stockBySku=new Map();
+  const stockPayload=getPage4StockMonitoringUngated_(ss),stockBySku=new Map();
   (stockPayload.rows||[]).forEach(r=>{
     if(!r.skuMapped)return;
     const key=page2Key_(r.itemCode);if(!key)return;
