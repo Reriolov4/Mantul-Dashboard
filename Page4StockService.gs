@@ -1,9 +1,9 @@
 /**
  * PAGE 4 — Read-only Stock Monitoring.
  * Reads only the sheet named by MANTUL_STOCK_ACTIVE_SNAPSHOT.
- * Never scans historical snapshots and never joins stock quantities to sales.
+ * Normalizes mapped quantities to cartons and supplies the Page 4 sales matrix join.
  */
-function getPage4StockMonitoringUngated_() {
+function getPage4StockMonitoringUngated_(database) {
   var props=PropertiesService.getScriptProperties();
   var raw=props.getProperty('MANTUL_STOCK_ACTIVE_SNAPSHOT')||'';
   if(!raw)throw new Error('ACTIVE_STOCK_SNAPSHOT_NOT_CONFIGURED');
@@ -11,7 +11,7 @@ function getPage4StockMonitoringUngated_() {
   try{pointer=JSON.parse(raw);}catch(e){throw new Error('ACTIVE_STOCK_POINTER_INVALID_JSON');}
   var name=String(pointer.sheetName||'').trim();
   if(!/^STOCK_SNAP_/.test(name))throw new Error('ACTIVE_STOCK_POINTER_INVALID_SHEET');
-  var ss=getDatabase_(),sheet=ss.getSheetByName(name);
+  var ss=database||getDatabase_(),sheet=ss.getSheetByName(name);
   if(!sheet)throw new Error('ACTIVE_STOCK_SNAPSHOT_SHEET_MISSING: '+name);
   var lastRow=sheet.getLastRow(),lastCol=sheet.getLastColumn();
   if(lastRow<2)throw new Error('ACTIVE_STOCK_SNAPSHOT_EMPTY: '+name);
