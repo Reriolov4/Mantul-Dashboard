@@ -7,7 +7,7 @@ function p4StockLoad(){
  const body=p4$('p4StockBody');if(body)body.innerHTML='<tr><td colspan="8">Memuat snapshot Stock aktif...</td></tr>';
  google.script.run.withSuccessHandler(data=>{
   p4StockBusy=false;p4StockData=data;
-  if(!data||!data.ok){if(body)body.innerHTML='<tr><td colspan="7">Payload Stock tidak valid.</td></tr>';return}
+  if(!data||!data.ok){if(body)body.innerHTML='<tr><td colspan="8">Payload Stock tidak valid.</td></tr>';return}
   p4$('p4StockRows').textContent=p4Fmt(data.rowCount);
   p4$('p4StockMapped').textContent=p4Fmt(data.mappedRows);
   p4$('p4StockUnknown').textContent=p4Fmt(data.unknownRows);
@@ -17,7 +17,7 @@ function p4StockLoad(){
   select.innerHTML='<option value="">Semua Sumber</option>'+Object.keys(data.bySource||{}).sort().map(k=>'<option value="'+p4Esc(k)+'">'+p4Esc(k)+' ('+p4Fmt(data.bySource[k])+')</option>').join('');
   select.value=old;p4StockRender();
  }).withFailureHandler(e=>{
-  p4StockBusy=false;if(body)body.innerHTML='<tr><td colspan="7">Gagal membaca snapshot: '+p4Esc(e.message||e)+'</td></tr>';
+  p4StockBusy=false;if(body)body.innerHTML='<tr><td colspan="8">Gagal membaca snapshot: '+p4Esc(e.message||e)+'</td></tr>';
   p4$('p4StockMeta').textContent='Stock tidak dapat dimuat';
  }).getPage4StockMonitoring();
 }
@@ -72,8 +72,8 @@ function p4StockCells(items){
  const blank='<td class="p4-na">—</td>';
  if(!items.length||!items.every(r=>r.stockReady))return blank.repeat(8);
  const sum=k=>items.reduce((a,r)=>a+(Number(r[k])||0),0);
- const avg6=sum('avg6'),value=sum('valueStock'),available=sum('availableValue');
- const doi=avg6>0?value/avg6*30:null,doiAkhir=avg6>0?available/avg6*30:null;
+ const avg6=sum('avg6'),goodValue=sum('goodStockValue'),value=sum('valueStock');
+ const doi=avg6>0?goodValue/avg6*30:null,doiAkhir=avg6>0?value/avg6*30:null;
  const po=items.every(r=>r.saranPO!==null)?sum('saranPO'):null;
  const qty=v=>'<td class="num">'+p4StockQty(v)+'</td>';
  const val=v=>'<td class="num">'+p4FmtValue(v)+'</td>';
