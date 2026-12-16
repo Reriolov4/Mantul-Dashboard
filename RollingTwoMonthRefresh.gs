@@ -133,15 +133,25 @@ function mantulRollingWrite_(sheet, startRow, rows, width) {
   }
 }
 
-function mantulRollingReplaceTail_(sheet, tail, newRows, width) {
+function mantulRollingReplaceTail_(sheet,tail,newRows,width,saved) {
   const oldRows=tail.rows?sheet.getRange(tail.startRow,1,tail.rows,width).getValues():[];
   const oldLast=tail.lastRow;
+  const snapshot={oldRows:oldRows,oldStart:tail.startRow,oldLast:oldLast,newLast:tail.startRow+newRows.length-1};
+  // Register rollback data before the first mutation, including partial batch writes.
+  saved.push({sheet:sheet,data:snapshot,width:width});
+  const requiredLast=snapshot.newLast;
+  if(requiredLast>sheet.getMaxRows()){
+    const extra=requiredLast-sheet.getMaxRows();
+    const allocated=sheet.getParent().getSheets().reduce((n,sh)=>n+sh.getMaxRows()*sh.getMaxColumns(),0);
+    if(allocated+extra*sheet.getMaxColumns()>10000000)
+      throw new Error('ROLLING_CELL_LIMIT_BLOCKED:'+sheet.getName());
+    sheet.insertRowsAfter(sheet.getMaxRows(),extra);
+  }
   if(newRows.length)mantulRollingWrite_(sheet,tail.startRow,newRows,width);
   if(oldRows.length>newRows.length)
     sheet.getRange(tail.startRow+newRows.length,1,oldRows.length-newRows.length,width).clearContent();
-  return {oldRows:oldRows,oldStart:tail.startRow,oldLast:oldLast,newLast:tail.startRow+newRows.length-1};
+  return snapshot;
 }
-
 function mantulRollingRestoreTail_(sheet, saved, width) {
   if(saved.oldRows.length)mantulRollingWrite_(sheet,saved.oldStart,saved.oldRows,width);
   const excess=saved.newLast-saved.oldLast;
@@ -231,9 +241,9 @@ function mantulRollingRefreshCore_(admittedLease) {
       throw new Error('ROLLING_TOTAL_METADATA_INVALID');
 
     props.setProperties({MANTUL_READ_INDEX_STATUS:'BUILDING',PAGE2_FACT_STATUS:'BUILDING',PAGE34_FACT_STATUS:'BUILDING'});
-    const rawSaved=mantulRollingReplaceTail_(index,indexTail,rawRows,RAW_SALES_COLUMN_COUNT);saved.push({sheet:index,data:rawSaved,width:RAW_SALES_COLUMN_COUNT});
-    const p2Saved=mantulRollingReplaceTail_(p2,p2Tail,p2Rows,PAGE2_FACT_HEADERS_.length);saved.push({sheet:p2,data:p2Saved,width:PAGE2_FACT_HEADERS_.length});
-    const p34Saved=mantulRollingReplaceTail_(p34,p34Tail,p34Rows,PAGE34_FACT_HEADERS_.length);saved.push({sheet:p34,data:p34Saved,width:PAGE34_FACT_HEADERS_.length});
+    mantulRollingReplaceTail_(index,indexTail,rawRows,RAW_SALES_COLUMN_COUNT,saved);
+    mantulRollingReplaceTail_(p2,p2Tail,p2Rows,PAGE2_FACT_HEADERS_.length,saved);
+    mantulRollingReplaceTail_(p34,p34Tail,p34Rows,PAGE34_FACT_HEADERS_.length,saved);
     SpreadsheetApp.flush();
 
     const indexRead=index.getRange(indexTail.startRow,1,rawRows.length,RAW_SALES_COLUMN_COUNT).getValues();
