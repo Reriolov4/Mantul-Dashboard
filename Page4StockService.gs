@@ -37,7 +37,9 @@ function getPage4StockMonitoringUngated_(database) {
     // Business definition: Good Stock is the sum of GOOD_STOCK + CLOSING_STOCK.
     // GMP and DB have no BDP balance in this model; force BDP to numeric zero.
     var goodPart=quantity(r[ix.GOOD_STOCK]),closingPart=quantity(r[ix.CLOSING_STOCK]),closing=closingPart;
-    var good=(goodPart===null||closingPart===null)?null:goodPart+closingPart;
+    // The display label is Good Stock; its balance is the spreadsheet-style SUM
+    // of the two independent snapshot lookups. Blank cells contribute zero.
+    var good=(goodPart===null?0:goodPart)+(closingPart===null?0:closingPart);
     var sourceKey=String(r[ix.SOURCE_KEY]||'').toUpperCase(),entityKey=String(r[ix.ENTITY]||'').toUpperCase();
     var isGmpDb=/GMP|DB/.test(sourceKey+' '+entityKey);
     var bdp=isGmpDb?0:quantity(r[ix.BDP]);
