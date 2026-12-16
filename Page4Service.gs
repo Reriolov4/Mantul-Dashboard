@@ -26,16 +26,30 @@ function page4AssertReadModelFresh_() {
 function page4ReadSource_() {
   page4AssertReadModelFresh_();
   const ss=getDatabase_(),sku=ss.getSheetByName(SKU_SHEET_NAME);
-  const event=page34ReadEventIndex_();
   if(!sku||sku.getLastRow()<2)throw new Error('Sheet SKU belum tersedia atau belum berisi master produk.');
-  const rows=event.rows,n=rows.length;
-  const columns={
-    year:rows.map(r=>r[0]),month:rows.map(r=>r[1]),dd:rows.map(r=>r[2]),customer:rows.map(r=>r[4]),pic:rows.map(r=>r[6]),
-    subdist:rows.map(r=>r[5]),brand:rows.map(r=>r[7]),subbrand:rows.map(r=>r[8]),
-    category:rows.map(r=>r[9]),sbu:rows.map(r=>r[10]),salesType:rows.map(r=>r[11]),
-    value:rows.map(r=>r[14]),sku:rows.map(r=>r[16]),
-    sourceRows:rows.map(r=>Number(r[18])||1)
-  };
+
+  // Page 4 needs only 14 of the 19 P34 fact columns. Read those columns
+  // directly instead of materializing every 19-cell transaction row first.
+  // Keep the validated P2_EVENT_INDEX adapter as a compatibility fallback.
+  const index=mantulGetReadyReadIndex_(),fact=page34FactReady_(ss,index);
+  let columns,n,sourceName;
+  if(fact){
+    const selected=page4ReadSelectedColumns_(fact,{
+      year:0,month:1,dd:2,customer:4,subdist:5,pic:6,brand:7,subbrand:8,
+      category:9,sbu:10,salesType:11,value:14,sku:16,sourceRows:18
+    });
+    columns=selected.columns;n=selected.rows;sourceName=PAGE34_FACT_SHEET_;
+  }else{
+    const event=page34ReadEventIndex_(),rows=event.rows;
+    n=rows.length;sourceName=event.source;
+    columns={
+      year:rows.map(r=>r[0]),month:rows.map(r=>r[1]),dd:rows.map(r=>r[2]),customer:rows.map(r=>r[4]),pic:rows.map(r=>r[6]),
+      subdist:rows.map(r=>r[5]),brand:rows.map(r=>r[7]),subbrand:rows.map(r=>r[8]),
+      category:rows.map(r=>r[9]),sbu:rows.map(r=>r[10]),salesType:rows.map(r=>r[11]),
+      value:rows.map(r=>r[14]),sku:rows.map(r=>r[16]),
+      sourceRows:rows.map(r=>Number(r[18])||1)
+    };
+  }
   const mh=sku.getRange(1,1,1,sku.getLastColumn()).getDisplayValues()[0].map(v=>String(v||'').trim());
   const mm={
     sku:page4HeaderIndex_(mh,['SKU','PRODUCT_DESC'],'SKU master SKU / PRODUCT_DESC'),
@@ -44,7 +58,7 @@ function page4ReadSource_() {
     category:page4HeaderIndex_(mh,['CATEGORY'],'SKU master CATEGORY'),
   };
   const masterData=page4ReadSelectedColumns_(sku,mm);
-  return {sourceRows:n,columns:columns,master:masterData.columns,masterRows:masterData.rows,masterKey:mh[mm.sku],sourceName:event.source};
+  return {sourceRows:n,columns:columns,master:masterData.columns,masterRows:masterData.rows,masterKey:mh[mm.sku],sourceName:sourceName};
 }
 function page4BuildMeta_(src){
  const years=new Set(),monthsByYear={},skuAttrs=new Map(),customers=new Set(),pics=new Set(),brands=new Set(),subbrands=new Set(),categories=new Set(),dateKeys=new Set();let sooRows=0,soModeRows=0,sourceRows=0;const c=src.columns;
