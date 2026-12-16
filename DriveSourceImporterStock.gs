@@ -168,6 +168,7 @@ function previewMantulStockSnapshotReadOnly() {
       var revisionStable=(md5Before||md5After)?!!md5Before&&md5Before===md5After:
         String(before.modifiedTime||'')===String(after.modifiedTime||'');
       var keys={},duplicates=0,blankCodes=0,negative=0,unknown=0;
+      var skuMasters=mantulDriveBuildMasters_();
       var totals={rows:0,goodStock:0,bdp:0,closingStock:0};
       var uom={};
       (parsed.rows||[]).forEach(function(row){
@@ -188,7 +189,7 @@ function previewMantulStockSnapshotReadOnly() {
           totals.closingStock+=Number(row.closingStock)||0;
           if(Number(row.closingStock)<0)negative++;
         }
-        if(!mastersSkuHas_(code))unknown++;
+        if(!(skuMasters&&skuMasters.sku&&skuMasters.sku[code]))unknown++;
         var uomKey=String(row.uomStd||'')+'|'+String(row.uomTrans||'');
         uom[uomKey]=(uom[uomKey]||0)+1;
       });
@@ -221,8 +222,3 @@ function previewMantulStockSnapshotReadOnly() {
   return result;
 }
 
-/** SKU-master membership helper kept side-effect-free for Stock preview. */
-function mastersSkuHas_(code) {
-  var masters=mantulDriveBuildMasters_();
-  return !!(masters&&masters.sku&&masters.sku[code]);
-}
