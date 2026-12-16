@@ -68,3 +68,13 @@ Branch: `perf/page2-single-pass`
 - GitHub Actions #1629 / run 49728433786 completed SUCCESS: Apps Script syntax validation, Drive importer contract tests, and exact source push step all SUCCESS. Source push is not Web App deployment.
 - Latest exception-report source/test commits: e2d4292 and 5005239.
 - Next implementation: create locked Stock snapshot publisher using immutable per-batch sheet + verified active pointer, with a dry-run/validation summary first. Do not append balances to the older 490-row DRIVE_IMPORT_STOCK_STAGING; do not let that legacy staging sheet drive Page 4.
+
+
+## 2026-12-16 — Latest-only Stock snapshot publisher implemented
+- Added pure validation contract mantulStockSnapshotValidate_(): requires the complete six-source set, stable revisions, non-empty source rows, nonblank item codes, unique entity+SKU keys, and nonnegative quantities. Unknown SKU and missing UOM are warnings and remain explicitly reported.
+- Added publishMantulLatestStockSnapshot(): takes ScriptLock, rereads all six Drive sources, checks each source revision before/after read and again before publication, writes a new immutable STOCK_SNAP_<batch> sheet, verifies the complete written range by exact signature read-back, then switches Script Property MANTUL_STOCK_ACTIVE_SNAPSHOT as the sole active pointer.
+- Previous snapshot sheets are retained as inactive archives; they are never appended to the new snapshot and must not be read by Page 4. A failed write/read-back does not switch the pointer. No old sheet is deleted.
+- Source row provenance is local to each source workbook. Stock values remain typed separately (Good Stock, BDP, Closing Stock); UOM fields are preserved without invented conversions.
+- Added contract tests for complete source set, unstable source, missing UOM warning, duplicate entity+SKU blocking, and unknown SKU warning.
+- GitHub Actions #1633 / run 49728967631 completed SUCCESS: syntax validation, Drive importer contract tests, and exact source push step SUCCESS. Latest source commit 6387a17; test commit e7295a8. Source push is not Web App deployment.
+- Publisher has not been executed against the production spreadsheet. Operator must refresh Apps Script Editor and run publishMantulLatestStockSnapshot() once after confirming the latest six-source preview. Then verify the returned PUBLISHED_ACTIVE_SNAPSHOT, 477 expected rows, and active pointer before Page 4 is connected.
