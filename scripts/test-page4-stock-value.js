@@ -28,6 +28,14 @@ if (!stockSource.includes('Value Stock = Stock in Carton × SKU HARGA')) throw n
 if (!page4Source.includes('goodStockValue/x.avg6*30')) throw new Error('DOI must use Good Stock value');
 if (!page4Source.includes('availableValue/x.avg6*30')) throw new Error('DOI Akhir should be based on total stock value');
 if (!page4Source.includes('page4SuggestedPoCarton_(x.avg6,stock.price,stock.stockCarton,45)')) throw new Error('Matrix PO must use carton-based target helper');
+check('Good Stock sums GOOD_STOCK and CLOSING_STOCK with blank cells contributing zero',
+  stockSource.includes('var good=(goodPart===null?0:goodPart)+(closingPart===null?0:closingPart);'), true);
+check('Matrix renders valid QTY measures even when a sibling SKU has incomplete value data',
+  page4Scripts.includes("const good=complete('goodStockQty')?qty(sum('goodStockQty')):blank;") &&
+  page4Scripts.includes("const valueReady=complete('valueStock')&&complete('goodStockValue');") &&
+  !page4Scripts.includes("if(!items.length||!items.every(r=>r.stockReady))return blank.repeat(8);"), true);
+check('Matrix stock measures are gated independently rather than hidden as one block',
+  page4Scripts.includes("const po=complete('saranPO')?qty(sum('saranPO')):blank;"), true);
 check('Stock Monitoring follows the requested seven-entity order',
   page4Scripts.includes("['EPM BAC','EPM LSE','GMP BAC','GMP LSE','GMP LGS','DB MBO','DB BAC']"), true);
 check('Both SO and SOO matrices render through the shared stock-cell renderer',
@@ -45,4 +53,4 @@ check('Both matrices expose the same eight stock measures in their shared render
 check('SO and SOO matrix containers are both present',
   page4Html.includes('id="p4SkuTableSO"') && page4Html.includes('id="p4SkuTableSOO"'), true);
 console.log('PASS static UI contract checks');
-console.log('Page 4 stock math: ' + passed + '/16 assertions passed; static contracts passed.');
+console.log('Page 4 stock math: ' + passed + '/19 assertions passed; static contracts passed.');
