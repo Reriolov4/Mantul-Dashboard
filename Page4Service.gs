@@ -146,6 +146,7 @@ function page4BuildData_(src,meta,filters){
   x.stockReady=!!(stock&&stock.stockReady);
   x.doi=x.stockReady&&x.avg6>0?x.valueStock/x.avg6*30:null;
   const availableValue=x.stockReady&&stock.price>0?(x.goodStockCarton+x.bdpCarton)*stock.price:null;
+  x.availableValue=availableValue;
   x.doiAkhir=availableValue!==null&&x.avg6>0?availableValue/x.avg6*30:null;
   x.saranPO=availableValue!==null&&x.avg6>0?Math.max(0,Math.ceil((x.avg6/30*45-availableValue)/stock.price)):null;
   const sumPeriod=(start,end)=>{let total=0;for(let p=start;p<=end;p++)total+=Number(x.periodValues[p])||0;return total;};
