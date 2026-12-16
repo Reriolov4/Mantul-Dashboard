@@ -51,3 +51,5 @@ jobs:
 
       - name: Push source to Apps Script
         run: clasp push --force
+
+# Keep source sync workflow explicit for the latest guarded read and cleanup updates.
