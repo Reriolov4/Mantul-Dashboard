@@ -66,19 +66,23 @@ function page4ReadSource_() {
     if(!r.skuMapped)return;
     const key=page2Key_(r.itemCode);if(!key)return;
     let x=stockBySku.get(key);
-    if(!x){x={rows:0,conversionReadyRows:0,good:0,bdp:0,closing:0,value:0,goodValid:0,bdpValid:0,closingValid:0,valueValid:0,price:r.harga};stockBySku.set(key,x);}
+    if(!x){x={rows:0,conversionReadyRows:0,goodQty:0,bdpQty:0,stockQty:0,stockCarton:0,goodValue:0,value:0,goodValid:0,bdpValid:0,stockValid:0,cartonValid:0,valueValid:0,price:r.harga};stockBySku.set(key,x);}
     x.rows++;if(r.conversionReady)x.conversionReadyRows++;
-    if(r.goodStockCarton!==null){x.good+=r.goodStockCarton;x.goodValid++;}
-    if(r.bdpCarton!==null){x.bdp+=r.bdpCarton;x.bdpValid++;}
-    if(r.closingStockCarton!==null){x.closing+=r.closingStockCarton;x.closingValid++;}
+    if(r.goodStock!==null){x.goodQty+=r.goodStock;x.goodValid++;}
+    if(r.bdp!==null){x.bdpQty+=r.bdp;x.bdpValid++;}
+    if(r.stock!==null){x.stockQty+=r.stock;x.stockValid++;}
+    if(r.stockCarton!==null){x.stockCarton+=r.stockCarton;x.cartonValid++;}
+    if(r.goodStockValue!==null)x.goodValue+=r.goodStockValue;
     if(r.valueStock!==null){x.value+=r.valueStock;x.valueValid++;}
   });
   stockBySku.forEach(x=>{
-    x.goodStockCarton=x.goodValid===x.rows?x.good:null;
-    x.bdpCarton=x.bdpValid===x.rows?x.bdp:null;
-    x.closingStockCarton=x.closingValid===x.rows?x.closing:null;
+    x.goodStockQty=x.goodValid===x.rows?x.goodQty:null;
+    x.bdpQty=x.bdpValid===x.rows?x.bdpQty:null;
+    x.stockQty=x.stockValid===x.rows?x.stockQty:null;
+    x.stockCarton=x.cartonValid===x.rows?x.stockCarton:null;
+    x.goodStockValue=x.goodValid===x.rows?x.goodValue:null;
     x.valueStock=x.valueValid===x.rows?x.value:null;
-    x.stockReady=x.conversionReadyRows===x.rows&&Number(x.price)>0&&x.goodStockCarton!==null&&x.bdpCarton!==null&&x.closingStockCarton!==null&&x.valueStock!==null;
+    x.stockReady=x.conversionReadyRows===x.rows&&Number(x.price)>0&&x.goodStockQty!==null&&x.bdpQty!==null&&x.stockQty!==null&&x.stockCarton!==null&&x.valueStock!==null;
   });
   return {sourceRows:n,columns:columns,master:masterData.columns,masterRows:masterData.rows,masterKey:mh[mm.sku],sourceName:sourceName,stockBySku:stockBySku,stockSnapshot:stockPayload.snapshot,stockRows:stockPayload.rowCount};
 }
@@ -140,13 +144,15 @@ function page4BuildData_(src,meta,filters){
   x.avg3=tail3.length?tail3.reduce((a,m)=>a+x.monthly[m],0)/3:0;
   x.avg6=tail6.length?tail6.reduce((a,m)=>a+x.monthly[m],0)/6:0;
   const stock=src.stockBySku&&src.stockBySku.get(page2Key_(x.sku));
-  x.goodStockCarton=stock?stock.goodStockCarton:null;
-  x.bdpCarton=stock?stock.bdpCarton:null;
-  x.closingStockCarton=stock?stock.closingStockCarton:null;
+  x.goodStockQty=stock?stock.goodStockQty:null;
+  x.bdpQty=stock?stock.bdpQty:null;
+  x.stockQty=stock?stock.stockQty:null;
+  x.stockCarton=stock?stock.stockCarton:null;
+  x.goodStockValue=stock?stock.goodStockValue:null;
   x.valueStock=stock?stock.valueStock:null;
   x.stockReady=!!(stock&&stock.stockReady);
-  x.doi=x.stockReady&&x.avg6>0?x.valueStock/x.avg6*30:null;
-  const availableValue=x.stockReady&&stock.price>0?(x.goodStockCarton+x.bdpCarton)*stock.price:null;
+  x.doi=x.stockReady&&x.avg6>0?x.goodStockValue/x.avg6*30:null;
+  const availableValue=x.stockReady&&stock.price>0?x.valueStock:null;
   x.availableValue=availableValue;
   x.doiAkhir=availableValue!==null&&x.avg6>0?availableValue/x.avg6*30:null;
   x.saranPO=availableValue!==null&&x.avg6>0?Math.max(0,Math.ceil((x.avg6/30*45-availableValue)/stock.price)):null;
