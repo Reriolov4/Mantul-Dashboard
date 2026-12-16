@@ -78,10 +78,12 @@ function p34RollingReadFactTail_(sheet, expected) {
     found.add(p);
     prior = p;
   }
-  if (!found.has(expected[1]))
-    throw new Error('P34_ROLLING_FACT_LATEST_MONTH_MISSING');
-  if (!found.has(expected[0]) && prior === expected[1])
-    throw new Error('P34_ROLLING_FACT_PREVIOUS_MONTH_MISSING; refusing partial replacement');
+  if (lastPeriod === expected[1] && (!found.has(expected[1]) || !found.has(expected[0])))
+    throw new Error('P34_ROLLING_FACT_PREVIOUS_MONTH_MISSING; refusing partial latest-tail replacement');
+  if (lastPeriod === expected[0] && !found.has(expected[0]))
+    throw new Error('P34_ROLLING_FACT_PREVIOUS_MONTH_MISSING');
+  if (lastPeriod !== expected[0] && lastPeriod !== expected[1])
+    throw new Error('P34_ROLLING_FACT_TAIL_PERIOD_INVALID:' + lastPeriod);
   return { startRow: startIndex + 2, lastRow: last, rows: pairs.length - startIndex, periods: expected };
 }
 
