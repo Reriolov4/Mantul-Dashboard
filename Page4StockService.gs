@@ -36,7 +36,7 @@ function getPage4StockMonitoringUngated_(database) {
     var isMapped=(r[ix.SKU_MAPPED]===true||String(r[ix.SKU_MAPPED]).toUpperCase()==='TRUE')&&!!master;
     // Business definition: Good Stock is the sum of GOOD_STOCK + CLOSING_STOCK.
     // GMP and DB have no BDP balance in this model; force BDP to numeric zero.
-    var goodPart=quantity(r[ix.GOOD_STOCK]),closingPart=quantity(r[ix.CLOSING_STOCK]);
+    var goodPart=quantity(r[ix.GOOD_STOCK]),closingPart=quantity(r[ix.CLOSING_STOCK]),closing=closingPart;
     var good=(goodPart===null&&closingPart===null)?null:(goodPart||0)+(closingPart||0);
     var sourceKey=String(r[ix.SOURCE_KEY]||'').toUpperCase(),entityKey=String(r[ix.ENTITY]||'').toUpperCase();
     var isGmpDb=/GMP|DB/.test(sourceKey+' '+entityKey);
