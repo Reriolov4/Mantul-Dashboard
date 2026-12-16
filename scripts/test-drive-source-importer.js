@@ -678,3 +678,6 @@ assert.strictEqual(context.mantulStockSnapshotValidate_(unknownStock).ok,true);
 assert.strictEqual(context.mantulStockSnapshotValidate_(unknownStock).unknownSkuRows,1);
 
 console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length,defaultSources:defaultSources}));
+
+assert.ok(source.includes("firstMismatch=mismatch")||source.includes("firstMismatch:mismatch"),'Stock snapshot read-back mismatch must identify the first differing cell.');
+assert.ok(source.includes("expectedSignature:expectedSig")&&source.includes("actualSignature:actualSig"),'Stock snapshot read-back mismatch must report both signatures.');
