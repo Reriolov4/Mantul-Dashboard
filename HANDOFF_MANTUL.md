@@ -1,3 +1,34 @@
+## 16 Desember 2026 — Finalisasi presentasi 18 Desember
+
+### Arsitektur operasional yang sudah dikunci
+- `RAW_DATA_SALES` adalah satu-satunya sumber operasional Sales. Page 1–4 membaca Sales dari read model turunan RAW; jangan aktifkan kembali alur impor Sales per-subdist dari Google Drive.
+- Google Drive hanya menjadi sumber Stock. Page 4 Stock membaca snapshot aktif melalui pointer `MANTUL_STOCK_ACTIVE_SNAPSHOT`; jangan gabungkan snapshot historis.
+- Page 1 dan filter yang sudah dinyatakan OK dikunci. Jangan mengubah UI/logic Page 1.
+- Refresh Sales Nov–Dec sudah diverifikasi `POST_REFRESH_VERIFIED`; jangan mengulang refresh tanpa temuan freshness yang spesifik.
+- Snapshot Stock aktif: `STOCK_SNAP_STK_20261216_130055_b2dc926f` (477 data rows). Cleanup sheet gagal/staging sudah selesai; snapshot aktif dan arsip sukses dipertahankan.
+
+### Perubahan source 16 Desember
+- Branch acuan: `perf/page2-single-pass`.
+- `Page3Service.gs`: payload awal dan hasil filter menggunakan cache dengan versi sumber P34/P2 yang tervalidasi.
+- `Page4Service.gs`: payload awal, SO/SOO, dan hasil SKU menggunakan cache; kunci cache memuat versi Sales read model dan fingerprint kolom SKU master.
+- Rumus, aturan SO/SOO, hasil agregasi, filter, UI, dan Page 1 tidak diubah oleh optimasi cache ini.
+- Commit source terakhir: `9fb3ef547084bd8cd945e3dbf819b4711a71ebb6`.
+- GitHub Actions run `49839012294` SUCCESS: Apps Script syntax validation, Drive importer contract tests, dan `clasp push --force` berhasil.
+- Workflow hanya melakukan source push, bukan membuat versi deployment Web App. Deployment versi baru tetap langkah terpisah melalui Apps Script Deploy > Manage deployments > Edit > New version > Deploy.
+
+### Batas cleanup importer lama
+- Pemeriksaan source dan HTML tidak menemukan pemanggilan importer Sales lama dari UI dashboard atau file aplikasi di luar kelompok importer.
+- Fungsi parser Sales tertentu masih menjadi dependensi helper bersama yang dipakai Stock importer. Jangan menghapus seluruh `DriveSourceImporterSales.gs`, `DriveSourceImporter.gs`, atau `DriveSourceImporterRuntime.gs` secara massal.
+- Alur staging/ledger Sales lama perlu dipensiunkan secara terkontrol setelah pemeriksaan pemanggil manual/editor dan pemisahan helper bersama. Pertahankan semua fungsi importer Stock.
+
+### Pekerjaan tersisa sebelum presentasi
+1. Buat deployment Web App versi baru dari source yang sudah di-push; pertahankan deployment URL yang dipakai.
+2. Verifikasi tampilan Page 2, Page 3, Page 4 Sales, dan Page 4 Stock pada deployment baru tanpa menyentuh Page 1.
+3. Catat diagnostics cacheHit/readMs/aggregateMs untuk initial load dan filter. Target 3–5 detik adalah target pengukuran, bukan klaim sebelum diukur.
+4. Jangan rebuild/import data atau mengubah arsitektur kecuali ada error yang dapat direproduksi.
+
+---
+
 ## 14 Desember 2026 — Importer Daily/Monthly dinamis dan rekonsiliasi lintas-batch (source change)
 
 - Menambahkan mode eksplisit DAILY dan MONTHLY untuk setiap target tahun/bulan. Default tetap 2026-NOV = MONTHLY; periode lain default DAILY. MONTHLY memakai EPM_MONTHLY + DB_DAILY + GMP_DAILY, DAILY memakai EPM_DAILY + DB_DAILY + GMP_DAILY. Kedua sumber EPM tidak boleh dicampur.
