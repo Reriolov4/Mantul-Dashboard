@@ -136,3 +136,5 @@ Branch: `perf/page2-single-pass`
 - Not yet verified against live Apps Script execution or representative production SKU rows. DOI/DOI Akhir/Saran PO and the Page 2/3/4 <5-second read target remain outstanding; do not describe those as complete. The owner’s latest DOI basis is Value Stock / average six-month sales VALUE × 30, and the PO target is 45 days; use these in the next integration step. Sales rebuild and Stock snapshot import were not rerun.
 
 - Additional isolated service test executed against mocked Apps Script sheets: 7/7 assertions passed (carton conversion for Good Stock/BDP/Closing Stock, Value Stock, blank remains null, zero remains zero even with invalid UOM, unmapped SKU excluded from conversion). This is a code-level contract test, not a production spreadsheet validation.
+
+- Follow-up commit `d69bb98` preserves a true zero source quantity as zero even when the SKU UOM is missing/invalid; the isolated 7/7 contract test was rerun after this guard and passed.
