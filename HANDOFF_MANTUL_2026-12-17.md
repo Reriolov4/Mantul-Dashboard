@@ -99,3 +99,5 @@ This section supersedes the earlier immediate-work-order statements that DOI/PO 
 - Contract checks passed: stock 7/7; DOI/DOI Akhir/PO fixture; SO/SOO stock parity; DOI threshold boundaries; Page 3 selected-column adapter; syntax for seven runtime files.
 - GitHub Actions #1696 succeeded on head `8dd8a25`: syntax, Drive importer contract tests, and `clasp push --force`. This is source push only, not live Web App deployment or production numeric parity.
 - Next: live production validation on representative SKU × entity rows, then timed cold/warm reads and parity checks for Pages 2–4. Preserve RAW/P1/INDEX/FACT and do not repeat Sales/Stock imports.
+
+- Final display correction: Stock Monitoring `Nama SKU` takes the authoritative `PRODUCT_DESC` from Sheet SKU, falling back to snapshot `ITEM_NAME` only if master description is blank. GitHub Actions #1699 succeeded on `f5230f4`: syntax checks passed, 296 Drive importer contract tests passed, and 26 Apps Script files were pushed via `clasp push --force`. This still does not deploy a new Web App version or replace live production validation.
