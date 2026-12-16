@@ -56,3 +56,15 @@ Branch: `perf/page2-single-pass`
 - Commits: `56a4793` (initial preflight), `097ad4b` (avoid rebuilding SKU master for every row).
 - Next operator action: run `previewMantulStockSnapshotReadOnly()` in Apps Script and share the compact log. Only after that evidence is reviewed should a controlled staging publisher be implemented/enabled.
 - Important limitation: the preflight is not yet a staging publisher, and Page 4 is not yet consuming the latest Stock snapshot. No Web App deployment has been performed.
+
+
+## 2026-12-16 — Stock snapshot replacement policy confirmed by owner
+- Owner clarified that Stock is a moving balance, not transaction history: whenever the current six-source Stock update is accepted, only the newest complete snapshot is active.
+- Stock snapshots must never be appended/aggregated with older balances. Old snapshots must not feed Page 4, DOI, or Suggested PO after activation of a newer snapshot.
+- Publication design: immutable batch sheet per snapshot plus one active-snapshot pointer. Write and read-back verify the complete new batch first; only then switch the active pointer. This prevents Page 4 from seeing a half-written snapshot. Prior batch may remain archived for audit/recovery, but is inactive and never included in calculations.
+- If any required source is unreadable, unstable, empty unexpectedly, or fails structural validation, do not switch the pointer; keep the last active snapshot intact.
+- Unknown SKU and missing UOM are data-quality warnings, not a reason to blend old and new balances. Unknown/non-KCH rows remain excluded from KCH calculations until explicitly mapped. Quantities with unknown/incompatible UOM remain visible as source values but are not converted or combined.
+- Exception report run at 2026-12-16T05:42:47Z: 6/6 sources parsed, 477 rows, stable revisions, no source errors; 93 unknown SKU rows; 263 blank UOM rows (EPM 241, DB MBO 21, DB BAC 1). GMP LSE contributes 87 unknown SKU rows. Execution log truncated because full detail payload is large; report remains read-only.
+- GitHub Actions #1629 / run 49728433786 completed SUCCESS: Apps Script syntax validation, Drive importer contract tests, and exact source push step all SUCCESS. Source push is not Web App deployment.
+- Latest exception-report source/test commits: e2d4292 and 5005239.
+- Next implementation: create locked Stock snapshot publisher using immutable per-batch sheet + verified active pointer, with a dry-run/validation summary first. Do not append balances to the older 490-row DRIVE_IMPORT_STOCK_STAGING; do not let that legacy staging sheet drive Page 4.
