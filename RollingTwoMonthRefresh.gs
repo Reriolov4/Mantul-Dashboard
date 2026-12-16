@@ -73,7 +73,7 @@ function mantulRollingFindTail_(sheet, periods, label) {
       throw new Error('ROLLING_TARGET_PERIOD_ORDER_INVALID:'+label);
     found.add(p);prior=p;
   }
-  if(!found.has(periods[1]))throw new Error('ROLLING_TARGET_LATEST_PERIOD_MISSING:'+label+':'+periods[1]);
+  if(!found.has(periods[0])&&!found.has(periods[1]))return {startRow:last+1,lastRow:last,rows:0,append:true};
   return {startRow:first+2,lastRow:last,rows:last-first-1,append:false,foundPeriods:Array.from(found)};
 }
 function mantulRollingP34Rows_(rawRows) {
