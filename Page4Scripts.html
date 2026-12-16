@@ -4,10 +4,10 @@ let p4StockData=null,p4StockBusy=false;
 function p4StockQty(v){return v===null||v===undefined||v===''?'—':Number(v).toLocaleString('id-ID',{maximumFractionDigits:2})}
 function p4StockLoad(){
  if(p4StockBusy)return;p4StockBusy=true;
- const body=p4$('p4StockBody');if(body)body.innerHTML='<tr><td colspan="10">Memuat snapshot Stock aktif...</td></tr>';
+ const body=p4$('p4StockBody');if(body)body.innerHTML='<tr><td colspan="7">Memuat snapshot Stock aktif...</td></tr>';
  google.script.run.withSuccessHandler(data=>{
   p4StockBusy=false;p4StockData=data;
-  if(!data||!data.ok){if(body)body.innerHTML='<tr><td colspan="10">Payload Stock tidak valid.</td></tr>';return}
+  if(!data||!data.ok){if(body)body.innerHTML='<tr><td colspan="7">Payload Stock tidak valid.</td></tr>';return}
   p4$('p4StockRows').textContent=p4Fmt(data.rowCount);
   p4$('p4StockMapped').textContent=p4Fmt(data.mappedRows);
   p4$('p4StockUnknown').textContent=p4Fmt(data.unknownRows);
@@ -17,7 +17,7 @@ function p4StockLoad(){
   select.innerHTML='<option value="">Semua Sumber</option>'+Object.keys(data.bySource||{}).sort().map(k=>'<option value="'+p4Esc(k)+'">'+p4Esc(k)+' ('+p4Fmt(data.bySource[k])+')</option>').join('');
   select.value=old;p4StockRender();
  }).withFailureHandler(e=>{
-  p4StockBusy=false;if(body)body.innerHTML='<tr><td colspan="10">Gagal membaca snapshot: '+p4Esc(e.message||e)+'</td></tr>';
+  p4StockBusy=false;if(body)body.innerHTML='<tr><td colspan="7">Gagal membaca snapshot: '+p4Esc(e.message||e)+'</td></tr>';
   p4$('p4StockMeta').textContent='Stock tidak dapat dimuat';
  }).getPage4StockMonitoring();
 }
@@ -25,8 +25,8 @@ function p4StockRender(){
  const body=p4$('p4StockBody');if(!body||!p4StockData)return;
  const source=p4$('p4StockSource').value,map=p4$('p4StockMap').value,q=p4NormalizeSearch_(p4$('p4StockSearch').value);
  const rows=p4StockData.rows.filter(r=>(!source||r.sourceKey===source)&&(!map||(map==='mapped'?r.skuMapped:!r.skuMapped))&&(!q||p4NormalizeSearch_([r.itemCode,r.itemName,r.entity,r.sourceKey].join(' ')).includes(q)));
- if(!rows.length){body.innerHTML='<tr><td colspan="10">Tidak ada data sesuai filter.</td></tr>'}
- else body.innerHTML=rows.map(r=>'<tr><td>'+p4Esc(r.sourceKey)+'</td><td>'+p4Esc(r.entity)+'</td><td>'+p4Esc(r.itemCode)+'</td><td>'+p4Esc(r.itemName)+'</td><td class="num '+(r.goodStock===0?'p4-stock-zero':'')+'">'+p4StockQty(r.goodStock)+'</td><td class="num '+(r.bdp===0?'p4-stock-zero':'')+'">'+p4StockQty(r.bdp)+'</td><td class="num '+(r.closingStock===0?'p4-stock-zero':'')+'">'+p4StockQty(r.closingStock)+'</td><td>'+p4Esc(r.uomStd||'—')+'</td><td>'+p4Esc(r.uomTrans||'—')+'</td><td class="'+(r.skuMapped?'':'p4-stock-unknown')+'">'+(r.skuMapped?'Mapped':'Unmapped')+'</td></tr>').join('');
+ if(!rows.length){body.innerHTML='<tr><td colspan="7">Tidak ada data sesuai filter.</td></tr>'}
+ else body.innerHTML=rows.map(r=>'<tr><td>'+p4Esc(r.entity)+'</td><td>'+p4Esc(r.itemCode)+'</td><td>'+p4Esc(r.itemName)+'</td><td class="num '+(r.goodStockCarton===0?'p4-stock-zero':'')+'">'+p4StockQty(r.goodStockCarton)+'</td><td class="num '+(r.bdpCarton===0?'p4-stock-zero':'')+'">'+p4StockQty(r.bdpCarton)+'</td><td class="num '+(r.closingStockCarton===0?'p4-stock-zero':'')+'">'+p4StockQty(r.closingStockCarton)+'</td><td class="num">'+(r.valueStock===null?'—':p4FmtValue(r.valueStock))+'</td></tr>').join('');
  p4$('p4StockFoot').textContent='Menampilkan '+p4Fmt(rows.length)+' dari '+p4Fmt(p4StockData.rowCount)+' baris • Nol Good Stock: '+p4Fmt(p4StockData.zeroCounts.goodStock)+' • Nol BDP: '+p4Fmt(p4StockData.zeroCounts.bdp)+' • Nol Closing Stock: '+p4Fmt(p4StockData.zeroCounts.closingStock)+' • Nilai kosong tetap dibedakan dari 0.';
 }
 
