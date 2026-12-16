@@ -345,8 +345,13 @@ function auditMantulRollingTwoMonthReadOnly() {
   report.ok=Object.keys(targets).every(k=>targets[k].exists&&targets[k].headerOk);
   report.source={sheet:RAW_DATA_SHEET_NAME,rows:tail.rows,periods:tail.periods,metrics:tail.metrics,hash:tail.hash};
   report.targets=targets;report.allocatedCells=allocated;report.cellLimit=20000000;
-  report.safeToRun=report.ok&&Object.keys(targets).every(k=>targets[k].tailOk)&&gate&&gate.phase==='OPEN'&&allocated<=20000000;
-  report.reason=report.safeToRun?'READY':(!report.ok?'TARGET_SCHEMA_NOT_READY':(!Object.keys(targets).every(k=>targets[k].tailOk)?'TARGET_TAIL_NOT_READY':(gate&&gate.phase!=='OPEN'?'GATE_NOT_OPEN':'CELL_LIMIT')));
+  const gateReady=!!gate&&(
+    gate.phase==='OPEN'||
+    (gate.phase==='MAINTENANCE_READY'&&gate.activeLeases===0&&
+      gate.activeImportSessions===0&&!gate.beginFailure)
+  );
+  report.safeToRun=report.ok&&Object.keys(targets).every(k=>targets[k].tailOk)&&gateReady&&allocated<=20000000;
+  report.reason=report.safeToRun?'READY':(!report.ok?'TARGET_SCHEMA_NOT_READY':(!Object.keys(targets).every(k=>targets[k].tailOk)?'TARGET_TAIL_NOT_READY':(!gateReady?'GATE_NOT_READY_OR_BLOCKED':'CELL_LIMIT')));
   Logger.log('MANTUL ROLLING TWO-MONTH PREFLIGHT READ-ONLY: '+JSON.stringify(report));
   return report;
 }
