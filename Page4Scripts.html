@@ -73,15 +73,23 @@ function p4GrowthCells(items){
 }
 function p4StockCells(items){
  const blank='<td class="p4-na">—</td>';
- if(!items.length||!items.every(r=>r.stockReady))return blank.repeat(8);
+ if(!items.length)return blank.repeat(8);
+ const complete=k=>items.every(r=>r[k]!==null&&r[k]!==undefined&&Number.isFinite(Number(r[k])));
  const sum=k=>items.reduce((a,r)=>a+(Number(r[k])||0),0);
- const avg6=sum('avg6'),goodValue=sum('goodStockValue'),value=sum('valueStock');
- const doi=avg6>0?goodValue/avg6*30:null,doiAkhir=avg6>0?value/avg6*30:null;
- const po=items.every(r=>r.saranPO!==null)?sum('saranPO'):null;
  const qty=v=>'<td class="num">'+p4StockQty(v)+'</td>';
  const val=v=>'<td class="num">'+p4FmtValue(v)+'</td>';
- const days=v=>{if(v===null)return blank;const band=Math.round(v*100)/100,tone=band<=15?'p4-doi-dark':band<30?'p4-doi-light':band<=50?'p4-doi-orange':'p4-doi-red';return '<td class="num '+tone+'">'+v.toFixed(1)+'</td>';};
- return qty(sum('goodStockQty'))+qty(sum('bdpQty'))+qty(sum('stockQty'))+qty(sum('stockCarton'))+val(value)+days(doi)+days(doiAkhir)+(po===null?blank:qty(po));
+ const days=v=>{if(v===null||!Number.isFinite(v))return blank;const band=Math.round(v*100)/100,tone=band<=15?'p4-doi-dark':band<30?'p4-doi-light':band<=50?'p4-doi-orange':'p4-doi-red';return '<td class="num '+tone+'">'+v.toFixed(1)+'</td>';};
+ // Render each measure on its own data-readiness check. One SKU with a
+ // missing price must not hide valid QTY/Carton balances for the whole Brand.
+ const good=complete('goodStockQty')?qty(sum('goodStockQty')):blank;
+ const bdp=complete('bdpQty')?qty(sum('bdpQty')):blank;
+ const stock=complete('stockQty')?qty(sum('stockQty')):blank;
+ const carton=complete('stockCarton')?qty(sum('stockCarton')):blank;
+ const valueReady=complete('valueStock')&&complete('goodStockValue');
+ const avg6=sum('avg6'),goodValue=valueReady?sum('goodStockValue'):null,value=valueReady?sum('valueStock'):null;
+ const doi=valueReady&&avg6>0?goodValue/avg6*30:null,doiAkhir=valueReady&&avg6>0?value/avg6*30:null;
+ const po=complete('saranPO')?qty(sum('saranPO')):blank;
+ return good+bdp+stock+carton+(valueReady?val(value):blank)+days(doi)+days(doiAkhir)+po;
 }
 function p4RenderOne(data,tableId,mode){
  const table=p4$(tableId);if(!table||!data)return;const scroll=table.closest('.p4-scroll');if(scroll){scroll.classList.remove('p4-expanded');scroll.style.removeProperty('--p4-initial-height');scroll.style.height='auto';scroll.style.maxHeight='none';}
