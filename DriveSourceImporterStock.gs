@@ -406,6 +406,12 @@ function publishMantulLatestStockSnapshot() {
       values.push([batchId,importedAt,r.sourceKey,r.sourceName,r.fileId,r.modifiedTime,r.md5Checksum,
         r.entity,r.itemCode,r.itemName,r.goodStock,r.bdp,r.closingStock,r.uomStd,r.uomTrans,r.reportDate,r.skuMapped,r.sourceRowIndex]);
     });});
+    // Preserve identifier columns as literal text (e.g. ITEM_CODE "001001").
+    var textHeaders=['BATCH_ID','SOURCE_KEY','SOURCE_NAME','FILE_ID','MD5_CHECKSUM','ENTITY','ITEM_CODE','ITEM_NAME','UOM_STD','UOM_TRANS','SKU_MAPPED'];
+    textHeaders.forEach(function(name){
+      var col=headers.indexOf(name);
+      if(col>=0)newSheet.getRange(1,col+1,values.length,1).setNumberFormat('@');
+    });
     newSheet.getRange(1,1,values.length,headers.length).setValues(values);
     var readBack=newSheet.getRange(1,1,values.length,headers.length).getValues();
     var expectedSig=mantulStockSnapshotSignature_(values),actualSig=mantulStockSnapshotSignature_(readBack);
