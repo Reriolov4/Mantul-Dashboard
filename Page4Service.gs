@@ -52,7 +52,7 @@ function page4ReadSource_() {
   }
   const mh=sku.getRange(1,1,1,sku.getLastColumn()).getDisplayValues()[0].map(v=>String(v||'').trim());
   const mm={
-    sku:page4HeaderIndex_(mh,['SKU','PRODUCT_DESC'],'SKU master SKU / PRODUCT_DESC'),
+    sku:page4HeaderIndex_(mh,['ITEM_CODE'],'SKU master ITEM_CODE'),
     subbrand:page4HeaderIndex_(mh,['SUB_BRAND','SUB BRAND','SUBBRAND'],'SKU master SUB_BRAND'),
     brand:page4HeaderIndex_(mh,['BRAND'],'SKU master BRAND'),
     category:page4HeaderIndex_(mh,['CATEGORY'],'SKU master CATEGORY'),
