@@ -81,26 +81,55 @@ function page4BuildData_(src,meta,filters){
  const visibleMonthCount=year<currentYear?12:(year===currentYear?currentMonth:0);
  const monthsUsed=PAGE4_MONTHS_.slice(0,visibleMonthCount);
  const monthSet=new Set(monthsUsed),selected=new Set(page2FilterList_(filters.subdists).map(page2Key_)),dates=new Set(page2FilterList_(filters.dates).map(v=>String(v).padStart(2,'0'))),customers=new Set(page2FilterList_(filters.customers).map(page2Key_)),pics=new Set(page2FilterList_(filters.pics).map(page2Key_)),brands=new Set(page2FilterList_(filters.brands).map(page2Key_)),subbrands=new Set(page2FilterList_(filters.subbrands).map(page2Key_)),categories=new Set(page2FilterList_(filters.categories).map(page2Key_));
+ const available=(meta.monthsByYear||{})[String(year)]||[];
+ const availableIndexes=available.map(m=>PAGE4_MONTHS_.indexOf(m)).filter(i=>i>=0&&i<visibleMonthCount);
+ const lastMonthIndex=availableIndexes.length?Math.max.apply(null,availableIndexes):Math.max(-1,monthsUsed.length-1);
+ const lastPeriod=year*12+lastMonthIndex;
  const master=new Map((meta.skuMaster||[]).map(x=>[page2Key_(x.sku),x]));
  const map=new Map();let matchedSourceRows=0,totalValue=0;const c=src.columns;
  for(let i=0;i<src.sourceRows;i++){
   const type=page2Key_(c.salesType[i]);
   if(mode==='SOO'&&type!=='SOO')continue;
-  if(Number(c.year[i])!==year||!monthSet.has(page2Month_(c.month[i]))||(dates.size&&!dates.has(String(Number(c.dd[i])||c.dd[i]||'').padStart(2,'0'))))continue;
-  // SO Page 4 matches the TOP pivot: row field = SUBDIST (P34 column F / RAW column I),
-  // report filter SUB_DIST = ALL, SALES_TYPE = ALL. Do NOT group SO by SUB_DIST.
-  // This is isolated to the SO table on Page 4; Page 2, Page 3 and SOO keep their own rules.
+  const rowYear=Number(c.year[i]);
+  if(rowYear!==year&&rowYear!==year-1)continue;
+  const m=page2Month_(c.month[i]),monthIndex=PAGE4_MONTHS_.indexOf(m);
+  if(monthIndex<0||monthIndex>lastMonthIndex)continue;
+  if(dates.size&&!dates.has(String(Number(c.dd[i])||c.dd[i]||'').padStart(2,'0')))continue;
+  // SO uses the TOP pivot entity (SUBDIST) and only EPM entities.
   const entity=mode==='SO'?page2Key_(page2Text_(c.subdist[i])):page34Entity_([null,null,null,null,null,c.subdist[i]],mode);
   const customer=page2Text_(c.customer[i]),name=page2Text_(c.sku[i]);
   if(mode==='SO'&&!['EPM BAC','EPM LSE'].includes(entity))continue;
   if(!entity||!name||(selected.size&&!selected.has(page2Key_(entity)))||(customers.size&&!customers.has(page2Key_(customer)))||(pics.size&&!pics.has(page2Key_(c.pic[i])))||(brands.size&&!brands.has(page2Key_(c.brand[i])))||(subbrands.size&&!subbrands.has(page2Key_(c.subbrand[i])))||(categories.size&&!categories.has(page2Key_(c.category[i]))))continue;
-  matchedSourceRows+=Number(c.sourceRows[i])||1;
-  const key=page2Key_(name),sbu=page2Text_(c.sbu[i])||'LAINNYA',mapKey=sbu+'|'+key,m=page2Month_(c.month[i]),value=Number(c.value[i])||0;
-  let x=map.get(mapKey);if(!x){const masterSku=master.get(key)||{};x={sbu:sbu,sku:name,brand:masterSku.brand||page2Text_(c.brand[i]),subbrand:masterSku.subbrand||page2Text_(c.subbrand[i]),category:masterSku.category||page2Text_(c.category[i]),entities:new Set(),monthly:{},totalValue:0};PAGE4_MONTHS_.forEach(mm=>x.monthly[mm]=0);map.set(mapKey,x);}
-  x.entities.add(entity);x.monthly[m]+=value;x.totalValue+=value;totalValue+=value;
+  const sourceCount=Number(c.sourceRows[i])||1;
+  if(rowYear===year&&monthSet.has(m))matchedSourceRows+=sourceCount;
+  const key=page2Key_(name),sbu=page2Text_(c.sbu[i])||'LAINNYA',mapKey=sbu+'|'+key,value=Number(c.value[i])||0;
+  let x=map.get(mapKey);
+  if(!x){const masterSku=master.get(key)||{};x={sbu:sbu,sku:name,brand:masterSku.brand||page2Text_(c.brand[i]),subbrand:masterSku.subbrand||page2Text_(c.subbrand[i]),category:masterSku.category||page2Text_(c.category[i]),entities:new Set(),monthly:{},periodValues:{},totalValue:0,hasCurrentRows:false};PAGE4_MONTHS_.forEach(mm=>x.monthly[mm]=0);map.set(mapKey,x);}
+  x.entities.add(entity);
+  const periodKey=rowYear*12+monthIndex;
+  x.periodValues[periodKey]=(x.periodValues[periodKey]||0)+value;
+  if(rowYear===year){
+   x.hasCurrentRows=true;x.monthly[m]+=value;x.totalValue+=value;totalValue+=value;
+  }
  }
- const rows=Array.from(map.values()).map(x=>{const last=monthsUsed.length?PAGE4_MONTHS_.indexOf(monthsUsed[monthsUsed.length-1]):-1,tail3=last<0?[]:PAGE4_MONTHS_.slice(Math.max(0,last-2),last+1),tail6=last<0?[]:PAGE4_MONTHS_.slice(Math.max(0,last-5),last+1);x.avg3=tail3.length?tail3.reduce((a,m)=>a+x.monthly[m],0)/3:0;x.avg6=tail6.length?tail6.reduce((a,m)=>a+x.monthly[m],0)/6:0;x.months=PAGE4_MONTHS_.map(m=>x.monthly[m]||0);x.entity=Array.from(x.entities).sort((a,b)=>a.localeCompare(b,'id')).join(' + ');delete x.entities;return x;}).sort((a,b)=>b.totalValue-a.totalValue||a.sku.localeCompare(b.sku,'id'));
- return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'ALL',label:'SUBDIST',year:year,monthsUsed:monthsUsed,monthsVisible:monthsUsed,subdist:selected.size?Array.from(selected).join(', '):'Semua Entitas',rows:rows,skuCount:rows.length,totals:{value:totalValue},matchedSourceRows:matchedSourceRows,sourceRows:meta.sourceRows};
+ const rows=Array.from(map.values()).filter(x=>x.hasCurrentRows).map(x=>{
+  const tail3=lastMonthIndex<0?[]:PAGE4_MONTHS_.slice(Math.max(0,lastMonthIndex-2),lastMonthIndex+1);
+  const tail6=lastMonthIndex<0?[]:PAGE4_MONTHS_.slice(Math.max(0,lastMonthIndex-5),lastMonthIndex+1);
+  x.avg3=tail3.length?tail3.reduce((a,m)=>a+x.monthly[m],0)/3:0;
+  x.avg6=tail6.length?tail6.reduce((a,m)=>a+x.monthly[m],0)/6:0;
+  const sumPeriod=(start,end)=>{let total=0;for(let p=start;p<=end;p++)total+=Number(x.periodValues[p])||0;return total;};
+  x.growth={ytd:sumPeriod(year*12,lastPeriod),lyYtd:sumPeriod((year-1)*12,(year-1)*12+lastMonthIndex),
+   currentMonth:lastMonthIndex<0?0:(Number(x.periodValues[lastPeriod])||0),
+   previousMonth:lastMonthIndex<0?0:(Number(x.periodValues[lastPeriod-1])||0),
+   previous3Avg:lastMonthIndex<0?0:([1,2,3].reduce((a,offset)=>a+(Number(x.periodValues[lastPeriod-offset])||0),0)/3)};
+  x.months=PAGE4_MONTHS_.map(m=>x.monthly[m]||0);
+  x.entity=Array.from(x.entities).sort((a,b)=>a.localeCompare(b,'id')).join(' + ');
+  delete x.entities;delete x.periodValues;delete x.hasCurrentRows;
+  return x;
+ }).sort((a,b)=>b.totalValue-a.totalValue||a.sku.localeCompare(b.sku,'id'));
+ return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'ALL',label:'SUBDIST',year:year,monthsUsed:monthsUsed,monthsVisible:monthsUsed,
+  growthPeriod:lastMonthIndex<0?'':PAGE4_MONTHS_[lastMonthIndex],subdist:selected.size?Array.from(selected).join(', '):'Semua Entitas',
+  rows:rows,skuCount:rows.length,totals:{value:totalValue},matchedSourceRows:matchedSourceRows,sourceRows:meta.sourceRows};
 }
 function getPage4InitialPayloadUngated_(mode){
  return page34CachedPayload_('p4initial',{mode:String(mode||'SOO').toUpperCase()},true,function(){
