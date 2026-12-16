@@ -77,7 +77,7 @@ function p4StockCells(items){
  const po=items.every(r=>r.saranPO!==null)?sum('saranPO'):null;
  const qty=v=>'<td class="num">'+p4StockQty(v)+'</td>';
  const val=v=>'<td class="num">'+p4FmtValue(v)+'</td>';
- const days=v=>v===null?blank:'<td class="num">'+v.toFixed(1)+'</td>';
+ const days=v=>{if(v===null)return blank;const tone=v<=15?'p4-doi-dark':v<30?'p4-doi-light':v<=50?'p4-doi-orange':'p4-doi-red';return '<td class="num '+tone+'">'+v.toFixed(1)+'</td>';};
  return qty(sum('goodStockCarton'))+qty(sum('bdpCarton'))+qty(sum('closingStockCarton'))+val(value)+days(doi)+days(doiAkhir)+(po===null?blank:qty(po));
 }
 function p4RenderOne(data,tableId,mode){
