@@ -13,7 +13,7 @@ function mantulRollingPeriod_(year, month) {
 }
 
 function mantulRollingNextPeriod_(period) {
-  const m = String(period || '').match(/^(\\d{4})-(\\d{2})$/);
+  const m = String(period || '').match(/^(\d{4})-(\d{2})$/);
   if (!m) throw new Error('ROLLING_PERIOD_INVALID:' + period);
   let y = Number(m[1]), mo = Number(m[2]) + 1;
   if (mo > 12) { y++; mo = 1; }
@@ -31,7 +31,7 @@ function mantulRollingSourceTail_(raw) {
   const periodAt = i => mantulRollingPeriod_(pairs[i][0], pairs[i][1]);
   const latest = periodAt(pairs.length - 1);
   if (!latest) throw new Error('ROLLING_RAW_LAST_PERIOD_INVALID');
-  const previous = (function(p){const m=p.match(/^(\\d{4})-(\\d{2})$/);let y=Number(m[1]),mo=Number(m[2])-1;if(mo<1){y--;mo=12;}return y+'-'+String(mo).padStart(2,'0');})(latest);
+  const previous = (function(p){const m=p.match(/^(\d{4})-(\d{2})$/);let y=Number(m[1]),mo=Number(m[2])-1;if(mo<1){y--;mo=12;}return y+'-'+String(mo).padStart(2,'0');})(latest);
   let latestStart=pairs.length-1;
   while(latestStart>0&&periodAt(latestStart-1)===latest)latestStart--;
   let start=latestStart;
