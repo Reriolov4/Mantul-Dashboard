@@ -69,13 +69,13 @@ function getPage4StockMonitoringUngated_(database) {
     mappedRows:mapped,unknownRows:unknown,invalidUomRows:invalidUom,inactiveSkuRows:inactive,
     zeroCounts:{goodStock:zeroGood,bdp:zeroBdp,closingStock:zeroClosing},
     blankCounts:{goodStock:blankGood,bdp:blankBdp,closingStock:blankClosing},rows:rows,
-    note:'Good Stock = GOOD_STOCK + CLOSING_STOCK; BDP GMP/DB = 0. Stock = Good Stock + BDP; Stock in Carton = Stock / SKU UOM; Value Stock = Stock in Carton × SKU HARGA. Nilai kosong tetap null.'};
+    note:'Good Stock = GOOD_STOCK + CLOSING_STOCK; BDP GMP/DB = 0. Stock = Good Stock + BDP; Stock in Carton = Stock / SKU UOM; Value Stock = Stock QTY × SKU HARGA per unit. Nilai kosong tetap null.'};
 }
 function page4StockValue_(qty,uom,harga) {
   if(qty===null||qty===undefined||qty===''||uom===null||uom===undefined||uom===''||harga===null||harga===undefined||harga==='')return null;
   var q=Number(qty),u=Number(uom),p=Number(harga);
   if(!Number.isFinite(q)||!Number.isFinite(u)||u<=0||!Number.isFinite(p))return null;
-  return (q/u)*p;
+  return q*p;
 }
 function getPage4StockMonitoring() {
   return mantulGateRunRead_('PAGE4_STOCK_MONITORING',function(){return getPage4StockMonitoringUngated_();});
