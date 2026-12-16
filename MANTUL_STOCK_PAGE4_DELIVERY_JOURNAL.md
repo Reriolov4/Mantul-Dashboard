@@ -165,3 +165,11 @@ Branch: `perf/page2-single-pass`
 - Null source quantities remain null where required; GMP/DB BDP is an explicit numeric zero. No Sales/Stock import, RAW/P1/INDEX/FACT mutation, or Web App deployment was performed.
 - Source commits: `07b86fe` (stock calculation), `d44992a` (matrix join), `ea5edd2` (table labels), `692b69b` (render), `7dfdb85` (diagnostic preservation), `7bac4fa` and `827bd3e` (final rendering and DOI display alignment). Workflow run 1703 passed; final source-sync run 1708 is queued/pending at note time. Do not call the final source push successful until run 1708 completes.
 - Live Apps Script row-level parity and runtime timing are still pending. The correction addresses stock measure semantics; it does not by itself prove the slow Page 4 fact-read path is optimized or below the 5-second target.
+
+## 2026-12-17 — Value Stock formula and Page 4 table presentation correction
+- Source correction committed on perf/page2-single-pass: Page4StockService.gs now calculates Value Stock and Good Stock Value from carton quantities (QTY / UOM × HARGA). The prior QTY × HARGA expression was incorrect when HARGA is per carton.
+- Good Stock QTY still equals GOOD_STOCK + CLOSING_STOCK, but both parts must be nonblank; partial/missing source pairs remain null. GMP/DB BDP remains an explicit 0.
+- Page4Service.gs now calculates PO against available Stock Carton (Good Stock + BDP) and converts the 45-day value target to cartons before rounding up. DOI uses Good Stock Value; DOI Akhir uses total Stock Value.
+- Page4.html received a focused style pass for cleaner table headers, spacing, zebra rows, hover states, and numeric readability. SO/SOO logic and filters were not intentionally changed.
+- Added scripts/test-page4-stock-value.js and a workflow step ahead of clasp push --force. Expected fixture: QTY 360 / UOM 12 × HARGA 1,000 = Rp30,000; 45-day target fixture returns 20 cartons PO.
+- Safety: no import, refresh, RAW/P1/INDEX/FACT mutation, cleanup, or Web App deployment. Source push and live production validation must be confirmed from the resulting Actions run and user-side deployment.
