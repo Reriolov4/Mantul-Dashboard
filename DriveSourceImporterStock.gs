@@ -125,7 +125,7 @@ function auditMantulStockSourcesReadOnly() {
       }
     }
   }catch(stageErr){stageSummary.error=String(stageErr&&stageErr.message||stageErr);}
-  return {ok:errors.length===0,readOnly:true,audit:'STOCK_SOURCE_AND_STAGING',
+  var auditResult={ok:errors.length===0,readOnly:true,audit:'STOCK_SOURCE_AND_STAGING',
     importedAt:now.toISOString(),elapsedMs:Date.now()-started,
     sourceCount:sourceKeys.length,sources:sources,sourceErrors:errors,
     staging:stageSummary,
@@ -136,4 +136,6 @@ function auditMantulStockSourcesReadOnly() {
       'Angka lintas sumber belum boleh dijumlahkan atau dipakai menghitung DOI sebelum UOM dan aturan konversi SKU diverifikasi.',
       'Audit ini hanya membaca Drive dan spreadsheet; tidak menulis staging, RAW, FACT, atau dashboard.'
     ]};
+  Logger.log('MANTUL STOCK SOURCE AUDIT READ-ONLY: '+JSON.stringify(auditResult));
+  return auditResult;
 }
