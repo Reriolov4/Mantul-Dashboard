@@ -38,6 +38,9 @@ jobs:
       - name: Test Drive source importer contracts
         run: node scripts/test-drive-source-importer.js
 
+      - name: Test Page 4 stock value and PO formulas
+        run: node scripts/test-page4-stock-value.js
+
       - name: Configure clasp credentials
         env:
           CLASP_CREDENTIALS: ${{ secrets.CLASP_CREDENTIALS }}
