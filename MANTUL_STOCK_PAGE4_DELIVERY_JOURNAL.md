@@ -89,3 +89,37 @@ Branch: `perf/page2-single-pass`
 - Page 4 is not yet connected to Stock. Current `Page4Service.gs` still aggregates Sales VALUE only.
 - Remaining safety gate: resolve valid unit definitions/conversion factors before computing cross-source quantity averages, DOI, DOI Akhir, or Saran PO. Preserve Good Stock, BDP, and Closing Stock as distinct measures; unknown SKU and blank/incompatible UOM remain excluded from normalized KCH metrics.
 - No Web App deployment has been performed; source push is not deployment.
+
+## 2026-12-16 — Page 4 Stock Monitoring integration, dashboard read admission, and cleanup
+
+### Verified production data state
+- Sales Nov-Dec 2026 refresh was already recorded as `POST_REFRESH_VERIFIED`. Do not rerun the sales rebuild for the dashboard read issue.
+- Active Stock snapshot remains `STOCK_SNAP_STK_20261216_130055_b2dc926f`, with 477 data rows (478 including header), six sources, 384 mapped rows, and 93 unknown SKU rows.
+- Source counts reconcile to 477: EPM 241, GMP BAC 30, GMP LGS 20, GMP LSE 164, DB MBO 21, DB BAC 1.
+- The earlier readback mismatch on a failed Stock attempt was caused by blank-cell normalization. The fix is in `416a436` with regression test `07edeb7`; failed writes are renamed to `STOCK_FAILED_*` and do not switch the active pointer.
+- The active snapshot diagnostic completed read-only and confirmed the active pointer, row count, source distribution, mapping, unknown rows, zero values, and blanks. No import or rebuild is required.
+
+### Page 4 Stock integration
+- `Page4StockService.gs` reads only the active snapshot pointer `MANTUL_STOCK_ACTIVE_SNAPSHOT`; it does not scan old snapshots or join Stock quantities to Sales.
+- Page 4 Stock UI and service were added/wired in commits `4566d97`, `e0809af`, and `5cf6712`.
+- Stock panel independent loading and the read-only diagnostic were added in `67eb8bf` and `0eaf1f7`.
+- Source-push workflows for these commits completed successfully. This does not create a new Web App deployment version.
+
+### Root cause of Sales panels not loading
+- The production gate remained `MAINTENANCE_READY`, with zero active leases/import sessions and no begin failure.
+- Before the read-admission patch, the gate admitted only `READ_PAGE4_STOCK_MONITORING` in that phase. Page 2, Page 3, and Page 4 Sales RPCs were rejected before their read services ran. This was an admission problem, not evidence that the verified Sales read models needed rebuilding.
+- Commit `aa8d5bd` adds an explicit allowlist for read-only Page 2/3/4 RPCs while the gate is `MAINTENANCE_READY`. Concurrent read leases are allowed; any non-read lease, import session, build session, or unresolved begin failure still blocks the read path. The patch does not transition the gate to `OPEN` and does not admit imports or writes.
+- GitHub Actions run `49833591926` completed SUCCESS: Apps Script syntax validation, Drive importer contract tests, and `clasp push --force` all succeeded. The workflow checked out commit `aa8d5bd9d10638bc957cf8685011ae9b65fb216c`.
+
+### One-time sheet cleanup
+- Commit `d10b99b` adds `cleanupMantulObsoleteStockSheets()`.
+- It validates that the active snapshot pointer resolves to a `STOCK_SNAP_*` sheet, that its data row count matches the pointer, and that the required schema is present before deleting anything.
+- It deletes only `STOCK_FAILED_*` remnants and the obsolete `DRIVE_IMPORT_STOCK_STAGING` sheet. It preserves the active snapshot and all successful historical `STOCK_SNAP_*` archives.
+- The cleanup function has not yet been run against the production spreadsheet. It must be run once from Apps Script after the source push containing commit `d10b99b` succeeds. No other sheets are in its deletion allowlist.
+
+### Maintenance boundaries / next operational state
+- Do not rerun the Nov-Dec Sales refresh, Stock source import, or Stock snapshot publisher.
+- Do not delete successful `STOCK_SNAP_*` archives, RAW_DATA_SALES, P1, INDEX, or FACT sheets.
+- Do not manually change gate Script Properties or force the phase to OPEN.
+- The existing GitHub workflow performs source push only. A new versioned Web App deployment remains a separate step if the live `/exec` URL is still on an older deployment.
+- Diagnostic and contract-test functions are retained; they are operational evidence and regression protection, not duplicate production read paths.
