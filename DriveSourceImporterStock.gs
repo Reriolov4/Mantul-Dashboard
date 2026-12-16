@@ -222,3 +222,75 @@ function previewMantulStockSnapshotReadOnly() {
   return result;
 }
 
+
+
+
+/**
+ * Detailed, read-only exception report for the latest six-source Stock snapshot.
+ * Lists every unknown SKU and every UOM pair (including blank UOM) with source
+ * provenance. Does not write staging, sales, facts, or source files.
+ */
+function previewMantulStockExceptionReportReadOnly() {
+  var started=Date.now(),importedAt=new Date().toISOString();
+  var sourceKeys=Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_).filter(function(key){
+    return MANTUL_DRIVE_SOURCE_REGISTRY_[key].kind==='stock';
+  });
+  var masters=mantulDriveBuildMasters_(),sources=[],errors=[],unknownSkuRows=[],uomExceptions=[];
+  var totalRows=0,allRevisionStable=true;
+  sourceKeys.forEach(function(key){
+    var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key];
+    try{
+      var fileId=mantulDriveSourceFileId_(key);
+      var before=Drive.Files.get(fileId,{fields:'id,name,mimeType,modifiedTime,md5Checksum,size',supportsAllDrives:true});
+      var loaded=mantulDriveReadMatrix_(fileId);
+      var parsed=mantulDriveParseStock_(key,loaded.sheets);
+      var after=Drive.Files.get(fileId,{fields:'id,name,mimeType,modifiedTime,md5Checksum,size',supportsAllDrives:true});
+      var md5Before=String(before.md5Checksum||''),md5After=String(after.md5Checksum||'');
+      var stable=(md5Before||md5After)?!!md5Before&&md5Before===md5After:
+        String(before.modifiedTime||'')===String(after.modifiedTime||'');
+      if(!stable)allRevisionStable=false;
+      var uomCounts={},unknownCount=0,blankUomCount=0,rows=parsed.rows||[];
+      rows.forEach(function(row,index){
+        var code=mantulDriveCode_(row.itemCode),entity=String(row.entity||cfg.entity||'UNKNOWN');
+        var std=String(row.uomStd||'').trim(),trans=String(row.uomTrans||'').trim();
+        var uomKey=(std||'(KOSONG)')+' | '+(trans||'(KOSONG)');
+        uomCounts[uomKey]=(uomCounts[uomKey]||0)+1;
+        if(!std&&!trans){
+          blankUomCount++;
+          uomExceptions.push({sourceKey:key,sourceName:after.name||before.name||'',entity:entity,
+            itemCode:code,itemName:String(row.itemName||''),uomStd:'',uomTrans:'',
+            reason:'UOM_TIDAK_TERSEDIA_DARI_PARSER',sourceRowIndex:index+1});
+        }
+        if(code&&!(masters&&masters.sku&&masters.sku[code])){
+          unknownCount++;
+          unknownSkuRows.push({sourceKey:key,sourceName:after.name||before.name||'',entity:entity,
+            itemCode:code,itemName:String(row.itemName||''),uomStd:std,uomTrans:trans,
+            goodStock:row.goodStock===null||row.goodStock===undefined?null:Number(row.goodStock),
+            bdp:row.bdp===null||row.bdp===undefined?null:Number(row.bdp),
+            closingStock:row.closingStock===null||row.closingStock===undefined?null:Number(row.closingStock),
+            reason:'SKU_TIDAK_DITEMUKAN_DI_MASTER_SKU',sourceRowIndex:index+1});
+        }
+      });
+      totalRows+=rows.length;
+      sources.push({sourceKey:key,sourceName:after.name||before.name||'',sourceModifiedTime:after.modifiedTime||before.modifiedTime||'',
+        sourceMd5:md5After||md5Before,revisionStable:stable,parsedRows:rows.length,
+        unknownSkuRows:unknownCount,blankUomRows:blankUomCount,uomDistribution:uomCounts});
+    }catch(err){errors.push({sourceKey:key,error:String(err&&err.message||err)});}
+  });
+  var result={ok:errors.length===0&&allRevisionStable&&sources.length===sourceKeys.length,
+    readOnly:true,audit:'STOCK_EXCEPTION_REPORT',importedAt:importedAt,elapsedMs:Date.now()-started,
+    sourceCount:sourceKeys.length,parsedSourceCount:sources.length,totalParsedRows:totalRows,
+    sourceRevisionsStable:allRevisionStable,sources:sources,sourceErrors:errors,
+    unknownSkuCount:unknownSkuRows.length,unknownSkuRows:unknownSkuRows,
+    blankUomRowCount:uomExceptions.length,blankUomRows:uomExceptions,
+    writesPerformed:false,publishAllowed:false,
+    notes:[
+      'Laporan ini read-only dan tidak mengubah staging, RAW_DATA_SALES, FACT, atau file sumber.',
+      'Unknown SKU ditampilkan lengkap untuk klasifikasi; tidak otomatis dimasukkan ke metrik KCH.',
+      'UOM kosong ditampilkan sebagai exception; tidak dibuatkan konversi atau asumsi satuan.',
+      'Perbedaan UOM tetap dipisahkan; jangan menjumlahkan kuantitas lintas UOM.',
+      'Urutan baris adalah indeks data hasil parser, bukan nomor baris fisik workbook.'
+    ]};
+  Logger.log('MANTUL STOCK EXCEPTION REPORT READ-ONLY\n'+JSON.stringify(result,null,2));
+  return result;
+}
