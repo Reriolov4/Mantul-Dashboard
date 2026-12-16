@@ -26,7 +26,7 @@ function page2Source_(trace) {
   if (trace) trace.factLookupMs = Date.now() - t1;
   const indexTrace = trace ? {} : null;
   const t2 = Date.now();
-  const raw = mantulGetReadyReadIndex_(indexTrace);
+  const raw = mantulGetReadyReadIndex_(indexTrace,ss);
   if (trace) {
     trace.indexResolveMs = Date.now() - t2;
     trace.indexDetails = indexTrace;
