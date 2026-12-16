@@ -42,3 +42,98 @@ function mantulDriveParseStock_(sourceKey,sheets) {
     assumptions:['Stock adalah snapshot terpisah; jangan dicampur ke RAW_DATA_SALES.',
       'DOI/Saran PO belum dihitung sebelum UOM, tanggal snapshot, dan semantik BDP tervalidasi.']};
 }
+
+
+/**
+ * Read-only audit of the six configured Stock sources and the existing
+ * DRIVE_IMPORT_STOCK_STAGING ledger. Does not stage, publish, or modify data.
+ * Snapshot report dates are informational only; import timestamp is captured
+ * from the current execution and source Drive metadata.
+ */
+function auditMantulStockSourcesReadOnly() {
+  var started=Date.now(),now=new Date(),masters=mantulDriveBuildMasters_();
+  var sourceKeys=Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_).filter(function(key){
+    return MANTUL_DRIVE_SOURCE_REGISTRY_[key].kind==='stock';
+  });
+  var sources=[],errors=[],stageSummary={sheetFound:false,rows:0,batches:0,bySource:{},latestBatchId:''};
+  sourceKeys.forEach(function(key){
+    var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key];
+    try{
+      var fileId=mantulDriveSourceFileId_(key);
+      var loaded=mantulDriveReadMatrix_(fileId);
+      var parsed=mantulDriveParseStock_(key,loaded.sheets);
+      var byEntity={},byDate={},unknown=[],blankCode=0,negative=0,duplicateKeys={};
+      var totals={rows:0,goodStock:0,bdp:0,closingStock:0,goodStockRows:0,bdpRows:0,closingStockRows:0};
+      (parsed.rows||[]).forEach(function(row){
+        totals.rows++;
+        var entity=String(row.entity||cfg.entity||'UNKNOWN');
+        if(!byEntity[entity])byEntity[entity]={rows:0,goodStock:0,bdp:0,closingStock:0};
+        byEntity[entity].rows++;
+        var date=row.reportDate, dateKey=date&&date.year?String(date.year)+'-'+('0'+date.month).slice(-2)+'-'+('0'+date.day).slice(-2):'DATE_NOT_PARSED';
+        byDate[dateKey]=(byDate[dateKey]||0)+1;
+        var code=mantulDriveCode_(row.itemCode);
+        if(!code){blankCode++;return;}
+        var skuKey=entity+'|'+code;
+        duplicateKeys[skuKey]=(duplicateKeys[skuKey]||0)+1;
+        if(!masters.sku[code]&&unknown.length<30)unknown.push({itemCode:code,itemName:row.itemName,entity:entity});
+        if(row.goodStock!==null&&row.goodStock!==undefined){
+          totals.goodStock+=Number(row.goodStock)||0;totals.goodStockRows++;
+          byEntity[entity].goodStock+=Number(row.goodStock)||0;
+          if(Number(row.goodStock)<0)negative++;
+        }
+        if(row.bdp!==null&&row.bdp!==undefined){
+          totals.bdp+=Number(row.bdp)||0;totals.bdpRows++;
+          byEntity[entity].bdp+=Number(row.bdp)||0;
+          if(Number(row.bdp)<0)negative++;
+        }
+        if(row.closingStock!==null&&row.closingStock!==undefined){
+          totals.closingStock+=Number(row.closingStock)||0;totals.closingStockRows++;
+          byEntity[entity].closingStock+=Number(row.closingStock)||0;
+          if(Number(row.closingStock)<0)negative++;
+        }
+      });
+      var duplicateSkuRows=Object.keys(duplicateKeys).reduce(function(n,k){return n+Math.max(0,duplicateKeys[k]-1);},0);
+      sources.push({sourceKey:key,entity:cfg.entity||'',parser:cfg.parser,fileId:fileId,
+        sourceName:loaded.meta.name,sourceModifiedTime:loaded.meta.modifiedTime||'',
+        sourceMd5:loaded.meta.md5Checksum||'',parsedRows:totals.rows,totals:totals,
+        byEntity:byEntity,reportDateDistribution:byDate,unknownSkuCountEstimate:unknown.length,
+        unknownSkuSamples:unknown,blankCodeRows:blankCode,duplicateSkuRows:duplicateSkuRows,
+        negativeQuantityRows:negative,sample:(parsed.rows||[]).slice(0,3)});
+    }catch(err){
+      errors.push({sourceKey:key,error:String(err&&err.message||err)});
+    }
+  });
+  try{
+    var ss=getDatabase_(),stage=ss.getSheetByName('DRIVE_IMPORT_STOCK_STAGING');
+    if(stage){
+      stageSummary.sheetFound=true;
+      var last=stage.getLastRow();
+      if(last>=2){
+        var values=stage.getRange(2,1,last-1,8).getValues(),batches={};
+        values.forEach(function(r){
+          if(!r[0])return;
+          stageSummary.rows++;
+          var batchId=String(r[0]),sourceKey=String(r[1]||'UNKNOWN');
+          batches[batchId]=true;
+          stageSummary.bySource[sourceKey]=(stageSummary.bySource[sourceKey]||0)+1;
+          if(!stageSummary.latestBatchId||String(r[4]||'')>stageSummary.latestSourceModifiedTime||batchId>stageSummary.latestBatchId){
+            stageSummary.latestBatchId=batchId;
+            stageSummary.latestSourceModifiedTime=String(r[4]||'');
+          }
+        });
+        stageSummary.batches=Object.keys(batches).length;
+      }
+    }
+  }catch(stageErr){stageSummary.error=String(stageErr&&stageErr.message||stageErr);}
+  return {ok:errors.length===0,readOnly:true,audit:'STOCK_SOURCE_AND_STAGING',
+    importedAt:now.toISOString(),elapsedMs:Date.now()-started,
+    sourceCount:sourceKeys.length,sources:sources,sourceErrors:errors,
+    staging:stageSummary,
+    notes:[
+      'Tanggal laporan di file Stock bersifat informasional dan tidak menjadi syarat audit/import.',
+      'importedAt dan SOURCE_MODIFIED_TIME menjadi metadata waktu; tidak mengubah tanggal atau isi file sumber.',
+      'EPM menyediakan goodStock dan bdp; GMP/DB menyediakan closingStock dan UOM.',
+      'Angka lintas sumber belum boleh dijumlahkan atau dipakai menghitung DOI sebelum UOM dan aturan konversi SKU diverifikasi.',
+      'Audit ini hanya membaca Drive dan spreadsheet; tidak menulis staging, RAW, FACT, atau dashboard.'
+    ]};
+}
