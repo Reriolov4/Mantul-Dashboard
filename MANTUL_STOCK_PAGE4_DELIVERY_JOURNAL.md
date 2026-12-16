@@ -1,0 +1,46 @@
+# MANTUL STOCK / PAGE 4 DELIVERY JOURNAL
+
+Updated: 2026-12-16
+Branch: `perf/page2-single-pass`
+
+## Verified source state
+- Sales refresh Nov-Dec 2026 passed `POST_REFRESH_VERIFIED`; do not rerun the sales rebuild for this task.
+- Stock read-only audit passed with six configured sources and zero source read/parse errors.
+- Latest Stock Drive source rows parsed: EPM 241, GMP BAC 30, GMP LGS 20, GMP LSE 164, DB MBO 21, DB BAC 1 (total 477).
+- EPM report date parsed as 2026-12-15. GMP/DB report dates are not parsed; report date is informational only and must not block import.
+- Existing `DRIVE_IMPORT_STOCK_STAGING` contains 490 rows in one older batch, metadata around 2026-12-01. It does not represent the latest source snapshot.
+- EPM parsed units: goodStock 383700, BDP 95605. GMP/DB expose closingStock with source-specific UOM.
+- Unknown SKU diagnostics: EPM 5, GMP BAC 1, GMP LGS 0, GMP LSE 87, DB MBO 0, DB BAC 0. Unknown rows require classification; do not automatically add them to KCH SKU metrics.
+- EPM UOM is blank by parser design; DB UOM is blank in current parser output. Do not calculate cross-source DOI/PO until UOM conversions are established.
+- No blank item codes, duplicate entity+SKU rows, or negative quantities were found in the audit.
+
+## Code facts confirmed
+- `DriveSourceImporterStock.gs` parses stock and exposes read-only audit only.
+- `DriveSourceImporterLedger.gs` has sales staging/publish functions; no stock publisher or writer for `DRIVE_IMPORT_STOCK_STAGING` was found.
+- `Page4Service.gs` currently aggregates sales VALUE by SKU; it does not read Stock staging or calculate Stock/BDP/DOI/DOI Akhir/Saran PO.
+- `.github/workflows/deploy-apps-script.yml` validates .gs syntax, runs the Drive importer contract tests, then runs `clasp push --force`. It does not create/update a Web App deployment version.
+
+## Non-negotiable safety boundaries
+- Do not modify Page 1 or Page 2 business logic/layout.
+- Do not rerun the already-verified Nov-Dec sales rebuild.
+- Do not write to RAW_DATA_SALES, P1_FACT, P2_EVENT_INDEX, P2_OUTLET_FACT, or P34_EVENT_FACT for stock work.
+- Do not delete the existing Stock staging until a replacement batch has been parsed, reconciled, and validated.
+- Treat source report dates as informational. Capture importer timestamp and Drive modifiedTime automatically.
+- Keep Good Stock, BDP, and Closing Stock as separate typed measures until the business UOM and BDP definitions are verified.
+- Do not sum quantities across different UOMs.
+- Unknown/non-KCH SKU rows must be reported and excluded from KCH SKU calculations unless explicitly mapped.
+
+## Next implementation sequence
+1. Add a dedicated, locked Stock snapshot staging publisher. It must read all six configured sources, validate source file revisions before/after read, create a unique batch ID, persist row signatures/source file metadata, and replace only the Stock staging dataset atomically/with rollback protection. First provide a dry-run preview and reconciliation; no sheet writes until preview passes.
+2. Audit staging headers, row counts by source, source hashes, and duplicate entity+SKU keys after publication.
+3. Inspect actual UOM definitions and product-level conversion factors for EPM, GMP, and DB. Determine whether EPM Good Stock and BDP are in sales unit, base unit, or carton; do not infer from labels alone.
+4. Add Page 4 stock read model scoped to existing SO/SOO rules and distributor mappings, without touching Page 1/2.
+5. Validate 6-month average sales quantity, available stock, BDP, DOI, ending DOI, and suggested PO (threshold <30 days, target 50 days) with hand-calculated SKU samples.
+6. Run Page 3/Page 4 regression tests.
+7. Verify the existing Web App deployment ID and add a separate controlled deployment step; `clasp push` alone is source sync, not Web App deployment.
+8. Deploy only after all gates pass and verify the live Web App URL.
+
+## Latest audit evidence
+- Read-only audit result timestamp: 2026-12-16T04:35:26.746Z.
+- Audit status: ok=true, sourceCount=6, elapsedMs=55781.
+- Staging status: 490 rows, 1 batch, bySource STOCK_EPM 250 / STOCK_GMP_BAC 35 / STOCK_GMP_LGS 19 / STOCK_GMP_LSE 164 / STOCK_DB_MBO 21 / STOCK_DB_BAC 1.
