@@ -166,3 +166,20 @@
 #p4View .p4-stock-table td:last-child{font-weight:750;color:#173b70}
 @media(max-width:700px){#p4View .p4-table-head{align-items:flex-start;flex-direction:column}#p4View .p4-stock-monitor{padding:11px}}
 </style>
+
+<style id="p4-matrix-natural-accordion-20261217">
+/* Expanded SKU rows stay directly below their Brand row; matrix height grows naturally. */
+#p4View .p4-scroll,
+#p4View .p4-scroll.p4-expanded{
+  overflow-x:auto!important;
+  overflow-y:visible!important;
+  height:auto!important;
+  max-height:none!important;
+  min-height:0!important;
+}
+#p4View .p4-scroll.p4-expanded{border-top:1px solid #dbe3ec}
+#p4View .p4-sku-row td{background:#fff!important}
+#p4View .p4-sku-row td:first-child{background:#f8fafc!important}
+#p4View .p4-stock-table tbody tr.p4-stock-subdist-start td{border-top:2px solid #cbd5e1}
+#p4View .p4-stock-table tbody tr.p4-stock-subdist-start td:first-child{color:#173b70;font-weight:850}
+</style>
