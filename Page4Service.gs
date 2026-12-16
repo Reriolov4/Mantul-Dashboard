@@ -100,7 +100,7 @@ function page4BuildMeta_(src){
 }
 function page4SuggestedPoCarton_(avg6Value,hargaKarton,availableStockCarton,targetDays){
  const avg=Number(avg6Value),price=Number(hargaKarton),stock=Number(availableStockCarton),days=Number(targetDays);
- if(avg6Value===null||avg6Value===undefined||harga===null||harga===undefined||availableStockCarton===null||availableStockCarton===undefined||!Number.isFinite(avg)||avg<=0||!Number.isFinite(price)||price<=0||!Number.isFinite(stock)||!Number.isFinite(days)||days<=0)return null;
+ if(avg6Value===null||avg6Value===undefined||hargaKarton===null||hargaKarton===undefined||availableStockCarton===null||availableStockCarton===undefined||!Number.isFinite(avg)||avg<=0||!Number.isFinite(price)||price<=0||!Number.isFinite(stock)||!Number.isFinite(days)||days<=0)return null;
  return Math.max(0,Math.ceil((avg/30*days)/price-stock));
 }
 function page4BuildData_(src,meta,filters){
