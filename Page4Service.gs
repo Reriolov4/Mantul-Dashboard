@@ -89,23 +89,27 @@ function page4BuildData_(src,meta,filters){
  return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'ALL',label:'SUBDIST',year:year,monthsUsed:monthsUsed,monthsVisible:monthsUsed,subdist:selected.size?Array.from(selected).join(', '):'Semua Entitas',rows:rows,skuCount:rows.length,totals:{value:totalValue},matchedSourceRows:matchedSourceRows,sourceRows:meta.sourceRows};
 }
 function getPage4InitialPayloadUngated_(mode){
- const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
- const metaStarted=Date.now(),meta=page4BuildMeta_(src),metaMs=Date.now()-metaStarted;
- const year=meta.years.includes('2026')?2026:Number(meta.years[meta.years.length-1]);
- const aggregateStarted=Date.now(),data=page4BuildData_(src,meta,{mode:'SOO',year:year}),dataSO=page4BuildData_(src,meta,{mode:'SO',year:year}),aggregateMs=Date.now()-aggregateStarted;
- return {meta:meta,data:data,dataSO:dataSO,diagnostics:{source:src.sourceName,sourceRows:src.sourceRows,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started}};
+ return page34CachedPayload_('p4initial',{mode:String(mode||'SOO').toUpperCase()},true,function(){
+  const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
+  const metaStarted=Date.now(),meta=page4BuildMeta_(src),metaMs=Date.now()-metaStarted;
+  const year=meta.years.includes('2026')?2026:Number(meta.years[meta.years.length-1]);
+  const aggregateStarted=Date.now(),data=page4BuildData_(src,meta,{mode:'SOO',year:year}),dataSO=page4BuildData_(src,meta,{mode:'SO',year:year}),aggregateMs=Date.now()-aggregateStarted;
+  return {meta:meta,data:data,dataSO:dataSO,diagnostics:{source:src.sourceName,sourceRows:src.sourceRows,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started}};
+ },90);
 }
 function getPage4BothSkuDataUngated_(filtersByMode){
- const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
- const metaStarted=Date.now(),meta=page4BuildMeta_(src),metaMs=Date.now()-metaStarted;
- filtersByMode=filtersByMode||{};
- const aggregateStarted=Date.now();
- const dataSO=page4BuildData_(src,meta,Object.assign({},filtersByMode.so||{},{mode:'SO'}));
- const dataSOO=page4BuildData_(src,meta,Object.assign({},filtersByMode.soo||{},{mode:'SOO'}));
- const aggregateMs=Date.now()-aggregateStarted;
- const diagnostics={source:src.sourceName,sourceRows:src.sourceRows,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started};
- dataSO.diagnostics=diagnostics;dataSOO.diagnostics=diagnostics;
- return {dataSO:dataSO,dataSOO:dataSOO,diagnostics:diagnostics};
+ return page34CachedPayload_('p4bothsku',filtersByMode||{},true,function(){
+  const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
+  const metaStarted=Date.now(),meta=page4BuildMeta_(src),metaMs=Date.now()-metaStarted;
+  filtersByMode=filtersByMode||{};
+  const aggregateStarted=Date.now();
+  const dataSO=page4BuildData_(src,meta,Object.assign({},filtersByMode.so||{},{mode:'SO'}));
+  const dataSOO=page4BuildData_(src,meta,Object.assign({},filtersByMode.soo||{},{mode:'SOO'}));
+  const aggregateMs=Date.now()-aggregateStarted;
+  const diagnostics={source:src.sourceName,sourceRows:src.sourceRows,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started};
+  dataSO.diagnostics=Object.assign({},diagnostics);dataSOO.diagnostics=Object.assign({},diagnostics);
+  return {dataSO:dataSO,dataSOO:dataSOO,diagnostics:diagnostics};
+ },75);
 }
 
 /** Read-only Page 4 source and aggregation audit. Run after RAW/INDEX parity checks. */
@@ -135,10 +139,12 @@ function auditPage4SourceIntegrity(){
 }
 
 function getPage4SkuDataUngated_(filters){
- const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
- const metaStarted=Date.now(),meta=page4BuildMeta_(src),metaMs=Date.now()-metaStarted;
- const aggregateStarted=Date.now(),data=page4BuildData_(src,meta,filters),aggregateMs=Date.now()-aggregateStarted;
- data.diagnostics={source:src.sourceName,sourceRows:src.sourceRows,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started};return data;
+ return page34CachedPayload_('p4sku',filters||{},true,function(){
+  const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
+  const metaStarted=Date.now(),meta=page4BuildMeta_(src),metaMs=Date.now()-metaStarted;
+  const aggregateStarted=Date.now(),data=page4BuildData_(src,meta,filters),aggregateMs=Date.now()-aggregateStarted;
+  data.diagnostics={source:src.sourceName,sourceRows:src.sourceRows,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started};return data;
+ },75);
 }
 
 
