@@ -409,7 +409,25 @@ function publishMantulLatestStockSnapshot() {
     newSheet.getRange(1,1,values.length,headers.length).setValues(values);
     var readBack=newSheet.getRange(1,1,values.length,headers.length).getValues();
     var expectedSig=mantulStockSnapshotSignature_(values),actualSig=mantulStockSnapshotSignature_(readBack);
-    if(expectedSig!==actualSig)throw new Error('STOCK_SNAPSHOT_READBACK_MISMATCH: '+sheetName);
+    if(expectedSig!==actualSig){
+      var mismatch=null;
+      for(var ri=0;ri<Math.max(values.length,readBack.length)&&!mismatch;ri++){
+        var expectedRow=values[ri]||[],actualRow=readBack[ri]||[];
+        for(var ci=0;ci<Math.max(expectedRow.length,actualRow.length);ci++){
+          var ev=mantulStockSnapshotCanonical_(expectedRow[ci]),av=mantulStockSnapshotCanonical_(actualRow[ci]);
+          if(JSON.stringify(ev)!==JSON.stringify(av)){
+            mismatch={row:ri+1,column:ci+1,header:headers[ci]||'',expected:ev,actual:av,
+              expectedType:expectedRow[ci] instanceof Date?'Date':typeof expectedRow[ci],
+              actualType:actualRow[ci] instanceof Date?'Date':typeof actualRow[ci]};
+            break;
+          }
+        }
+      }
+      throw new Error('STOCK_SNAPSHOT_READBACK_MISMATCH: '+sheetName+' '+JSON.stringify({
+        expectedSignature:expectedSig,actualSignature:actualSig,expectedRows:values.length,actualRows:readBack.length,
+        firstMismatch:mismatch
+      }));
+    }
     var pointerKey='MANTUL_STOCK_ACTIVE_SNAPSHOT',previousPointer=props.getProperty(pointerKey)||'';
     props.setProperty(pointerKey,JSON.stringify({batchId:batchId,sheetName:sheetName,importedAt:importedAt,
       rowCount:validation.rowCount,signature:expectedSig}));
