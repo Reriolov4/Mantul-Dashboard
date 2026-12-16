@@ -75,3 +75,57 @@ function diagnosePage4StockMonitoringReadOnly() {
   Logger.log('PAGE4_STOCK_MONITORING_READBACK\\n'+JSON.stringify(summary,null,2));
   return summary;
 }
+
+/**
+ * One-time cleanup after the latest-only Stock snapshot has been published.
+ * Deletes only failed Stock write remnants and the obsolete legacy staging
+ * sheet. Preserves the active snapshot and every successful historical
+ * STOCK_SNAP_ archive. Refuses to run unless the active pointer and row count
+ * are internally consistent.
+ */
+function cleanupMantulObsoleteStockSheets() {
+  var lock=LockService.getScriptLock(),locked=false;
+  try {
+    lock.waitLock(30000);locked=true;
+    var props=PropertiesService.getScriptProperties();
+    var raw=props.getProperty('MANTUL_STOCK_ACTIVE_SNAPSHOT')||'';
+    if(!raw)throw new Error('STOCK_CLEANUP_ACTIVE_POINTER_MISSING');
+    var pointer;
+    try{pointer=JSON.parse(raw);}catch(e){throw new Error('STOCK_CLEANUP_ACTIVE_POINTER_INVALID');}
+    var activeName=String(pointer.sheetName||'').trim();
+    if(!/^STOCK_SNAP_/.test(activeName))throw new Error('STOCK_CLEANUP_ACTIVE_SNAPSHOT_NAME_INVALID');
+    var ss=getDatabase_(),active=ss.getSheetByName(activeName);
+    if(!active)throw new Error('STOCK_CLEANUP_ACTIVE_SNAPSHOT_NOT_FOUND: '+activeName);
+    var actualRows=Math.max(0,active.getLastRow()-1),expectedRows=Number(pointer.rowCount);
+    if(!Number.isSafeInteger(expectedRows)||expectedRows<1||actualRows!==expectedRows)
+      throw new Error('STOCK_CLEANUP_ACTIVE_SNAPSHOT_ROWCOUNT_MISMATCH: '+JSON.stringify({
+        sheet:activeName,expectedRows:expectedRows,actualRows:actualRows
+      }));
+    var headers=active.getRange(1,1,1,active.getLastColumn()).getDisplayValues()[0]
+      .map(function(v){return String(v||'').trim();});
+    ['SNAPSHOT_ID','SOURCE_KEY','ENTITY','ITEM_CODE','GOOD_STOCK','BDP','CLOSING_STOCK']
+      .forEach(function(h){if(headers.indexOf(h)<0)throw new Error('STOCK_CLEANUP_ACTIVE_SCHEMA_INVALID: '+h);});
+    var candidates=ss.getSheets().filter(function(sheet){
+      var name=sheet.getName();
+      return name!==activeName && (/^STOCK_FAILED_/.test(name)||name==='DRIVE_IMPORT_STOCK_STAGING');
+    });
+    var removed=[];
+    candidates.forEach(function(sheet){
+      var name=sheet.getName();
+      ss.deleteSheet(sheet);
+      removed.push(name);
+    });
+    var result={
+      ok:true,activeSnapshot:activeName,activeRows:actualRows,
+      removedSheets:removed,removedCount:removed.length,
+      preservedSuccessfulSnapshots:ss.getSheets().filter(function(sheet){
+        return /^STOCK_SNAP_/.test(sheet.getName());
+      }).map(function(sheet){return sheet.getName();}),
+      note:'Only STOCK_FAILED_* and obsolete DRIVE_IMPORT_STOCK_STAGING were removed. Active and successful archived STOCK_SNAP_* sheets were preserved.'
+    };
+    Logger.log('MANTUL OBSOLETE STOCK SHEET CLEANUP\\n'+JSON.stringify(result,null,2));
+    return result;
+  } finally {
+    if(locked)lock.releaseLock();
+  }
+}
