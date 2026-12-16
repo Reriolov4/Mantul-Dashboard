@@ -26,64 +26,56 @@ function mantulRollingClose_(a, b) {
 
 function mantulRollingSourceTail_(raw) {
   const last = mantulRawLastDataRow_(raw);
-  if (last < 3) throw new Error('ROLLING_RAW_TOO_SHORT');
+  if (last < 2) throw new Error('ROLLING_RAW_TOO_SHORT');
   const pairs = raw.getRange(2, 1, last - 1, 2).getValues();
   const periodAt = i => mantulRollingPeriod_(pairs[i][0], pairs[i][1]);
   const latest = periodAt(pairs.length - 1);
   if (!latest) throw new Error('ROLLING_RAW_LAST_PERIOD_INVALID');
-  let i = pairs.length - 1;
-  while (i >= 0 && periodAt(i) === latest) i--;
-  if (i < 0) throw new Error('ROLLING_RAW_PREVIOUS_PERIOD_MISSING');
-  const previous = periodAt(i);
-  if (mantulRollingNextPeriod_(previous) !== latest)
-    throw new Error('ROLLING_RAW_PERIODS_NOT_CONSECUTIVE:' + previous + '>' + latest);
-  while (i >= 0 && periodAt(i) === previous) i--;
-  const start = i + 1;
-  for (let j = 0; j < start; j++) {
-    const p = periodAt(j);
-    if (p === previous || p === latest) throw new Error('ROLLING_RAW_TARGET_PERIOD_NOT_CONTIGUOUS:' + p);
+  const previous = (function(p){const m=p.match(/^(\\d{4})-(\\d{2})$/);let y=Number(m[1]),mo=Number(m[2])-1;if(mo<1){y--;mo=12;}return y+'-'+String(mo).padStart(2,'0');})(latest);
+  let latestStart=pairs.length-1;
+  while(latestStart>0&&periodAt(latestStart-1)===latest)latestStart--;
+  let start=latestStart;
+  if(latestStart>0&&periodAt(latestStart-1)===previous){
+    start=latestStart-1;
+    while(start>0&&periodAt(start-1)===previous)start--;
   }
-  const rows = raw.getRange(start + 2, 1, last - start - 1, RAW_SALES_COLUMN_COUNT).getValues();
-  const metrics = {};
-  metrics[previous] = {rows:0,value:0,carton:0};
-  metrics[latest] = {rows:0,value:0,carton:0};
-  rows.forEach(r => {
-    const p = mantulRollingPeriod_(r[0], r[1]), x = metrics[p];
-    if (!x) throw new Error('ROLLING_RAW_UNEXPECTED_PERIOD:' + p);
-    x.rows++; x.value += Number(r[RAW_SALES_COL.VALUE]) || 0;
-    x.carton += Number(r[RAW_SALES_COL.CARTON]) || 0;
+  for(let j=0;j<start;j++){
+    const p=periodAt(j);
+    if(p===previous||p===latest)throw new Error('ROLLING_RAW_TARGET_PERIOD_NOT_CONTIGUOUS:'+p);
+  }
+  const rows=raw.getRange(start+2,1,last-start-1,RAW_SALES_COLUMN_COUNT).getValues();
+  const metrics={};metrics[previous]={rows:0,value:0,carton:0};metrics[latest]={rows:0,value:0,carton:0};
+  rows.forEach(r=>{
+    const p=mantulRollingPeriod_(r[0],r[1]),x=metrics[p];
+    if(!x)throw new Error('ROLLING_RAW_UNEXPECTED_PERIOD:'+p);
+    x.rows++;x.value+=Number(r[RAW_SALES_COL.VALUE])||0;x.carton+=Number(r[RAW_SALES_COL.CARTON])||0;
   });
-  const hash = Utilities.base64Encode(Utilities.computeDigest(
-    Utilities.DigestAlgorithm.SHA_256, JSON.stringify(rows)));
+  const hash=Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(rows)));
   return {startRow:start+2,lastRow:last,rows:rows.length,periods:[previous,latest],
     previousPeriod:previous,latestPeriod:latest,values:rows,metrics:metrics,hash:hash};
 }
-
 function mantulRollingFindTail_(sheet, periods, label) {
-  const last = sheet.getLastRow();
-  if (last < 2) throw new Error('ROLLING_TARGET_EMPTY:' + label);
-  const pairs = sheet.getRange(2,1,last-1,2).getValues();
-  const target = new Set(periods);
-  let first = -1, latestAtEnd = false;
-  for (let i=0;i<pairs.length;i++) {
+  const last=sheet.getLastRow();
+  if(last<2)throw new Error('ROLLING_TARGET_EMPTY:'+label);
+  const pairs=sheet.getRange(2,1,last-1,2).getValues(),target=new Set(periods);
+  let first=-1;
+  for(let i=0;i<pairs.length;i++){
     const p=mantulRollingPeriod_(pairs[i][0],pairs[i][1]);
-    if (target.has(p) && first<0) first=i;
-    if (first>=0 && !target.has(p)) throw new Error('ROLLING_TARGET_PERIODS_NOT_TAIL:' + label + ':' + p);
+    if(target.has(p)&&first<0)first=i;
+    if(first>=0&&!target.has(p))throw new Error('ROLLING_TARGET_PERIODS_NOT_TAIL:'+label+':'+p);
   }
-  if (first<0) return {startRow:last+1,lastRow:last,rows:0,append:true};
-  const found=new Set();
-  let prior='';
+  if(first<0)return {startRow:last+1,lastRow:last,rows:0,append:true};
+  const found=new Set();let prior='';
   for(let i=first;i<pairs.length;i++){
     const p=mantulRollingPeriod_(pairs[i][0],pairs[i][1]);
-    if(!target.has(p))throw new Error('ROLLING_TARGET_TAIL_INVALID:' + label + ':' + p);
+    if(!target.has(p))throw new Error('ROLLING_TARGET_TAIL_INVALID:'+label+':'+p);
     if(prior&&prior!==p&&mantulRollingNextPeriod_(prior)!==p)
-      throw new Error('ROLLING_TARGET_PERIOD_ORDER_INVALID:' + label);
+      throw new Error('ROLLING_TARGET_PERIOD_ORDER_INVALID:'+label);
     found.add(p);prior=p;
   }
-  if(periods.some(p=>!found.has(p)))throw new Error('ROLLING_TARGET_PERIOD_MISSING:' + label + ':' + periods.filter(p=>!found.has(p)).join(','));
-  return {startRow:first+2,lastRow:last,rows:last-(first+2)+1,append:false};
+  if(!found.has(periods[1]))throw new Error('ROLLING_TARGET_LATEST_PERIOD_MISSING:'+label+':'+periods[1]);
+  return {startRow:first+2,lastRow:last,rows:last-first-1,append:false,foundPeriods:Array.from(found)};
 }
-
 function mantulRollingP34Rows_(rawRows) {
   return rawRows.map(r => [r[0],r[1],r[2],r[9],r[10],r[8],r[16],r[6],r[5],r[19],
     r[21],r[14],r[18],r[17],Number(r[12])||0,Number(r[7])||0,r[24],r[15],1]);
