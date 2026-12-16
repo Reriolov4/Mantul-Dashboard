@@ -72,8 +72,22 @@ function page34ReadEventIndex_(){
  if(!index||index.getLastRow()<2)throw new Error('P2_EVENT_INDEX belum siap atau kedaluwarsa. Jalankan refreshMantulDashboard() terlebih dahulu.');
  const fact=page34FactReady_(ss,index);
  if(fact){
-  const values=fact.getRange(2,1,fact.getLastRow()-1,PAGE34_FACT_HEADERS_.length).getValues();
-  return {sheet:fact,rows:values.map(r=>r.slice(0,18).concat([Number(r[18])||1])),source:PAGE34_FACT_SHEET_};
+  // Page 3 consumes 15 of the 19 P34 columns. Avoid transferring unused
+  // CUSTOMER CODE, SALESMAN and SUB_DIST cells on every cold read.
+  const n=fact.getLastRow()-1,blocks=[
+   {start:0,end:2,values:fact.getRange(2,1,n,3).getValues()},
+   {start:4,end:11,values:fact.getRange(2,5,n,8).getValues()},
+   {start:13,end:15,values:fact.getRange(2,14,n,3).getValues()},
+   {start:18,end:18,values:fact.getRange(2,19,n,1).getValues()}
+  ];
+  const readers={};blocks.forEach(b=>{for(let col=b.start;col<=b.end;col++)readers[col]={values:b.values,offset:col-b.start};});
+  const rows=new Array(n);
+  for(let i=0;i<n;i++){
+   const row=new Array(PAGE34_FACT_HEADERS_.length).fill('');
+   Object.keys(readers).forEach(k=>{const col=Number(k),src=readers[col];row[col]=src.values[i][src.offset];});
+   row[18]=Number(row[18])||1;rows[i]=row;
+  }
+  return {sheet:fact,rows:rows,source:PAGE34_FACT_SHEET_};
  }
  return page34ReadRawIndex_();
 }
