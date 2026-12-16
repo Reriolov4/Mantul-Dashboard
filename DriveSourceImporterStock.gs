@@ -294,3 +294,131 @@ function previewMantulStockExceptionReportReadOnly() {
   Logger.log('MANTUL STOCK EXCEPTION REPORT READ-ONLY\n'+JSON.stringify(result,null,2));
   return result;
 }
+
+
+/** Stable local signature for exact Stock snapshot read-back verification. */
+function mantulStockSnapshotSignature_(value) {
+  var s=JSON.stringify(value),h=2166136261;
+  for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
+  return ('00000000'+(h>>>0).toString(16)).slice(-8);
+}
+
+/**
+ * Validate a complete six-source Stock snapshot before publication.
+ * Unknown SKU and blank UOM are review warnings; incomplete sources, blank
+ * item codes, duplicate entity+SKU keys, unstable revisions and negatives block.
+ */
+function mantulStockSnapshotValidate_(sources) {
+  var blockers=[],warnings=[],rows=0,sourceKeys=Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_).filter(function(k){
+    return MANTUL_DRIVE_SOURCE_REGISTRY_[k].kind==='stock';
+  }).sort();
+  var actual=(sources||[]).map(function(s){return s.sourceKey;}).sort();
+  if(JSON.stringify(actual)!==JSON.stringify(sourceKeys))blockers.push({code:'STOCK_SOURCE_SET_INCOMPLETE'});
+  var seen={};
+  (sources||[]).forEach(function(s){
+    if(!s.revisionStable)blockers.push({code:'STOCK_SOURCE_REVISION_UNSTABLE',sourceKey:s.sourceKey});
+    if(!(s.rows||[]).length)blockers.push({code:'STOCK_SOURCE_EMPTY',sourceKey:s.sourceKey});
+    (s.rows||[]).forEach(function(r,i){
+      rows++;
+      var code=mantulDriveCode_(r.itemCode),entity=String(r.entity||'');
+      if(!code)blockers.push({code:'STOCK_ITEM_CODE_BLANK',sourceKey:s.sourceKey,row:i+1});
+      var key=entity+'|'+code;
+      if(code&&seen[key])blockers.push({code:'STOCK_DUPLICATE_ENTITY_SKU',sourceKey:s.sourceKey,key:key});
+      if(code)seen[key]=true;
+      ['goodStock','bdp','closingStock'].forEach(function(k){
+        if(r[k]!==null&&r[k]!==undefined&&Number(r[k])<0)
+          blockers.push({code:'STOCK_NEGATIVE_QUANTITY',sourceKey:s.sourceKey,row:i+1,measure:k});
+      });
+      if(code&&!r.skuMapped)warnings.push({code:'UNKNOWN_STOCK_SKU',sourceKey:s.sourceKey,itemCode:code,itemName:r.itemName||''});
+      if(!String(r.uomStd||'').trim()&&!String(r.uomTrans||'').trim())
+        warnings.push({code:'STOCK_UOM_MISSING',sourceKey:s.sourceKey,itemCode:code});
+    });
+  });
+  return {ok:blockers.length===0,sourceCount:(sources||[]).length,rowCount:rows,
+    blockers:blockers,warnings:warnings,unknownSkuRows:warnings.filter(function(x){return x.code==='UNKNOWN_STOCK_SKU';}).length,
+    missingUomRows:warnings.filter(function(x){return x.code==='STOCK_UOM_MISSING';}).length};
+}
+
+/**
+ * Publish latest Stock balances as a new immutable snapshot sheet. The active
+ * pointer changes only after every source is stable and the full sheet read-back
+ * matches. Previous snapshots are retained but inactive; no balances are appended.
+ * Run manually only after reviewing previewMantulStockSnapshotReadOnly().
+ */
+function publishMantulLatestStockSnapshot() {
+  var lock=LockService.getScriptLock(),locked=false,newSheet=null,props=PropertiesService.getScriptProperties();
+  try{
+    lock.waitLock(30000);locked=true;
+    var started=Date.now(),importedAt=new Date().toISOString(),sourceKeys=Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_).filter(function(k){
+      return MANTUL_DRIVE_SOURCE_REGISTRY_[k].kind==='stock';
+    }).sort();
+    var masters=mantulDriveBuildMasters_(),sources=[],sourceErrors=[],rowsIndex=0;
+    sourceKeys.forEach(function(key){
+      var fileId=mantulDriveSourceFileId_(key),before=Drive.Files.get(fileId,{fields:'id,name,modifiedTime,md5Checksum',supportsAllDrives:true});
+      var loaded=mantulDriveReadMatrix_(fileId),parsed=mantulDriveParseStock_(key,loaded.sheets);
+      var after=Drive.Files.get(fileId,{fields:'id,name,modifiedTime,md5Checksum',supportsAllDrives:true});
+      var stable=mantulImportSourceRevisionMatches_?
+        mantulImportSourceRevisionMatches_({md5Checksum:before.md5Checksum,modifiedTime:before.modifiedTime},
+          {md5Checksum:after.md5Checksum,modifiedTime:after.modifiedTime}):
+        (!!before.md5Checksum&&before.md5Checksum===after.md5Checksum);
+      var rows=(parsed.rows||[]).map(function(r){
+        var code=mantulDriveCode_(r.itemCode);
+        return {sourceKey:key,sourceName:after.name||before.name||'',fileId:fileId,
+          modifiedTime:after.modifiedTime||'',md5Checksum:after.md5Checksum||'',
+          entity:String(r.entity||''),itemCode:code,itemName:String(r.itemName||''),
+          goodStock:r.goodStock===undefined?null:r.goodStock,bdp:r.bdp===undefined?null:r.bdp,
+          closingStock:r.closingStock===undefined?null:r.closingStock,
+          uomStd:String(r.uomStd||''),uomTrans:String(r.uomTrans||''),
+          reportDate:r.reportDate?JSON.stringify(r.reportDate):'',
+          skuMapped:!!(masters.sku&&masters.sku[code]),sourceRowIndex:rowsIndex_++};
+      });
+      sources.push({sourceKey:key,sourceName:after.name||before.name||'',fileId:fileId,
+        modifiedTime:after.modifiedTime||'',md5Checksum:after.md5Checksum||'',revisionStable:stable,rows:rows});
+    });
+    var validation=mantulStockSnapshotValidate_(sources);
+    if(!validation.ok)throw new Error('STOCK_SNAPSHOT_PUBLISH_BLOCKED: '+JSON.stringify(validation.blockers.slice(0,30)));
+    // Recheck all six source revisions immediately before writing the new snapshot.
+    sources.forEach(function(s){
+      var meta=Drive.Files.get(s.fileId,{fields:'id,modifiedTime,md5Checksum',supportsAllDrives:true});
+      var same=(s.md5Checksum&&meta.md5Checksum)?s.md5Checksum===meta.md5Checksum:
+        s.modifiedTime===String(meta.modifiedTime||'');
+      if(!same)throw new Error('STOCK_SOURCE_CHANGED_BEFORE_PUBLISH: '+s.sourceKey);
+    });
+    var batchId='STK-'+Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyyMMdd-HHmmss')+'-'+Utilities.getUuid().slice(0,8);
+    var sheetName=('STOCK_SNAP_'+batchId.replace(/[^A-Za-z0-9_]/g,'_')).slice(0,99);
+    var ss=getDatabase_();
+    if(ss.getSheetByName(sheetName))throw new Error('STOCK_SNAPSHOT_BATCH_COLLISION: '+sheetName);
+    newSheet=ss.insertSheet(sheetName);
+    var headers=['SNAPSHOT_ID','IMPORTED_AT','SOURCE_KEY','SOURCE_NAME','SOURCE_FILE_ID','SOURCE_MODIFIED_TIME','SOURCE_MD5',
+      'ENTITY','ITEM_CODE','ITEM_NAME','GOOD_STOCK','BDP','CLOSING_STOCK','UOM_STD','UOM_TRANS','REPORT_DATE','SKU_MAPPED','SOURCE_ROW_INDEX'];
+    var values=[headers];
+    sources.forEach(function(s){s.rows.forEach(function(r){
+      values.push([batchId,importedAt,r.sourceKey,r.sourceName,r.fileId,r.modifiedTime,r.md5Checksum,
+        r.entity,r.itemCode,r.itemName,r.goodStock,r.bdp,r.closingStock,r.uomStd,r.uomTrans,r.reportDate,r.skuMapped,r.sourceRowIndex]);
+    });});
+    newSheet.getRange(1,1,values.length,headers.length).setValues(values);
+    var readBack=newSheet.getRange(1,1,values.length,headers.length).getValues();
+    var expectedSig=mantulStockSnapshotSignature_(values),actualSig=mantulStockSnapshotSignature_(readBack);
+    if(expectedSig!==actualSig)throw new Error('STOCK_SNAPSHOT_READBACK_MISMATCH: '+sheetName);
+    var pointerKey='MANTUL_STOCK_ACTIVE_SNAPSHOT',previousPointer=props.getProperty(pointerKey)||'';
+    props.setProperty(pointerKey,JSON.stringify({batchId:batchId,sheetName:sheetName,importedAt:importedAt,
+      rowCount:validation.rowCount,signature:expectedSig}));
+    var pointer=props.getProperty(pointerKey)||'';
+    var parsedPointer=null;try{parsedPointer=JSON.parse(pointer);}catch(ignore){}
+    if(!parsedPointer||parsedPointer.batchId!==batchId){
+      if(previousPointer)props.setProperty(pointerKey,previousPointer);else props.deleteProperty(pointerKey);
+      throw new Error('STOCK_SNAPSHOT_ACTIVE_POINTER_CONFIRMATION_FAILED');
+    }
+    return {ok:true,status:'PUBLISHED_ACTIVE_SNAPSHOT',batchId:batchId,sheetName:sheetName,
+      importedAt:importedAt,rowCount:validation.rowCount,sourceCount:sources.length,
+      signature:expectedSig,previousSnapshotRetained:true,previousSnapshotActive:false,
+      warnings:validation.warnings,unknownSkuRows:validation.unknownSkuRows,
+      missingUomRows:validation.missingUomRows,elapsedMs:Date.now()-started,
+      note:'Snapshot baru menjadi satu-satunya snapshot aktif. Snapshot lama tetap tersimpan sebagai arsip dan tidak boleh dijumlahkan.'};
+  }catch(err){
+    if(newSheet){
+      try{newSheet.setName(('STOCK_FAILED_'+Date.now()).slice(0,99));}catch(ignore){}
+    }
+    throw err;
+  }finally{if(locked)lock.releaseLock();}
+}
