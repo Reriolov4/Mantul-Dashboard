@@ -72,9 +72,11 @@ function getPage4StockMonitoringUngated_(database) {
     note:'Good Stock = GOOD_STOCK + CLOSING_STOCK; BDP GMP/DB = 0. Stock = Good Stock + BDP; Stock in Carton = Stock / SKU UOM; Value Stock = Stock QTY × SKU HARGA per unit. Nilai kosong tetap null.'};
 }
 function page4StockValue_(qty,uom,harga) {
-  if(qty===null||qty===undefined||qty===''||uom===null||uom===undefined||uom===''||harga===null||harga===undefined||harga==='')return null;
-  var q=Number(qty),u=Number(uom),p=Number(harga);
-  if(!Number.isFinite(q)||!Number.isFinite(u)||u<=0||!Number.isFinite(p))return null;
+  // HARGA is per unit; monetary stock value is QTY × unit price.
+  // UOM is intentionally not a dependency here; it is only used for carton conversion.
+  if(qty===null||qty===undefined||qty===''||harga===null||harga===undefined||harga==='')return null;
+  var q=Number(qty),p=Number(harga);
+  if(!Number.isFinite(q)||!Number.isFinite(p))return null;
   return q*p;
 }
 function getPage4StockMonitoring() {
