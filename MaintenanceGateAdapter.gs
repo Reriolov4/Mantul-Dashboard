@@ -1238,6 +1238,14 @@ function testMantulMaintenanceGateLeaseAdapter() {
   mantulGateReleaseLeaseWithDeps_(deps,first.id);
   const ready = mantulGateQuiesceWithDeps_(deps);
   check('ZERO_LEASES_REACH_MAINTENANCE_READY',ready.ok && ready.ready && ready.phase==='MAINTENANCE_READY',ready);
+  const rollingMaintenanceLease=mantulGateAcquireLeaseWithDeps_(deps,'REFRESH_ROLLING_TWO_MONTH');
+  check('MAINTENANCE_READY_ADMITS_ONLY_GUARDED_ROLLING_REFRESH',
+    rollingMaintenanceLease.kind==='REFRESH_ROLLING_TWO_MONTH',rollingMaintenanceLease);
+  mantulGateReleaseLeaseWithDeps_(deps,rollingMaintenanceLease.id);
+  let unrelatedMaintenanceLeaseDenied=false;
+  try { mantulGateAcquireLeaseWithDeps_(deps,'UNRELATED_WRITE'); }
+  catch(err) { unrelatedMaintenanceLeaseDenied=String(err.message)==='MAINTENANCE_GATE_CLOSED:MAINTENANCE_READY'; }
+  check('MAINTENANCE_READY_REJECTS_UNRELATED_WRITE',unrelatedMaintenanceLeaseDenied,null);
 
   // Full import can register after CLOSE because its begin lease is still active.
   resetTestStore();
