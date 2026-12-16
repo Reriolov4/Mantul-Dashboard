@@ -76,3 +76,12 @@ The dominant cost is full-sheet read volume, not aggregation. Page 2 filtered re
 
 ## Status and release estimate
 Functional scope is substantially built, but the remaining work is release-critical: Stock carton/DOI/PO integration, numeric validation, and Page 2–4 read performance. A reasonable working estimate is **about 80–85% functional completion**, not 80–85% release readiness. The remaining 15–20% contains high-risk integration and performance items; do not present the dashboard as fully finished until those pass.
+
+
+## 2026-12-17 implementation update
+- Page 4 Stock Monitoring now joins the active Stock snapshot to Sheet SKU by exact `ITEM_CODE`; row quantities are converted to cartons by dividing by SKU master UOM. Null quantities and invalid UOMs remain distinct and are not coerced to zero.
+- Stock table now shows Subdist, Kode Item, Nama SKU, Good Stock (Karton), BDP (Karton), Closing Stock (Karton), and Value Stock. Value Stock is calculated as Closing Stock (Karton) × SKU HARGA; HARGA=0 is marked inactive.
+- Page 4 sales master lookup now uses `ITEM_CODE`, not `SKU` / `PRODUCT_DESC` aliases.
+- Syntax checks passed for the four changed runtime files. Live Apps Script execution and production row-level numeric parity remain pending.
+- Owner's latest agreed DOI formula: `Value Stock / average six-month sales VALUE × 30`; PO target: 45 days. DOI/DOI Akhir/Saran PO are not yet wired into the table and must be completed/validated before claiming Page 4 stock integration is finished.
+- Page 2/3/4 filtered-read performance remains unresolved; target is below 5 seconds per page and must be measured, not assumed. No sales rebuild, stock re-import, or Web App deployment was performed.
