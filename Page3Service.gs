@@ -96,14 +96,17 @@ function page34ReadModelCacheVersion_(includeSkuMaster) {
     const sku=ss.getSheetByName(SKU_SHEET_NAME);
     if(!sku||sku.getLastRow()<2)throw new Error('Sheet SKU belum tersedia atau belum berisi master produk.');
     const headers=sku.getRange(1,1,1,sku.getLastColumn()).getDisplayValues()[0].map(v=>String(v||'').trim());
-    const map={sku:page4HeaderIndex_(headers,['SKU','PRODUCT_DESC'],'SKU master SKU / PRODUCT_DESC'),
+    const map={sku:page4HeaderIndex_(headers,['ITEM_CODE'],'SKU master ITEM_CODE'),
       subbrand:page4HeaderIndex_(headers,['SUB_BRAND','SUB BRAND','SUBBRAND'],'SKU master SUB_BRAND'),
       brand:page4HeaderIndex_(headers,['BRAND'],'SKU master BRAND'),
-      category:page4HeaderIndex_(headers,['CATEGORY'],'SKU master CATEGORY')};
+      category:page4HeaderIndex_(headers,['CATEGORY'],'SKU master CATEGORY'),
+      uom:page4HeaderIndex_(headers,['UOM'],'SKU master UOM'),
+      price:page4HeaderIndex_(headers,['HARGA'],'SKU master HARGA')};
     const n=sku.getLastRow()-1,selected={};
     Object.keys(map).forEach(k=>selected[k]=sku.getRange(2,map[k]+1,n,1).getValues().map(r=>r[0]));
     const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,JSON.stringify(selected),Utilities.Charset.UTF_8);
     parts.push('sku-master',sku.getSheetId(),sku.getLastRow(),sku.getLastColumn(),Utilities.base64EncodeWebSafe(digest));
+    parts.push('active-stock-snapshot',props.getProperty('MANTUL_STOCK_ACTIVE_SNAPSHOT')||'');
   }
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,parts.join('|'),Utilities.Charset.UTF_8);
   return Utilities.base64EncodeWebSafe(digest).replace(/=+$/g,'');
