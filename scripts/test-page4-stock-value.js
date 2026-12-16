@@ -40,7 +40,9 @@ check('Expanded matrices grow naturally without a fixed height cap',
   page4Html.includes('#p4View .p4-scroll.p4-expanded{') &&
   page4Html.includes('height:auto!important;') &&
   page4Html.includes('max-height:none!important;'), true);
+check('Both matrices expose the same eight stock measures in their shared renderer',
+  ['GOOD STOCK (QTY)','BDP (QTY)','STOCK (QTY)','STOCK IN CARTON','VALUE STOCK','DOI','DOI AKHIR','SARAN PO (KARTON)'].every(label => page4Scripts.includes(label)), true);
 check('SO and SOO matrix containers are both present',
   page4Html.includes('id="p4SkuTableSO"') && page4Html.includes('id="p4SkuTableSOO"'), true);
 console.log('PASS static UI contract checks');
-console.log('Page 4 stock math: ' + passed + '/15 assertions passed; static contracts passed.');
+console.log('Page 4 stock math: ' + passed + '/16 assertions passed; static contracts passed.');
