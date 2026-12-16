@@ -48,3 +48,30 @@ function getPage4StockMonitoringUngated_() {
 function getPage4StockMonitoring() {
   return mantulGateRunRead_('PAGE4_STOCK_MONITORING',function(){return getPage4StockMonitoringUngated_();});
 }
+
+/**
+ * READ-ONLY diagnostic for Apps Script Editor.
+ * Logs a compact summary because Editor does not display returned objects
+ * from manually executed functions in a consistent way.
+ */
+function diagnosePage4StockMonitoringReadOnly() {
+  var result=getPage4StockMonitoring();
+  if(!result||result.ok!==true)throw new Error('PAGE4_STOCK_MONITORING_READBACK_INVALID');
+  var summary={
+    ok:result.ok,
+    readOnly:result.readOnly,
+    snapshot:result.snapshot,
+    batchId:result.batchId,
+    importedAt:result.importedAt,
+    rowCount:result.rowCount,
+    sourceCount:result.sourceCount,
+    bySource:result.bySource,
+    mappedRows:result.mappedRows,
+    unknownRows:result.unknownRows,
+    zeroCounts:result.zeroCounts,
+    blankCounts:result.blankCounts,
+    note:result.note
+  };
+  Logger.log('PAGE4_STOCK_MONITORING_READBACK\\n'+JSON.stringify(summary,null,2));
+  return summary;
+}
