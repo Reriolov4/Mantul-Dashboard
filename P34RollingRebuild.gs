@@ -145,7 +145,16 @@ function p34RollingAuditCore_() {
   const ss = getDatabase_(), props = PropertiesService.getScriptProperties();
   const index = ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
   const fact = ss.getSheetByName(PAGE34_FACT_SHEET_);
-  const readyIndex = index && mantulGetReadyReadIndex_() === index;
+  const raw = ss.getSheetByName(RAW_DATA_SHEET_NAME);
+  const rawLastRow = raw ? mantulRawLastDataRow_(raw) : 1;
+  const expectedIndexLastRow = Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW') || 0);
+  const rawRevision = mantulGetRawRevision_() || '';
+  const indexRevision = props.getProperty('MANTUL_READ_INDEX_SOURCE_REVISION') || '';
+  const readyIndex = !!(raw && index && props.getProperty('MANTUL_READ_INDEX_STATUS') === 'COMPLETE' &&
+    props.getProperty('MANTUL_READ_INDEX_SOURCE_ID') === ss.getId() &&
+    expectedIndexLastRow === index.getLastRow() && rawLastRow === expectedIndexLastRow &&
+    index.getLastColumn() === RAW_SALES_COLUMN_COUNT &&
+    !(rawRevision && indexRevision && rawRevision !== indexRevision));
   if (!readyIndex) return {ok: false, readOnly: true, safeToRun: false, reason: 'READ_INDEX_NOT_READY'};
   const header = index.getRange(1, 1, 1, RAW_SALES_COLUMN_COUNT).getDisplayValues()[0].map(page2HeaderKey_);
   const sourceHeadersOk = RAW_SALES_HEADERS.every((v, i) => header[i] === page2HeaderKey_(v));
@@ -164,7 +173,7 @@ function p34RollingAuditCore_() {
     spreadsheetId: ss.getId(),
     source: {sheet: MANTUL_READ_INDEX_SHEET_, rows: index.getLastRow() - 1, headersOk: sourceHeadersOk, tail: sourceTail},
     target: {sheet: PAGE34_FACT_SHEET_, rows: fact ? Math.max(0, fact.getLastRow() - 1) : 0, headersOk: factHeadersOk, tail: factTail},
-    targetPeriods: sourceTail.periods,
+    targetPeriods: sourceTail ? sourceTail.periods : [],
     gate: gate,
     allocatedCells: allocatedCells,
     cellLimit: 10000000,
