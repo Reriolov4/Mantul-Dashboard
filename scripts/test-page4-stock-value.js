@@ -2,6 +2,8 @@ const fs = require('fs');
 const vm = require('vm');
 const stockSource = fs.readFileSync('Page4StockService.gs', 'utf8');
 const page4Source = fs.readFileSync('Page4Service.gs', 'utf8');
+const page4Html = fs.readFileSync('Page4.html', 'utf8');
+const page4Scripts = fs.readFileSync('Page4Scripts.html', 'utf8');
 const context = {};
 vm.createContext(context);
 vm.runInContext(stockSource, context);
@@ -26,5 +28,19 @@ if (!stockSource.includes('Value Stock = Stock in Carton × SKU HARGA')) throw n
 if (!page4Source.includes('goodStockValue/x.avg6*30')) throw new Error('DOI must use Good Stock value');
 if (!page4Source.includes('availableValue/x.avg6*30')) throw new Error('DOI Akhir should be based on total stock value');
 if (!page4Source.includes('page4SuggestedPoCarton_(x.avg6,stock.price,stock.stockCarton,45)')) throw new Error('Matrix PO must use carton-based target helper');
-console.log('PASS static contract checks');
-console.log('Page 4 stock math: ' + passed + '/10 assertions passed; static contracts passed.');
+check('Stock Monitoring follows the requested seven-entity order',
+  page4Scripts.includes("['EPM BAC','EPM LSE','GMP BAC','GMP LSE','GMP LGS','DB MBO','DB BAC']"), true);
+check('Both SO and SOO matrices render through the shared stock-cell renderer',
+  page4Scripts.includes("p4RenderOne(p4DataSO,'p4SkuTableSO','SO')") &&
+  page4Scripts.includes("p4RenderOne(p4Data,'p4SkuTableSOO','SOO')") &&
+  page4Scripts.includes('p4StockCells(items)'), true);
+check('Brand accordion does not move SKU rows away from their Brand',
+  !page4Scripts.slice(page4Scripts.indexOf('function p4ToggleBrand('), page4Scripts.indexOf('function p4Render()', page4Scripts.indexOf('function p4ToggleBrand('))).includes('insertBefore'), true);
+check('Expanded matrices grow naturally without a fixed height cap',
+  page4Html.includes('#p4View .p4-scroll.p4-expanded{') &&
+  page4Html.includes('height:auto!important;') &&
+  page4Html.includes('max-height:none!important;'), true);
+check('SO and SOO matrix containers are both present',
+  page4Html.includes('id="p4SkuTableSO"') && page4Html.includes('id="p4SkuTableSOO"'), true);
+console.log('PASS static UI contract checks');
+console.log('Page 4 stock math: ' + passed + '/15 assertions passed; static contracts passed.');
