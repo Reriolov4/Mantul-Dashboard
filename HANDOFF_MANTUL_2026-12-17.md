@@ -115,3 +115,11 @@ This section supersedes the earlier immediate-work-order statements that DOI/PO 
 - Null source quantities remain null where required; GMP/DB BDP is an explicit numeric zero. No Sales/Stock import, RAW/P1/INDEX/FACT mutation, or Web App deployment was performed.
 - Source commits: `07b86fe` (stock calculation), `d44992a` (matrix join), `ea5edd2` (table labels), `692b69b` (render), `7dfdb85` (diagnostic preservation), `7bac4fa` and `827bd3e` (final rendering and DOI display alignment). Workflow run 1703 passed; final source-sync run 1708 is queued/pending at note time. Do not call the final source push successful until run 1708 completes.
 - Live Apps Script row-level parity and runtime timing are still pending. The correction addresses stock measure semantics; it does not by itself prove the slow Page 4 fact-read path is optimized or below the 5-second target.
+
+## 2026-12-17 follow-up — Value Stock unit correction and table polish
+- Corrected the earlier incorrect Stock QTY × HARGA calculation. Value Stock is now (Stock QTY / SKU Master UOM) × SKU Master HARGA; Good Stock value uses the same carton conversion on Good Stock QTY. This assumes SKU Master HARGA is price per carton, consistent with the owner's confirmed formula.
+- Good Stock remains GOOD_STOCK + CLOSING_STOCK in QTY. Both source components must be present; an incomplete pair remains null rather than treating a missing component as zero.
+- DOI remains Good Stock Value / AVG 6M VALUE × 30. DOI Akhir uses total Stock Value (Good Stock + BDP). The 45-day Saran PO is calculated in cartons: MAX(0, CEILING((AVG6 VALUE / 30 × 45 / HARGA) − Stock Carton)); no PO is emitted for invalid/inactive SKU or zero average sales.
+- Improved Page 4 table legibility with softer row striping/hover, clearer headers, numeric alignment, and more readable Stock Monitoring layout. Existing SO/SOO grouping, filters, sticky panes, and horizontally scrollable behavior are retained.
+- Added focused Node contract tests for carton-based Value Stock, blank/zero handling, invalid UOM, 45-day PO conversion, zero PO coverage, and upward carton rounding. Workflow now runs these tests before clasp push.
+- No stock/sales import, RAW/P1/INDEX/FACT write, or Web App deployment was performed. Production row-level parity and runtime timing remain pending after manual Web App deployment.
