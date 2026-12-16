@@ -18,7 +18,7 @@ check('Value Stock multiplies stock QTY by SKU unit price', context.page4StockVa
 check('Good Stock value multiplies Good Stock QTY by SKU unit price', context.page4StockValue_(240, 12, 1000), 240000);
 check('Zero quantity remains zero value', context.page4StockValue_(0, 12, 1000), 0);
 check('Blank quantity remains null', context.page4StockValue_(null, 12, 1000), null);
-check('Invalid UOM remains null', context.page4StockValue_(360, 0, 1000), null);
+check('Unit-price Value Stock remains calculable when carton UOM is invalid', context.page4StockValue_(360, 0, 1000), 360000);
 check('PO uses 45-day value target divided by carton price', context.page4SuggestedPoCarton_(180000, 12000, 5, 45), 18);
 check('PO is zero when available cartons cover target', context.page4SuggestedPoCarton_(180000, 12000, 30, 45), 0);
 check('PO rounds upward to whole cartons', context.page4SuggestedPoCarton_(180001, 12000, 5, 45), 18);
