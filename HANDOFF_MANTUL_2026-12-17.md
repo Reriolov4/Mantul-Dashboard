@@ -87,3 +87,15 @@ Functional scope is substantially built, but the remaining work is release-criti
 - Page 2/3/4 filtered-read performance remains unresolved; target is below 5 seconds per page and must be measured, not assumed. No sales rebuild, stock re-import, or Web App deployment was performed.
 
 - Isolated Page 4 Stock service test: 7/7 assertions passed for carton conversion, Value Stock, blank-vs-zero preservation, and exclusion of unmapped SKU quantities. This does not replace live Apps Script or production data verification.
+
+
+## 2026-12-17 follow-up — Page 4 matrix now includes stock/DOI/PO
+This section supersedes the earlier immediate-work-order statements that DOI/PO were not wired and Stock Monitoring still used the old 10-column layout.
+- Page 4 SO and SOO matrices now join the active Stock snapshot by SKU `ITEM_CODE`. Stock balance is identical across SO and SOO for a given SKU; DOI and PO use each matrix's own sales average.
+- Matrix fields: Good Stock (Karton), BDP (Karton), Closing Stock (Karton), Value Stock, DOI, DOI Akhir, Saran PO (Karton). Value Stock = Closing Stock carton × SKU HARGA. DOI = Value Stock / AVG 6M VALUE × 30. DOI Akhir = (Good Stock + BDP) value / AVG 6M VALUE × 30. PO target is 45 days and is converted to cartons using SKU HARGA.
+- DOI thresholds: <=15 dark green; >15 to <30 light green; 30–50 orange; >50 dark red. Boundary comparisons round to two decimals to avoid floating-point misclassification.
+- Stock rows with invalid UOM, incomplete quantities, or HARGA <=0 are not used to calculate DOI/PO. Blank remains different from zero. No stock import or Sales refresh was run.
+- Page 3 P34 fact read now fetches 15 of 19 columns required by its aggregators. Page 2/3/4 reuse the already-open database handle for read-index resolution. Page 2 filtered cold path still scans full P2 FACT; <5-second target remains unproven.
+- Contract checks passed: stock 7/7; DOI/DOI Akhir/PO fixture; SO/SOO stock parity; DOI threshold boundaries; Page 3 selected-column adapter; syntax for seven runtime files.
+- GitHub Actions #1696 succeeded on head `8dd8a25`: syntax, Drive importer contract tests, and `clasp push --force`. This is source push only, not live Web App deployment or production numeric parity.
+- Next: live production validation on representative SKU × entity rows, then timed cold/warm reads and parity checks for Pages 2–4. Preserve RAW/P1/INDEX/FACT and do not repeat Sales/Stock imports.
