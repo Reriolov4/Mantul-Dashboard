@@ -24,7 +24,7 @@ check('PO suppressed when average sales is zero', context.page4SuggestedPoCarton
 check('PO suppressed when price is inactive', context.page4SuggestedPoCarton_(180000, 0, 250, 45), null);
 if (!stockSource.includes('Value Stock = Stock in Carton × SKU HARGA')) throw new Error('Stock note does not describe carton-based Value Stock');
 if (!page4Source.includes('goodStockValue/x.avg6*30')) throw new Error('DOI must use Good Stock value');
-if (!page4Source.includes('x.valueStock/')) throw new Error('DOI Akhir should be based on total stock value');
+if (!page4Source.includes('availableValue/x.avg6*30')) throw new Error('DOI Akhir should be based on total stock value');
 if (!page4Source.includes('page4SuggestedPoCarton_(x.avg6,stock.price,stock.stockCarton,45)')) throw new Error('Matrix PO must use carton-based target helper');
 console.log('PASS static contract checks');
 console.log('Page 4 stock math: ' + passed + '/10 assertions passed; static contracts passed.');
