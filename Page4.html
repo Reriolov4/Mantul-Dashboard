@@ -84,6 +84,43 @@
  </div>
  <div id="p4Status" class="p4-status" aria-live="polite">Menyiapkan data SKU KCH...</div>
 
+ <section id="p4StockMonitor" class="p4-stock-monitor">
+  <div class="p4-stock-heading"><div><h2>STOCK MONITORING</h2><p id="p4StockMeta">Membaca snapshot Stock aktif...</p></div><button type="button" id="p4StockRefresh">Muat Ulang Stok</button></div>
+  <div class="p4-stock-kpis">
+   <div><small>BARIS STOCK</small><strong id="p4StockRows">—</strong></div>
+   <div><small>SKU MAPPED</small><strong id="p4StockMapped">—</strong></div>
+   <div><small>SKU UNMAPPED</small><strong id="p4StockUnknown">—</strong></div>
+   <div><small>SUMBER</small><strong id="p4StockSources">—</strong></div>
+  </div>
+  <div class="p4-stock-tools"><select id="p4StockSource"><option value="">Semua Sumber</option></select><select id="p4StockMap"><option value="">Semua SKU</option><option value="mapped">Mapped</option><option value="unknown">Unmapped</option></select><input id="p4StockSearch" type="search" placeholder="Cari kode / nama barang / entitas..."></div>
+  <div class="p4-stock-note">Saldo ditampilkan sesuai sumber. Tanda — berarti kolom tersebut tidak tersedia atau kosong pada sumber, bukan saldo nol. Nilai 0 tetap ditampilkan sebagai 0.</div>
+  <div class="p4-stock-table-wrap"><table class="p4-stock-table"><thead><tr><th>SUMBER</th><th>ENTITAS</th><th>KODE ITEM</th><th>NAMA ITEM</th><th>GOOD STOCK</th><th>BDP</th><th>CLOSING STOCK</th><th>UOM STD</th><th>UOM TRANS</th><th>SKU MAP</th></tr></thead><tbody id="p4StockBody"><tr><td colspan="10">Memuat snapshot Stock aktif...</td></tr></tbody></table></div>
+  <div id="p4StockFoot" class="p4-stock-foot"></div>
+ </section>
+ <style id="p4-stock-monitor-style">
+ #p4View .p4-stock-monitor{margin:16px 0 20px;padding:15px;background:#fff;border:1px solid #e5eaf1;border-radius:14px;box-shadow:0 5px 20px #14213d08}
+ #p4View .p4-stock-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+ #p4View .p4-stock-heading h2{margin:0;color:#173b70;font-size:15px;font-weight:850}
+ #p4View .p4-stock-heading p{margin:4px 0 0;color:#718096;font-size:10px}
+ #p4View .p4-stock-heading button{border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#1e3a5f;padding:8px 11px;font-size:10px;font-weight:800;cursor:pointer}
+ #p4View .p4-stock-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+ #p4View .p4-stock-kpis>div{padding:10px;border:1px solid #e5eaf1;border-radius:9px;background:#f8fafc;min-width:0}
+ #p4View .p4-stock-kpis small{display:block;color:#64748b;font-size:9px;font-weight:800}
+ #p4View .p4-stock-kpis strong{display:block;color:#173b70;font-size:18px;margin-top:4px}
+ #p4View .p4-stock-tools{display:grid;grid-template-columns:minmax(150px,1fr) minmax(130px,.7fr) minmax(220px,2fr);gap:8px;margin-bottom:8px}
+ #p4View .p4-stock-tools select,#p4View .p4-stock-tools input{width:100%;height:36px;border:1px solid #dbe3ee;border-radius:8px;padding:0 9px;background:#fff;color:#172033;font:inherit;font-size:10px;min-width:0}
+ #p4View .p4-stock-note{font-size:10px;color:#64748b;margin:6px 0 9px}
+ #p4View .p4-stock-table-wrap{max-height:520px;overflow:auto;border:1px solid #e5eaf1;border-radius:8px}
+ #p4View .p4-stock-table{border-collapse:separate;border-spacing:0;width:100%;min-width:940px;font-size:10px}
+ #p4View .p4-stock-table th{position:sticky;top:0;background:#edf2f7;color:#334155;z-index:2;text-align:left;padding:9px 8px;white-space:nowrap}
+ #p4View .p4-stock-table td{padding:8px;border-top:1px solid #edf1f5;color:#334155;white-space:nowrap}
+ #p4View .p4-stock-table td:nth-child(4){white-space:normal;min-width:210px}
+ #p4View .p4-stock-table td.num{text-align:right;font-variant-numeric:tabular-nums}
+ #p4View .p4-stock-table .p4-stock-zero{color:#64748b}
+ #p4View .p4-stock-table .p4-stock-unknown{color:#b45309;font-weight:800}
+ #p4View .p4-stock-foot{font-size:10px;color:#64748b;margin-top:8px}
+ @media(max-width:700px){#p4View .p4-stock-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#p4View .p4-stock-tools{grid-template-columns:1fr 1fr}#p4View .p4-stock-tools input{grid-column:1/-1}#p4View .p4-stock-heading{align-items:flex-start}}
+ </style>
  <div class="p4-table"><div class="p4-table-head"><h2>SO ENSEVAL BY ENI (Non111 + SO ke SUBDIST)</h2><span id="p4TableInfoSO">Analisa khusus PESTA ke RDC • EPM BAC + EPM LSE</span></div><div class="p4-subdist-tabs" id="p4SubdistTabsSO" aria-label="Filter SO SUBDIST"></div><div class="p4-scroll"><table id="p4SkuTableSO"><thead></thead><tbody></tbody></table></div></div>
  <div class="p4-table" style="margin-top:14px"><div class="p4-table-head"><h2>SOO SUBDIST</h2><span id="p4TableInfoSOO">Jenis sales SOO • SUBDIST</span></div><div class="p4-subdist-tabs" id="p4SubdistTabsSOO" aria-label="Filter SOO SUBDIST"></div><div class="p4-scroll"><table id="p4SkuTableSOO"><thead></thead><tbody></tbody></table></div></div>
 </section>
