@@ -114,8 +114,8 @@ function page2Read_(sheet, startRow, requestedRows) {
       Number(r[14])||0,Number(r[15])||1
     ]);
   }
-  if (sh.getName() !== 'P2_EVENT_INDEX') {
-    throw new Error('Page 2 wajib membaca P2_EVENT_INDEX atau P2_OUTLET_FACT yang tervalidasi.');
+  if (sh.getName() !== 'P2_EVENT_INDEX' && sh.getName() !== RAW_DATA_SHEET_NAME) {
+    throw new Error('Page 2 wajib membaca RAW_DATA_SALES, P2_EVENT_INDEX, atau P2_OUTLET_FACT yang tervalidasi.');
   }
   const headers = sh.getRange(1,1,1,RAW_SALES_COLUMN_COUNT).getDisplayValues()[0];
   const fields = {
