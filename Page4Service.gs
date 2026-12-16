@@ -154,3 +154,57 @@ function getPage4BothSkuData(arg) {
 function getPage4SkuData(arg) {
   return mantulGateRunRead_('PAGE4_SKU',function(){ return getPage4SkuDataUngated_(arg); });
 }
+
+
+/**
+ * Read-only audit of the one active Stock snapshot. This intentionally does not
+ * join quantities to sales SKU until the SKU master key and unit contract are
+ * verified. Never scans historical STOCK_SNAP_* or STOCK_FAILED_* sheets.
+ */
+function auditPage4ActiveStockSnapshot() {
+  const props=PropertiesService.getScriptProperties();
+  const rawPointer=props.getProperty('MANTUL_STOCK_ACTIVE_SNAPSHOT')||'';
+  if(!rawPointer)throw new Error('ACTIVE_STOCK_SNAPSHOT_NOT_CONFIGURED');
+  let pointer;
+  try{pointer=JSON.parse(rawPointer);}catch(e){throw new Error('ACTIVE_STOCK_POINTER_INVALID_JSON');}
+  const sheetName=String(pointer.sheetName||'').trim();
+  if(!sheetName||!/^STOCK_SNAP_/.test(sheetName))throw new Error('ACTIVE_STOCK_POINTER_INVALID_SHEET');
+  const ss=getDatabase_(),sheet=ss.getSheetByName(sheetName);
+  if(!sheet)throw new Error('ACTIVE_STOCK_SNAPSHOT_SHEET_MISSING: '+sheetName);
+  const lastRow=sheet.getLastRow(),lastCol=sheet.getLastColumn();
+  if(lastRow<2)throw new Error('ACTIVE_STOCK_SNAPSHOT_EMPTY: '+sheetName);
+  const headers=sheet.getRange(1,1,1,lastCol).getDisplayValues()[0].map(v=>String(v||'').trim());
+  const required=['SNAPSHOT_ID','SOURCE_KEY','ENTITY','ITEM_CODE','ITEM_NAME','GOOD_STOCK','BDP','CLOSING_STOCK','UOM_STD','UOM_TRANS','SKU_MAPPED'];
+  const missing=required.filter(h=>headers.indexOf(h)<0);
+  if(missing.length)throw new Error('ACTIVE_STOCK_SNAPSHOT_SCHEMA_INVALID: '+missing.join(','));
+  const ix={};required.forEach(h=>ix[h]=headers.indexOf(h));
+  const rows=sheet.getRange(2,1,lastRow-1,lastCol).getValues();
+  const bySource={},byEntity={},uomCounts={},unknownSku=[],blankUom=[],duplicateKeys=[];
+  const seen={};let mappedRows=0,unknownRows=0,blankItemCodes=0;
+  rows.forEach((r,i)=>{
+    const source=String(r[ix.SOURCE_KEY]||''),entity=String(r[ix.ENTITY]||''),code=String(r[ix.ITEM_CODE]||'').trim();
+    if(!code)blankItemCodes++;
+    const key=entity+'|'+code;
+    if(code&&seen[key])duplicateKeys.push({key:key,rows:[seen[key],i+2]});
+    if(code)seen[key]=i+2;
+    const mapped=r[ix.SKU_MAPPED]===true||String(r[ix.SKU_MAPPED]).toUpperCase()==='TRUE';
+    if(mapped)mappedRows++;else{unknownRows++;if(unknownSku.length<30)unknownSku.push({row:i+2,source:source,entity:entity,itemCode:code,itemName:String(r[ix.ITEM_NAME]||'')});}
+    const uom=String(r[ix.UOM_STD]||'').trim()+' / '+String(r[ix.UOM_TRANS]||'').trim();
+    uomCounts[uom]=(uomCounts[uom]||0)+1;
+    if(!String(r[ix.UOM_STD]||'').trim()&&!String(r[ix.UOM_TRANS]||'').trim()&&blankUom.length<30)
+      blankUom.push({row:i+2,source:source,entity:entity,itemCode:code});
+    bySource[source]=(bySource[source]||0)+1;
+    byEntity[entity]=(byEntity[entity]||0)+1;
+  });
+  const result={ok:blankItemCodes===0&&duplicateKeys.length===0,readOnly:true,
+    activeSnapshot:sheetName,batchId:pointer.batchId||'',importedAt:pointer.importedAt||'',
+    pointerRowCount:Number(pointer.rowCount)||null,actualDataRows:rows.length,
+    signature:pointer.signature||'',schemaHeaders:headers,bySource:bySource,byEntity:byEntity,
+    skuMappedRows:mappedRows,unknownSkuRows:unknownRows,unknownSkuSample:unknownSku,
+    blankUomRows:Object.keys(uomCounts).reduce((n,k)=>n+(k===' / '?uomCounts[k]:0),0),
+    blankUomSample:blankUom,uomDistribution:uomCounts,blankItemCodes:blankItemCodes,
+    duplicateEntityItemKeys:duplicateKeys.slice(0,30),
+    note:'Read-only audit only. Stock quantities are not joined to Page 4 sales and no DOI/PO is calculated.'};
+  Logger.log('PAGE4 ACTIVE STOCK SNAPSHOT AUDIT\\n'+JSON.stringify(result,null,2));
+  return result;
+}
