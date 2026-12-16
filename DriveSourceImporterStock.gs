@@ -296,9 +296,19 @@ function previewMantulStockExceptionReportReadOnly() {
 }
 
 
-/** Stable local signature for exact Stock snapshot read-back verification. */
+/** Canonicalize spreadsheet blanks while preserving all meaningful cell values. */
+function mantulStockSnapshotCanonical_(value) {
+  if(value===null||value===undefined||value==='')return null;
+  if(value instanceof Date)return 'DATE:'+value.toISOString();
+  return value;
+}
+
+/** Stable signature for Stock snapshot write/read-back verification. */
 function mantulStockSnapshotSignature_(value) {
-  var s=JSON.stringify(value),h=2166136261;
+  var normalized=(value||[]).map(function(row){
+    return (row||[]).map(mantulStockSnapshotCanonical_);
+  });
+  var s=JSON.stringify(normalized),h=2166136261;
   for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
   return ('00000000'+(h>>>0).toString(16)).slice(-8);
 }
