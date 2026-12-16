@@ -44,3 +44,15 @@ Branch: `perf/page2-single-pass`
 - Read-only audit result timestamp: 2026-12-16T04:35:26.746Z.
 - Audit status: ok=true, sourceCount=6, elapsedMs=55781.
 - Staging status: 490 rows, 1 batch, bySource STOCK_EPM 250 / STOCK_GMP_BAC 35 / STOCK_GMP_LGS 19 / STOCK_GMP_LSE 164 / STOCK_DB_MBO 21 / STOCK_DB_BAC 1.
+
+
+## 2026-12-16 — Read-only Stock snapshot preflight added
+- Added `previewMantulStockSnapshotReadOnly()` to `DriveSourceImporterStock.gs`.
+- The function reads the six configured Stock sources, parses using the existing source parsers, and re-reads Drive metadata immediately after each source read.
+- It fails the preview if a source revision changes during the read or any source cannot be parsed.
+- It reports parsed rows, separate Good Stock / BDP / Closing Stock totals, UOM distribution, blank codes, duplicate entity+SKU rows, negative quantities, and unknown SKU rows.
+- It captures `importedAt` and source `modifiedTime`; report dates are not required.
+- It is explicitly read-only: no staging write, no replacement, no deletion, and no sales/FACT mutation.
+- Commits: `56a4793` (initial preflight), `097ad4b` (avoid rebuilding SKU master for every row).
+- Next operator action: run `previewMantulStockSnapshotReadOnly()` in Apps Script and share the compact log. Only after that evidence is reviewed should a controlled staging publisher be implemented/enabled.
+- Important limitation: the preflight is not yet a staging publisher, and Page 4 is not yet consuming the latest Stock snapshot. No Web App deployment has been performed.
