@@ -1,0 +1,30 @@
+const fs = require('fs');
+const vm = require('vm');
+const stockSource = fs.readFileSync('Page4StockService.gs', 'utf8');
+const page4Source = fs.readFileSync('Page4Service.gs', 'utf8');
+const context = {};
+vm.createContext(context);
+vm.runInContext(stockSource, context);
+vm.runInContext(page4Source, context);
+let passed = 0;
+function check(name, actual, expected) {
+  if (actual !== expected) throw new Error(name + ': expected ' + expected + ', got ' + actual);
+  passed++;
+  console.log('PASS', name);
+}
+check('Value Stock converts QTY to cartons before price', context.page4StockValue_(360, 12, 1000), 30000);
+check('Good Stock value uses Good Stock QTY / UOM', context.page4StockValue_(240, 12, 1000), 20000);
+check('Zero quantity remains zero value', context.page4StockValue_(0, 12, 1000), 0);
+check('Blank quantity remains null', context.page4StockValue_(null, 12, 1000), null);
+check('Invalid UOM remains null', context.page4StockValue_(360, 0, 1000), null);
+check('PO uses 45-day value target converted to cartons', context.page4SuggestedPoCarton_(180000, 1000, 250, 45), 20);
+check('PO is zero when available cartons cover target', context.page4SuggestedPoCarton_(180000, 1000, 300, 45), 0);
+check('PO rounds upward to whole cartons', context.page4SuggestedPoCarton_(180001, 1000, 250, 45), 21);
+check('PO suppressed when average sales is zero', context.page4SuggestedPoCarton_(0, 1000, 0, 45), null);
+check('PO suppressed when price is inactive', context.page4SuggestedPoCarton_(180000, 0, 250, 45), null);
+if (!stockSource.includes('Value Stock = Stock in Carton × SKU HARGA')) throw new Error('Stock note does not describe carton-based Value Stock');
+if (!page4Source.includes('goodStockValue/x.avg6*30')) throw new Error('DOI must use Good Stock value');
+if (!page4Source.includes('x.valueStock/')) throw new Error('DOI Akhir should be based on total stock value');
+if (!page4Source.includes('page4SuggestedPoCarton_(x.avg6,stock.price,stock.stockCarton,45)')) throw new Error('Matrix PO must use carton-based target helper');
+console.log('PASS static contract checks');
+console.log('Page 4 stock math: ' + passed + '/10 assertions passed; static contracts passed.');
