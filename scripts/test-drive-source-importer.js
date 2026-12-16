@@ -645,4 +645,32 @@ assert.ok(octoberOnlyStage.gate.blockers.some(x=>x.code==='SOURCE_MISSING_TARGET
 context.previewMantulDriveSourceImport=savedCoveragePreview;
 
 assert.strictEqual(typeof context.publishExistingNovember2026Batch,'undefined'); // legacy batch publisher must remain absent
+
+assert.ok(source.includes('function publishMantulLatestStockSnapshot()'));
+assert.ok(source.includes("MANTUL_STOCK_ACTIVE_SNAPSHOT"));
+assert.ok(source.includes("STOCK_SNAPSHOT_READBACK_MISMATCH"));
+const stockKeys=Object.keys(context.MANTUL_DRIVE_SOURCE_REGISTRY_).filter(k=>context.MANTUL_DRIVE_SOURCE_REGISTRY_[k].kind==='stock').sort();
+const completeStock=stockKeys.map(k=>({sourceKey:k,revisionStable:true,rows:[{
+ entity:context.MANTUL_DRIVE_SOURCE_REGISTRY_[k].entity||k,itemCode:'ABC01',itemName:'PRODUCT ABC',
+ goodStock:1,bdp:0,closingStock:1,skuMapped:true,uomStd:'BOX',uomTrans:'BOX'
+}]}));
+const stockValidation=context.mantulStockSnapshotValidate_(completeStock);
+assert.strictEqual(stockValidation.ok,true);
+assert.strictEqual(stockValidation.sourceCount,6);
+assert.strictEqual(stockValidation.rowCount,6);
+const incompleteStock=context.mantulStockSnapshotValidate_(completeStock.slice(1));
+assert.strictEqual(incompleteStock.ok,false);
+assert.ok(incompleteStock.blockers.some(x=>x.code==='STOCK_SOURCE_SET_INCOMPLETE'));
+const unstableStock=completeStock.map((s,i)=>Object.assign({},s,{revisionStable:i!==0}));
+assert.strictEqual(context.mantulStockSnapshotValidate_(unstableStock).ok,false);
+const missingUomStock=completeStock.map((s,i)=>i===0?Object.assign({},s,{rows:[Object.assign({},s.rows[0],{uomStd:'',uomTrans:''})]}):s);
+assert.strictEqual(context.mantulStockSnapshotValidate_(missingUomStock).ok,true);
+assert.strictEqual(context.mantulStockSnapshotValidate_(missingUomStock).missingUomRows,1);
+const duplicateStock=completeStock.map((s,i)=>i===0?Object.assign({},s,{rows:[s.rows[0],s.rows[0]]}):s);
+assert.strictEqual(context.mantulStockSnapshotValidate_(duplicateStock).ok,false);
+assert.ok(context.mantulStockSnapshotValidate_(duplicateStock).blockers.some(x=>x.code==='STOCK_DUPLICATE_ENTITY_SKU'));
+const unknownStock=completeStock.map((s,i)=>i===0?Object.assign({},s,{rows:[Object.assign({},s.rows[0],{skuMapped:false})]}):s);
+assert.strictEqual(context.mantulStockSnapshotValidate_(unknownStock).ok,true);
+assert.strictEqual(context.mantulStockSnapshotValidate_(unknownStock).unknownSkuRows,1);
+
 console.log(JSON.stringify({ok:true,tests:assertionCount,failures:[],registeredSources:registryKeys.length,defaultSources:defaultSources}));
