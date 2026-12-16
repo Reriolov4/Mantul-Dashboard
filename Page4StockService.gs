@@ -30,7 +30,7 @@ function getPage4StockMonitoringUngated_() {
   skuValues.forEach(function(r){var code=String(r[sm.code]||'').trim().toUpperCase();if(!code)return;skuMap.set(code,{name:String(r[sm.name]||''),uom:r[sm.uom],price:r[sm.price]});});
   var rows=[],bySource={},mapped=0,unknown=0,zeroGood=0,zeroBdp=0,zeroClosing=0,blankGood=0,blankBdp=0,blankClosing=0,invalidUom=0,inactive=0;
   function quantity(v){if(v===null||v===undefined||v==='')return null;var n=typeof v==='number'?v:Number(v);return Number.isFinite(n)?n:null;}
-  function carton(v,uom){if(v===null||!Number.isFinite(v))return null;var factor=quantity(uom);return factor===null||factor<=0?null:v/factor;}
+  function carton(v,uom){if(v===0)return 0;if(v===null||!Number.isFinite(v))return null;var factor=quantity(uom);return factor===null||factor<=0?null:v/factor;}
   values.forEach(function(r){
     var code=String(r[ix.ITEM_CODE]||'').trim(),master=skuMap.get(code.toUpperCase())||null;
     var isMapped=(r[ix.SKU_MAPPED]===true||String(r[ix.SKU_MAPPED]).toUpperCase()==='TRUE')&&!!master;
