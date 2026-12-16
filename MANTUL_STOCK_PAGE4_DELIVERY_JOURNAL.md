@@ -173,3 +173,9 @@ Branch: `perf/page2-single-pass`
 - Page4.html received a focused style pass for cleaner table headers, spacing, zebra rows, hover states, and numeric readability. SO/SOO logic and filters were not intentionally changed.
 - Added scripts/test-page4-stock-value.js and a workflow step ahead of clasp push --force. Expected fixture: QTY 360 / UOM 12 × HARGA 1,000 = Rp30,000; 45-day target fixture returns 20 cartons PO.
 - Safety: no import, refresh, RAW/P1/INDEX/FACT mutation, cleanup, or Web App deployment. Source push and live production validation must be confirmed from the resulting Actions run and user-side deployment.
+## 2026-12-17 — Page 4 Stock Monitoring order + Matrix accordion fix
+- Front-end Stock Monitoring sort now uses the owner's exact sequence: EPM BAC → EPM LSE → GMP BAC → GMP LSE → GMP LGS → DB MBO → DB BAC. Item code is the secondary sort key. Visual separator marks the start of each subdist group.
+- Confirmed the two matrix tables share `p4RenderOne` / `p4StockCells`, so the eight stock fields are rendered consistently for SO and SOO: Good Stock QTY, BDP QTY, Stock QTY, Stock in Carton, Value Stock, DOI, DOI Akhir, and Saran PO (Karton). Sales averages remain matrix-specific.
+- Corrected accordion placement by removing `insertBefore` relocation. Expanded SKU detail rows remain in their original generated position immediately after the Brand row, rather than being moved to the bottom before SBU total.
+- Removed fixed-height and max-height constraints for expanded matrices. Matrix height grows naturally with expanded SKU detail rows; both SO and SOO tables remain independently scrollable horizontally.
+- Added UI regression assertions to `scripts/test-page4-stock-value.js`. Validation workflow is triggered by the commits; check the run before treating the source push as complete. No import, refresh, or RAW/P1/INDEX/FACT writes.
