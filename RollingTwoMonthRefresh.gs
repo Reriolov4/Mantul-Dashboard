@@ -361,3 +361,122 @@ function refreshMantulRollingTwoMonth() {
     return mantulRollingRefreshCore_(lease);
   });
 }
+
+
+/**
+ * Read-only post-refresh verification for the latest two RAW periods.
+ * Does not write sheets, properties, caches, or invoke a rebuild.
+ */
+function auditMantulRollingTwoMonthPostRefreshReadOnly() {
+  const started = Date.now();
+  const ss = getDatabase_();
+  const raw = ss.getSheetByName(RAW_DATA_SHEET_NAME);
+  const index = ss.getSheetByName(MANTUL_READ_INDEX_SHEET_);
+  const p2 = ss.getSheetByName(PAGE2_FACT_SHEET_);
+  const p34 = ss.getSheetByName(PAGE34_FACT_SHEET_);
+  const report = {
+    ok: false,
+    readOnly: true,
+    audit: 'POST_REFRESH_TWO_MONTH',
+    historicalComparison: {
+      status: 'NOT_VERIFIABLE_RETROSPECTIVELY',
+      reason: 'No pre-refresh Jan-Oct hash/snapshot was stored; current history is not evidence of its prior state.'
+    }
+  };
+  if (!raw || !index || !p2 || !p34) {
+    report.reason = 'REQUIRED_SHEET_MISSING';
+    Logger.log('MANTUL ROLLING POST-REFRESH AUDIT: ' + JSON.stringify(report));
+    return report;
+  }
+
+  validateRawDatabaseHeaders_(raw.getRange(1, 1, 1, RAW_SALES_COLUMN_COUNT).getDisplayValues()[0]);
+  const source = mantulRollingSourceTail_(raw);
+  const indexTail = mantulRollingFindTail_(index, source.periods, 'P2_EVENT_INDEX');
+  const p2Tail = mantulRollingFindTail_(p2, source.periods, 'P2_OUTLET_FACT');
+  const p34Tail = mantulRollingFindTail_(p34, source.periods, 'P34_EVENT_FACT');
+  const tails = { P2_EVENT_INDEX: indexTail, P2_OUTLET_FACT: p2Tail, P34_EVENT_FACT: p34Tail };
+
+  const indexRead = indexTail.rows
+    ? index.getRange(indexTail.startRow, 1, indexTail.rows, RAW_SALES_COLUMN_COUNT).getValues()
+    : [];
+  const indexHash = Utilities.base64Encode(Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256, JSON.stringify(indexRead)));
+  const indexHashOk = indexHash === source.hash;
+
+  const p2Input = page2Read_(raw, source.startRow, source.rows);
+  if (p2Input.length !== source.rows) throw new Error('POST_AUDIT_P2_SOURCE_ROW_COUNT_MISMATCH');
+  const p2Expected = mantulRollingGroupP2_(p2Input);
+  const p2Read = p2Tail.rows
+    ? p2.getRange(p2Tail.startRow, 1, p2Tail.rows, PAGE2_FACT_HEADERS_.length).getValues()
+    : [];
+  const p2ExpectedMetrics = mantulRollingPeriodMetrics_(p2Expected.rows, 14, 15, null);
+  const p2ActualMetrics = mantulRollingPeriodMetrics_(p2Read, 14, 15, null);
+
+  const p34Input = mantulRollingP34Rows_(source.values);
+  const p34Expected = mantulRollingGroupP34_(p34Input);
+  const p34Read = p34Tail.rows
+    ? p34.getRange(p34Tail.startRow, 1, p34Tail.rows, PAGE34_FACT_HEADERS_.length).getValues()
+    : [];
+  const p34ExpectedMetrics = mantulRollingPeriodMetrics_(p34Expected.rows, 14, 18, 15);
+  const p34ActualMetrics = mantulRollingPeriodMetrics_(p34Read, 14, 18, 15);
+
+  function comparePeriodMetrics(expected, actual, label, withCarton) {
+    const checks = {};
+    source.periods.forEach(period => {
+      const e = expected[period] || { rows: 0, sourceRows: 0, value: 0, carton: 0 };
+      const a = actual[period] || { rows: 0, sourceRows: 0, value: 0, carton: 0 };
+      checks[period] = {
+        ok: e.rows === a.rows && e.sourceRows === a.sourceRows &&
+          mantulRollingClose_(e.value, a.value) &&
+          (!withCarton || mantulRollingClose_(e.carton, a.carton)),
+        expected: e,
+        actual: a
+      };
+    });
+    return {
+      ok: Object.keys(checks).every(period => checks[period].ok),
+      checks: checks
+    };
+  }
+
+  const p2Check = comparePeriodMetrics(p2ExpectedMetrics, p2ActualMetrics, 'P2', false);
+  const p34Check = comparePeriodMetrics(p34ExpectedMetrics, p34ActualMetrics, 'P34', true);
+  const targetTailsOk = [indexTail, p2Tail, p34Tail].every(t => t && !t.append &&
+    t.rows > 0 && t.foundPeriods && source.periods.every(p => t.foundPeriods.indexOf(p) >= 0));
+
+  report.source = {
+    periods: source.periods,
+    rows: source.rows,
+    metrics: source.metrics,
+    hash: source.hash
+  };
+  report.targets = {
+    P2_EVENT_INDEX: {
+      tail: indexTail,
+      rowsRead: indexRead.length,
+      sourceHash: source.hash,
+      targetHash: indexHash,
+      hashMatch: indexHashOk
+    },
+    P2_OUTLET_FACT: {
+      tail: p2Tail,
+      expectedRows: p2Expected.rows.length,
+      actualRows: p2Read.length,
+      reconciliation: p2Check
+    },
+    P34_EVENT_FACT: {
+      tail: p34Tail,
+      expectedRows: p34Expected.rows.length,
+      actualRows: p34Read.length,
+      reconciliation: p34Check
+    }
+  };
+  report.ok = targetTailsOk && indexHashOk &&
+    p2Expected.rows.length === p2Read.length &&
+    p34Expected.rows.length === p34Read.length &&
+    p2Check.ok && p34Check.ok;
+  report.reason = report.ok ? 'POST_REFRESH_VERIFIED' : 'POST_REFRESH_RECONCILIATION_FAILED';
+  report.elapsedMs = Date.now() - started;
+  Logger.log('MANTUL ROLLING POST-REFRESH AUDIT READ-ONLY: ' + JSON.stringify(report));
+  return report;
+}
