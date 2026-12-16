@@ -1,0 +1,78 @@
+# Mantul Dashboard — Handoff Addendum 2026-12-17
+
+> Addendum to `HANDOFF_MANTUL.md`. This dated note records the agreed next steps; it does not replace the historical handoff.
+
+## Current working baseline
+- Repository: `Reriolov4/Mantul-Dashboard`
+- Branch: `perf/page2-single-pass`
+- Baseline HEAD at note creation: `903d5c636844160fad266b6ed9593c6d1f6cfcdd`
+- Page 1 and approved filter drawer behavior are locked. Do not modify them.
+- Preserve the current Page 2/3/4 matrix behavior and filter semantics while optimizing.
+- Sales source of truth remains `RAW_DATA_SALES`; Stock remains sourced from the latest active Drive-imported snapshot. Do not reintroduce Drive-based Sales ingestion.
+- Current active Stock snapshot (last verified): `STOCK_SNAP_STK_20261216_130055_b2dc926f`, 477 data rows. Do not refresh/import/clean up again without a concrete reason.
+
+## Page 4 — Stock Monitoring decisions
+The user confirms that `QTY / UOM` yields a valid carton quantity. Apply the conversion **per source row before aggregating**:
+- Good Stock In Karton = Good Stock Qty / UOM
+- BDP In Karton = BDP Qty / UOM
+- Closing Stock In Karton = Closing Stock Qty / UOM (or Good Stock In Karton + BDP In Karton only if the source definition confirms Closing Stock is exactly their sum; otherwise use source Closing Stock / UOM).
+
+Aggregate converted carton balances by Subdist/entity + ITEM_CODE/SKU. Do not add raw quantities across different UOMs. Keep the source snapshot as the source of truth and preserve source-level traceability.
+
+### Proposed visible Stock Monitoring columns
+Keep the two existing Page 4 sales matrices intact. Put the additional inventory information in the existing horizontally scrollable Stock Monitoring table, not inside the two sales matrices:
+1. Subdist / Entity
+2. Kode Item
+3. Nama SKU
+4. Good Stock (Karton) — the requested Stock In Karton
+5. BDP (Karton)
+6. Closing Stock (Karton)
+7. HARGA SKU (lookup by ITEM_CODE from Sheet SKU)
+8. DOI
+9. DOI Akhir
+10. Saran PO (Karton)
+
+The current raw Qty/UOM fields may remain available in a row detail/diagnostic view or be retained in the payload for audit, but should not crowd the main table. Keep the table's horizontal scroll, sticky header/first column, current source/entity filters, SKU mapping filter, and search behavior.
+
+### SKU master and inactive SKU rule
+- Lookup the Sheet SKU master by exact `ITEM_CODE`, not by item description.
+- Retrieve `HARGA` and `UOM` from the SKU master as authoritative master fields; the stock source UOM may be retained for audit but conversion policy must be explicit.
+- HARGA = 0 means inactive SKU per user. Do not estimate a replacement price and do not recommend PO for that SKU.
+- Do not calculate stock value from HARGA until its price unit basis (per smallest unit vs per carton) is explicitly confirmed. Carton quantity conversion itself is confirmed by the user.
+
+### DOI and PO calculation design
+Preferred consistent unit is cartons:
+- Avg Daily Sales (Karton) = sales cartons during the rolling six-month comparison window / number of calendar days in that window (or the agreed active selling days, if the user specifies that basis).
+- DOI = Good Stock (Karton) / Avg Daily Sales (Karton per day).
+- DOI Akhir = (Good Stock (Karton) + BDP (Karton)) / Avg Daily Sales (Karton per day).
+- Saran PO (Karton) = MAX(0, CEILING((Avg Daily Sales × Target DOI) − Good Stock (Karton) − BDP (Karton), 1)).
+- If Avg Daily Sales is 0, show DOI as —/N/A and do not generate an automatic PO quantity.
+- Target DOI is not yet specified; do not hardcode a value.
+- Confirm that the Sales read model exposes SKU-level CARTON by Subdist/entity for the rolling six-month period before implementing DOI. The current Page 4 read path primarily reads sales VALUE; add only the minimum required CARTON field/aggregation.
+- PO rounding must always be upward to a whole carton. Never round to nearest or down.
+
+### Layout / scope guardrails
+- Preserve the two existing Page 4 matrices (SO and SOO) and their current filters, month/value matrix, GRW columns, subtotal/Grand Total styling.
+- Stock Monitoring is a separate section with its own table; do not add all stock columns to both matrices.
+- Use concise headers and the existing horizontal scroll to accommodate width. On narrow screens, allow horizontal scrolling rather than shrinking numbers to unreadable widths.
+- Keep Page 1 locked; avoid broad CSS changes that affect other pages.
+
+## Performance — unresolved critical work
+Latest observed timings from user-provided diagnostics:
+- Page 2 initial about 2.2 s; filtered reads about 19.7–21.8 s.
+- Page 3 initial about 33.4 s; filtered about 18–24 s.
+- Page 4 initial about 51.6 s; filtered about 68.8–110.8 s.
+The dominant cost is full-sheet read volume, not aggregation. Page 2 filtered requests still scan the full `P2_OUTLET_FACT`; Page 3/4 read the full `P34_EVENT_FACT`. Next optimization must introduce period/dimension-partitioned prepared read models or equivalent selective reads, then prove parity. Caching alone is not sufficient. Do not claim the 3–5 second goal has been achieved until measured.
+
+## Immediate work order
+1. Implement Stock master lookup by ITEM_CODE and carton conversions, preserving null vs zero.
+2. Confirm Closing Stock semantics and ensure source-row UOM conversion is correct before aggregation.
+3. Confirm target DOI and six-month day basis with the user before activating PO suggestions.
+4. Add SKU/entity sales CARTON aggregation for six-month average daily sales; validate against RAW_DATA_SALES.
+5. Add the 10-column Stock Monitoring presentation while leaving both matrices unchanged.
+6. Validate representative SKU × Subdist rows against source snapshot + Sheet SKU + RAW_DATA_SALES; include inactive HARGA=0 and blank/zero stock cases.
+7. Separately optimize Page 2/3/4 full scans using partitioned read models; preserve numeric parity.
+8. Run only focused verification. Do not rerun stock import, destructive cleanup, or unrelated Page 1 checks.
+
+## Status and release estimate
+Functional scope is substantially built, but the remaining work is release-critical: Stock carton/DOI/PO integration, numeric validation, and Page 2–4 read performance. A reasonable working estimate is **about 80–85% functional completion**, not 80–85% release readiness. The remaining 15–20% contains high-risk integration and performance items; do not present the dashboard as fully finished until those pass.
