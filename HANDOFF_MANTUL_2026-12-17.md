@@ -134,3 +134,9 @@ This section supersedes the earlier immediate-work-order statements that DOI/PO 
 - Corrected Matrix stock rendering so one SKU with an unavailable conversion/price no longer blanks all eight stock measures for its entire Brand subtotal. QTY, carton, value/DOI, and PO cells now render independently according to the completeness of their own required fields. Unavailable measures remain `—`; they are not coerced to zero.
 - Added three regression checks for the blank-safe Good Stock sum and independent Matrix readiness gates (19 assertions total).
 - GitHub Actions #1728 completed SUCCESS, including syntax validation, importer contracts, Page 4 stock/PO tests, and `clasp push --force` to Apps Script. This is source push only; user must manually deploy the Web App and verify the live page. No import, refresh, or RAW/P1/INDEX/FACT mutation was performed.
+
+## 2026-12-17 — Correct SKU unit-price valuation and Saran PO carton-price conversion
+- Confirmed working business interpretation for this correction: SKU Master HARGA is price per unit; UOM is units per carton. Therefore Stock Value = Stock QTY × unit HARGA (equivalent to Stock Carton × (UOM × unit HARGA)). Good Stock Value uses Good Stock QTY × unit HARGA. Stock in Carton remains Stock QTY ÷ UOM.
+- Saran PO now converts unit price to carton price (`UOM × HARGA`) before converting the 45-day sales-value target to cartons and subtracting available Stock Carton. The PO calculation no longer depends on the value-stock readiness flag; it depends on valid AVG 6M, carton price, and available stock cartons.
+- Regression tests updated to validate unit-price valuation and carton-price PO. GitHub Actions #1734 completed SUCCESS: 19/19 Page 4 assertions, syntax checks, importer contracts, and `clasp push --force` succeeded.
+- No data import, refresh, or RAW/P1/INDEX/FACT mutation. Web App deployment and live Saran PO verification remain the user's manual step.
