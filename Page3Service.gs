@@ -115,7 +115,11 @@ function page34CachedPayload_(prefix,payload,includeSkuMaster,builder,ttlSeconds
   if(cached){try{
     const result=JSON.parse(cached),diagnostics=result.diagnostics||{};
     diagnostics.cacheHit=true;diagnostics.cacheLookupMs=cacheLookupMs;diagnostics.totalMs=Date.now()-started;
-    result.diagnostics=diagnostics;return result;
+    result.diagnostics=diagnostics;
+    ['dataSO','dataSOO'].forEach(k=>{if(result[k]&&result[k].diagnostics){
+      result[k].diagnostics=Object.assign({},result[k].diagnostics,{cacheHit:true,cacheLookupMs:cacheLookupMs,totalMs:Date.now()-started});
+    }});
+    return result;
   }catch(err){cache.remove(key);cache.remove(key+'_manifest');}}
   const result=builder(),diagnostics=result.diagnostics||{};
   diagnostics.cacheHit=false;diagnostics.cacheLookupMs=cacheLookupMs;result.diagnostics=diagnostics;
