@@ -1,5 +1,6 @@
 /**
- * PAGE 4 — Sales by Brand/SKU. Reads P34_EVENT_FACT (fallback P2_EVENT_INDEX); SO and SOO are separated. Historical quantity/stock metrics stay blank until valid monthly unit data exists.
+ * PAGE 4 — Sales by Brand/SKU with active Stock snapshot joined by ITEM_CODE.
+ * SO and SOO use separate sales bases; the same stock balance is shared by SKU.
  */
 const PAGE4_MONTHS_=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 function page4HeaderIndex_(headers,aliases,label){
