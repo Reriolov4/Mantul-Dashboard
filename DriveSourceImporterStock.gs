@@ -407,7 +407,7 @@ function publishMantulLatestStockSnapshot() {
         r.entity,r.itemCode,r.itemName,r.goodStock,r.bdp,r.closingStock,r.uomStd,r.uomTrans,r.reportDate,r.skuMapped,r.sourceRowIndex]);
     });});
     // Preserve identifier columns as literal text (e.g. ITEM_CODE "001001").
-    var textHeaders=['BATCH_ID','SOURCE_KEY','SOURCE_NAME','FILE_ID','MD5_CHECKSUM','ENTITY','ITEM_CODE','ITEM_NAME','UOM_STD','UOM_TRANS','SKU_MAPPED'];
+    var textHeaders=['BATCH_ID','SOURCE_KEY','SOURCE_NAME','FILE_ID','MD5_CHECKSUM','ENTITY','ITEM_CODE','ITEM_NAME','UOM_STD','UOM_TRANS'];
     textHeaders.forEach(function(name){
       var col=headers.indexOf(name);
       if(col>=0)newSheet.getRange(1,col+1,values.length,1).setNumberFormat('@');
