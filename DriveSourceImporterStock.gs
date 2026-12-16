@@ -352,7 +352,7 @@ function publishMantulLatestStockSnapshot() {
     var started=Date.now(),importedAt=new Date().toISOString(),sourceKeys=Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_).filter(function(k){
       return MANTUL_DRIVE_SOURCE_REGISTRY_[k].kind==='stock';
     }).sort();
-    var masters=mantulDriveBuildMasters_(),sources=[],sourceErrors=[],rowsIndex=0;
+    var masters=mantulDriveBuildMasters_(),sources=[];
     sourceKeys.forEach(function(key){
       var fileId=mantulDriveSourceFileId_(key),before=Drive.Files.get(fileId,{fields:'id,name,modifiedTime,md5Checksum',supportsAllDrives:true});
       var loaded=mantulDriveReadMatrix_(fileId),parsed=mantulDriveParseStock_(key,loaded.sheets);
@@ -361,7 +361,7 @@ function publishMantulLatestStockSnapshot() {
         mantulImportSourceRevisionMatches_({md5Checksum:before.md5Checksum,modifiedTime:before.modifiedTime},
           {md5Checksum:after.md5Checksum,modifiedTime:after.modifiedTime}):
         (!!before.md5Checksum&&before.md5Checksum===after.md5Checksum);
-      var rows=(parsed.rows||[]).map(function(r){
+      var rows=(parsed.rows||[]).map(function(r,rowIndex){
         var code=mantulDriveCode_(r.itemCode);
         return {sourceKey:key,sourceName:after.name||before.name||'',fileId:fileId,
           modifiedTime:after.modifiedTime||'',md5Checksum:after.md5Checksum||'',
