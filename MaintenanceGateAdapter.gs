@@ -160,12 +160,14 @@ function mantulGateAcquireLeaseWithDeps_(deps, kind) {
     if (state.phase === 'OPEN') {
       return mantulGateCreateLeaseRecord_(deps, kind);
     }
-    // A full derived-index bootstrap is the one permitted write while the
-    // dashboard is quiesced. It may start only from MAINTENANCE_READY and only
-    // when every other lease/import/build blocker is absent. This does NOT
-    // reopen dashboard admission or permit imports/refreshes.
+    // Only two narrowly scoped writes are permitted while admission stays closed:
+    // a full bootstrap and the RAW-authoritative rolling two-month refresh.
+    // The rolling core snapshots all three target tails, validates readback,
+    // and restores data plus metadata on failure. Imports/general admission
+    // remain closed; all other lease kinds continue to fail closed.
     if (state.phase === 'MAINTENANCE_READY' &&
-        normalizedKind === 'BUILD_BEGIN_BOOTSTRAP') {
+        (normalizedKind === 'BUILD_BEGIN_BOOTSTRAP' ||
+         normalizedKind === 'REFRESH_ROLLING_TWO_MONTH')) {
       const activeLeases = mantulGateLeaseKeys_(deps.props).length;
       const activeImports = mantulGateImportSessionCount_(deps.props);
       const activeBuild = deps.props.getProperty(mantulGateBuildSessionKey_());
@@ -173,7 +175,7 @@ function mantulGateAcquireLeaseWithDeps_(deps, kind) {
       if (activeLeases || activeImports || activeBuild || failedBegin ||
           deps.props.getProperty(mantulGateLegacyImportTokenKey_('FULL')) ||
           deps.props.getProperty(mantulGateLegacyImportTokenKey_('MONTHLY'))) {
-        throw new Error('MAINTENANCE_GATE_BOOTSTRAP_BLOCKED_BY_ACTIVITY');
+        throw new Error('MAINTENANCE_GATE_MAINTENANCE_WRITE_BLOCKED_BY_ACTIVITY');
       }
       return mantulGateCreateLeaseRecord_(deps, kind);
     }
