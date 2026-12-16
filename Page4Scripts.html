@@ -63,6 +63,11 @@ function page4Apply(){
 function page4InvalidateCache(){p4StockData=null;
  p4RequestSO++;p4RequestSOO++;p4Meta=null;p4Data=null;p4DataSO=null;p4InitBusy=false;
 }
+function p4GrowthCells(items){
+ const sum=k=>(items||[]).reduce((a,r)=>a+p4Num(r.growth?.[k]),0);
+ const cell=(current,base)=>{if(!(base>0))return '<td class="p4-na">—</td>';const pct=(current/base-1)*100,cls=pct>=0?'p4-growth-positive':'p4-growth-negative';return '<td class="'+cls+'">'+pct.toFixed(1)+'%</td>'};
+ return cell(sum('ytd'),sum('lyYtd'))+cell(sum('currentMonth'),sum('previousMonth'))+cell(sum('currentMonth'),sum('previous3Avg'));
+}
 function p4RenderOne(data,tableId,mode){
  const table=p4$(tableId);if(!table||!data)return;const scroll=table.closest('.p4-scroll');if(scroll){scroll.classList.remove('p4-expanded');scroll.style.removeProperty('--p4-initial-height');scroll.style.height='auto';scroll.style.maxHeight='none';}
  const allMonths=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'],months=data.monthsVisible||data.monthsUsed||allMonths,monthIndexes=months.map(m=>allMonths.indexOf(m));
@@ -86,15 +91,14 @@ function p4RenderOne(data,tableId,mode){
   const brands=brandOrder([...brandMap.entries()].map(([brand,items])=>({brand,items,totalValue:items.reduce((a,r)=>a+p4Num(r.totalValue),0)})));
   for(const group of brands){
    const items=group.items,sumMonth=monthIndexes.map(i=>items.reduce((a,r)=>a+p4Num(r.months?.[i]),0)),avg3=items.reduce((a,r)=>a+p4Num(r.avg3),0),avg6=items.reduce((a,r)=>a+p4Num(r.avg6),0),id='p4-'+mode+'-'+rows.length;
-   rows.push('<tr class="p4-brand-row" data-brand="'+id+'" onclick="p4ToggleBrand(\''+id+'\')"><td><b>▸ '+p4Esc(group.brand)+'</b> <small>('+items.length+' SKU)</small></td>'+sumMonth.map(money).join('')+money(avg3)+money(avg6)+'<td>'+(total?((group.totalValue/total)*100).toFixed(2)+'%':'—')+'</td>'+blank.repeat(8)+'</tr>');
-   items.sort((a,b)=>b.totalValue-a.totalValue||a.sku.localeCompare(b.sku,'id')).forEach(r=>rows.push('<tr class="p4-sku-row '+id+'" hidden><td class="p4-sku-indent">↳ '+p4Esc(r.sku)+'</td>'+monthIndexes.map(i=>money(r.months?.[i])).join('')+money(r.avg3)+money(r.avg6)+'<td>'+(total?((r.totalValue/total)*100).toFixed(2)+'%':'—')+'</td>'+blank.repeat(8)+'</tr>'));
+   rows.push('<tr class="p4-brand-row" data-brand="'+id+'" onclick="p4ToggleBrand(\''+id+'\')"><td><b>▸ '+p4Esc(group.brand)+'</b> <small>('+items.length+' SKU)</small></td>'+sumMonth.map(money).join('')+money(avg3)+money(avg6)+'<td>'+(total?((group.totalValue/total)*100).toFixed(2)+'%':'—')+'</td>'+p4GrowthCells(items)+blank.repeat(5)+'</tr>');
+   items.sort((a,b)=>b.totalValue-a.totalValue||a.sku.localeCompare(b.sku,'id')).forEach(r=>rows.push('<tr class="p4-sku-row '+id+'" hidden><td class="p4-sku-indent">↳ '+p4Esc(r.sku)+'</td>'+monthIndexes.map(i=>money(r.months?.[i])).join('')+money(r.avg3)+money(r.avg6)+'<td>'+(total?((r.totalValue/total)*100).toFixed(2)+'%':'—')+'</td>'+p4GrowthCells([r])+blank.repeat(5)+'</tr>'));
   }
-  rows.push('<tr class="p4-sbu-total" data-sbu="'+p4Esc(sbu)+'"><td>TOTAL SBU '+p4Esc(sbu)+'</td>'+sbuMonth.map(money).join('')+money(sbuAvg3)+money(sbuAvg6)+'<td>'+(total?((sbuTotal/total)*100).toFixed(2)+'%':'—')+'</td>'+blank.repeat(8)+'</tr>');
+  rows.push('<tr class="p4-sbu-total" data-sbu="'+p4Esc(sbu)+'"><td>TOTAL SBU '+p4Esc(sbu)+'</td>'+sbuMonth.map(money).join('')+money(sbuAvg3)+money(sbuAvg6)+'<td>'+(total?((sbuTotal/total)*100).toFixed(2)+'%':'—')+'</td>'+p4GrowthCells(sbuItems)+blank.repeat(5)+'</tr>');
  }
  const totalsMonth=monthIndexes.map(i=>allRows.reduce((a,r)=>a+p4Num(r.months?.[i]),0));
- rows.push('<tr class="p4-total"><td>GRAND TOTAL</td>'+totalsMonth.map(money).join('')+money(allRows.reduce((a,r)=>a+p4Num(r.avg3),0))+money(allRows.reduce((a,r)=>a+p4Num(r.avg6),0))+'<td>'+(total?'100%':'—')+'</td>'+blank.repeat(8)+'</tr>');
+ rows.push('<tr class="p4-total"><td>GRAND TOTAL</td>'+totalsMonth.map(money).join('')+money(allRows.reduce((a,r)=>a+p4Num(r.avg3),0))+money(allRows.reduce((a,r)=>a+p4Num(r.avg6),0))+'<td>'+(total?'100%':'—')+'</td>'+p4GrowthCells(allRows)+blank.repeat(5)+'</tr>');
  table.querySelector('tbody').innerHTML=rows.join('');
- // Remember the natural initial table viewport height. Opening Brand accordions keeps this same height and scrolls inside it.
  if(scroll){requestAnimationFrame(()=>{const h=Math.max(180,Math.round(scroll.getBoundingClientRect().height));scroll.style.setProperty('--p4-initial-height',h+'px');scroll.dataset.p4InitialHeight=String(h)})}
 }
 function p4ToggleBrand(id){const head=document.querySelector('[data-brand="'+id+'"]');if(!head)return;const rows=document.querySelectorAll('.'+id),hide=[...rows].some(r=>r.hidden);rows.forEach(r=>r.hidden=!hide);const scroll=head.closest('.p4-scroll');if(scroll){const expanded=!!scroll.querySelector('.p4-sku-row:not([hidden])');if(expanded){const h=Number(scroll.dataset.p4InitialHeight)||Math.max(180,Math.round(scroll.getBoundingClientRect().height));scroll.style.setProperty('--p4-initial-height',h+'px');scroll.classList.add('p4-expanded');const body=scroll.querySelector('tbody');if(body){const rows=[...body.rows],brandIndex=rows.indexOf(head),groupRows=rows.slice(brandIndex+1).filter(r=>r.classList.contains(id)),sbuTotal=rows.slice(brandIndex+1).find(r=>r.classList.contains('p4-sbu-total'));if(sbuTotal)groupRows.forEach(r=>body.insertBefore(r,sbuTotal));}}else{scroll.classList.remove('p4-expanded');scroll.style.height='auto';scroll.style.maxHeight='none'}}const b=head.querySelector('b');if(b)b.textContent=(hide?'▾ ':'▸ ')+b.textContent.replace(/^[＋－▾▸] /,'')}
