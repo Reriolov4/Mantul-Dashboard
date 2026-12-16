@@ -96,60 +96,26 @@ function refreshMantulDashboardCore_(admittedLease) {
   const started=Date.now();
   try {
     const validation=mantulV2ValidateLiveDatabase_();
-    if(mantulBootstrapLoad_()){
+    // First-time or explicitly interrupted bootstrap remains on the established
+    // resumable bootstrap path. Existing complete derived sheets use rolling RAW.
+    if(mantulBootstrapLoad_()||!mantulHasMonthlyRefreshBase_()){
       mantulStartOrResumeBootstrap_(false,admittedLease);
       return Object.assign({validation:validation},mantulRefreshContinueBootstrap_());
     }
-    if(!mantulHasMonthlyRefreshBase_()){
-      mantulStartOrResumeBootstrap_(false,admittedLease);
-      return Object.assign({validation:validation},mantulRefreshContinueBootstrap_());
-    }
-    let readIndex;
-    try{
-      readIndex=refreshMantulReadIndexMonthly_();
-    }catch(indexErr){
-      const message=String(indexErr&&indexErr.message||indexErr);
-      if(/Read index belum siap/.test(message)){
-        props.setProperties({PAGE2_FACT_STATUS:'STALE',PAGE34_FACT_STATUS:'STALE'});
-        mantulStartOrResumeBootstrap_(false,admittedLease);
-        return Object.assign({validation:validation,repairReason:message},mantulRefreshContinueBootstrap_());
-      }
-      if(/INDEX dan RAW berbeda pada partisi bulan terakhir|Batas partisi INDEX tidak sesuai metadata|Awal partisi bulan berjalan berubah/.test(message)){
-        props.setProperties({MANTUL_READ_INDEX_STATUS:'STALE',PAGE2_FACT_STATUS:'STALE',PAGE34_FACT_STATUS:'STALE'});
-        mantulStartOrResumeBootstrap_(true,admittedLease);
-        return Object.assign({validation:validation,repairReason:message},mantulRefreshContinueBootstrap_());
-      }
-      throw indexErr;
-    }
-    let materializedFacts={ok:true,status:'UNCHANGED'};
-    if(readIndex.status==='UPDATED'||readIndex.status==='REBUILT'){
-      const p2=refreshPage2OutletFactMonthly_(readIndex);
-      const p34=refreshPage34EventFactMonthly_(readIndex);
-      if(p2.status==='NEEDS_FULL_BUILD'||p34.status==='NEEDS_FULL_BUILD'){
-        props.setProperties({PAGE2_FACT_STATUS:'STALE',PAGE34_FACT_STATUS:'STALE'});
-        mantulStartOrResumeBootstrap_(false,admittedLease);
-        return Object.assign({validation:validation,readIndex:readIndex,monthlyFacts:{page2:p2,page34:p34}},mantulRefreshContinueBootstrap_());
-      }
-      materializedFacts={ok:true,page2:p2,page34:p34};
-    }
+    const rolling=mantulRollingRefreshCore_(admittedLease);
     const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'dd MMM yyyy HH:mm');
-    props.setProperty('SALES_LAST_UPDATED',stamp);
-    props.setProperty('PAGE2_RAW_UPDATED',stamp);
+    props.setProperties({SALES_LAST_UPDATED:stamp,PAGE2_RAW_UPDATED:stamp});
     props.deleteProperty('MANTUL_V2_DATA_STALE');
-    cacheDashboardData_();
-    const result={ok:true,status:'COMPLETE',buildExecuted:false,
-      message:'Refresh selesai. Hanya partisi bulan aktif yang disinkronkan ke INDEX dan FACT; Page 1 tetap memakai P1_FACT.',
-      validation:validation,readIndex:readIndex,materializedFacts:materializedFacts,updatedAt:stamp,elapsedMs:Date.now()-started};
-    Logger.log('MANTUL MONTHLY REFRESH\\n'+JSON.stringify(result,null,2));
+    const result=Object.assign({validation:validation,updatedAt:stamp,elapsedMs:Date.now()-started},rolling);
+    Logger.log('MANTUL ROLLING REFRESH COMPLETE: '+JSON.stringify(result));
     return result;
-  }catch(err){
+  } catch(err) {
     if(oldSales)props.setProperty('SALES_LAST_UPDATED',oldSales);else props.deleteProperty('SALES_LAST_UPDATED');
     if(oldP2)props.setProperty('PAGE2_RAW_UPDATED',oldP2);else props.deleteProperty('PAGE2_RAW_UPDATED');
-    Logger.log('MANTUL MONTHLY REFRESH FAILED: '+(err&&err.stack||err));
+    Logger.log('MANTUL ROLLING REFRESH FAILED: '+(err&&err.stack||err));
     throw err;
   }
 }
-
 
 function mantulHasMonthlyRefreshBase_(){
  const ss=getDatabase_(),p=PropertiesService.getScriptProperties();
