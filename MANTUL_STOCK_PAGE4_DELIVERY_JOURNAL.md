@@ -78,3 +78,14 @@ Branch: `perf/page2-single-pass`
 - Added contract tests for complete source set, unstable source, missing UOM warning, duplicate entity+SKU blocking, and unknown SKU warning.
 - GitHub Actions #1633 / run 49728967631 completed SUCCESS: syntax validation, Drive importer contract tests, and exact source push step SUCCESS. Latest source commit 6387a17; test commit e7295a8. Source push is not Web App deployment.
 - Publisher has not been executed against the production spreadsheet. Operator must refresh Apps Script Editor and run publishMantulLatestStockSnapshot() once after confirming the latest six-source preview. Then verify the returned PUBLISHED_ACTIVE_SNAPSHOT, 477 expected rows, and active pointer before Page 4 is connected.
+
+## 2026-12-16 — First latest-only Stock snapshot published
+- Operator ran `publishMantulLatestStockSnapshot()` successfully.
+- Created active snapshot sheet: `STOCK_SNAP_STK_20261216_130055_b2dc926f`.
+- Published data rows: 477 (478 rows including header), matching the six-source preflight and exception report.
+- Execution completed without error. The sheet retained the `STOCK_SNAP_` name (not renamed to `STOCK_FAILED_`); publisher control flow only returns after exact read-back signature verification and active-pointer confirmation. Therefore this batch is the active snapshot referenced by `MANTUL_STOCK_ACTIVE_SNAPSHOT`.
+- The Apps Script execution log is blank because the publisher returns its result object but does not call `Logger.log()`; this is not an indication of a failed publish.
+- Legacy `DRIVE_IMPORT_STOCK_STAGING` and prior snapshot sheets remain inactive and must not be read by Page 4.
+- Page 4 is not yet connected to Stock. Current `Page4Service.gs` still aggregates Sales VALUE only.
+- Remaining safety gate: resolve valid unit definitions/conversion factors before computing cross-source quantity averages, DOI, DOI Akhir, or Saran PO. Preserve Good Stock, BDP, and Closing Stock as distinct measures; unknown SKU and blank/incompatible UOM remain excluded from normalized KCH metrics.
+- No Web App deployment has been performed; source push is not deployment.
