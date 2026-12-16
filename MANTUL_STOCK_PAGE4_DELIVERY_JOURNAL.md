@@ -134,3 +134,5 @@ Branch: `perf/page2-single-pass`
 - Commits: `6828075` (stock/master carton integration), `6731be3` (stock UI), `bab304c` (table headers), `91495a6` (Page 4 ITEM_CODE master key), `4ca3a7a` (numeric guards).
 - Syntax checks passed for `Page4StockService.gs`, `Page4Service.gs`, `Page4Scripts.html`, and `Page4.html` using V8 compilation.
 - Not yet verified against live Apps Script execution or representative production SKU rows. DOI/DOI Akhir/Saran PO and the Page 2/3/4 <5-second read target remain outstanding; do not describe those as complete. The owner’s latest DOI basis is Value Stock / average six-month sales VALUE × 30, and the PO target is 45 days; use these in the next integration step. Sales rebuild and Stock snapshot import were not rerun.
+
+- Additional isolated service test executed against mocked Apps Script sheets: 7/7 assertions passed (carton conversion for Good Stock/BDP/Closing Stock, Value Stock, blank remains null, zero remains zero even with invalid UOM, unmapped SKU excluded from conversion). This is a code-level contract test, not a production spreadsheet validation.
