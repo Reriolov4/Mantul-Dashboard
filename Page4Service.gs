@@ -155,7 +155,10 @@ function page4BuildData_(src,meta,filters){
   const availableValue=x.stockReady&&stock.price>0?x.valueStock:null;
   x.availableValue=availableValue;
   x.doiAkhir=availableValue!==null&&x.avg6>0?availableValue/x.avg6*30:null;
-  x.saranPO=availableValue!==null&&x.avg6>0?Math.max(0,Math.ceil((x.avg6/30*45-availableValue)/stock.price)):null;
+  // Convert the 45-day sales value target into cartons using SKU price,
+  // then subtract the available Good Stock + BDP cartons.
+  const targetCarton=availableValue!==null&&x.avg6>0?(x.avg6/30*45)/stock.price:null;
+  x.saranPO=targetCarton!==null?Math.max(0,Math.ceil(targetCarton-stock.stockCarton)):null;
   const sumPeriod=(start,end)=>{let total=0;for(let p=start;p<=end;p++)total+=Number(x.periodValues[p])||0;return total;};
   x.growth={ytd:sumPeriod(year*12,lastPeriod),lyYtd:sumPeriod((year-1)*12,(year-1)*12+lastMonthIndex),
    currentMonth:lastMonthIndex<0?0:(Number(x.periodValues[lastPeriod])||0),
