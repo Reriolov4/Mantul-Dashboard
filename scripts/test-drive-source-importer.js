@@ -58,6 +58,9 @@ assert.strictEqual(configured.folderConfigured,true);
 assert.strictEqual(context.mantulDriveSourceFileId_('EPM_DAILY'),'private-file-id-0');
 assert.strictEqual(context.mantulDriveSourceFolderId_(),'folder-test');
 assert.ok(source.includes('Drive.Files.remove'));
+assert.ok(source.includes('function previewMantulStockExceptionReportReadOnly()'));
+assert.ok(source.includes('STOCK_EXCEPTION_REPORT'));
+assert.ok(source.includes('writesPerformed:false,publishAllowed:false'));
 assert.ok(!source.includes('Drive.Files.delete'));
 
 assert.deepStrictEqual(JSON.parse(JSON.stringify(context.mantulDriveDateParts_('25/11/2026'))),{year:2026,month:11,day:25});
