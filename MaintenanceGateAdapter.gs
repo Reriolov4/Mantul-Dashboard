@@ -160,21 +160,31 @@ function mantulGateAcquireLeaseWithDeps_(deps, kind) {
     if (state.phase === 'OPEN') {
       return mantulGateCreateLeaseRecord_(deps, kind);
     }
-    // MAINTENANCE_READY remains closed to dashboard traffic and imports.
-    // One exact read-only exception is allowed for the isolated active Stock
-    // snapshot on Page 4. It does not touch RAW/P1/INDEX/P2/P34 and is admitted
-    // only while there are no leases, import sessions, build sessions, or
-    // unresolved begin failures. The read itself still holds a lease.
+    // MAINTENANCE_READY remains closed to imports and writes, but permits
+    // the explicitly enumerated read-only dashboard RPCs. Read leases may
+    // coexist; any non-read lease, import, build, or unresolved begin failure
+    // closes the read path. The gate never transitions to OPEN here.
+    const maintenanceReadKinds = [
+      'READ_PAGE2_INITIAL','READ_PAGE2_DASHBOARD','READ_PAGE2_CUSTOMER_TREND_CARTON',
+      'READ_PAGE3_INITIAL','READ_PAGE3_OUTLET',
+      'READ_PAGE4_INITIAL','READ_PAGE4_BOTH_SKU','READ_PAGE4_SKU',
+      'READ_PAGE4_STOCK_MONITORING'
+    ];
     if (state.phase === 'MAINTENANCE_READY' &&
-        normalizedKind === 'READ_PAGE4_STOCK_MONITORING') {
-      const activeLeases = mantulGateLeaseKeys_(deps.props).length;
+        maintenanceReadKinds.indexOf(normalizedKind) >= 0) {
+      const leaseKeys = mantulGateLeaseKeys_(deps.props);
+      const activeNonReadLease = leaseKeys.some(key => {
+        const leaseId = key.slice(MANTUL_GATE_LEASE_PREFIX_.length);
+        const record = mantulGateLeaseRecord_(deps.props, leaseId);
+        return !record || String(record.kind || '').toUpperCase().indexOf('READ_') !== 0;
+      });
       const activeImports = mantulGateImportSessionCount_(deps.props);
       const activeBuild = deps.props.getProperty(mantulGateBuildSessionKey_());
       const failedBegin = deps.props.getProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_);
-      if (activeLeases || activeImports || activeBuild || failedBegin ||
+      if (activeNonReadLease || activeImports || activeBuild || failedBegin ||
           deps.props.getProperty(mantulGateLegacyImportTokenKey_('FULL')) ||
           deps.props.getProperty(mantulGateLegacyImportTokenKey_('MONTHLY'))) {
-        throw new Error('MAINTENANCE_GATE_STOCK_READ_BLOCKED_BY_ACTIVITY');
+        throw new Error('MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY');
       }
       return mantulGateCreateLeaseRecord_(deps, kind);
     }
@@ -1266,44 +1276,55 @@ function testMantulMaintenanceGateLeaseAdapter() {
   catch(err) { unrelatedMaintenanceLeaseDenied=String(err.message)==='MAINTENANCE_GATE_CLOSED:MAINTENANCE_READY'; }
   check('MAINTENANCE_READY_REJECTS_UNRELATED_WRITE',unrelatedMaintenanceLeaseDenied,null);
 
-  // The isolated Page 4 active-stock read is the sole read exception in
-  // MAINTENANCE_READY. It must use the exact READ_ lease kind and release it.
-  let stockReadCallbackRan=false;
-  const stockReadResult=mantulGateRunReadWithDeps_(deps,'PAGE4_STOCK_MONITORING',()=>{
-    stockReadCallbackRan=true;
-    return {ok:true,readOnly:true};
+    // All dashboard reads remain read-only and are admitted while maintenance is
+  // ready, provided there is no concurrent write/build/import activity.
+  const maintenanceReadNames = [
+    'PAGE2_INITIAL','PAGE2_DASHBOARD','PAGE2_CUSTOMER_TREND_CARTON',
+    'PAGE3_INITIAL','PAGE3_OUTLET',
+    'PAGE4_INITIAL','PAGE4_BOTH_SKU','PAGE4_SKU','PAGE4_STOCK_MONITORING'
+  ];
+  let admittedMaintenanceReads=0;
+  maintenanceReadNames.forEach(name=>{
+    const out=mantulGateRunReadWithDeps_(deps,name,()=>({ok:true,readOnly:true,kind:name}));
+    if(out.ok===true && out.readOnly===true)admittedMaintenanceReads++;
   });
-  check('MAINTENANCE_READY_ADMITS_ISOLATED_PAGE4_STOCK_READ',
-    stockReadResult.ok===true && stockReadCallbackRan &&
-    mantulGateLeaseKeys_(props).length===0,stockReadResult);
+  check('MAINTENANCE_READY_ADMITS_ALLOWLISTED_DASHBOARD_READS',
+    admittedMaintenanceReads===maintenanceReadNames.length &&
+    mantulGateLeaseKeys_(props).length===0,{admitted:admittedMaintenanceReads,expected:maintenanceReadNames.length});
 
-  // Any concurrent activity must close even this narrow read exception.
+  // Concurrent read leases may coexist, but any active write lease blocks reads.
+  const readLease=mantulGateAcquireLeaseWithDeps_(deps,'READ_PAGE2_INITIAL');
+  const concurrentRead=mantulGateRunReadWithDeps_(deps,'PAGE3_INITIAL',()=>({ok:true,readOnly:true}));
+  check('MAINTENANCE_READY_ALLOWS_CONCURRENT_READ_LEASES',
+    concurrentRead.ok===true && mantulGateLeaseKeys_(props).length===1,concurrentRead);
+  mantulGateReleaseLeaseWithDeps_(deps,readLease.id);
+
   const blockerLease=mantulGateCreateLeaseRecord_(deps,'TEST_BLOCKER');
   let stockReadBlockedByLease=false;
   try { mantulGateRunReadWithDeps_(deps,'PAGE4_STOCK_MONITORING',()=>{throw new Error('MUST_NOT_RUN');}); }
-  catch(err) { stockReadBlockedByLease=String(err.message)==='MAINTENANCE_GATE_STOCK_READ_BLOCKED_BY_ACTIVITY'; }
-  check('MAINTENANCE_READY_STOCK_READ_REJECTS_ACTIVE_LEASE',
+  catch(err) { stockReadBlockedByLease=String(err.message)==='MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY'; }
+  check('MAINTENANCE_READY_READ_REJECTS_ACTIVE_WRITE_LEASE',
     stockReadBlockedByLease && mantulGateLeaseKeys_(props).length===1,true);
   mantulGateReleaseLeaseWithDeps_(deps,blockerLease.id);
 
-  props.setProperty('SALES_IMPORT_TOKEN','stock-read-test-import');
+  props.setProperty('SALES_IMPORT_TOKEN','dashboard-read-test-import');
   let stockReadBlockedByImport=false;
   try { mantulGateRunReadWithDeps_(deps,'PAGE4_STOCK_MONITORING',()=>{throw new Error('MUST_NOT_RUN');}); }
-  catch(err) { stockReadBlockedByImport=String(err.message)==='MAINTENANCE_GATE_STOCK_READ_BLOCKED_BY_ACTIVITY'; }
-  check('MAINTENANCE_READY_STOCK_READ_REJECTS_IMPORT_TOKEN',stockReadBlockedByImport,true);
+  catch(err) { stockReadBlockedByImport=String(err.message)==='MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY'; }
+  check('MAINTENANCE_READY_READ_REJECTS_IMPORT_TOKEN',stockReadBlockedByImport,true);
   props.deleteProperty('SALES_IMPORT_TOKEN');
 
   props.setProperty(mantulGateBuildSessionKey_(),JSON.stringify({type:'BUILD',status:'ACTIVE',token:'test-build'}));
   let stockReadBlockedByBuild=false;
   try { mantulGateRunReadWithDeps_(deps,'PAGE4_STOCK_MONITORING',()=>{throw new Error('MUST_NOT_RUN');}); }
-  catch(err) { stockReadBlockedByBuild=String(err.message)==='MAINTENANCE_GATE_STOCK_READ_BLOCKED_BY_ACTIVITY'; }
+  catch(err) { stockReadBlockedByBuild=String(err.message)==='MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY'; }
   check('MAINTENANCE_READY_STOCK_READ_REJECTS_BUILD_SESSION',stockReadBlockedByBuild,true);
   props.deleteProperty(mantulGateBuildSessionKey_());
 
   props.setProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_,JSON.stringify({type:'FULL'}));
   let stockReadBlockedByBeginFailure=false;
   try { mantulGateRunReadWithDeps_(deps,'PAGE4_STOCK_MONITORING',()=>{throw new Error('MUST_NOT_RUN');}); }
-  catch(err) { stockReadBlockedByBeginFailure=String(err.message)==='MAINTENANCE_GATE_STOCK_READ_BLOCKED_BY_ACTIVITY'; }
+  catch(err) { stockReadBlockedByBeginFailure=String(err.message)==='MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY'; }
   check('MAINTENANCE_READY_STOCK_READ_REJECTS_BEGIN_FAILURE',stockReadBlockedByBeginFailure,true);
   props.deleteProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_);
 
