@@ -160,6 +160,25 @@ function mantulGateAcquireLeaseWithDeps_(deps, kind) {
     if (state.phase === 'OPEN') {
       return mantulGateCreateLeaseRecord_(deps, kind);
     }
+    // MAINTENANCE_READY remains closed to dashboard traffic and imports.
+    // One exact read-only exception is allowed for the isolated active Stock
+    // snapshot on Page 4. It does not touch RAW/P1/INDEX/P2/P34 and is admitted
+    // only while there are no leases, import sessions, build sessions, or
+    // unresolved begin failures. The read itself still holds a lease.
+    if (state.phase === 'MAINTENANCE_READY' &&
+        normalizedKind === 'READ_PAGE4_STOCK_MONITORING') {
+      const activeLeases = mantulGateLeaseKeys_(deps.props).length;
+      const activeImports = mantulGateImportSessionCount_(deps.props);
+      const activeBuild = deps.props.getProperty(mantulGateBuildSessionKey_());
+      const failedBegin = deps.props.getProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_);
+      if (activeLeases || activeImports || activeBuild || failedBegin ||
+          deps.props.getProperty(mantulGateLegacyImportTokenKey_('FULL')) ||
+          deps.props.getProperty(mantulGateLegacyImportTokenKey_('MONTHLY'))) {
+        throw new Error('MAINTENANCE_GATE_STOCK_READ_BLOCKED_BY_ACTIVITY');
+      }
+      return mantulGateCreateLeaseRecord_(deps, kind);
+    }
+
     // Only two narrowly scoped writes are permitted while admission stays closed:
     // a full bootstrap and the RAW-authoritative rolling two-month refresh.
     // The rolling core snapshots all three target tails, validates readback,
@@ -1246,6 +1265,47 @@ function testMantulMaintenanceGateLeaseAdapter() {
   try { mantulGateAcquireLeaseWithDeps_(deps,'UNRELATED_WRITE'); }
   catch(err) { unrelatedMaintenanceLeaseDenied=String(err.message)==='MAINTENANCE_GATE_CLOSED:MAINTENANCE_READY'; }
   check('MAINTENANCE_READY_REJECTS_UNRELATED_WRITE',unrelatedMaintenanceLeaseDenied,null);
+
+  // The isolated Page 4 active-stock read is the sole read exception in
+  // MAINTENANCE_READY. It must use the exact READ_ lease kind and release it.
+  let stockReadCallbackRan=false;
+  const stockReadResult=mantulGateRunReadWithDeps_(deps,'PAGE4_STOCK_MONITORING',()=>{
+    stockReadCallbackRan=true;
+    return {ok:true,readOnly:true};
+  });
+  check('MAINTENANCE_READY_ADMITS_ISOLATED_PAGE4_STOCK_READ',
+    stockReadResult.ok===true && stockReadCallbackRan &&
+    mantulGateLeaseKeys_(props).length===0,stockReadResult);
+
+  // Any concurrent activity must close even this narrow read exception.
+  const blockerLease=mantulGateCreateLeaseRecord_(deps,'TEST_BLOCKER');
+  let stockReadBlockedByLease=false;
+  try { mantulGateRunReadWithDeps_(deps,'PAGE4_STOCK_MONITORING',()=>{throw new Error('MUST_NOT_RUN');}); }
+  catch(err) { stockReadBlockedByLease=String(err.message)==='MAINTENANCE_GATE_STOCK_READ_BLOCKED_BY_ACTIVITY'; }
+  check('MAINTENANCE_READY_STOCK_READ_REJECTS_ACTIVE_LEASE',
+    stockReadBlockedByLease && mantulGateLeaseKeys_(props).length===1,true);
+  mantulGateReleaseLeaseWithDeps_(deps,blockerLease.id);
+
+  props.setProperty('SALES_IMPORT_TOKEN','stock-read-test-import');
+  let stockReadBlockedByImport=false;
+  try { mantulGateRunReadWithDeps_(deps,'PAGE4_STOCK_MONITORING',()=>{throw new Error('MUST_NOT_RUN');}); }
+  catch(err) { stockReadBlockedByImport=String(err.message)==='MAINTENANCE_GATE_STOCK_READ_BLOCKED_BY_ACTIVITY'; }
+  check('MAINTENANCE_READY_STOCK_READ_REJECTS_IMPORT_TOKEN',stockReadBlockedByImport,true);
+  props.deleteProperty('SALES_IMPORT_TOKEN');
+
+  props.setProperty(mantulGateBuildSessionKey_(),JSON.stringify({type:'BUILD',status:'ACTIVE',token:'test-build'}));
+  let stockReadBlockedByBuild=false;
+  try { mantulGateRunReadWithDeps_(deps,'PAGE4_STOCK_MONITORING',()=>{throw new Error('MUST_NOT_RUN');}); }
+  catch(err) { stockReadBlockedByBuild=String(err.message)==='MAINTENANCE_GATE_STOCK_READ_BLOCKED_BY_ACTIVITY'; }
+  check('MAINTENANCE_READY_STOCK_READ_REJECTS_BUILD_SESSION',stockReadBlockedByBuild,true);
+  props.deleteProperty(mantulGateBuildSessionKey_());
+
+  props.setProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_,JSON.stringify({type:'FULL'}));
+  let stockReadBlockedByBeginFailure=false;
+  try { mantulGateRunReadWithDeps_(deps,'PAGE4_STOCK_MONITORING',()=>{throw new Error('MUST_NOT_RUN');}); }
+  catch(err) { stockReadBlockedByBeginFailure=String(err.message)==='MAINTENANCE_GATE_STOCK_READ_BLOCKED_BY_ACTIVITY'; }
+  check('MAINTENANCE_READY_STOCK_READ_REJECTS_BEGIN_FAILURE',stockReadBlockedByBeginFailure,true);
+  props.deleteProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_);
 
   // Full import can register after CLOSE because its begin lease is still active.
   resetTestStore();
