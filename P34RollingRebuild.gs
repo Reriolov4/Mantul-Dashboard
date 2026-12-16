@@ -151,8 +151,9 @@ function p34RollingAuditCore_() {
     ? fact.getRange(1, 1, 1, PAGE34_FACT_HEADERS_.length).getDisplayValues()[0].map(page2HeaderKey_) : [];
   const factHeadersOk = !!fact && PAGE34_FACT_HEADERS_.every((v, i) => factHeader[i] === page2HeaderKey_(v));
   const sourceTail = sourceHeadersOk ? p34RollingReadSourceTail_(index) : null;
-  const factTail = factHeadersOk ? p34RollingReadFactTail_(fact, sourceTail.periods) : null;
-  const gate = mantulGateStatus_();
+  const factTail = factHeadersOk && sourceTail ? p34RollingReadFactTail_(fact, sourceTail.periods) : null;
+  let gate = null, gateError = '';
+  try { gate = mantulGateStatus_(); } catch (e) { gateError = String(e && e.message || e); }
   const sheets = ss.getSheets();
   const allocatedCells = sheets.reduce((sum, sh) => sum + sh.getMaxRows() * sh.getMaxColumns(), 0);
   return {
@@ -181,6 +182,7 @@ function auditP34RollingTwoMonthRebuildReadOnly() {
 }
 
 function p34RollingRebuildCore_() {
+  const started = Date.now();
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
@@ -212,7 +214,7 @@ function p34RollingRebuildCore_() {
       if (mantulFactPeriod_(newRows[i][0], newRows[i][1]) !== sourceTail.latestPeriod)
         throw new Error('P34_ROLLING_GROUPED_PERIOD_ORDER_INVALID');
     }
-    const allMetrics = fact.getRange(2, 15, oldDataRows, 5).getValues();
+    const allMetrics = oldDataRows ? fact.getRange(2, 15, oldDataRows, 5).getValues() : [];
     let totalSourceRows = 0, totalValue = 0, totalCarton = 0;
     allMetrics.forEach(r => {
       totalValue += Number(r[0]) || 0;
