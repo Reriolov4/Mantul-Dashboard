@@ -93,7 +93,7 @@
    <div><small>SUMBER</small><strong id="p4StockSources">—</strong></div>
   </div>
   <div class="p4-stock-tools"><select id="p4StockSource"><option value="">Semua Sumber</option></select><select id="p4StockMap"><option value="">Semua SKU</option><option value="mapped">Mapped</option><option value="unknown">Unmapped</option></select><input id="p4StockSearch" type="search" placeholder="Cari kode / nama barang / entitas..."></div>
-  <div class="p4-stock-note">Good Stock = Goodstock + Stock Closing (QTY); BDP tetap QTY (GMP/DB = 0); Stock = Good Stock + BDP; Stock in Carton = Stock ÷ UOM SKU; Value Stock = Stock × Harga SKU. Tanda — berarti data kosong/tidak dapat dipetakan; angka 0 tetap ditampilkan sebagai 0.</div>
+  <div class="p4-stock-note">Good Stock = Goodstock + Stock Closing (QTY); BDP tetap QTY (GMP/DB = 0); Stock = Good Stock + BDP; Stock in Carton = Stock ÷ UOM SKU; Value Stock = Stock in Carton × Harga SKU. Tanda — berarti data kosong/tidak dapat dipetakan; angka 0 tetap ditampilkan sebagai 0.</div>
   <div class="p4-stock-table-wrap"><table class="p4-stock-table"><thead><tr><th>SUBDIST</th><th>KODE ITEM</th><th>NAMA SKU</th><th>GOOD STOCK (QTY)</th><th>BDP (QTY)</th><th>STOCK (QTY)</th><th>STOCK IN CARTON</th><th>VALUE STOCK</th></tr></thead><tbody id="p4StockBody"><tr><td colspan="8">Memuat snapshot Stock aktif...</td></tr></tbody></table></div>
   <div id="p4StockFoot" class="p4-stock-foot"></div>
  </section>
@@ -140,4 +140,29 @@
 <style id="p4-growth-colors">
 #p4View .p4-growth-positive{color:#15803d!important;font-weight:800}
 #p4View .p4-growth-negative{color:#dc2626!important;font-weight:800}
+</style>
+
+<style id="p4-table-polish-20261217">
+/* Page 4 readability pass: clearer grouping, calmer grid, consistent numeric alignment. */
+#p4View .p4-table{border-color:#dce4ee;box-shadow:0 3px 14px rgba(15,23,42,.055)}
+#p4View .p4-table-head h2,#p4View .p4-stock-heading h2{letter-spacing:.035em}
+#p4View .p4-scroll{scrollbar-width:thin;scrollbar-color:#b8c4d3 #f1f5f9}
+#p4View .p4-table table{font-size:10px}
+#p4View .p4-table thead th{white-space:normal;line-height:1.25;vertical-align:middle;text-align:center!important;min-width:96px;padding:10px 7px}
+#p4View .p4-table thead th:first-child{text-align:left!important;min-width:220px}
+#p4View .p4-table tbody td{padding:8px 9px;border-bottom:1px solid #edf1f6}
+#p4View .p4-table tbody tr:nth-child(even):not(.p4-brand-row):not(.p4-sbu-total):not(.p4-total) td{background:#fafbfd}
+#p4View .p4-table tbody tr:hover:not(.p4-sbu-total):not(.p4-total) td{background:#f0f6fc}
+#p4View .p4-table tbody td:not(:first-child){font-variant-numeric:tabular-nums}
+#p4View .p4-stock-table-wrap{border-color:#dce4ee;box-shadow:inset 0 1px 2px rgba(15,23,42,.025)}
+#p4View .p4-stock-table{min-width:1020px}
+#p4View .p4-stock-table th{background:#edf3f9;color:#294766;font-size:9px;letter-spacing:.035em;text-align:center;border-bottom:1px solid #d8e2ee}
+#p4View .p4-stock-table td{padding:9px 10px}
+#p4View .p4-stock-table tbody tr:nth-child(even) td{background:#f8fafc}
+#p4View .p4-stock-table tbody tr:hover td{background:#eef5fc}
+#p4View .p4-stock-table td:nth-child(1),#p4View .p4-stock-table td:nth-child(2){font-weight:650;color:#334e68}
+#p4View .p4-stock-table td:nth-child(3){min-width:220px;white-space:normal}
+#p4View .p4-stock-table td.num{font-variant-numeric:tabular-nums}
+#p4View .p4-stock-table td:last-child{font-weight:750;color:#173b70}
+@media(max-width:700px){#p4View .p4-table-head{align-items:flex-start;flex-direction:column}#p4View .p4-stock-monitor{padding:11px}}
 </style>
