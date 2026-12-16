@@ -81,10 +81,10 @@ function page34ReadEventIndex_(){
    {start:18,end:18,values:fact.getRange(2,19,n,1).getValues()}
   ];
   const readers={};blocks.forEach(b=>{for(let col=b.start;col<=b.end;col++)readers[col]={values:b.values,offset:col-b.start};});
-  const rows=new Array(n);
+  const selectedCols=Object.keys(readers).map(Number),rows=new Array(n);
   for(let i=0;i<n;i++){
    const row=new Array(PAGE34_FACT_HEADERS_.length).fill('');
-   Object.keys(readers).forEach(k=>{const col=Number(k),src=readers[col];row[col]=src.values[i][src.offset];});
+   for(let j=0;j<selectedCols.length;j++){const col=selectedCols[j],src=readers[col];row[col]=src.values[i][src.offset];}
    row[18]=Number(row[18])||1;rows[i]=row;
   }
   return {sheet:fact,rows:rows,source:PAGE34_FACT_SHEET_};
