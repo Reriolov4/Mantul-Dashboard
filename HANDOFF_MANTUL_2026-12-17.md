@@ -101,3 +101,17 @@ This section supersedes the earlier immediate-work-order statements that DOI/PO 
 - Next: live production validation on representative SKU × entity rows, then timed cold/warm reads and parity checks for Pages 2–4. Preserve RAW/P1/INDEX/FACT and do not repeat Sales/Stock imports.
 
 - Final display correction: Stock Monitoring `Nama SKU` takes the authoritative `PRODUCT_DESC` from Sheet SKU, falling back to snapshot `ITEM_NAME` only if master description is blank. GitHub Actions #1699 succeeded on `f5230f4`: syntax checks passed, 296 Drive importer contract tests passed, and 26 Apps Script files were pushed via `clasp push --force`. This still does not deploy a new Web App version or replace live production validation.
+
+
+## 2026-12-17 — Corrected Page 4 stock quantity contract (owner clarification)
+- Active source remains the single latest snapshot `STOCK_SNAP_STK_20261216_130055_b2dc926f`; no snapshot refresh/import was run.
+- Good Stock QTY is now defined as source `GOOD_STOCK + CLOSING_STOCK` (the source's Goodstock + Stock Closing fields). The two source quantities are added before presentation.
+- BDP remains source BDP QTY. For GMP and DB source/entity rows, BDP is explicitly zero.
+- Stock QTY = Good Stock QTY + BDP QTY.
+- Stock in Carton = Stock QTY / SKU Master UOM, using exact ITEM_CODE lookup.
+- Value Stock = Stock QTY × SKU Master HARGA (not carton quantity × HARGA).
+- Stock Monitoring table now displays Good Stock (QTY), BDP (QTY), Stock (QTY), Stock in Carton, and Value Stock.
+- Both SO and SOO matrices now display the same five stock measures joined by SKU ITEM_CODE. DOI uses Good Stock value; DOI Akhir and 45-day PO coverage use total Stock value (Good Stock + BDP). SO/SOO sales averages remain mode-specific.
+- Null source quantities remain null where required; GMP/DB BDP is an explicit numeric zero. No Sales/Stock import, RAW/P1/INDEX/FACT mutation, or Web App deployment was performed.
+- Source commits: `07b86fe` (stock calculation), `d44992a` (matrix join), `ea5edd2` (table labels), `692b69b` (render), `7dfdb85` (diagnostic preservation), `7bac4fa` and `827bd3e` (final rendering and DOI display alignment). Workflow run 1703 passed; final source-sync run 1708 is queued/pending at note time. Do not call the final source push successful until run 1708 completes.
+- Live Apps Script row-level parity and runtime timing are still pending. The correction addresses stock measure semantics; it does not by itself prove the slow Page 4 fact-read path is optimized or below the 5-second target.
