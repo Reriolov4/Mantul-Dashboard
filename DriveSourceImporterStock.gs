@@ -142,3 +142,87 @@ function auditMantulStockSourcesReadOnly() {
   Logger.log('MANTUL STOCK SOURCE AUDIT READ-ONLY: '+JSON.stringify(compact));
   return auditResult;
 }
+
+
+/**
+ * Read-only stock snapshot preflight for the six configured Drive sources.
+ * Reads each source once, verifies its Drive revision immediately afterwards,
+ * and validates row identity/quantities without writing any spreadsheet or file.
+ * Report dates are informational; import time and Drive metadata are authoritative.
+ */
+function previewMantulStockSnapshotReadOnly() {
+  var started=Date.now(),importedAt=new Date().toISOString();
+  var sourceKeys=Object.keys(MANTUL_DRIVE_SOURCE_REGISTRY_).filter(function(key){
+    return MANTUL_DRIVE_SOURCE_REGISTRY_[key].kind==='stock';
+  });
+  var sources=[],errors=[],totalRows=0,allRevisionStable=true;
+  sourceKeys.forEach(function(key){
+    var cfg=MANTUL_DRIVE_SOURCE_REGISTRY_[key];
+    try{
+      var fileId=mantulDriveSourceFileId_(key);
+      var before=Drive.Files.get(fileId,{fields:'id,name,mimeType,modifiedTime,md5Checksum,size,parents',supportsAllDrives:true});
+      var loaded=mantulDriveReadMatrix_(fileId);
+      var parsed=mantulDriveParseStock_(key,loaded.sheets);
+      var after=Drive.Files.get(fileId,{fields:'id,name,mimeType,modifiedTime,md5Checksum,size,parents',supportsAllDrives:true});
+      var md5Before=String(before.md5Checksum||''),md5After=String(after.md5Checksum||'');
+      var revisionStable=(md5Before||md5After)?!!md5Before&&md5Before===md5After:
+        String(before.modifiedTime||'')===String(after.modifiedTime||'');
+      var keys={},duplicates=0,blankCodes=0,negative=0,unknown=0;
+      var totals={rows:0,goodStock:0,bdp:0,closingStock:0};
+      var uom={};
+      (parsed.rows||[]).forEach(function(row){
+        totals.rows++;
+        var code=mantulDriveCode_(row.itemCode),entity=String(row.entity||cfg.entity||'UNKNOWN');
+        if(!code){blankCodes++;return;}
+        var identity=entity+'|'+code;
+        if(keys[identity])duplicates++;else keys[identity]=true;
+        if(row.goodStock!==null&&row.goodStock!==undefined){
+          totals.goodStock+=Number(row.goodStock)||0;
+          if(Number(row.goodStock)<0)negative++;
+        }
+        if(row.bdp!==null&&row.bdp!==undefined){
+          totals.bdp+=Number(row.bdp)||0;
+          if(Number(row.bdp)<0)negative++;
+        }
+        if(row.closingStock!==null&&row.closingStock!==undefined){
+          totals.closingStock+=Number(row.closingStock)||0;
+          if(Number(row.closingStock)<0)negative++;
+        }
+        if(!mastersSkuHas_(code))unknown++;
+        var uomKey=String(row.uomStd||'')+'|'+String(row.uomTrans||'');
+        uom[uomKey]=(uom[uomKey]||0)+1;
+      });
+      totalRows+=totals.rows;
+      if(!revisionStable)allRevisionStable=false;
+      sources.push({sourceKey:key,sourceName:after.name||before.name,fileId:fileId,
+        sourceModifiedTime:after.modifiedTime||before.modifiedTime||'',
+        sourceMd5:md5After||md5Before,revisionStable:revisionStable,
+        parsedRows:totals.rows,totals:totals,blankCodeRows:blankCodes,
+        duplicateEntitySkuRows:duplicates,negativeQuantityRows:negative,
+        unknownSkuRows:unknown,uomDistribution:uom});
+    }catch(err){
+      errors.push({sourceKey:key,error:String(err&&err.message||err)});
+    }
+  });
+  var result={ok:errors.length===0&&allRevisionStable&&sources.length===sourceKeys.length,
+    readOnly:true,audit:'STOCK_SNAPSHOT_PREVIEW',importedAt:importedAt,
+    elapsedMs:Date.now()-started,sourceCount:sourceKeys.length,
+    parsedSourceCount:sources.length,totalParsedRows:totalRows,
+    sourceRevisionsStable:allRevisionStable,sources:sources,sourceErrors:errors,
+    writesPerformed:false,publishAllowed:false,
+    notes:[
+      'Preview tidak menulis atau menghapus staging maupun sheet lain.',
+      'Tanggal laporan tidak menjadi syarat; importedAt dan Drive modifiedTime direkam otomatis.',
+      'Good Stock, BDP, dan Closing Stock tetap terpisah; tidak ada penjumlahan lintas UOM.',
+      'Unknown SKU tetap dilaporkan dan tidak otomatis dimasukkan ke metrik KCH.',
+      'Publish belum diaktifkan; perlu verifikasi UOM/semantik stok dan persetujuan preview.'
+    ]};
+  Logger.log('MANTUL STOCK SNAPSHOT PREVIEW READ-ONLY: '+JSON.stringify(result));
+  return result;
+}
+
+/** SKU-master membership helper kept side-effect-free for Stock preview. */
+function mastersSkuHas_(code) {
+  var masters=mantulDriveBuildMasters_();
+  return !!(masters&&masters.sku&&masters.sku[code]);
+}
