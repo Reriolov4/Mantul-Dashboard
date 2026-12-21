@@ -160,9 +160,13 @@ function page4BuildData_(src,meta,filters){
   const availableValue=x.stockReady&&stock.price>0?x.valueStock:null;
   x.availableValue=availableValue;
   x.doiAkhir=availableValue!==null&&x.avg6>0?availableValue/x.avg6*30:null;
-  // HARGA in SKU Master is per unit. Convert it to carton price (UOM × HARGA),
-  // then convert the 45-day sales value target into cartons and subtract available cartons.
+  // Estimate carton averages from the existing monetary averages and the SKU's
+  // current unit price × UOM. This is an analytical planning estimate, not an
+  // exact historical carton count when prices vary across months.
   const cartonPrice=stock&&Number(stock.price)>0&&Number(stock.uom)>0?Number(stock.price)*Number(stock.uom):null;
+  x.hargaKarton=cartonPrice;
+  x.avg3Carton=cartonPrice!==null?x.avg3/cartonPrice:null;
+  x.avg6Carton=cartonPrice!==null?x.avg6/cartonPrice:null;
   x.saranPO=stock&&cartonPrice!==null&&stock.stockCarton!==null
     ?page4SuggestedPoCarton_(x.avg6,cartonPrice,stock.stockCarton,45):null;
   const sumPeriod=(start,end)=>{let total=0;for(let p=start;p<=end;p++)total+=Number(x.periodValues[p])||0;return total;};
