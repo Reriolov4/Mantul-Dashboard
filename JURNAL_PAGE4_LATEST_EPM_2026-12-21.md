@@ -43,3 +43,15 @@ Melanjutkan penyempurnaan Page 4 agar Value Stock dan Saran PO menggunakan harga
 
 ## Catatan untuk sesi berikutnya
 Jangan membuat dashboard baru atau mengubah rumus DOI. Lanjutkan dari kode branch di atas. Jangan mengklaim web app sudah diperbarui sebelum workflow deploy berhasil.
+
+
+## Update 21 Desember 2026 — Estimasi AVG Karton Page 4
+
+- Menambahkan `avg3Carton` dan `avg6Carton` pada hasil agregasi SKU.
+- Rumus estimasi: `AVG Karton = AVG Value / (Harga Satuan × UOM)`.
+- Harga karton untuk konversi saat ini diambil dari `SKU Master HARGA × UOM`, mengikuti sumber harga yang sudah dipakai modul Stock Page 4. Angka ini adalah estimasi analisis; bukan klaim carton historis yang presisi ketika harga berubah antarbulan.
+- Menampilkan kolom AVG 3M (KARTON) dan AVG 6M (KARTON) pada level SKU, Brand, SBU, dan Grand Total.
+- Rumus Saran PO yang ada dipertahankan: target kebutuhan 45 hari berdasarkan AVG 6M Value dibagi harga karton, lalu dikurangi Stock in Carton. Secara matematis ekuivalen dengan AVG 6M Karton × 45/30 − Stock Karton.
+- DOI dan DOI Akhir tidak diubah.
+- Commits: `898b662` (service calculation), `1590f42` (matrix display).
+- Workflow Apps Script untuk commit terakhir #1743 masih queued saat jurnal ini diperbarui; deployment belum dikonfirmasi.
