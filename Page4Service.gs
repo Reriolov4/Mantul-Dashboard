@@ -146,7 +146,7 @@ function page4BuildData_(src,meta,filters){
   if(rowYear!==year&&rowYear!==year-1)continue;
   const m=page2Month_(c.month[i]),monthIndex=PAGE4_MONTHS_.indexOf(m);
   if(monthIndex<0||monthIndex>lastMonthIndex)continue;
-  if(dates.size&&!dates.has(String(Number(c.dd[i])||c.dd[i]||'').padStart(2,'0')))continue;
+  if(dates.size&&c.dd[i]!==''&&!dates.has(String(Number(c.dd[i])||c.dd[i]||'').padStart(2,'0')))continue;
   // SO uses the TOP pivot entity (SUBDIST) and only EPM entities.
   const entity=mode==='SO'?page2Key_(page2Text_(c.subdist[i])):page34Entity_([null,null,null,null,null,c.subdist[i]],mode);
   const customer=page2Text_(c.customer[i]),name=page2Text_(c.sku[i]);
