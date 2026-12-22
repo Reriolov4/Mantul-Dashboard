@@ -3,6 +3,8 @@
  * SO and SOO use separate sales bases; the same stock balance is shared by SKU.
  */
 const PAGE4_MONTHS_=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+const PAGE4_SUMMARY_SHEET_='P4_SKU_SUMMARY';
+const PAGE4_SUMMARY_HEADERS_=['YEAR','MONTH','SUBDIST','SBU','SALES_TYPE','SKU','BRAND','SUBBRAND','CATEGORY','VALUE','SOURCE_ROWS'];
 function page4HeaderIndex_(headers,aliases,label){
  const normalized=headers.map(page2HeaderKey_);for(let i=0;i<aliases.length;i++){const at=normalized.indexOf(page2HeaderKey_(aliases[i]));if(at>=0)return at;}
  throw new Error('Kolom '+label+' tidak ditemukan. Header: '+headers.join(' | '));
@@ -191,6 +193,32 @@ function page4BuildData_(src,meta,filters){
   growthPeriod:lastMonthIndex<0?'':PAGE4_MONTHS_[lastMonthIndex],subdist:selected.size?Array.from(selected).join(', '):'Semua Entitas',
   rows:rows,skuCount:rows.length,totals:{value:totalValue},matchedSourceRows:matchedSourceRows,sourceRows:meta.sourceRows};
 }
+/**
+ * Builds pre-aggregated P4_SKU_SUMMARY sheet from P34_EVENT_FACT so Page 4 reads ~2k-5k rows (<1s) instead of 135k+ rows (85s).
+ */
+function buildPage4SkuSummary_(){
+  const ss=getDatabase_(),event=page34ReadEventIndex_(),rows=event.rows||[];
+  const agg=new Map();
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i];
+    const key=[r[0],r[1],r[5],r[10],r[11],r[16],r[7],r[8],r[9]].map(v=>String(v==null?'':v).trim()).join('|');
+    let cur=agg.get(key);
+    if(!cur){
+      cur=[r[0],r[1],r[5],r[10],r[11],r[16],r[7],r[8],r[9],0,0];
+      agg.set(key,cur);
+    }
+    cur[9]+=Number(r[14])||0;
+    cur[10]+=Number(r[18])||1;
+  }
+  const out=[PAGE4_SUMMARY_HEADERS_].concat(Array.from(agg.values()));
+  let sh=ss.getSheetByName(PAGE4_SUMMARY_SHEET_);
+  if(!sh)sh=ss.insertSheet(PAGE4_SUMMARY_SHEET_);
+  sh.clearContents();
+  if(out.length)sh.getRange(1,1,out.length,PAGE4_SUMMARY_HEADERS_.length).setValues(out);
+  PropertiesService.getScriptProperties().setProperty('PAGE4_SUMMARY_BUILT_AT',String(Date.now()));
+  return {ok:true,rows:out.length-1,sheet:PAGE4_SUMMARY_SHEET_};
+}
+
 function getPage4InitialPayloadUngated_(mode){
  return page34CachedPayload_('p4initial',{mode:String(mode||'SOO').toUpperCase()},true,function(){
   const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
