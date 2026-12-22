@@ -230,6 +230,10 @@ function buildPage4SkuSummary_(){
   return {ok:true,rows:out.length-1,sheet:PAGE4_SUMMARY_SHEET_};
 }
 
+function buildPage4SkuSummary(){
+  return buildPage4SkuSummary_();
+}
+
 function getPage4InitialPayloadUngated_(mode){
  return page34CachedPayload_('p4initial',{mode:String(mode||'SOO').toUpperCase()},true,function(){
   const started=Date.now(),readStarted=Date.now(),src=page4ReadSource_(),readMs=Date.now()-readStarted;
