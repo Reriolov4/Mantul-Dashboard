@@ -27,6 +27,7 @@ function getPage4StockMonitoringUngated_(database) {
   function skuCol(name){var at=skuHeaders.indexOf(name);if(at<0)throw new Error('SKU_MASTER_COLUMN_MISSING: '+name);return at;}
   var sm={code:skuCol('ITEM CODE'),name:skuCol('PRODUCT DESC'),uom:skuCol('UOM'),price:skuCol('HARGA')};
   var skuValues=skuSheet.getRange(2,1,skuSheet.getLastRow()-1,skuSheet.getLastColumn()).getValues(),skuMap=new Map();
+  var epmReference=page4ReadEpmPriceMap_(ss);
   skuValues.forEach(function(r){var code=String(r[sm.code]||'').trim().toUpperCase();if(!code)return;skuMap.set(code,{name:String(r[sm.name]||''),uom:r[sm.uom],price:r[sm.price]});});
   var rows=[],bySource={},mapped=0,unknown=0,zeroGood=0,zeroBdp=0,zeroClosing=0,blankGood=0,blankBdp=0,blankClosing=0,invalidUom=0,inactive=0;
   function quantity(v){if(v===null||v===undefined||v==='')return null;var n=typeof v==='number'?v:Number(v);return Number.isFinite(n)?n:null;}
@@ -43,7 +44,10 @@ function getPage4StockMonitoringUngated_(database) {
     var sourceKey=String(r[ix.SOURCE_KEY]||'').toUpperCase(),entityKey=String(r[ix.ENTITY]||'').toUpperCase();
     var isGmpDb=/GMP|DB/.test(sourceKey+' '+entityKey);
     var bdp=isGmpDb?0:quantity(r[ix.BDP]);
-    var factor=master?quantity(master.uom):null,price=master?quantity(master.price):null;
+    var epm=epmReference.map.get(page4EpmKey_(r[ix.ENTITY],code))||null;
+    var epmApplied=!!(epm&&epm.status==='VALID_EPM_LATEST');
+    var factor=epmApplied?quantity(epm.uom):(master?quantity(master.uom):null);
+    var price=epmApplied?quantity(epm.price):(master?quantity(master.price):null);
     var stock=(good===null||bdp===null)?null:good+bdp;
     var goodCarton=isMapped?carton(good,factor):null,bdpCarton=isMapped?carton(bdp,factor):null;
     var stockCarton=isMapped?carton(stock,factor):null;
@@ -58,7 +62,10 @@ function getPage4StockMonitoringUngated_(database) {
       goodStock:good,goodStockSourceQty:goodPart,closingStockSourceQty:closingPart,bdp:bdp,stock:stock,
       uomStd:String(r[ix.UOM_STD]||''),uomTrans:String(r[ix.UOM_TRANS]||''),
       skuUom:factor,goodStockCarton:goodCarton,bdpCarton:bdpCarton,stockCarton:stockCarton,
-      harga:price,valueStock:page4StockValue_(stock,factor,price),
+      harga:price,priceSource:epmApplied?'EPM_VALID_LATEST':'SKU_MASTER_FALLBACK',
+      epmPriceStatus:epm?epm.status:(epmReference.available?'NO_EPM_MATCH':'EPM_REFERENCE_NOT_IMPORTED'),
+      epmPriceMonth:epm?epm.month:'',epmCrosswalkStatus:epm?epm.crosswalkStatus:'',
+      valueStock:page4StockValue_(stock,factor,price),
       goodStockValue:page4StockValue_(good,factor,price),inactiveSku:price===0,
       reportDate:String(r[ix.REPORT_DATE]||''),skuMapped:isMapped,conversionReady:isMapped&&Number.isFinite(factor)&&factor>0});
   });
@@ -69,7 +76,9 @@ function getPage4StockMonitoringUngated_(database) {
     mappedRows:mapped,unknownRows:unknown,invalidUomRows:invalidUom,inactiveSkuRows:inactive,
     zeroCounts:{goodStock:zeroGood,bdp:zeroBdp,closingStock:zeroClosing},
     blankCounts:{goodStock:blankGood,bdp:blankBdp,closingStock:blankClosing},rows:rows,
-    note:'Good Stock = GOOD_STOCK + CLOSING_STOCK; BDP GMP/DB = 0. Stock = Good Stock + BDP; Stock in Carton = Stock / SKU UOM; Value Stock = Stock QTY × SKU HARGA per unit. Nilai kosong tetap null.'};
+    epmPriceReference:{available:epmReference.available,keyCount:epmReference.keyCount,
+      validKeys:epmReference.validKeys,reviewKeys:epmReference.reviewKeys},
+    note:'Good Stock = GOOD_STOCK + CLOSING_STOCK; BDP GMP/DB = 0. Stock = Good Stock + BDP; Stock in Carton = Stock / selected UOM; Value Stock = Stock QTY × selected unit price. EPM latest-period conflicts are not averaged and fall back to SKU Master with a review status.'};
 }
 function page4StockValue_(qty,uom,harga) {
   // HARGA is per unit; monetary stock value is QTY × unit price.
