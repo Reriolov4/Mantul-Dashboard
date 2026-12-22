@@ -36,7 +36,18 @@ function page4ReadSource_() {
   // Keep the validated P2_EVENT_INDEX adapter as a compatibility fallback.
   const index=mantulGetReadyReadIndex_(null,ss),fact=page34FactReady_(ss,index);
   let columns,n,sourceName;
-  if(fact){
+  const summary=ss.getSheetByName(PAGE4_SUMMARY_SHEET_);
+  if(summary&&summary.getLastRow()>=2){
+    const sVals=summary.getRange(2,1,summary.getLastRow()-1,PAGE4_SUMMARY_HEADERS_.length).getValues();
+    n=sVals.length;sourceName=PAGE4_SUMMARY_SHEET_;
+    columns={
+      year:sVals.map(r=>r[0]),month:sVals.map(r=>r[1]),dd:sVals.map(()=>''),customer:sVals.map(()=>''),pic:sVals.map(()=>''),
+      subdist:sVals.map(r=>r[2]),brand:sVals.map(r=>r[6]),subbrand:sVals.map(r=>r[7]),
+      category:sVals.map(r=>r[8]),sbu:sVals.map(r=>r[3]),salesType:sVals.map(r=>r[4]),
+      value:sVals.map(r=>r[9]),sku:sVals.map(r=>r[5]),
+      sourceRows:sVals.map(r=>Number(r[10])||1)
+    };
+  }else if(fact){
     const selected=page4ReadSelectedColumns_(fact,{
       year:0,month:1,dd:2,customer:4,subdist:5,pic:6,brand:7,subbrand:8,
       category:9,sbu:10,salesType:11,value:14,sku:16,sourceRows:18
