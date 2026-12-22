@@ -84,19 +84,7 @@
  </div>
  <div id="p4Status" class="p4-status" aria-live="polite">Menyiapkan data SKU KCH...</div>
 
- <section id="p4StockMonitor" class="p4-stock-monitor" hidden>
-  <div class="p4-stock-heading"><div><h2>STOCK MONITORING</h2><p id="p4StockMeta">Membaca snapshot Stock aktif...</p></div><button type="button" id="p4StockRefresh">Muat Ulang Stok</button></div>
-  <div class="p4-stock-kpis">
-   <div><small>BARIS STOCK</small><strong id="p4StockRows">—</strong></div>
-   <div><small>SKU MAPPED</small><strong id="p4StockMapped">—</strong></div>
-   <div><small>SKU UNMAPPED</small><strong id="p4StockUnknown">—</strong></div>
-   <div><small>SUMBER</small><strong id="p4StockSources">—</strong></div>
-  </div>
-  <div class="p4-stock-tools"><select id="p4StockSource"><option value="">Semua Sumber</option></select><select id="p4StockMap"><option value="">Semua SKU</option><option value="mapped">Mapped</option><option value="unknown">Unmapped</option></select><input id="p4StockSearch" type="search" placeholder="Cari kode / nama barang / entitas..."></div>
-  <div class="p4-stock-note">Good Stock = Goodstock + Stock Closing (QTY); BDP tetap QTY (GMP/DB = 0); Stock = Good Stock + BDP; Stock in Carton = Stock ÷ UOM SKU; Value Stock = Stock in Carton × Harga SKU. Tanda — berarti data kosong/tidak dapat dipetakan; angka 0 tetap ditampilkan sebagai 0.</div>
-  <div class="p4-stock-table-wrap"><table class="p4-stock-table"><thead><tr><th>SUBDIST</th><th>KODE ITEM</th><th>NAMA SKU</th><th>GOOD STOCK (QTY)</th><th>BDP (QTY)</th><th>STOCK (QTY)</th><th>STOCK IN CARTON</th><th>VALUE STOCK</th></tr></thead><tbody id="p4StockBody"><tr><td colspan="8">Memuat snapshot Stock aktif...</td></tr></tbody></table></div>
-  <div id="p4StockFoot" class="p4-stock-foot"></div>
- </section>
+
  <style id="p4-stock-monitor-style">
  #p4View .p4-stock-monitor{margin:16px 0 20px;padding:15px;background:#fff;border:1px solid #e5eaf1;border-radius:14px;box-shadow:0 5px 20px #14213d08}
  #p4View .p4-stock-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
