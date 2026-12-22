@@ -72,21 +72,40 @@ function page34ReadEventIndex_(){
  if(!index||index.getLastRow()<2)throw new Error('P2_EVENT_INDEX belum siap atau kedaluwarsa. Jalankan refreshMantulDashboard() terlebih dahulu.');
  const fact=page34FactReady_(ss,index);
  if(fact){
-  // Page 3 consumes 15 of the 19 P34 columns. Avoid transferring unused
-  // CUSTOMER CODE, SALESMAN and SUB_DIST cells on every cold read.
-  const n=fact.getLastRow()-1,blocks=[
-   {start:0,end:2,values:fact.getRange(2,1,n,3).getValues()},
-   {start:4,end:11,values:fact.getRange(2,5,n,8).getValues()},
-   {start:13,end:15,values:fact.getRange(2,14,n,3).getValues()},
-   {start:18,end:18,values:fact.getRange(2,19,n,1).getValues()}
-  ];
-  const readers={};blocks.forEach(b=>{for(let col=b.start;col<=b.end;col++)readers[col]={values:b.values,offset:col-b.start};});
-  const selectedCols=Object.keys(readers).map(Number),rows=new Array(n);
-  for(let i=0;i<n;i++){
-   const row=new Array(PAGE34_FACT_HEADERS_.length).fill('');
-   for(let j=0;j<selectedCols.length;j++){const col=selectedCols[j],src=readers[col];row[col]=src.values[i][src.offset];}
-   row[18]=Number(row[18])||1;rows[i]=row;
-  }
+  const sig=ss.getId()+':'+fact.getLastRow()+':'+(PropertiesService.getScriptProperties().getProperty('PAGE34_FACT_BUILT_AT')||'');
+  const rows=typeof mantulFastReadJson_==='function'
+    ?mantulFastReadJson_('P34_EVENT_FACT',sig,function(){
+      const n=fact.getLastRow()-1,blocks=[
+       {start:0,end:2,values:fact.getRange(2,1,n,3).getValues()},
+       {start:4,end:11,values:fact.getRange(2,5,n,8).getValues()},
+       {start:13,end:15,values:fact.getRange(2,14,n,3).getValues()},
+       {start:18,end:18,values:fact.getRange(2,19,n,1).getValues()}
+      ];
+      const out=new Array(n);
+      for(let i=0;i<n;i++){
+       const r=new Array(19);
+       blocks.forEach(b=>{for(let c=b.start;c<=b.end;c++)r[c]=b.values[i][c-b.start];});
+       r[18]=Number(r[18])||1;
+       out[i]=r;
+      }
+      return out;
+     })
+    :(function(){
+      const n=fact.getLastRow()-1,blocks=[
+       {start:0,end:2,values:fact.getRange(2,1,n,3).getValues()},
+       {start:4,end:11,values:fact.getRange(2,5,n,8).getValues()},
+       {start:13,end:15,values:fact.getRange(2,14,n,3).getValues()},
+       {start:18,end:18,values:fact.getRange(2,19,n,1).getValues()}
+      ];
+      const out=new Array(n);
+      for(let i=0;i<n;i++){
+       const r=new Array(19);
+       blocks.forEach(b=>{for(let c=b.start;c<=b.end;c++)r[c]=b.values[i][c-b.start];});
+       r[18]=Number(r[18])||1;
+       out[i]=r;
+      }
+      return out;
+     })();
   return {sheet:fact,rows:rows,source:PAGE34_FACT_SHEET_};
  }
  return page34ReadRawIndex_();
