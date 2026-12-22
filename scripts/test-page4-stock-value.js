@@ -1,11 +1,13 @@
 const fs = require('fs');
 const vm = require('vm');
 const stockSource = fs.readFileSync('Page4StockService.gs', 'utf8');
+const epmSource = fs.readFileSync('Page4EpmPriceService.gs', 'utf8');
 const page4Source = fs.readFileSync('Page4Service.gs', 'utf8');
 const page4Html = fs.readFileSync('Page4.html', 'utf8');
 const page4Scripts = fs.readFileSync('Page4Scripts.html', 'utf8');
 const context = {};
 vm.createContext(context);
+vm.runInContext(epmSource, context);
 vm.runInContext(stockSource, context);
 vm.runInContext(page4Source, context);
 let passed = 0;
@@ -24,7 +26,7 @@ check('PO is zero when available cartons cover target', context.page4SuggestedPo
 check('PO rounds upward to whole cartons', context.page4SuggestedPoCarton_(180001, 12000, 5, 45), 18);
 check('PO is zero when valid average sales is zero', context.page4SuggestedPoCarton_(0, 12000, 0, 45), 0);
 check('PO suppressed when price is inactive', context.page4SuggestedPoCarton_(180000, 0, 250, 45), null);
-if (!stockSource.includes('Value Stock = Stock QTY × SKU HARGA per unit')) throw new Error('Stock note does not describe unit-price valuation');
+if (!stockSource.includes('Value Stock = Stock QTY × selected unit price')) throw new Error('Stock note does not describe selected unit-price valuation');
 if (!page4Source.includes('goodStockValue/x.avg6*30')) throw new Error('DOI must use Good Stock value');
 if (!page4Source.includes('availableValue/x.avg6*30')) throw new Error('DOI Akhir should be based on total stock value');
 if (!page4Source.includes('Number(stock.price)*Number(stock.uom)') || !page4Source.includes('page4SuggestedPoCarton_(x.avg6,cartonPrice,stock.stockCarton,45)')) throw new Error('Matrix PO must use UOM × unit price as carton price');
@@ -52,5 +54,29 @@ check('Both matrices expose the same eight stock measures in their shared render
   ['GOOD STOCK (QTY)','BDP (QTY)','STOCK (QTY)','STOCK IN CARTON','VALUE STOCK','DOI','DOI AKHIR','SARAN PO (KARTON)'].every(label => page4Scripts.includes(label)), true);
 check('SO and SOO matrix containers are both present',
   page4Html.includes('id="p4SkuTableSO"') && page4Html.includes('id="p4SkuTableSOO"'), true);
+
+const epmHeaders = ['SUBDIST','KODE_SKU','BULAN','HARGA_SATUAN_EPM_VALID','HARGA_KARTON_EPM_VALID','UOM_KARTON_VALID','STATUS_HARGA','STATUS_KARTON','STATUS_CROSSWALK_UOM'];
+const epmRows = [
+  ['GMP LSE','1001.0','Oct',5000,120000,24,'VALID_EPM_MONTHLY','VALID_KEEP_CARTON','EPM_UOM_MATCHES_SKU_MASTER'],
+  ['GMP LSE','1001.0','Nov',5200,124800,24,'VALID_EPM_MONTHLY','VALID_KEEP_CARTON','EPM_UOM_MATCHES_SKU_MASTER'],
+  ['GMP LSE','1001','Nov',5200,124800,24,'VALID_EPM_MONTHLY','VALID_KEEP_CARTON','EPM_UOM_MATCHES_SKU_MASTER'],
+  ['GMP LSE','2002','Nov',6000,144000,24,'VALID_EPM_MONTHLY','VALID_KEEP_CARTON','EPM_UOM_MATCHES_SKU_MASTER'],
+  ['GMP LSE','2002','Dec',6100,146400,24,'VALID_EPM_MONTHLY','VALID_KEEP_CARTON','EPM_UOM_MATCHES_SKU_MASTER'],
+  ['GMP LSE','2002','Dec',6200,148800,24,'VALID_EPM_MONTHLY','VALID_KEEP_CARTON','EPM_UOM_MATCHES_SKU_MASTER'],
+  ['GMP LSE','3003','Dec',7000,168000,24,'REVIEW_EPM_PRICE_VARIANCE','VALID_KEEP_CARTON','EPM_UOM_MATCHES_SKU_MASTER']
+];
+const epmMap = context.page4BuildEpmPriceMap_(epmHeaders, epmRows);
+check('EPM SKU codes normalize CSV decimal suffix', context.page4EpmNormalizeCode_('1001.0'), '1001');
+check('EPM key uses exact Subdist and normalized SKU', context.page4EpmKey_('GMP LSE','1001.0'), 'GMP LSE|1001');
+check('Latest valid EPM month is selected, not the highest price', epmMap.map.get('GMP LSE|1001').month, 'Nov');
+check('Duplicate rows with matching price and UOM remain valid', epmMap.map.get('GMP LSE|1001').status, 'VALID_EPM_LATEST');
+check('Conflicting prices in the latest EPM month are marked REVIEW', epmMap.map.get('GMP LSE|2002').status, 'REVIEW_LATEST_PERIOD_CONFLICT');
+check('Latest EPM conflict does not silently fall back to older price', epmMap.map.get('GMP LSE|2002').price, null);
+check('Review-only EPM rows are excluded from price map', epmMap.map.has('GMP LSE|3003'), false);
+check('Stock service joins EPM price using snapshot entity and item code',
+  stockSource.includes('page4EpmKey_(r[ix.ENTITY],code)') && stockSource.includes('epmApplied'), true);
+check('Page 4 SKU aggregation derives composite price from stock value and quantity',
+  page4Source.includes('x.priceWeightedValue/x.priceWeightedQty'), true);
+
 console.log('PASS static UI contract checks');
-console.log('Page 4 stock math: ' + passed + '/19 assertions passed; static contracts passed.');
+console.log('Page 4 stock/EPM math: ' + passed + ' assertions passed; static contracts passed.');
