@@ -107,12 +107,20 @@ function page2Read_(sheet, startRow, requestedRows) {
   if (lastRow < firstRow) return [];
   const rowCount = Math.min(lastRow - firstRow + 1, Number(requestedRows) > 0 ? Number(requestedRows) : lastRow - firstRow + 1);
   if (sh.getName() === PAGE2_FACT_SHEET_) {
-    const values = sh.getRange(firstRow,1,rowCount,PAGE2_FACT_HEADERS_.length).getValues();
-    return values.map(r => [
-      r[0],page2Month_(r[1]),r[2],r[3],r[4],r[5],r[6],r[7],r[8],
-      page2Key_(r[9]) || 'SALESMAN',r[10],r[11],r[12],r[13],
-      Number(r[14])||0,Number(r[15])||1
-    ]);
+    const readFull = (firstRow === 2 && rowCount === lastRow - 1);
+    const buildRows = function() {
+      const values = sh.getRange(firstRow,1,rowCount,PAGE2_FACT_HEADERS_.length).getValues();
+      return values.map(r => [
+        r[0],page2Month_(r[1]),r[2],r[3],r[4],r[5],r[6],r[7],r[8],
+        page2Key_(r[9]) || 'SALESMAN',r[10],r[11],r[12],r[13],
+        Number(r[14])||0,Number(r[15])||1
+      ]);
+    };
+    if (readFull && typeof mantulFastReadJson_ === 'function') {
+      const sig = sh.getParent().getId() + ':' + lastRow + ':' + (PropertiesService.getScriptProperties().getProperty('PAGE2_FACT_BUILT_AT') || '');
+      return mantulFastReadJson_('P2_OUTLET_FACT', sig, buildRows);
+    }
+    return buildRows();
   }
   if (sh.getName() !== 'P2_EVENT_INDEX' && sh.getName() !== RAW_DATA_SHEET_NAME) {
     throw new Error('Page 2 wajib membaca RAW_DATA_SALES, P2_EVENT_INDEX, atau P2_OUTLET_FACT yang tervalidasi.');
