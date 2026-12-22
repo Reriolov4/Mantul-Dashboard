@@ -62,7 +62,7 @@ function importPage4ValidEpmPriceReference() {
  * older EPM month silently.
  */
 function page4EpmNormalizeCode_(value) {
-  return String(value===null||value===undefined?'':value).trim().toUpperCase().replace(/\\.0+$/,'');
+  return String(value===null||value===undefined?'':value).trim().toUpperCase().replace(/\.0+$/,'');
 }
 function page4EpmMonthIndex_(value) {
   var key=String(value||'').trim().toUpperCase().slice(0,3);
