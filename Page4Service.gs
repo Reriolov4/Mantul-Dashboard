@@ -227,6 +227,7 @@ function buildPage4SkuSummary_(){
   sh.clearContents();
   if(out.length)sh.getRange(1,1,out.length,PAGE4_SUMMARY_HEADERS_.length).setValues(out);
   PropertiesService.getScriptProperties().setProperty('PAGE4_SUMMARY_BUILT_AT',String(Date.now()));
+  if(typeof mantulBumpCacheVersion_==='function')mantulBumpCacheVersion_();
   return {ok:true,rows:out.length-1,sheet:PAGE4_SUMMARY_SHEET_};
 }
 
