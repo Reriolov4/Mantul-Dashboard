@@ -123,6 +123,7 @@ function page34ReadModelCacheVersion_(includeSkuMaster) {
     index.getSheetId(),index.getLastRow(),index.getLastColumn(),props.getProperty('MANTUL_READ_INDEX_STATUS')||'',
     props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW')||'',props.getProperty('PAGE34_FACT_STATUS')||'',
     props.getProperty('PAGE34_FACT_SOURCE_ROWS')||'',props.getProperty('PAGE34_FACT_WRITTEN')||'',
+    props.getProperty('PAGE4_SUMMARY_BUILT_AT')||'',
     props.getProperty('PAGE2_RAW_UPDATED')||'',getDatabaseRevision_()];
   if(includeSkuMaster){
     page4AssertReadModelFresh_(ss);
