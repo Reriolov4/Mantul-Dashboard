@@ -172,3 +172,22 @@ function cleanupMantulObsoleteStockSheets() {
     if(locked)lock.releaseLock();
   }
 }
+
+
+/** Compact read-only audit for why Page 4 stock values are not displayed. */
+function diagnosePage4StockDisplayReadOnly(){
+  var p=getPage4StockMonitoringUngated_(),counts={rows:p.rowCount,mapped:p.mappedRows,unknown:p.unknownRows,epmApplied:0,skuMasterFallback:0,epmReview:0,validUom:0,positivePrice:0,positiveStock:0,conversionReady:0,valueReady:0,missingPrice:0,missingUom:0};
+  var sample=[];
+  (p.rows||[]).forEach(function(r){
+    if(r.priceSource==='EPM_VALID_LATEST')counts.epmApplied++;else counts.skuMasterFallback++;
+    if(String(r.epmPriceStatus||'').indexOf('REVIEW')>=0)counts.epmReview++;
+    if(Number(r.skuUom)>0)counts.validUom++;else counts.missingUom++;
+    if(Number(r.harga)>0)counts.positivePrice++;else counts.missingPrice++;
+    if(Number(r.stock)>0)counts.positiveStock++;
+    if(r.conversionReady)counts.conversionReady++;
+    if(r.valueStock!==null)counts.valueReady++;
+    if(sample.length<25&&(!r.skuMapped||!r.conversionReady||!(Number(r.harga)>0)))sample.push({entity:r.entity,itemCode:r.itemCode,itemName:r.itemName,mapped:r.skuMapped,uom:r.skuUom,price:r.harga,priceSource:r.priceSource,epmStatus:r.epmPriceStatus,stock:r.stock,stockCarton:r.stockCarton,valueStock:r.valueStock});
+  });
+  var result={ok:true,readOnly:true,snapshot:p.snapshot,epmPriceReference:p.epmPriceReference,counts:counts,sample:sample};
+  Logger.log('PAGE4_STOCK_DISPLAY_DIAGNOSTIC\\n'+JSON.stringify(result,null,2));return result;
+}
