@@ -7,6 +7,7 @@
  */
 var PAGE4_EPM_PRICE_FILE_ID_PROPERTY_ = 'PAGE4_EPM_VALID_PRICE_FILE_ID';
 var PAGE4_EPM_PRICE_SHEET_ = 'PAGE4_EPM_VALID_PRICE';
+var PAGE4_EPM_SOURCE_SHEET_ = 'PAGE4_VALID_EPM_2026';
 
 function configurePage4EpmPriceFileId(fileId) {
   var id=String(fileId||'').trim();
@@ -109,7 +110,11 @@ function page4BuildEpmPriceMap_(headers,values) {
   return {map:result,validKeys:valid,reviewKeys:review,keyCount:result.size};
 }
 function page4ReadEpmPriceMap_(database) {
-  var ss=database||getDatabase_(),sheet=ss.getSheetByName(PAGE4_EPM_PRICE_SHEET_);
+  var ss=database||getDatabase_();
+  // Prefer the user's existing full audit sheet in the same database. It is
+  // already the canonical source and must never be cleared or overwritten.
+  // The compact imported sheet remains a backward-compatible fallback.
+  var sheet=ss.getSheetByName(PAGE4_EPM_SOURCE_SHEET_)||ss.getSheetByName(PAGE4_EPM_PRICE_SHEET_);
   if(!sheet||sheet.getLastRow()<2)return {available:false,map:new Map(),validKeys:0,reviewKeys:0,keyCount:0};
   var headers=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0]
     .map(function(v){return String(v||'').trim().toUpperCase();});
