@@ -66,7 +66,7 @@ function page4ReadSource_() {
     if(!r.skuMapped)return;
     const key=page2Key_(r.itemCode);if(!key)return;
     let x=stockBySku.get(key);
-    if(!x){x={rows:0,conversionReadyRows:0,goodQty:0,bdpQty:0,stockQty:0,stockCarton:0,goodValue:0,value:0,goodValid:0,bdpValid:0,stockValid:0,cartonValid:0,valueValid:0,price:r.harga,uom:r.skuUom};stockBySku.set(key,x);}
+    if(!x){x={rows:0,conversionReadyRows:0,goodQty:0,bdpQty:0,stockQty:0,stockCarton:0,goodValue:0,value:0,goodValid:0,bdpValid:0,stockValid:0,cartonValid:0,valueValid:0,priceWeightedValue:0,priceWeightedQty:0,priceSet:new Set(),uomSet:new Set(),price:r.harga,uom:r.skuUom};stockBySku.set(key,x);}
     x.rows++;if(r.conversionReady)x.conversionReadyRows++;
     if(r.goodStock!==null){x.goodQty+=r.goodStock;x.goodValid++;}
     if(r.bdp!==null){x.bdpQty+=r.bdp;x.bdpValid++;}
@@ -74,6 +74,11 @@ function page4ReadSource_() {
     if(r.stockCarton!==null){x.stockCarton+=r.stockCarton;x.cartonValid++;}
     if(r.goodStockValue!==null)x.goodValue+=r.goodStockValue;
     if(r.valueStock!==null){x.value+=r.valueStock;x.valueValid++;}
+    if(Number.isFinite(Number(r.harga))&&Number(r.harga)>0)x.priceSet.add(Number(r.harga));
+    if(Number.isFinite(Number(r.skuUom))&&Number(r.skuUom)>0)x.uomSet.add(Number(r.skuUom));
+    if(r.stock!==null&&Number(r.stock)>0&&Number.isFinite(Number(r.harga))&&Number(r.harga)>0){
+      x.priceWeightedValue+=Number(r.stock)*Number(r.harga);x.priceWeightedQty+=Number(r.stock);
+    }
   });
   stockBySku.forEach(x=>{
     x.goodStockQty=x.goodValid===x.rows?x.goodQty:null;
@@ -82,7 +87,10 @@ function page4ReadSource_() {
     x.stockCarton=x.cartonValid===x.rows?x.stockCarton:null;
     x.goodStockValue=x.goodValid===x.rows?x.goodValue:null;
     x.valueStock=x.valueValid===x.rows?x.value:null;
-    x.stockReady=x.conversionReadyRows===x.rows&&Number(x.price)>0&&x.goodStockQty!==null&&x.bdpQty!==null&&x.stockQty!==null&&x.stockCarton!==null&&x.valueStock!==null;
+    x.price=x.priceWeightedQty>0?x.priceWeightedValue/x.priceWeightedQty:
+      (x.priceSet.size===1?Array.from(x.priceSet)[0]:null);
+    x.uom=x.uomSet.size===1?Array.from(x.uomSet)[0]:null;
+    x.stockReady=x.conversionReadyRows===x.rows&&Number(x.price)>0&&Number(x.uom)>0&&x.goodStockQty!==null&&x.bdpQty!==null&&x.stockQty!==null&&x.stockCarton!==null&&x.valueStock!==null;
   });
   return {sourceRows:n,columns:columns,master:masterData.columns,masterRows:masterData.rows,masterKey:mh[mm.sku],sourceName:sourceName,stockBySku:stockBySku,stockSnapshot:stockPayload.snapshot,stockRows:stockPayload.rowCount};
 }
