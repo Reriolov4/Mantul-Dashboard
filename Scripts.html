@@ -695,6 +695,12 @@ loadDashboardData();
 
 
 document.addEventListener('click',e=>{const b=e.target.closest('#trendSubdistSwitch [data-sbu]');if(!b)return;trendSbuMode=b.dataset.sbu;document.querySelectorAll('#trendSubdistSwitch [data-sbu]').forEach(x=>x.classList.toggle('active',x===b));renderMonthlyMatrices();});
+function mantulPrewarmPages_(){
+  setTimeout(function(){ if(typeof page2Init==='function') page2Init(); }, 2000);
+  setTimeout(function(){ if(typeof page3Init==='function') page3Init(); }, 3500);
+  setTimeout(function(){ if(typeof page4Init==='function') page4Init(); }, 5000);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mantulPrewarmPages_);else mantulPrewarmPages_();
 </script>
 <script>
 
@@ -1044,6 +1050,12 @@ async function captureDashboardSummaryPng(button){
   }
 }
 
+function mantulPrewarmPages_(){
+  setTimeout(function(){ if(typeof page2Init==='function') page2Init(); }, 2000);
+  setTimeout(function(){ if(typeof page3Init==='function') page3Init(); }, 3500);
+  setTimeout(function(){ if(typeof page4Init==='function') page4Init(); }, 5000);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mantulPrewarmPages_);else mantulPrewarmPages_();
 </script>
 
 <style id="mobile-kpi-matrix-horizontal-scroll">
