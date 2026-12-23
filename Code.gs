@@ -1,4 +1,7 @@
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && String(e.parameter.api || '') === 'summary') {
+    return mantulReadOnlyApiResponse_(e);
+  }
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
     .setTitle('Sales Performance Dashboard 2026')
