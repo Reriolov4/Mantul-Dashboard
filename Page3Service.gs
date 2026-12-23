@@ -74,7 +74,7 @@ function page34ReadEventIndex_(){
  if(fact){
   const sig=ss.getId()+':'+fact.getLastRow()+':'+(PropertiesService.getScriptProperties().getProperty('PAGE34_FACT_BUILT_AT')||'');
   const rows=typeof mantulFastReadJson_==='function'
-    ?mantulFastReadJson_('P34_EVENT_FACT',sig,function(){
+    ?mantulFastReadJson_('P34_EVENT_FACT_V2',sig,function(){
       const n=fact.getLastRow()-1,blocks=[
        {start:0,end:2,values:fact.getRange(2,1,n,3).getValues()},
        {start:4,end:11,values:fact.getRange(2,5,n,8).getValues()},
