@@ -144,3 +144,18 @@ function buildMantulReadOnlySummary_() {
     page34FactStatus:p.getProperty('PAGE34_FACT_STATUS')||''};
   return result;
 }
+
+
+/**
+ * Display the already-saved API key in the Apps Script execution log.
+ * This function does NOT create, rotate, or modify the key.
+ * Run only when you need to retrieve the existing key; keep the log private.
+ */
+function showMantulReadOnlyApiKeyOnce() {
+  var key = PropertiesService.getScriptProperties().getProperty(MANTUL_READONLY_API_KEY_PROPERTY_) || '';
+  if (!key) {
+    throw new Error('API key belum tersimpan. Jalankan setupMantulReadOnlyApiKey() satu kali terlebih dahulu.');
+  }
+  Logger.log('MANTUL READ-ONLY API KEY: ' + key);
+  return { ok: true, configured: true, message: 'API key ditampilkan di Execution log.' };
+}
