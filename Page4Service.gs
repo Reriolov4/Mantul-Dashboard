@@ -77,7 +77,7 @@ function page4ReadSource_() {
   const stockPayload=getPage4StockMonitoringUngated_(ss),stockBySku=new Map();
   (stockPayload.rows||[]).forEach(r=>{
     if(!r.skuMapped)return;
-    const key=page2Key_(r.itemCode);if(!key)return;
+    const key=page2Key_(r.skuMapped||r.itemName||r.itemCode);if(!key)return;
     let x=stockBySku.get(key);
     if(!x){x={rows:0,conversionReadyRows:0,goodQty:0,bdpQty:0,stockQty:0,stockCarton:0,goodValue:0,value:0,goodValid:0,bdpValid:0,stockValid:0,cartonValid:0,valueValid:0,priceWeightedValue:0,priceWeightedQty:0,priceSet:new Set(),uomSet:new Set(),price:r.harga,uom:r.skuUom};stockBySku.set(key,x);}
     x.rows++;if(r.conversionReady)x.conversionReadyRows++;
