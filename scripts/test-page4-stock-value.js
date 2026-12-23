@@ -32,12 +32,14 @@ if (!page4Source.includes('availableValue/x.avg6*30')) throw new Error('DOI Akhi
 if (!page4Source.includes('Number(stock.price)*Number(stock.uom)') || !page4Source.includes('page4SuggestedPoCarton_(x.avg6,cartonPrice,stock.stockCarton,45)')) throw new Error('Matrix PO must use UOM × unit price as carton price');
 check('Good Stock sums GOOD_STOCK and CLOSING_STOCK with blank cells contributing zero',
   stockSource.includes('var good=(goodPart===null?0:goodPart)+(closingPart===null?0:closingPart);'), true);
-check('Matrix renders valid QTY measures even when a sibling SKU has incomplete value data',
-  page4Scripts.includes("const good=complete('goodStockQty')?qty(sum('goodStockQty')):blank;") &&
-  page4Scripts.includes("const valueReady=complete('valueStock')&&complete('goodStockValue');") &&
+check('Matrix preserves available QTY measures when a sibling SKU has incomplete value data',
+  page4Scripts.includes("const good=hasAny('goodStockQty')?qty(sum('goodStockQty')):blank;") &&
+  page4Scripts.includes("const stock=hasAny('stockQty')?qty(sum('stockQty')):blank;") &&
+  page4Scripts.includes("const carton=hasAny('stockCarton')?qty(sum('stockCarton')):blank;") &&
+  page4Scripts.includes("const valueReady=hasAny('valueStock')&&hasAny('goodStockValue');") &&
   !page4Scripts.includes("if(!items.length||!items.every(r=>r.stockReady))return blank.repeat(8);"), true);
 check('Matrix stock measures are gated independently rather than hidden as one block',
-  page4Scripts.includes("const po=complete('saranPO')?qty(sum('saranPO')):blank;"), true);
+  page4Scripts.includes("const po=hasAny('saranPO')?qty(sum('saranPO')):blank;"), true);
 check('Stock Monitoring follows the requested seven-entity order',
   page4Scripts.includes("['EPM BAC','EPM LSE','GMP BAC','GMP LSE','GMP LGS','DB MBO','DB BAC']"), true);
 check('Both SO and SOO matrices render through the shared stock-cell renderer',
