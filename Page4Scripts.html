@@ -81,14 +81,15 @@ function p4StockCells(items){
  const days=v=>{if(v===null||!Number.isFinite(v))return blank;const band=Math.round(v*100)/100,tone=band<=15?'p4-doi-dark':band<30?'p4-doi-light':band<=50?'p4-doi-orange':'p4-doi-red';return '<td class="num '+tone+'">'+v.toFixed(1)+'</td>';};
  // Render each measure on its own data-readiness check. One SKU with a
  // missing price must not hide valid QTY/Carton balances for the whole Brand.
- const good=complete('goodStockQty')?qty(sum('goodStockQty')):blank;
- const bdp=complete('bdpQty')?qty(sum('bdpQty')):blank;
- const stock=complete('stockQty')?qty(sum('stockQty')):blank;
- const carton=complete('stockCarton')?qty(sum('stockCarton')):blank;
- const valueReady=complete('valueStock')&&complete('goodStockValue');
+ const hasAny=f=>items.some(r=>r[f]!==null&&r[f]!==undefined);
+ const good=hasAny('goodStockQty')?qty(sum('goodStockQty')):blank;
+ const bdp=hasAny('bdpQty')?qty(sum('bdpQty')):blank;
+ const stock=hasAny('stockQty')?qty(sum('stockQty')):blank;
+ const carton=hasAny('stockCarton')?qty(sum('stockCarton')):blank;
+ const valueReady=hasAny('valueStock')&&hasAny('goodStockValue');
  const avg6=sum('avg6'),goodValue=valueReady?sum('goodStockValue'):null,value=valueReady?sum('valueStock'):null;
  const doi=valueReady&&avg6>0?goodValue/avg6*30:null,doiAkhir=valueReady&&avg6>0?value/avg6*30:null;
- const po=complete('saranPO')?qty(sum('saranPO')):blank;
+ const po=hasAny('saranPO')?qty(sum('saranPO')):blank;
  return good+bdp+stock+carton+(valueReady?val(value):blank)+days(doi)+days(doiAkhir)+po;
 }
 function p4RenderOne(data,tableId,mode){
