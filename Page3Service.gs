@@ -78,7 +78,7 @@ function page34ReadEventIndex_(){
       const n=fact.getLastRow()-1,blocks=[
        {start:0,end:2,values:fact.getRange(2,1,n,3).getValues()},
        {start:4,end:11,values:fact.getRange(2,5,n,8).getValues()},
-       {start:13,end:15,values:fact.getRange(2,14,n,3).getValues()},
+       {start:13,end:16,values:fact.getRange(2,14,n,4).getValues()},
        {start:18,end:18,values:fact.getRange(2,19,n,1).getValues()}
       ];
       const out=new Array(n);
@@ -94,7 +94,7 @@ function page34ReadEventIndex_(){
       const n=fact.getLastRow()-1,blocks=[
        {start:0,end:2,values:fact.getRange(2,1,n,3).getValues()},
        {start:4,end:11,values:fact.getRange(2,5,n,8).getValues()},
-       {start:13,end:15,values:fact.getRange(2,14,n,3).getValues()},
+       {start:13,end:16,values:fact.getRange(2,14,n,4).getValues()},
        {start:18,end:18,values:fact.getRange(2,19,n,1).getValues()}
       ];
       const out=new Array(n);
