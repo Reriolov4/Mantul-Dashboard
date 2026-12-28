@@ -11,7 +11,15 @@ function auditMantulRetiredArtifactsReadOnly() {
   }));
   const page4 = all.filter(x => /^(P4_|PAGE4_|STOCK_SNAP_|STOCK_FAILED_)/i.test(x.name));
   const driveImport = all.filter(x => /^DRIVE_IMPORT_/i.test(x.name));
-  const manualReview = all.filter(x => /^(SKU|MAPPING TEAM)$/i.test(x.name));
+  const reviewOnlySheets = [
+    {name:'DATA_SALES',reason:'Legacy Page 1 fallback in DataService; preserve unless P1_FACT-only operation is explicitly confirmed.'},
+    {name:'SKU',reason:'Former Page 4 SKU master; no active Page 1-3 runtime dependency remains.'},
+    {name:'MAPPING TEAM',reason:'Former Drive importer mapping; no active runtime dependency remains.'},
+    {name:'IMPORT_LOG',reason:'Legacy log name; the current monthly upload writes MONTHLY_IMPORT_LOG.'}
+  ].map(item => {
+    const sheet=ss.getSheetByName(item.name);
+    return sheet ? {name:item.name,rows:sheet.getLastRow(),columns:sheet.getLastColumn(),reason:item.reason} : null;
+  }).filter(Boolean);
   const coreNames = ['RAW_DATA_SALES','P1_FACT','P2_EVENT_INDEX','P2_OUTLET_FACT','P34_EVENT_FACT'];
   const core = coreNames.map(name => {
     const sheet = ss.getSheetByName(name);
@@ -28,7 +36,7 @@ function auditMantulRetiredArtifactsReadOnly() {
     coreSheets:core,
     page4CandidateSheets:page4,
     driveImportCandidateSheets:driveImport,
-    manualReviewSheets:manualReview,
+    reviewOnlySheets:reviewOnlySheets,
     retiredScriptPropertyNames:retiredPropertyNames,
     note:'No sheets, properties, data, cache entries, or triggers were changed. P34_EVENT_FACT is a required shared dependency for Pages 2 and 3.'
   };

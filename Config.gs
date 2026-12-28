@@ -14,7 +14,6 @@ const DEFAULT_SPREADSHEET_ID = '1I8gESqZUkgpn-9yvQpWOmTFGWkW-3E06SG94a7UiZjI';
 const DATA_SHEET_NAME = 'DATA_SALES';
 const P1_FACT_SHEET_NAME = 'P1_FACT';
 const RAW_DATA_SHEET_NAME = 'RAW_DATA_SALES';
-const IMPORT_LOG_SHEET_NAME = 'IMPORT_LOG';
 
 // ------------------------------------------------------------
 // P1_FACT — 14 kolom fakta analitik (A:N) pada workbook terbaru.
