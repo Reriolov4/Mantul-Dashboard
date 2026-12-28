@@ -18,7 +18,7 @@ assert(index.includes("include('Page2Scripts')"), 'Page 2 scripts must remain in
 assert(index.includes("include('Page3Scripts')"), 'Page 3 scripts must remain included');
 assert(!/p4-nav|p4View|include\(['"]Page4/.test(index), 'Page 4 navigation/templates must be retired');
 assert(!/p4View|p4-nav|page4-active/.test(page2Scripts), 'Shared navigation must contain only Pages 1-3');
-assert(!/(#p4View|\\.p4-|\\.page4-active|\\.p4-nav)/i.test(styles), 'Page 4 CSS must be retired');
+assert(!['#p4View','.p4-','.page4-active','.p4-nav'].some(token => styles.includes(token)), 'Page 4 CSS must be retired');
 assert(!/PAGE4_|page4/i.test(page3Service), 'Page 3 cache must not depend on Page 4');
 assert(!/SKU_SHEET_NAME|SKU_HEADERS/.test(code), 'Page 2/3 backend must not retain the retired SKU master dependency');
 assert(retirementAudit.includes('function auditMantulRetiredArtifactsReadOnly()'), 'Read-only retired-sheet inventory must be available');
