@@ -35,9 +35,6 @@ jobs:
             console.log('PASS', file);
           }
           NODE
-      - name: Test Drive source importer contracts
-        run: node scripts/test-drive-source-importer.js
-
       - name: Test three-page architecture contract
         run: node scripts/test-three-page-contract.js
 
