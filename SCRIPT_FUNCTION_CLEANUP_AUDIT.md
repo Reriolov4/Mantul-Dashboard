@@ -23,8 +23,8 @@ This update supersedes the 1 December status below.
 - Active monthly paths remain: `refreshMantulReadIndexMonthly_`, `refreshPage2OutletFactMonthly_`, `refreshPage34EventFactMonthly_`, and `refreshMantulDashboard()`.
 - Active controlled monthly import endpoints remain: `beginMonthlyDataImport`, `appendMonthlyDataImportChunk`, `finishMonthlyDataImport`, `abortMonthlyDataImport`. These are the rollback-capable RAW/P1 publish pipeline used by the Drive importer.
 - `MaintenanceGateAdapter.gs` and `MaintenanceGateCore.gs` remain deployed dependencies: read, import-begin, continuation, and refresh wrappers call their gate helpers. They are not dead files merely because restore/compaction V-Series work is parked.
-- Page 2/3/4 services and their browser endpoints remain active. Do not remove based only on absence of direct cross-file calls; Apps Script UI invokes them through `google.script.run`.
-- The latest Drive importer source contract suite passed 240 tests and the source was synchronized to Apps Script on 14 December. This does not constitute a live Google Sheets execution test.
+- Historical status on 14 December: Page 2/3/4 services and their browser endpoints were active. This statement is superseded by the 28 December scope reset above; Page 4 is now retired.
+- Historical status on 14 December: the Drive importer source contract suite passed 240 tests and the source was synchronized to Apps Script. The importer has since been removed from the active branch; this historical test result is not a current validation.
 
 **Decision:** keep V-Series restore/compaction work parked. Do not resume deleting gate dependencies as part of the November import task. Any further cleanup must be based on a fresh reference scan and must not remove the monthly import/refresh pipeline.
 
