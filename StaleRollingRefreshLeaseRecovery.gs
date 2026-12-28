@@ -5,8 +5,8 @@
  * remove any lease except the exact reviewed lease passed by the fixed editor
  * entrypoint below. It fails closed if any other activity is present.
  */
-const MANTUL_STALE_REFRESH_LEASE_ID_ = '8de7d6e7-b8cd-4291-a856-cf8dd4a469d6';
-const MANTUL_STALE_REFRESH_LEASE_STARTED_AT_ = 1798425083282;
+const MANTUL_STALE_REFRESH_LEASE_ID_ = '7184eea5-ce94-425d-af46-a81232502bb3';
+const MANTUL_STALE_REFRESH_LEASE_STARTED_AT_ = 1798431842407;
 const MANTUL_STALE_REFRESH_LEASE_KIND_ = 'REFRESH_ROLLING_TWO_MONTH';
 const MANTUL_STALE_REFRESH_MIN_AGE_MS_ = 10 * 60 * 1000;
 const MANTUL_STALE_REFRESH_CONFIRMATION_ = 'RECONCILE_STALE_REFRESH_LEASE';
@@ -80,7 +80,7 @@ function runMantulReconcileStaleRollingRefreshLease() {
     mantulGateRuntimeDeps_(),
     {
       action: 'RECONCILE_STALE_REFRESH_LEASE',
-      reason: 'Reconcile the exact REFRESH_ROLLING_TWO_MONTH lease left by the timed-out execution after owner-confirmed no other executions and successful Nov-Dec post-refresh reconciliation.',
+      reason: 'Reconcile the exact REFRESH_ROLLING_TWO_MONTH lease left by the timed-out execution; owner checked Apps Script Executions and confirmed no refresh execution remains Running.',
       confirmation: MANTUL_STALE_REFRESH_CONFIRMATION_,
       leaseId: MANTUL_STALE_REFRESH_LEASE_ID_,
       startedAt: MANTUL_STALE_REFRESH_LEASE_STARTED_AT_
@@ -93,7 +93,7 @@ function runMantulReconcileStaleRollingRefreshLease() {
     actor: result && result.actor || null,
     auditOutcomeRecorded: !!(result && result.audited),
     recovery: result && result.result || null,
-    nextStep: 'If reconciled is true and remainingLeases is 0, reload Pages 2, 3, and 4. Do not rerun the rolling refresh.'
+    nextStep: 'If reconciled is true and remainingLeases is 0, reload Pages 2 and 3. Do not rerun the rolling refresh.'
   };
   Logger.log('MANTUL STALE ROLLING REFRESH LEASE RECOVERY\\n' + JSON.stringify(report, null, 2));
   return report;
