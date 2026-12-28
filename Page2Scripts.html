@@ -338,7 +338,7 @@ document.addEventListener('click',e=>{const metricButton=e.target.closest('#p2Me
 
 function mantulShowPage_(pageId){
   const main=document.querySelector('main.wrap');
-  const pageRoots=new Set(['page2View','p3View','p4View']);
+  const pageRoots=new Set(['page2View','p3View']);
   const target=pageId==='page1'?null:document.getElementById(pageId);
   if(pageId!=='page1'&&!target){
     console.error('Mantul Dashboard: halaman tidak ditemukan:',pageId);
@@ -354,15 +354,14 @@ function mantulShowPage_(pageId){
     if(pageId==='page1')main.style.removeProperty('min-height');
     else main.style.minHeight=Math.max(main.scrollHeight,window.innerHeight+32)+'px';
   }
-  document.body.classList.remove('page2-active','page3-active','page4-active');
+  document.body.classList.remove('page2-active','page3-active');
   if(pageId==='page2View')document.body.classList.add('page2-active');
   if(pageId==='p3View')document.body.classList.add('page3-active');
-  if(pageId==='p4View')document.body.classList.add('page4-active');
-  [['p1-nav','page1'],['p2-nav','page2View'],['p3-nav','p3View'],['p4-nav','p4View']].forEach(([cls,id])=>document.querySelector('.'+cls)?.classList.toggle('active',id===pageId));
+  [['p1-nav','page1'],['p2-nav','page2View'],['p3-nav','p3View']].forEach(([cls,id])=>document.querySelector('.'+cls)?.classList.toggle('active',id===pageId));
   // Setiap halaman selalu dimulai dari bagian paling atas, tidak mewarisi scroll halaman sebelumnya.
   window.scrollTo(0,0);
-  document.querySelectorAll('main.wrap > #page1View,main.wrap > #page2View,main.wrap > #p3View,main.wrap > #p4View').forEach(view=>{
-    view.querySelectorAll('.p2-trend-wrap,.p3-scroll,.p4-scroll,.tablewrap').forEach(el=>{el.scrollTop=0;el.scrollLeft=0;});
+  document.querySelectorAll('main.wrap > #page1View,main.wrap > #page2View,main.wrap > #p3View').forEach(view=>{
+    view.querySelectorAll('.p2-trend-wrap,.p3-scroll,.tablewrap').forEach(el=>{el.scrollTop=0;el.scrollLeft=0;});
   });
   return true;
 }

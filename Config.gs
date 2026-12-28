@@ -15,7 +15,6 @@ const DATA_SHEET_NAME = 'DATA_SALES';
 const P1_FACT_SHEET_NAME = 'P1_FACT';
 const RAW_DATA_SHEET_NAME = 'RAW_DATA_SALES';
 const IMPORT_LOG_SHEET_NAME = 'IMPORT_LOG';
-const SKU_SHEET_NAME = 'SKU';
 
 // ------------------------------------------------------------
 // P1_FACT — 14 kolom fakta analitik (A:N) pada workbook terbaru.
@@ -55,10 +54,5 @@ const RAW_SALES_COL = Object.freeze({
 
 // ------------------------------------------------------------
 // SKU — schema aktif pada SALES PERFORMANCE DATABASE 2026.xlsx.
-// Page 4 membaca kolom berdasarkan nama header; daftar ini disamakan
-// dengan sheet SKU aktif (A:K), bukan schema lama 16 kolom.
 // ------------------------------------------------------------
-const SKU_HEADERS = [
-  'ITEM_CODE', 'PRODUCT_DESC', 'SUB_BRAND', 'BRAND', 'DOT',
-  'CATEGORY', 'PF Bulanan', 'PF Triwulan', 'UOM', 'HARGA', 'SBU'
-];
+

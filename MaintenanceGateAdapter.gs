@@ -167,8 +167,6 @@ function mantulGateAcquireLeaseWithDeps_(deps, kind) {
     const maintenanceReadKinds = [
       'READ_PAGE2_INITIAL','READ_PAGE2_DASHBOARD','READ_PAGE2_CUSTOMER_TREND_CARTON',
       'READ_PAGE3_INITIAL','READ_PAGE3_OUTLET',
-      'READ_PAGE4_INITIAL','READ_PAGE4_BOTH_SKU','READ_PAGE4_SKU',
-      'READ_PAGE4_STOCK_MONITORING'
     ];
     if (state.phase === 'MAINTENANCE_READY' &&
         maintenanceReadKinds.indexOf(normalizedKind) >= 0) {
@@ -1281,7 +1279,6 @@ function testMantulMaintenanceGateLeaseAdapter() {
   const maintenanceReadNames = [
     'PAGE2_INITIAL','PAGE2_DASHBOARD','PAGE2_CUSTOMER_TREND_CARTON',
     'PAGE3_INITIAL','PAGE3_OUTLET',
-    'PAGE4_INITIAL','PAGE4_BOTH_SKU','PAGE4_SKU','PAGE4_STOCK_MONITORING'
   ];
   let admittedMaintenanceReads=0;
   maintenanceReadNames.forEach(name=>{
@@ -1300,32 +1297,32 @@ function testMantulMaintenanceGateLeaseAdapter() {
   mantulGateReleaseLeaseWithDeps_(deps,readLease.id);
 
   const blockerLease=mantulGateCreateLeaseRecord_(deps,'TEST_BLOCKER');
-  let stockReadBlockedByLease=false;
-  try { mantulGateRunReadWithDeps_(deps,'PAGE4_STOCK_MONITORING',()=>{throw new Error('MUST_NOT_RUN');}); }
-  catch(err) { stockReadBlockedByLease=String(err.message)==='MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY'; }
+  let page3ReadBlockedByLease=false;
+  try { mantulGateRunReadWithDeps_(deps,'PAGE3_OUTLET',()=>{throw new Error('MUST_NOT_RUN');}); }
+  catch(err) { page3ReadBlockedByLease=String(err.message)==='MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY'; }
   check('MAINTENANCE_READY_READ_REJECTS_ACTIVE_WRITE_LEASE',
-    stockReadBlockedByLease && mantulGateLeaseKeys_(props).length===1,true);
+    page3ReadBlockedByLease && mantulGateLeaseKeys_(props).length===1,true);
   mantulGateReleaseLeaseWithDeps_(deps,blockerLease.id);
 
   props.setProperty('SALES_IMPORT_TOKEN','dashboard-read-test-import');
-  let stockReadBlockedByImport=false;
-  try { mantulGateRunReadWithDeps_(deps,'PAGE4_STOCK_MONITORING',()=>{throw new Error('MUST_NOT_RUN');}); }
-  catch(err) { stockReadBlockedByImport=String(err.message)==='MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY'; }
-  check('MAINTENANCE_READY_READ_REJECTS_IMPORT_TOKEN',stockReadBlockedByImport,true);
+  let page3ReadBlockedByImport=false;
+  try { mantulGateRunReadWithDeps_(deps,'PAGE3_OUTLET',()=>{throw new Error('MUST_NOT_RUN');}); }
+  catch(err) { page3ReadBlockedByImport=String(err.message)==='MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY'; }
+  check('MAINTENANCE_READY_READ_REJECTS_IMPORT_TOKEN',page3ReadBlockedByImport,true);
   props.deleteProperty('SALES_IMPORT_TOKEN');
 
   props.setProperty(mantulGateBuildSessionKey_(),JSON.stringify({type:'BUILD',status:'ACTIVE',token:'test-build'}));
-  let stockReadBlockedByBuild=false;
-  try { mantulGateRunReadWithDeps_(deps,'PAGE4_STOCK_MONITORING',()=>{throw new Error('MUST_NOT_RUN');}); }
-  catch(err) { stockReadBlockedByBuild=String(err.message)==='MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY'; }
-  check('MAINTENANCE_READY_STOCK_READ_REJECTS_BUILD_SESSION',stockReadBlockedByBuild,true);
+  let page3ReadBlockedByBuild=false;
+  try { mantulGateRunReadWithDeps_(deps,'PAGE3_OUTLET',()=>{throw new Error('MUST_NOT_RUN');}); }
+  catch(err) { page3ReadBlockedByBuild=String(err.message)==='MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY'; }
+  check('MAINTENANCE_READY_PAGE3_READ_REJECTS_BUILD_SESSION',page3ReadBlockedByBuild,true);
   props.deleteProperty(mantulGateBuildSessionKey_());
 
   props.setProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_,JSON.stringify({type:'FULL'}));
-  let stockReadBlockedByBeginFailure=false;
-  try { mantulGateRunReadWithDeps_(deps,'PAGE4_STOCK_MONITORING',()=>{throw new Error('MUST_NOT_RUN');}); }
-  catch(err) { stockReadBlockedByBeginFailure=String(err.message)==='MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY'; }
-  check('MAINTENANCE_READY_STOCK_READ_REJECTS_BEGIN_FAILURE',stockReadBlockedByBeginFailure,true);
+  let page3ReadBlockedByBeginFailure=false;
+  try { mantulGateRunReadWithDeps_(deps,'PAGE3_OUTLET',()=>{throw new Error('MUST_NOT_RUN');}); }
+  catch(err) { page3ReadBlockedByBeginFailure=String(err.message)==='MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY'; }
+  check('MAINTENANCE_READY_PAGE3_READ_REJECTS_BEGIN_FAILURE',page3ReadBlockedByBeginFailure,true);
   props.deleteProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_);
 
   // Full import can register after CLOSE because its begin lease is still active.
@@ -1553,7 +1550,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('READ_RPC_FAILURE_RELEASES_LEASE',readThrowReleased,readThrowReleased);
   mantulGateCloseWithDeps_(deps);
   let closedReadDenied = false, closedReadCallbackRan = false;
-  try { mantulGateRunReadWithDeps_(deps,'PAGE4_SKU',() => { closedReadCallbackRan=true; }); }
+  try { mantulGateRunReadWithDeps_(deps,'PAGE3_OUTLET',() => { closedReadCallbackRan=true; }); }
   catch (err) { closedReadDenied=String(err.message).indexOf('MAINTENANCE_GATE_CLOSED:CLOSING')===0; }
   check('CLOSED_GATE_REJECTS_READ_BEFORE_CALLBACK',closedReadDenied && !closedReadCallbackRan,closedReadDenied);
 

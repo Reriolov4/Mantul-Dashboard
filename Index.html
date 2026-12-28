@@ -149,7 +149,7 @@
   const trigger=e.target.closest('.p2-trigger,.p3-trigger,.p4-trigger,.month-trigger');
   if(!trigger)return;
   requestAnimationFrame(()=>{
-   const filter=trigger.closest('.p2-filter,.p3-filter,.p4-filter,.month-filter');
+   const filter=trigger.closest('.p2-filter,.p3-filter,.month-filter');
    if(!filter||!filter.classList.contains('open')||!document.body.classList.contains('mantul-filters-open'))return;
    const drawerRect=drawer.getBoundingClientRect(),filterRect=filter.getBoundingClientRect();
    const head=drawer.querySelector('.mantul-drawer-head');
@@ -159,10 +159,9 @@
   });
  });
  function activeFilter(){
-  const p2=$('page2View'),p3=$('p3View'),p4=$('p4View');
+  const p2=$('page2View'),p3=$('p3View');
   if(p2&&!p2.hidden)return p2.querySelector('.p2-filters');
   if(p3&&!p3.hidden)return p3.querySelector('.p3-filter-card');
-  if(p4&&!p4.hidden)return p4.querySelector('.p4-filter-card');
   return document.querySelector('#page1View > .filters');
  }
  const filterIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg>';
