@@ -25,6 +25,9 @@ function auditMantulRetiredArtifactsReadOnly() {
     const sheet = ss.getSheetByName(name);
     return {name:name, exists:!!sheet, rows:sheet ? sheet.getLastRow() : 0, columns:sheet ? sheet.getLastColumn() : 0};
   });
+  const gate = mantulGateEvidenceSnapshotWithDeps_(mantulGateRuntimeDeps_());
+  const cleanupEligible = gate.phase === 'MAINTENANCE_READY' && gate.activeLeases === 0 &&
+    gate.activeSessions === 0 && !gate.beginFailure && !gate.legacyImportActive;
   const keys = PropertiesService.getScriptProperties().getKeys();
   const retiredPropertyNames = keys.filter(key =>
     /^PAGE4_/i.test(key) || /^MANTUL_SOURCE_/i.test(key) || key === 'MANTUL_STOCK_ACTIVE_SNAPSHOT'
@@ -34,6 +37,8 @@ function auditMantulRetiredArtifactsReadOnly() {
     readOnly:true,
     generatedAt:new Date().toISOString(),
     coreSheets:core,
+    gate:gate,
+    cleanupEligible:cleanupEligible,
     page4CandidateSheets:page4,
     driveImportCandidateSheets:driveImport,
     reviewOnlySheets:reviewOnlySheets,
