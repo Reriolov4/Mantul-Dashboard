@@ -1,3 +1,30 @@
+## 28 Desember 2026 — Scope reset: three pages only
+
+### Owner decision
+- The dashboard now contains **Page 1, Page 2, and Page 3 only**. The former Page 4 (SKU KCH / Stock Monitoring) is retired.
+- Page 1 presentation and business logic remain locked; do not alter them during this cleanup.
+- The operational Sales source remains `RAW_DATA_SALES`. The owner updates the rolling two-month source window and runs the dedicated rolling refresh.
+- The Drive source importer family is retired. Do not reintroduce its Sales or Stock staging/publish workflow.
+
+### Shared data contracts that must remain
+- `P1_FACT` is the protected Page 1 fact.
+- `P2_EVENT_INDEX` is the validated A:Y event index derived from RAW.
+- `P2_OUTLET_FACT` is the Page 2 read model.
+- `P34_EVENT_FACT` is shared: Page 2 loads CARTON customer trends from it, and Page 3 uses it for outlet analysis. **It must remain and continue to refresh.**
+- `refreshMantulRollingTwoMonth()` remains the operational rolling refresh. Never remove the refresh or maintenance-gate lifecycle as part of Page 4 retirement.
+
+### Cleanup boundary
+- Page 4 UI, service, stock/EPM pricing services, Page 4-specific tests, and Drive source importer modules are being removed from the active source branch.
+- Production spreadsheet cleanup is separate from source cleanup. Run `auditMantulRetiredArtifactsReadOnly()` first; it reports Page 4/Drive-import candidate sheets and retired Script Property names without changing anything.
+- Keep `RAW_DATA_SALES`, `P1_FACT`, `P2_EVENT_INDEX`, `P2_OUTLET_FACT`, and `P34_EVENT_FACT`. Do not delete `P34_EVENT_FACT`.
+- `SKU` and `MAPPING TEAM` are reported as manual-review candidates, not automatically deleted.
+
+### Deployment boundary
+- GitHub Actions `clasp push --force` synchronizes source only. Web App version deployment remains a separate step.
+- PR #1 remains open and must not be merged until its divergent base/head history and full diff are reconciled.
+ 
+---
+
 ## 16 Desember 2026 — Finalisasi presentasi 18 Desember
 
 ### Arsitektur operasional yang sudah dikunci
