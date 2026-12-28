@@ -9,7 +9,7 @@ This update supersedes the earlier cleanup status below.
 - `SKU_SHEET_NAME`, `SKU_HEADERS`, and the unused `IMPORT_LOG_SHEET_NAME` constant were removed from active configuration.
 - `auditMantulRetiredArtifactsReadOnly()` inventories Page 4/Drive-import sheets and review-only legacy sheets. `cleanupMantulRetiredArtifacts()` is guarded by `MAINTENANCE_READY`, zero leases/sessions, no begin failure, and no legacy import token. It preserves RAW/P1/P2/P34 facts.
 - Review-only sheets: `DATA_SALES` remains a fallback in the Page 1 data service; `SKU`, `MAPPING TEAM`, and `IMPORT_LOG` are not automatically deleted.
-- Actions run #1787 succeeded for commit `621f30bdeb0db701444aa618f2190521d4ed05b5`: syntax validation, three-page architecture contract, and `clasp push --force` all passed.
+- Actions run #1795 succeeded for commit `cf138e13f94c259e979d70ed42e0ca0f7f2c7bdc`: Apps Script syntax, embedded browser-JavaScript syntax for Pages 1–3, three-page architecture contract, and `clasp push --force` all passed.
 - This source push is not a new Web App deployment. PR #1 remains open and must not be merged until its divergent history with legacy `main` is reconciled.
 
 ---
