@@ -617,21 +617,21 @@ function attachUploadHandler(){
    const result=await gasCall('finishMonthlyDataImport',{token:session.token});
    session=null;
    importCommitted=true;
-   status.textContent='Import '+year+'-'+month+' tersimpan. Menyinkronkan P2_EVENT_INDEX dan FACT Page 2–4...';
+   status.textContent='Import '+year+'-'+month+' tersimpan. Menyinkronkan P2_EVENT_INDEX dan FACT Page 2–3...';
    let refreshResult=null,refreshError='';
    try{refreshResult=await gasCall('refreshMantulDashboard');}
    catch(syncErr){refreshError=syncErr.message||String(syncErr);}
-   if(typeof page4InvalidateCache==='function')page4InvalidateCache();
+
    if(refreshResult&&refreshResult.status==='COMPLETE'){
     await loadDashboardData();
     status.textContent='Update '+year+'-'+month+' selesai • P1 '+result.p1Rows.toLocaleString('id-ID')+' • RAW '+result.rawRows.toLocaleString('id-ID')+' • INDEX/FACT tervalidasi • '+result.updatedAt;
-    alert('Update berhasil. P1_FACT, RAW_DATA_SALES, P2_EVENT_INDEX, P2_OUTLET_FACT, dan P34_EVENT_FACT sudah tersinkron. Refresh browser sebelum memeriksa Page 2–4.');
+    alert('Update berhasil. P1_FACT, RAW_DATA_SALES, P2_EVENT_INDEX, P2_OUTLET_FACT, dan P34_EVENT_FACT sudah tersinkron. Refresh browser sebelum memeriksa Page 2–3.');
    }else if(refreshError){
     status.textContent='IMPORT BERHASIL • P1_FACT dan RAW_DATA_SALES periode '+year+'-'+month+' sudah committed, tetapi sinkronisasi INDEX/FACT perlu dilanjutkan: '+refreshError;
-    alert('Import bulanan berhasil disimpan. Jangan upload ulang periode ini. Setelah maintenance gate kembali OPEN, jalankan refreshMantulDashboard() dan periksa getMantulDashboardBuildStatus() sebelum menggunakan Page 2–4.');
+    alert('Import bulanan berhasil disimpan. Jangan upload ulang periode ini. Setelah maintenance gate kembali OPEN, jalankan refreshMantulDashboard() dan periksa getMantulDashboardBuildStatus() sebelum menggunakan Page 2–3.');
    }else{
     status.textContent='IMPORT BERHASIL • P1_FACT dan RAW_DATA_SALES periode '+year+'-'+month+' committed • sinkronisasi INDEX/FACT berjalan di background ('+(refreshResult.status||'PENDING')+').';
-    alert('Import P1_FACT dan RAW_DATA_SALES berhasil disimpan. Sinkronisasi P2_EVENT_INDEX dan FACT Page 2–4 masih berjalan di background. Tunggu sampai getMantulDashboardBuildStatus() menunjukkan IDLE/selesai, lalu refresh browser sebelum memeriksa Page 2–4. Jangan mulai upload periode lain sebelum build selesai.');
+    alert('Import P1_FACT dan RAW_DATA_SALES berhasil disimpan. Sinkronisasi P2_EVENT_INDEX dan FACT Page 2–3 masih berjalan di background. Tunggu sampai getMantulDashboardBuildStatus() menunjukkan IDLE/selesai, lalu refresh browser sebelum memeriksa Page 2–3. Jangan mulai upload periode lain sebelum build selesai.');
    }
   }catch(err){
    if(finishAttempted&&!importCommitted){
@@ -698,7 +698,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('#trendSubdistSwi
 function mantulPrewarmPages_(){
   setTimeout(function(){ if(typeof page2Init==='function') page2Init(); }, 2000);
   setTimeout(function(){ if(typeof page3Init==='function') page3Init(); }, 3500);
-  setTimeout(function(){ if(typeof page4Init==='function') page4Init(); }, 5000);
+
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mantulPrewarmPages_);else mantulPrewarmPages_();
 </script>
@@ -1053,7 +1053,7 @@ async function captureDashboardSummaryPng(button){
 function mantulPrewarmPages_(){
   setTimeout(function(){ if(typeof page2Init==='function') page2Init(); }, 2000);
   setTimeout(function(){ if(typeof page3Init==='function') page3Init(); }, 3500);
-  setTimeout(function(){ if(typeof page4Init==='function') page4Init(); }, 5000);
+
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mantulPrewarmPages_);else mantulPrewarmPages_();
 </script>

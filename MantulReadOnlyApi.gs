@@ -126,17 +126,6 @@ function buildMantulReadOnlySummary_() {
       bySalesType:byType3,bySubdist:bySubdist3,byBrand:byBrand3,byTeam:byTeam3};
   } else result.pages.page3={available:false,reason:'P34_EVENT_FACT_EMPTY_OR_MISSING'};
 
-  // PAGE 4 — use the existing read-only stock reader; expose aggregate diagnostics only.
-  var stock=getPage4StockMonitoring();
-  var stockValue=0,goodQty=0,bdpQty=0,stockQty=0,stockValueRows=0;
-  (stock.rows||[]).forEach(function(r){
-    if(r.valueStock!==null&&Number.isFinite(Number(r.valueStock))){stockValue+=Number(r.valueStock);stockValueRows++;}
-    goodQty+=Number(r.goodStock)||0;bdpQty+=Number(r.bdp)||0;stockQty+=Number(r.stock)||0;
-  });
-  result.pages.page4={source:'ACTIVE_STOCK_SNAPSHOT',snapshot:stock.snapshot,importedAt:stock.importedAt,
-    rows:stock.rowCount,mappedRows:stock.mappedRows,unknownRows:stock.unknownRows,
-    epmPriceReference:stock.epmPriceReference,goodStockQty:goodQty,bdpQty:bdpQty,
-    stockQty:stockQty,valueStock:stockValue,valueStockRows:stockValueRows};
   result.refresh={salesLastUpdated:p.getProperty('SALES_LAST_UPDATED')||'',
     page2RawUpdated:p.getProperty('PAGE2_RAW_UPDATED')||'',
     readIndexStatus:p.getProperty('MANTUL_READ_INDEX_STATUS')||'',
