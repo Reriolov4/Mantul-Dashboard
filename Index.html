@@ -146,7 +146,7 @@
  /* When an accordion opens near the bottom, bring its heading into the usable drawer viewport.
     Only the drawer scrolls; never call scrollIntoView (which can move the page behind it). */
  drawer.addEventListener('click',e=>{
-  const trigger=e.target.closest('.p2-trigger,.p3-trigger,.p4-trigger,.month-trigger');
+  const trigger=e.target.closest('.p2-trigger,.p3-trigger,.month-trigger');
   if(!trigger)return;
   requestAnimationFrame(()=>{
    const filter=trigger.closest('.p2-filter,.p3-filter,.month-filter');
@@ -197,7 +197,7 @@
   close();document.body.classList.toggle('mantul-page-p1',b.classList.contains('p1-nav'));
  }));
  document.addEventListener('click',e=>{
-  const action=e.target.closest('#mantulFilterDrawer .month-actions button,#mantulFilterDrawer .p2-menu-actions button,#mantulFilterDrawer .p3-menu-actions button,#mantulFilterDrawer .p4-menu-actions button');
+  const action=e.target.closest('#mantulFilterDrawer .month-actions button,#mantulFilterDrawer .p2-menu-actions button,#mantulFilterDrawer .p3-menu-actions button,#mantulFilterDrawer  button');
   if(!action)return;
   const group=action.parentElement;
   group.querySelectorAll('button').forEach(b=>{b.classList.remove('is-selected');b.setAttribute('aria-pressed','false');});

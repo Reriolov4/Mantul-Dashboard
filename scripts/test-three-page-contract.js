@@ -16,7 +16,7 @@ assert(index.includes("include('Page2')"), 'Page 2 template must remain included
 assert(index.includes("include('Page3')"), 'Page 3 template must remain included');
 assert(index.includes("include('Page2Scripts')"), 'Page 2 scripts must remain included');
 assert(index.includes("include('Page3Scripts')"), 'Page 3 scripts must remain included');
-assert(!/p4-nav|p4View|include\(['"]Page4/.test(index), 'Page 4 navigation/templates must be retired');
+assert(!/p4-nav|p4View|p4-|include\(['"]Page4/.test(index), 'Page 4 navigation/templates must be retired');
 assert(!/p4View|p4-nav|page4-active/.test(page2Scripts), 'Shared navigation must contain only Pages 1-3');
 assert(!['#p4View','.p4-','.page4-active','.p4-nav'].some(token => styles.includes(token)), 'Page 4 CSS must be retired');
 assert(!/PAGE4_|page4/i.test(page3Service), 'Page 3 cache must not depend on Page 4');

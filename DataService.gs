@@ -245,7 +245,7 @@ function assertUploadPermission_() {
  * MANTUL — MONTHLY PARTITION IMPORT
  *
  * Import bulanan: P1_FACT tetap menjadi sumber Page 1; RAW_DATA_SALES
- * menjadi sumber transaksi Page 2–4 melalui P2_EVENT_INDEX dan FACT turunan.
+ * menjadi sumber transaksi Page 2–3 melalui P2_EVENT_INDEX dan FACT turunan.
  * Setelah penggantian partisi, indeks/fact ditandai STALE dan wajib disinkronkan
  * melalui refreshMantulDashboard(). Kolom helper RAW di luar A:Y dipertahankan.
  */
@@ -512,7 +512,7 @@ function finishMonthlyDataImportUngated_(payload) {
       monthlyImportClearSession_(props);
       return {ok:true,committed:true,year:year,month:month,p1Rows:p1Rows.length,rawRows:rawRows.length,p1Soo:p1Soo,rawSoo:rawSoo,
         p1SooDiff:p1Soo-rawSoo,p1So:p1So,rawSo:rawSo,updatedAt:formatted,
-        derivedReadModelsRefreshRequired:true,message:'P1_FACT dan RAW_DATA_SALES berhasil diperbarui. Jalankan refreshMantulDashboard() dan tunggu sinkronisasi P2_EVENT_INDEX serta FACT Page 2–4 selesai sebelum analisis.'};
+        derivedReadModelsRefreshRequired:true,message:'P1_FACT dan RAW_DATA_SALES berhasil diperbarui. Jalankan refreshMantulDashboard() dan tunggu sinkronisasi P2_EVENT_INDEX serta FACT Page 2–3 selesai sebelum analisis.'};
     }catch(publishError){
       let rollbackError=null;
       try{
