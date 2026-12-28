@@ -35,6 +35,21 @@ jobs:
             console.log('PASS', file);
           }
           NODE
+      - name: Validate embedded browser JavaScript
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          for (const file of ['Index.html','Scripts.html','Page2Scripts.html','Page3Scripts.html']) {
+            const html = fs.readFileSync(file, 'utf8');
+            const blocks = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+            if (!blocks.length) throw new Error('No script block found in ' + file);
+            for (let i = 0; i < blocks.length; i++) {
+              new Function(blocks[i][1]);
+              console.log('PASS', file, 'script', i + 1);
+            }
+          }
+          NODE
+
       - name: Test three-page architecture contract
         run: node scripts/test-three-page-contract.js
 

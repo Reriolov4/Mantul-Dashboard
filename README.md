@@ -18,4 +18,4 @@ Production source for the three-page Mantul Sales Dashboard.
 The operational rolling refresh is `refreshMantulRollingTwoMonth()`, which updates the latest two contiguous month partitions and their derived read models. Do not run overlapping refreshes. If an Apps Script execution times out, inspect the maintenance gate before retrying.
 
 ## Deployment
-Pushes to `perf/page2-single-pass` run syntax checks and the three-page architecture contract, then `clasp push --force`. This synchronizes Apps Script source; it does not create a new Web App deployment version.
+Pushes to `perf/page2-single-pass` run Apps Script and embedded browser-JavaScript syntax checks plus the three-page architecture contract, then `clasp push --force`. This synchronizes Apps Script source; it does not create a new Web App deployment version.
