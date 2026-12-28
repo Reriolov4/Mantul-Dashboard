@@ -22,6 +22,8 @@ assert(!['#p4View','.p4-','.page4-active','.p4-nav'].some(token => styles.includ
 assert(!/PAGE4_|page4/i.test(page3Service), 'Page 3 cache must not depend on Page 4');
 assert(!/SKU_SHEET_NAME|SKU_HEADERS/.test(code), 'Page 2/3 backend must not retain the retired SKU master dependency');
 assert(retirementAudit.includes('function auditMantulRetiredArtifactsReadOnly()'), 'Read-only retired-sheet inventory must be available');
+assert(retirementAudit.includes('function cleanupMantulRetiredArtifacts()'), 'Guarded retired-sheet cleanup must be available');
+assert(retirementAudit.includes("evidence.phase !== 'MAINTENANCE_READY'"), 'Retired-sheet cleanup must fail closed unless the gate is maintenance-ready');
 assert(!/PAGE4_|READ_PAGE4_/.test(gate), 'Maintenance gate must not expose Page 4 read actions');
 assert(page2.includes('P34_EVENT_FACT'), 'Page 2 carton trend still depends on P34_EVENT_FACT');
 assert(page3.includes('P34_EVENT_FACT'), 'Page 3 must retain its shared event fact');
