@@ -8,6 +8,7 @@ const page3 = read('Page3Service.gs');
 const rolling = read('RollingTwoMonthRefresh.gs');
 const styles = read('Styles.html');
 const page3Service = read('Page3Service.gs');
+const code = read('Code.gs');
 const retirementAudit = read('RetiredArtifactsAudit.gs');
 const page2Scripts = read('Page2Scripts.html');
 const gate = read('MaintenanceGateAdapter.gs');
@@ -19,6 +20,7 @@ assert(!/p4-nav|p4View|include\(['"]Page4/.test(index), 'Page 4 navigation/templ
 assert(!/p4View|p4-nav|page4-active/.test(page2Scripts), 'Shared navigation must contain only Pages 1-3');
 assert(!/(#p4View|\\.p4-|\\.page4-active|\\.p4-nav)/i.test(styles), 'Page 4 CSS must be retired');
 assert(!/PAGE4_|page4/i.test(page3Service), 'Page 3 cache must not depend on Page 4');
+assert(!/SKU_SHEET_NAME|SKU_HEADERS/.test(code), 'Page 2/3 backend must not retain the retired SKU master dependency');
 assert(retirementAudit.includes('function auditMantulRetiredArtifactsReadOnly()'), 'Read-only retired-sheet inventory must be available');
 assert(!/PAGE4_|READ_PAGE4_/.test(gate), 'Maintenance gate must not expose Page 4 read actions');
 assert(page2.includes('P34_EVENT_FACT'), 'Page 2 carton trend still depends on P34_EVENT_FACT');

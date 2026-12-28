@@ -1543,29 +1543,7 @@ function auditMantulDuplicateDetailReadOnly() {
   const p2=auditFact_('P2_OUTLET_FACT',Array.from({length:14},(_,i)=>i),14,15,null);
   const p34=auditFact_('P34_EVENT_FACT',Array.from({length:14},(_,i)=>i).concat([16,17]),14,18,15);
 
-  const sku=ss.getSheetByName(SKU_SHEET_NAME);
-  let skuReport={exists:!!sku,duplicateGroups:0,samples:[]};
-  if(sku&&sku.getLastRow()>1){
-    const width=sku.getLastColumn(),headers=sku.getRange(1,1,1,width).getDisplayValues()[0].map(v=>String(v||'').trim());
-    const find=aliases=>{for(let i=0;i<aliases.length;i++){const at=headers.findIndex(h=>norm(h)===norm(aliases[i]));if(at>=0)return at;}return -1;};
-    const keyIndex=find(['SKU','PRODUCT_DESC']);
-    if(keyIndex>=0){
-      const groups=new Map();
-      for(let start=2;start<=sku.getLastRow();start+=batchSize){
-        const n=Math.min(batchSize,sku.getLastRow()-start+1),rows=sku.getRange(start,1,n,width).getDisplayValues();
-        rows.forEach((r,i)=>{
-          const key=norm(r[keyIndex]);if(!key)return;
-          let g=groups.get(key);if(!g){g={key:r[keyIndex],rows:[]};groups.set(key,g);}
-          if(g.rows.length<sampleLimit)g.rows.push({row:start+i+0,values:Object.fromEntries(headers.map((h,j)=>[h||('COL_'+(j+1)),r[j]]))});
-          else g.count=(g.count||sampleLimit)+1;
-        });
-      }
-      const samples=[];
-      groups.forEach(g=>{if((g.rows.length+(g.count?g.count-sampleLimit:0))>1){skuReport.duplicateGroups++;if(samples.length<sampleLimit)samples.push({sku:g.key,rows:g.rows,additionalRows:g.count?g.count-sampleLimit:0});}});
-      skuReport={exists:true,rows:sku.getLastRow()-1,keyHeader:headers[keyIndex],duplicateGroups:skuReport.duplicateGroups,samples:samples};
-    }else skuReport={exists:true,rows:sku.getLastRow()-1,error:'SKU/PRODUCT_DESC header not found',headers:headers};
-  }
-  const report={ok:true,readOnly:true,elapsedMs:Date.now()-started,facts:[p2,p34],skuMaster:skuReport,note:'No data was changed. Samples expose actual FACT key fields and SKU master rows for classification.'};
+  const report={ok:true,readOnly:true,elapsedMs:Date.now()-started,facts:[p2,p34],note:'No data was changed. Samples expose actual Page 2/3 FACT key fields for classification.'};
   Logger.log('MANTUL DUPLICATE DETAIL AUDIT READ-ONLY: '+JSON.stringify(report));
   return report;
 }
