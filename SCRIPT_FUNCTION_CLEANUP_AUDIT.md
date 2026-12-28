@@ -1,3 +1,19 @@
+# Update 28 December 2026 — scope reset and Page 4 retirement
+
+This update supersedes the earlier cleanup status below.
+
+- The production dashboard scope is now **Page 1, Page 2, and Page 3 only**. Page 4 UI, browser scripts, services, stock/EPM pricing services, gate read actions, API payload, Page 4-only audits/tests, and CSS selectors have been removed.
+- The Drive source importer family and importer-only tests/docs have been retired. The standard monthly upload endpoints used by the existing Page 1 workflow remain active.
+- `RAW_DATA_SALES` remains the canonical source. Preserve `P1_FACT`, `P2_EVENT_INDEX`, `P2_OUTLET_FACT`, and `P34_EVENT_FACT`.
+- `P34_EVENT_FACT` is shared by Page 2 (customer CARTON trend) and Page 3 (outlet analysis); it is not a Page 4-only sheet.
+- `SKU_SHEET_NAME`, `SKU_HEADERS`, and the unused `IMPORT_LOG_SHEET_NAME` constant were removed from active configuration.
+- `auditMantulRetiredArtifactsReadOnly()` inventories Page 4/Drive-import sheets and review-only legacy sheets. `cleanupMantulRetiredArtifacts()` is guarded by `MAINTENANCE_READY`, zero leases/sessions, no begin failure, and no legacy import token. It preserves RAW/P1/P2/P34 facts.
+- Review-only sheets: `DATA_SALES` remains a fallback in the Page 1 data service; `SKU`, `MAPPING TEAM`, and `IMPORT_LOG` are not automatically deleted.
+- Actions run #1787 succeeded for commit `621f30bdeb0db701444aa618f2190521d4ed05b5`: syntax validation, three-page architecture contract, and `clasp push --force` all passed.
+- This source push is not a new Web App deployment. PR #1 remains open and must not be merged until its divergent history with legacy `main` is reconciled.
+
+---
+
 # Update 14 December 2026 — cleanup execution status
 
 This update supersedes the 1 December status below.

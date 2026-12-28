@@ -14,10 +14,12 @@
 - `refreshMantulRollingTwoMonth()` remains the operational rolling refresh. Never remove the refresh or maintenance-gate lifecycle as part of Page 4 retirement.
 
 ### Cleanup boundary
-- Page 4 UI, service, stock/EPM pricing services, Page 4-specific tests, and Drive source importer modules are being removed from the active source branch.
+- Page 4 UI, service, stock/EPM pricing services, Page 4-specific tests, and Drive source importer modules have been removed from the active source branch.
 - Production spreadsheet cleanup is separate from source cleanup. Run `auditMantulRetiredArtifactsReadOnly()` first; it reports Page 4/Drive-import candidate sheets and retired Script Property names without changing anything.
 - Keep `RAW_DATA_SALES`, `P1_FACT`, `P2_EVENT_INDEX`, `P2_OUTLET_FACT`, and `P34_EVENT_FACT`. Do not delete `P34_EVENT_FACT`.
-- `SKU` and `MAPPING TEAM` are reported as manual-review candidates, not automatically deleted.
+- `DATA_SALES` (legacy Page 1 fallback), `SKU`, `MAPPING TEAM`, and `IMPORT_LOG` are reported as review-only sheets, not automatically deleted.
+- `cleanupMantulRetiredArtifacts()` removes only retired Page 4/Drive-import sheets and properties, and refuses to run unless the maintenance gate is `MAINTENANCE_READY` with zero leases/sessions and no unresolved begin failure or legacy import token.
+- GitHub Actions run #1787 succeeded for commit `621f30bdeb0db701444aa618f2190521d4ed05b5`, including syntax validation, the three-page contract, and `clasp push --force`.
 
 ### Deployment boundary
 - GitHub Actions `clasp push --force` synchronizes source only. Web App version deployment remains a separate step.
