@@ -105,3 +105,10 @@ function cleanupMantulRetiredArtifacts() {
     lock.releaseLock();
   }
 }
+
+/** Read-only diagnostic: exposes maintenance gate status in Apps Script Run menu. */
+function runMantulGateStatusDiagnostic() {
+  const result = mantulGateStatus_();
+  Logger.log('MANTUL GATE STATUS DIAGNOSTIC: ' + JSON.stringify(result, null, 2));
+  return result;
+}
