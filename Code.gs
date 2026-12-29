@@ -754,7 +754,14 @@ function recoverMantulOrphanBootstrapCheckpoint() {
         Date.now() - Number(lease.startedAt) < 30 * 60 * 1000) {
       throw new Error('MANTUL_BOOTSTRAP_RECOVERY_LEASE_NOT_PROVEN_STALE');
     }
-    if (mantulGateImportSessionCount_(props) !== 0) {
+    // The registered BUILD session is the orphan being reconciled, not an
+    // import session. Reject every other registered session and both legacy
+    // import tokens explicitly; mantulGateImportSessionCount_ also counts BUILD.
+    const registeredSessionKeys = mantulGateSessionKeys_(props);
+    const buildSessionKey = mantulGateBuildSessionKey_();
+    if (registeredSessionKeys.some(key => key !== buildSessionKey) ||
+        props.getProperty('SALES_IMPORT_TOKEN') ||
+        props.getProperty('MANTUL_MONTHLY_IMPORT_TOKEN')) {
       throw new Error('MANTUL_BOOTSTRAP_RECOVERY_IMPORT_SESSION_EXISTS');
     }
     const gate = mantulGateStatus_();
