@@ -706,8 +706,15 @@ function mantulBootstrapPublish_(ss, stage, targetName, prefix, properties) {
  * sheet blocks recovery. Run the normal "Refresh 2 Month" only after this
  * function reports success.
  */
-function recoverMantulOrphanBootstrapCheckpoint(confirmation) {
-  if (confirmation !== 'ABANDON_INCOMPLETE_BOOTSTRAP_KEEP_PUBLISHED_DATA') {
+function recoverMantulOrphanBootstrapCheckpoint() {
+  const ui = SpreadsheetApp.getUi();
+  const confirmation = ui.prompt(
+    'Konfirmasi Recovery Mantul',
+    'Ketik persis: ABANDON_INCOMPLETE_BOOTSTRAP_KEEP_PUBLISHED_DATA',
+    ui.ButtonSet.OK_CANCEL
+  );
+  if (confirmation.getSelectedButton() !== ui.Button.OK ||
+      confirmation.getResponseText().trim() !== 'ABANDON_INCOMPLETE_BOOTSTRAP_KEEP_PUBLISHED_DATA') {
     throw new Error('MANTUL_BOOTSTRAP_RECOVERY_CONFIRMATION_REQUIRED');
   }
   const lock = LockService.getScriptLock();
