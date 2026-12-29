@@ -76,8 +76,8 @@ function page34ReadEventIndex_(){
   const rows=typeof mantulFastReadJson_==='function'
     ?mantulFastReadJson_('P34_EVENT_FACT_V2',sig,function(){
       const n=fact.getLastRow()-1,blocks=[
-       {start:0,end:2,values:fact.getRange(2,1,n,3).getValues()},
-       {start:4,end:11,values:fact.getRange(2,5,n,8).getValues()},
+       {start:0,end:3,values:fact.getRange(2,1,n,4).getValues()},
+       {start:4,end:12,values:fact.getRange(2,5,n,9).getValues()},
        {start:13,end:16,values:fact.getRange(2,14,n,4).getValues()},
        {start:18,end:18,values:fact.getRange(2,19,n,1).getValues()}
       ];
@@ -92,8 +92,8 @@ function page34ReadEventIndex_(){
      })
     :(function(){
       const n=fact.getLastRow()-1,blocks=[
-       {start:0,end:2,values:fact.getRange(2,1,n,3).getValues()},
-       {start:4,end:11,values:fact.getRange(2,5,n,8).getValues()},
+       {start:0,end:3,values:fact.getRange(2,1,n,4).getValues()},
+       {start:4,end:12,values:fact.getRange(2,5,n,9).getValues()},
        {start:13,end:16,values:fact.getRange(2,14,n,4).getValues()},
        {start:18,end:18,values:fact.getRange(2,19,n,1).getValues()}
       ];
