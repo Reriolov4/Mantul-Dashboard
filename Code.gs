@@ -740,6 +740,15 @@ function recoverMantulOrphanBootstrapCheckpoint(confirmation) {
       MANTUL_BOOTSTRAP_P2_PACK_, MANTUL_BOOTSTRAP_P34_STAGE_, MANTUL_BOOTSTRAP_P34_PACK_];
     const present = stageNames.filter(name => !!ss.getSheetByName(name));
     if (present.length) throw new Error('MANTUL_BOOTSTRAP_RECOVERY_STAGING_EXISTS:' + present.join(','));
+    const publishedStatuses = ['MANTUL_READ_INDEX_STATUS','PAGE2_FACT_STATUS','PAGE34_FACT_STATUS'];
+    if (publishedStatuses.some(key => props.getProperty(key) !== 'COMPLETE')) {
+      throw new Error('MANTUL_BOOTSTRAP_RECOVERY_PUBLISHED_DATA_NOT_COMPLETE');
+    }
+    if (Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_ROWS')) !== Number(state.sourceRows) ||
+        Number(props.getProperty('PAGE2_FACT_SOURCE_ROWS')) !== Number(state.sourceRows) ||
+        Number(props.getProperty('PAGE34_FACT_SOURCE_ROWS')) !== Number(state.sourceRows)) {
+      throw new Error('MANTUL_BOOTSTRAP_RECOVERY_PUBLISHED_SOURCE_ROW_COUNT_MISMATCH');
+    }
     // Clear only the orphan control records. Published data and its metadata are untouched.
     props.deleteProperty(MANTUL_BOOTSTRAP_STATE_KEY_);
     props.deleteProperty(mantulGateBuildSessionKey_());
