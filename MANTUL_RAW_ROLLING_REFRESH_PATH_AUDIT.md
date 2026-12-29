@@ -1,0 +1,113 @@
+# RAW Daily / Rolling Two-Month Refresh — Execution Path Audit
+
+Date: 2026-12-29
+Branch: `perf/page2-single-pass`
+Scope: Diagnose timeout during daily replacement of the latest two months in `RAW_DATA_SALES`. Read-only source inspection only; no runtime code or production spreadsheet was changed for this audit.
+
+## 1. User-facing upload route currently in source
+
+`Scripts.html` monthly workbook import flow:
+
+1. Browser reads workbook sheets into `p1Matrix` and `rawMatrix`.
+2. Operator selects exactly one period (`YYYY-MM`).
+3. Browser filters both P1 and RAW rows for that month.
+4. It requires non-empty period rows in both `P1_FACT` and `RAW_DATA_SALES`, and requires P1 actual value.
+5. It calls `beginMonthlyDataImport({year, month, p1Total, rawTotal, filename})`.
+6. It sends P1 + RAW chunks of 500 rows via `appendMonthlyDataImportChunk`.
+7. It calls `finishMonthlyDataImport`.
+8. After import commit, it calls `refreshMantulDashboard()`.
+9. It reloads Page 1 only after refresh reports COMPLETE.
+
+Implication: this browser route is a one-month P1+RAW importer, not a RAW-only rolling two-month publisher. If the intended daily workflow is now “replace latest two months in RAW only; P1 stays untouched”, this UI/import contract needs to be separated from the new workflow.
+
+## 2. Normal refresh dispatch
+
+`refreshMantulDashboard()`
+→ `mantulGateRunWithLease_('REFRESH_DASHBOARD', ...)`
+→ `refreshMantulDashboardCore_()`
+→ `mantulV2ValidateLiveDatabase_()`
+→ dispatch condition:
+`if (mantulBootstrapLoad_() || !mantulHasMonthlyRefreshBase_())`
+  - true: `mantulStartOrResumeBootstrap_()` → `mantulRefreshContinueBootstrap_()` → `mantulContinueDashboardBuildCore_()`
+  - false: `mantulRollingRefreshCore_()`
+
+### High-priority routing defect
+
+The dispatch treats *any* bootstrap checkpoint as a reason to enter the resumable full bootstrap path, even if the published read index and both facts are already COMPLETE and valid. The checkpoint's phase, source identity/revision, and whether it is an orphan/stale checkpoint are not checked in this branch before routing.
+
+This is consistent with the prior recorded production timeout:
+`mantulBootstrapNewSheet_ → mantulBootstrapFactInit_ → mantulBootstrapP34Step_ → mantulContinueDashboardBuildCore_`
+with Spreadsheet service timeout while opening the production spreadsheet during P34 initialization, while the recorded read-index/P2/P34 statuses were COMPLETE. That historical evidence strongly suggests a stale/orphan bootstrap checkpoint can divert a normal refresh into unnecessary bootstrap work. The exact log from the latest morning failure has not been supplied in this audit, so the same cause is not yet proven for that specific attempt.
+
+## 3. Intended rolling path
+
+`mantulRollingRefreshCore_()`:
+
+1. Acquires script lock.
+2. Opens database and locates RAW, P2 index, P2 fact, P34 fact.
+3. Validates RAW header.
+4. `mantulRollingSourceTail_()` determines latest and previous month and reads the two-month A:Y tail; calculates row/value/carton totals and SHA-256.
+5. `mantulRollingFindTail_()` scans each derived sheet's A:B period columns and finds the replaceable tail.
+6. Builds P2 groups from RAW via `page2Read_()`.
+7. Builds P34 rows and groups from RAW via `mantulRollingP34Rows_()` / `mantulRollingGroupP34_()`.
+8. Reconciles source-to-grouped counts/value/carton.
+9. Saves old tail rows and Script Properties for rollback.
+10. Replaces latest two months in P2_EVENT_INDEX, P2_OUTLET_FACT, P34_EVENT_FACT.
+11. Flushes and reads all three new tails back; checks hash and metrics.
+12. Writes readiness/tail metadata.
+13. Calls `cacheDashboardData_()`.
+14. Returns COMPLETE; caller updates refresh timestamps.
+
+P1_FACT is not written by this rolling function.
+
+## 4. Confirmed performance hotspots in rolling code
+
+- `refreshMantulDashboardCore_()` first calls `mantulV2ValidateLiveDatabase_()`, which scans the entire RAW YEAR column using `mantulRawLastDataRow_()`.
+- `mantulRollingSourceTail_()` calls `mantulRawLastDataRow_()` again and reads the full RAW A:B range to discover the final periods.
+- After writing, the Script Properties object calls `mantulRawLastDataRow_(raw)` repeatedly for source row count and last row, causing repeated full YEAR-column reads.
+- `mantulRollingFindTail_()` reads A:B from every row of each of the three derived sheets to locate the two target periods. This repeats a full scan for P2_EVENT_INDEX, P2_OUTLET_FACT, and P34_EVENT_FACT.
+- `cacheDashboardData_()` is called synchronously after writes and readback verification. Its implementation must be traced before deciding whether it causes a large full-data read or additional expensive cache warming. Because it is inside the transaction try/catch, a cache-warm timeout can trigger rollback even after the facts themselves have been written and verified.
+- Lock acquisition and initial database/sheet lookup occur before the rolling function's main try/finally. Move all post-lock operations under the protected try/finally in the eventual repair.
+
+These repeated scans are avoidable: compute RAW last row once, reuse it; use trusted tail metadata where valid or bounded reverse scans for fact tails; and separate fact publication from non-critical dashboard cache warming.
+
+## 5. Page 2 / Page 3 are separate read paths
+
+- Page 2 reads `P2_OUTLET_FACT` when its readiness metadata is valid; otherwise its source adapter can read `P2_EVENT_INDEX` / RAW depending on route. Page 2 UI calls `getPage2InitialPayload()`, `getPage2DashboardData()`, and the separate customer carton trend call.
+- Page 3's `page34ReadEventIndex_()` reads `P34_EVENT_FACT` when `page34FactReady_()` passes, otherwise falls back to `page34ReadRawIndex_()` over `P2_EVENT_INDEX`. Page 3 UI calls `getPage3InitialPayload()` and `getPage3OutletData()`.
+- The recently repaired projection omissions in Page 2/3 affect customer identity and row dimensions. They do not explain a timeout during the RAW import/refresh pipeline.
+
+## 6. Repair order recommended
+
+P0 — Confirm which branch ran in the latest failed execution:
+- Obtain exact execution function, full error, stack trace, timestamp, and elapsed time.
+- Inspect bootstrap checkpoint phase + source identity + active build session + trigger state read-only.
+- Do not clear a checkpoint or start a rebuild until it is reconciled with published facts.
+
+P1 — Fix refresh dispatch:
+- Route to rolling refresh when current INDEX/P2/P34 published facts and metadata are complete/current, even if an obsolete checkpoint exists.
+- Only resume bootstrap when a checkpoint is demonstrably active and consistent with its source revision and staging artifacts.
+- Fail closed with a diagnostic state for inconsistent checkpoint rather than silently launching full bootstrap.
+
+P2 — Reduce rolling path I/O:
+- Pass a single validated RAW boundary/lastRow through the refresh.
+- Avoid reading full A:B columns of all three fact sheets when tail metadata is trustworthy.
+- Remove repeated `mantulRawLastDataRow_()` calls.
+- Inspect and decouple `cacheDashboardData_()` from the critical publish transaction.
+- Instrument stage-level timings and rows/cells read/written.
+
+P3 — Separate the intended daily RAW-only flow from the legacy monthly P1+RAW import UI:
+- Keep P1_FACT untouched in the daily RAW-only workflow.
+- Support replacing the latest two months as one operation, with source validation, snapshot/rollback, and source-to-output reconciliation.
+- Never automatically fall back to a 130k-row bootstrap from a foreground daily refresh.
+
+P4 — Regression and production verification:
+- Test source period replacement, month boundary, changed prior-month totals, row count shrink/growth, rollback, duplicate execution, and timeout recovery.
+- Verify Page 2 and Page 3 after the refresh without rebuilding P1.
+
+## 7. Safety / evidence boundaries
+
+- This audit only read source code in GitHub.
+- No spreadsheet rows, formulas, Script Properties, caches, triggers, or deployments were changed.
+- No code repair was committed as part of this audit.
+- The current morning timeout's exact stack trace is still needed to prove which route failed; the historical P34 bootstrap timeout is strong corroborating evidence, not a substitute for the latest log.
