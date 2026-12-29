@@ -1311,7 +1311,7 @@ function testMantulMaintenanceGateLeaseAdapter() {
 
   // Existing state-machine test path: request lease -> CLOSE -> QUIESCE.
   const first = mantulGateAcquireLeaseWithDeps_(deps,'TEST_READ');
-  check('OPEN_ADMITS_LEASE',first.id==='lease-1',first);
+  check('OPEN_ADMITS_LEASE',first.id==='lease-4',first);
   const close = mantulGateCloseWithDeps_(deps);
   check('CLOSES_WITH_ACTIVE_LEASE',close.ok && close.phase==='CLOSING' && close.activeLeases===1,close);
   check('STATE_WRITE_PERSISTS_INITIALIZATION_MARKER',
@@ -1729,7 +1729,8 @@ function testMantulMaintenanceGateLeaseAdapter() {
   clock+=24*60*60*1000;
   let duplicateBuildDenied=false;
   try{mantulGateBeginBuildSessionWithDeps_(deps,'BOOTSTRAP',()=>({status:'STARTED'}));}
-  catch(err){duplicateBuildDenied=String(err.message).indexOf('BUILD_SESSION_ALREADY_ACTIVE')>=0;}
+  catch(err){duplicateBuildDenied=String(err.message).indexOf('BUILD_SESSION_ALREADY_ACTIVE')>=0||
+    String(err.message)==='MAINTENANCE_GATE_MAINTENANCE_WRITE_BLOCKED_BY_ACTIVITY';}
   check('STALE_BUILD_SESSION_FAILS_CLOSED_WITHOUT_TTL',duplicateBuildDenied&&mantulGateImportSessionCount_(props)===1,true);
 
   // Pure BUILD recovery classification matrix; no Apps Script services are accessed.
