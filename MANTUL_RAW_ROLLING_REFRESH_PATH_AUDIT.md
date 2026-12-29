@@ -111,3 +111,18 @@ P4 — Regression and production verification:
 - No spreadsheet rows, formulas, Script Properties, caches, triggers, or deployments were changed by these source edits.
 - The Actions run for the latest code commit is queued at the time of this journal update. Do not use production refresh until the run passes and clasp push is confirmed. Web App deployment remains a separate step.
 - The current morning timeout's exact stack trace is still needed to prove which route failed; the historical P34 bootstrap timeout is strong corroborating evidence, not a substitute for the latest log.
+
+
+## 8. Simplified daily refresh dispatch — 2026-12-29
+
+**Applied in commit `4d09c21c488a8cd86df8ada27fdcc9b3cacb4878` (`Code.gs`):**
+
+- The normal Refresh button now calls `mantulRollingRefreshCore_()` directly.
+- It no longer checks `mantulHasMonthlyRefreshBase_()` and no longer launches a full Bootstrap automatically when metadata/base checks fail.
+- It does not run the broad `mantulV2ValidateLiveDatabase_()` scan on the daily path.
+- It still updates the normal refresh timestamps after a successful rolling refresh and preserves the existing error/timestamp handling.
+- The explicit Bootstrap entry points remain in the code for deliberate initial build/recovery; they are not deleted because they may still be needed for manual recovery.
+
+**Important limitation:** this source change assumes the existing three published derived sheets are already built and usable. If one is missing or its tail layout is inconsistent, the rolling function will stop with an error rather than silently launching a full historical rebuild. This is intentional: a daily Refresh click must not unexpectedly start a 130k-row rebuild.
+
+**Verification:** GitHub accepted the `Code.gs` update and returned commit `4d09c21c488a8cd86df8ada27fdcc9b3cacb4878`. The commit workflow lookup returned no workflow runs, so Actions/clasp synchronization and Web App deployment are NOT yet verified. No production spreadsheet data or Apps Script runtime was changed by this source commit.
