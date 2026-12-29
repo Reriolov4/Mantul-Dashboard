@@ -12,6 +12,7 @@ Branch: `perf/page2-single-pass`
 
 - Page 2 raw/index read projection now reads M:N together.
 - Both Page 3 shared-fact reader paths now include A:D and E:M, preserving CUSTOMER CODE and SALESMAN at their expected row indexes.
+- Added `testPage3ReadProjectionDiagnostics()` to report non-sensitive counts for populated customer code, salesman, team, and carton fields without writing any data.
 - `scripts/test-three-page-contract.js` now asserts these projection ranges and both Page 3 reader paths, preventing regression.
 
 ## Safety
@@ -26,6 +27,8 @@ Branch: `perf/page2-single-pass`
 - Page 3 fact projection fix: `68f7a6638b4b59890fbb21a1efcdb3eb46ab8ef6`
 - Regression checks: `551a2199f8d7f2e1d2dfd3c087afbdd55d05a05f`
 - Regression matcher correction: `f23043d87f716ec3afb2f58c4242f1676431c1c3`
+- Page 3 read diagnostics: `64064a8cb9e25fc4c892ef88cc8a56b139be8038`
+- Regression contract requirement for Page 3 diagnostics: `553cd63131c061318f5c3ea1fd93ae79693e3038`
 
 ## Verification status
 
