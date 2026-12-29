@@ -11,6 +11,7 @@ const page3Service = read('Page3Service.gs');
 const code = read('Code.gs');
 const retirementAudit = read('RetiredArtifactsAudit.gs');
 const page2Scripts = read('Page2Scripts.html');
+const page3Scripts = read('Page3Scripts.html');
 const gate = read('MaintenanceGateAdapter.gs');
 assert(index.includes("include('Page2')"), 'Page 2 template must remain included');
 assert(index.includes("include('Page3')"), 'Page 3 template must remain included');
