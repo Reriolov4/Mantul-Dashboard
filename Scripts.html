@@ -5,7 +5,7 @@ let targetRows=[];
 
 const months=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'], labels=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const $=id=>document.getElementById(id), n=v=>Number(v)||0, sum=a=>a.reduce((s,r)=>s+n(r.v),0);
-const fmt=v=>new Intl.NumberFormat('id-ID',{notation:'compact',maximumFractionDigits:2}).format(v||0);
+const fmt=v=>{const x=Number(v)||0;if(Math.abs(x)>=1e9)return (x/1e9).toLocaleString('id-ID',{minimumFractionDigits:3,maximumFractionDigits:3})+' M';return new Intl.NumberFormat('id-ID',{notation:'compact',maximumFractionDigits:2}).format(x);};
 const pct=v=>v===null||!Number.isFinite(v)?'N/A':(v>=0?'+':'')+v.toFixed(1)+'%';
 const achClass=v=>v===null||!Number.isFinite(v)?'neutral':v>=110?'ach-blue':v>=95?'ach-darkgreen':v>=85?'ach-lightgreen':v>=75?'ach-orange':'ach-red';
 const ctrClass=v=>!Number.isFinite(v)?'neutral':v>=25?'ctr-blue':v>=10?'ctr-darkgreen':v>=5?'ctr-lightgreen':v>=3?'ctr-orange':'ctr-red';
