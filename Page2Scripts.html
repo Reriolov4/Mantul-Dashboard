@@ -4,7 +4,7 @@ let p2SubdistActive='SEMUA',p2SubdistOptions=[];
 let p2CustomerTrendCartonLoaded=false,p2CustomerTrendCartonLoading=false,p2CustomerTrendCartonRequest=0;
 const p2$=id=>document.getElementById(id);
 const p2Fmt=v=>Number(v||0).toLocaleString('id-ID',{maximumFractionDigits:1});
-const p2FmtValue=v=>{const n=Number(v||0),a=Math.abs(n),fmt=x=>x.toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2});if(a>=1e9)return fmt(n/1e9)+' M';if(a>=1e6)return fmt(n/1e6)+' Jt';if(a>=1e3)return fmt(n/1e3)+' Rb';return fmt(n);};
+const p2FmtValue=v=>{const n=Number(v||0),a=Math.abs(n),fmt=(x,d=2)=>x.toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});if(a>=1e9)return fmt(n/1e9,3)+' M';if(a>=1e6)return fmt(n/1e6)+' Jt';if(a>=1e3)return fmt(n/1e3)+' Rb';return fmt(n);};
 const p2FmtMetric=(v,metric=p2MetricValue)=>metric==='value'?p2FmtValue(v):p2Fmt(v);
 const p2Esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let p2CustomerExplicitEmpty=false;
