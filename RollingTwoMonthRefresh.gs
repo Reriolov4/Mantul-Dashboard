@@ -25,7 +25,7 @@ function mantulRollingClose_(a, b) {
 }
 
 function mantulRollingSourceTail_(raw) {
-  const last = mantulRawLastDataRow_(raw);
+  const last = source.lastRow;
   if (last < 2) throw new Error('ROLLING_RAW_TOO_SHORT');
   const pairs = raw.getRange(2, 1, last - 1, 2).getValues();
   const periodAt = i => mantulRollingPeriod_(pairs[i][0], pairs[i][1]);
@@ -57,24 +57,40 @@ function mantulRollingSourceTail_(raw) {
 function mantulRollingFindTail_(sheet, periods, label) {
   const last=sheet.getLastRow();
   if(last<2)return {startRow:2,lastRow:1,rows:0,append:true};
-  const pairs=sheet.getRange(2,1,last-1,2).getValues(),target=new Set(periods);
-  let first=-1;
-  for(let i=0;i<pairs.length;i++){
-    const p=mantulRollingPeriod_(pairs[i][0],pairs[i][1]);
-    if(target.has(p)&&first<0)first=i;
-    if(first>=0&&!target.has(p))throw new Error('ROLLING_TARGET_PERIODS_NOT_TAIL:'+label+':'+p);
+  const target=new Set(periods),blockSize=4000;
+  let firstRow=last+1,scanEnd=last,found=false,stop=false;
+  // The source and derived sheets are period-ordered. Walk backward from the
+  // final row and read only the replaceable tail, not every historical month.
+  while(scanEnd>=2&&!stop){
+    const from=Math.max(2,scanEnd-blockSize+1);
+    const pairs=sheet.getRange(from,1,scanEnd-from+1,2).getValues();
+    for(let i=pairs.length-1;i>=0;i--){
+      const period=mantulRollingPeriod_(pairs[i][0],pairs[i][1]);
+      if(target.has(period)){
+        firstRow=from+i;
+        found=true;
+      }else if(found){
+        stop=true;
+        break;
+      }else{
+        // The last published period is not one of the two being replaced.
+        return {startRow:last+1,lastRow:last,rows:0,append:true};
+      }
+    }
+    if(!stop&&from===2)break;
+    if(!stop)scanEnd=from-1;
   }
-  if(first<0)return {startRow:last+1,lastRow:last,rows:0,append:true};
-  const found=new Set();let prior='';
-  for(let i=first;i<pairs.length;i++){
-    const p=mantulRollingPeriod_(pairs[i][0],pairs[i][1]);
-    if(!target.has(p))throw new Error('ROLLING_TARGET_TAIL_INVALID:'+label+':'+p);
-    if(prior&&prior!==p&&mantulRollingNextPeriod_(prior)!==p)
+  if(!found)return {startRow:last+1,lastRow:last,rows:0,append:true};
+  const tailPairs=sheet.getRange(firstRow,1,last-firstRow+1,2).getValues();
+  const foundPeriods=new Set();let prior='';
+  tailPairs.forEach(pair=>{
+    const period=mantulRollingPeriod_(pair[0],pair[1]);
+    if(!target.has(period))throw new Error('ROLLING_TARGET_TAIL_INVALID:'+label+':'+period);
+    if(prior&&prior!==period&&mantulRollingNextPeriod_(prior)!==period)
       throw new Error('ROLLING_TARGET_PERIOD_ORDER_INVALID:'+label);
-    found.add(p);prior=p;
-  }
-  if(!found.has(periods[0])&&!found.has(periods[1]))return {startRow:last+1,lastRow:last,rows:0,append:true};
-  return {startRow:first+2,lastRow:last,rows:last-first-1,append:false,foundPeriods:Array.from(found)};
+    foundPeriods.add(period);prior=period;
+  });
+  return {startRow:firstRow,lastRow:last,rows:last-firstRow+1,append:false,foundPeriods:Array.from(foundPeriods)};
 }
 function mantulRollingP34Rows_(rawRows) {
   return rawRows.map(r => [r[0],r[1],r[2],r[9],r[10],r[8],r[16],r[6],r[5],r[19],
@@ -265,8 +281,8 @@ function mantulRollingRefreshCore_(admittedLease) {
     const now=new Date().toISOString();
     props.setProperties({
       MANTUL_READ_INDEX_STATUS:'COMPLETE',MANTUL_READ_INDEX_SOURCE_ID:ss.getId(),
-      MANTUL_READ_INDEX_SOURCE_ROWS:String(mantulRawLastDataRow_(raw)-1),
-      MANTUL_READ_INDEX_SOURCE_LASTROW:String(mantulRawLastDataRow_(raw)),
+      MANTUL_READ_INDEX_SOURCE_ROWS:String(source.lastRow-1),
+      MANTUL_READ_INDEX_SOURCE_LASTROW:String(source.lastRow),
       MANTUL_READ_INDEX_SOURCE_REVISION:revision,MANTUL_RAW_REVISION:revision,
       MANTUL_READ_INDEX_VAL:String(nextIndexTotal),MANTUL_READ_INDEX_BUILT_AT:now,
       MANTUL_READ_INDEX_TAIL_START:String(latestIndexStart),MANTUL_READ_INDEX_TAIL_PERIOD:latest,
@@ -275,13 +291,13 @@ function mantulRollingRefreshCore_(admittedLease) {
           index.getLastRow()-latestIndexStart+1,RAW_SALES_COLUMN_COUNT).getValues()))),
       MANTUL_READ_INDEX_TAIL_VAL:String(indexMetrics[latest].value),
       PAGE2_FACT_STATUS:'COMPLETE',PAGE2_FACT_SOURCE_ID:ss.getId(),
-      PAGE2_FACT_SOURCE_ROWS:String(mantulRawLastDataRow_(raw)-1),PAGE2_FACT_WRITTEN:String(p2.getLastRow()-1),
+      PAGE2_FACT_SOURCE_ROWS:String(source.lastRow-1),PAGE2_FACT_WRITTEN:String(p2.getLastRow()-1),
       PAGE2_FACT_SOURCE_COUNT:String(nextP2Count),PAGE2_FACT_VAL:String(nextP2Total),
       PAGE2_FACT_BUILT_AT:now,PAGE2_FACT_TAIL_START:String(latestP2Start),
       PAGE2_FACT_TAIL_PERIOD:latest,PAGE2_FACT_TAIL_SOURCE_COUNT:String(latestP2.sourceRows),
       PAGE2_FACT_TAIL_VAL:String(latestP2.value),
       PAGE34_FACT_STATUS:'COMPLETE',PAGE34_FACT_SOURCE_ID:ss.getId(),
-      PAGE34_FACT_SOURCE_ROWS:String(mantulRawLastDataRow_(raw)-1),PAGE34_FACT_WRITTEN:String(p34.getLastRow()-1),
+      PAGE34_FACT_SOURCE_ROWS:String(source.lastRow-1),PAGE34_FACT_WRITTEN:String(p34.getLastRow()-1),
       PAGE34_FACT_SOURCE_COUNT:String(nextP34Count),PAGE34_FACT_VAL:String(nextP34Total),
       PAGE34_FACT_CARTON:String(nextP34Carton),PAGE34_FACT_BUILT_AT:now,
       PAGE34_FACT_TAIL_START:String(latestP34Start),PAGE34_FACT_TAIL_PERIOD:latest,
