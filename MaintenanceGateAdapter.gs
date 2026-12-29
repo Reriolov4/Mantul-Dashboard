@@ -158,6 +158,35 @@ function mantulGateAcquireLeaseWithDeps_(deps, kind) {
     const state = mantulGateReadState_(deps.props);
     const normalizedKind = String(kind || '').trim().toUpperCase();
     if (state.phase === 'OPEN') {
+      const leaseKeys = mantulGateLeaseKeys_(deps.props);
+      const activeSessions = mantulGateImportSessionCount_(deps.props);
+      const activeBuild = deps.props.getProperty(mantulGateBuildSessionKey_());
+      const failedBegin = deps.props.getProperty(MANTUL_GATE_BEGIN_FAILURE_PROPERTY_);
+      const legacyImport = deps.props.getProperty(mantulGateLegacyImportTokenKey_('FULL')) ||
+        deps.props.getProperty(mantulGateLegacyImportTokenKey_('MONTHLY'));
+      const isRead = normalizedKind.indexOf('READ_') === 0;
+      const activeNonReadLease = leaseKeys.some(key => {
+        const leaseId = key.slice(MANTUL_GATE_LEASE_PREFIX_.length);
+        const record = mantulGateLeaseRecord_(deps.props, leaseId);
+        return !record || String(record.kind || '').toUpperCase().indexOf('READ_') !== 0;
+      });
+      if (isRead) {
+        if (activeNonReadLease || activeSessions || activeBuild || failedBegin || legacyImport) {
+          throw new Error('MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY');
+        }
+        return mantulGateCreateLeaseRecord_(deps, kind);
+      }
+      // Rolling refresh and a standalone bootstrap are exclusive maintenance
+      // writers even while the gate is OPEN. Previously OPEN admitted them
+      // unconditionally, allowing a timed-out BUILD session and a new rolling
+      // refresh lease to coexist.
+      if (normalizedKind === 'REFRESH_ROLLING_TWO_MONTH' ||
+          normalizedKind === 'BUILD_BEGIN_BOOTSTRAP') {
+        if (leaseKeys.length || activeSessions || activeBuild || failedBegin || legacyImport) {
+          throw new Error('MAINTENANCE_GATE_MAINTENANCE_WRITE_BLOCKED_BY_ACTIVITY');
+        }
+        return mantulGateCreateLeaseRecord_(deps, kind);
+      }
       return mantulGateCreateLeaseRecord_(deps, kind);
     }
     // MAINTENANCE_READY remains closed to imports and writes, but permits
@@ -1248,6 +1277,37 @@ function testMantulMaintenanceGateLeaseAdapter() {
   check('INITIALIZER_REJECTS_LEGACY_IMPORT_TOKEN',residualImportDenied,null);
 
   resetTestStore();
+
+  // OPEN must not admit a rolling writer alongside an orphaned/active BUILD session.
+  props.setProperty(mantulGateBuildSessionKey_(),JSON.stringify({
+    type:'BUILD',status:'ACTIVE',kind:'BOOTSTRAP',token:'test-active-build',startedAt:clock
+  }));
+  let openRefreshBlockedByBuild=false;
+  try { mantulGateAcquireLeaseWithDeps_(deps,'REFRESH_ROLLING_TWO_MONTH'); }
+  catch(err) { openRefreshBlockedByBuild=String(err.message)==='MAINTENANCE_GATE_MAINTENANCE_WRITE_BLOCKED_BY_ACTIVITY'; }
+  check('OPEN_REJECTS_ROLLING_REFRESH_WHILE_BUILD_SESSION_ACTIVE',
+    openRefreshBlockedByBuild && mantulGateLeaseKeys_(props).length===0,true);
+  let openReadBlockedByBuild=false;
+  try { mantulGateRunReadWithDeps_(deps,'PAGE2_INITIAL',()=>({ok:true})); }
+  catch(err) { openReadBlockedByBuild=String(err.message)==='MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY'; }
+  check('OPEN_REJECTS_DASHBOARD_READ_WHILE_BUILD_SESSION_ACTIVE',
+    openReadBlockedByBuild && mantulGateLeaseKeys_(props).length===0,true);
+  props.deleteProperty(mantulGateBuildSessionKey_());
+
+  // OPEN allows concurrent read-only leases, but blocks a read behind a writer.
+  const openReadA=mantulGateAcquireLeaseWithDeps_(deps,'READ_PAGE2_INITIAL');
+  const openReadB=mantulGateAcquireLeaseWithDeps_(deps,'READ_PAGE3_INITIAL');
+  check('OPEN_ALLOWS_CONCURRENT_READ_ONLY_LEASES',
+    mantulGateLeaseKeys_(props).length===2,true);
+  mantulGateReleaseLeaseWithDeps_(deps,openReadA.id);
+  mantulGateReleaseLeaseWithDeps_(deps,openReadB.id);
+  const openWriter=mantulGateAcquireLeaseWithDeps_(deps,'REFRESH_ROLLING_TWO_MONTH');
+  let openReadBlockedByWriter=false;
+  try { mantulGateRunReadWithDeps_(deps,'PAGE3_OUTLET',()=>({ok:true})); }
+  catch(err) { openReadBlockedByWriter=String(err.message)==='MAINTENANCE_GATE_READ_BLOCKED_BY_ACTIVITY'; }
+  check('OPEN_REJECTS_DASHBOARD_READ_WHILE_ROLLING_REFRESH_ACTIVE',
+    openReadBlockedByWriter && mantulGateLeaseKeys_(props).length===1,true);
+  mantulGateReleaseLeaseWithDeps_(deps,openWriter.id);
 
   // Existing state-machine test path: request lease -> CLOSE -> QUIESCE.
   const first = mantulGateAcquireLeaseWithDeps_(deps,'TEST_READ');
