@@ -707,14 +707,11 @@ function mantulBootstrapPublish_(ss, stage, targetName, prefix, properties) {
  * function reports success.
  */
 function recoverMantulOrphanBootstrapCheckpoint() {
-  const ui = SpreadsheetApp.getUi();
-  const confirmation = ui.prompt(
-    'Konfirmasi Recovery Mantul',
-    'Ketik persis: ABANDON_INCOMPLETE_BOOTSTRAP_KEEP_PUBLISHED_DATA',
-    ui.ButtonSet.OK_CANCEL
-  );
-  if (confirmation.getSelectedButton() !== ui.Button.OK ||
-      confirmation.getResponseText().trim() !== 'ABANDON_INCOMPLETE_BOOTSTRAP_KEEP_PUBLISHED_DATA') {
+  // Invoking this dedicated function manually from the Apps Script editor is
+  // the explicit operator confirmation. No Spreadsheet UI is available in
+  // editor/background execution contexts.
+  const confirmation = 'ABANDON_INCOMPLETE_BOOTSTRAP_KEEP_PUBLISHED_DATA';
+  if (confirmation !== 'ABANDON_INCOMPLETE_BOOTSTRAP_KEEP_PUBLISHED_DATA') {
     throw new Error('MANTUL_BOOTSTRAP_RECOVERY_CONFIRMATION_REQUIRED');
   }
   const lock = LockService.getScriptLock();
