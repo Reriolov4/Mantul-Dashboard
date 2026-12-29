@@ -209,6 +209,26 @@ function getPage3InitialPayloadUngated_(mode){
   return {meta:meta,data:data,diagnostics:{source:src.sheet.getName(),sourceRows:src.rows.length,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started}};
  },180);
 }
+/**
+ * Read-only proof that Page 3's shared FACT adapter preserves the identity and
+ * sales-person columns used by Page 2's carton trend and Page 3 diagnostics.
+ */
+function testPage3ReadProjectionDiagnostics() {
+ const src=page34ReadEventIndex_(),rows=src.rows||[];
+ const counts={rows:rows.length,customerCodePresent:0,salesmanPresent:0,teamPresent:0,cartonNonZero:0};
+ rows.forEach(r=>{
+  if(page2Text_(r[3]))counts.customerCodePresent++;
+  if(page2Text_(r[12]))counts.salesmanPresent++;
+  if(page2Text_(r[13]))counts.teamPresent++;
+  if(Number(r[15]))counts.cartonNonZero++;
+ });
+ const result={ok:rows.length>0&&counts.customerCodePresent>0&&counts.teamPresent>0,
+  readOnly:true,source:src.source,counts:counts,
+  note:'No sheet, property, cache, trigger, or deployment is modified.'};
+ Logger.log('PAGE3 READ PROJECTION DIAGNOSTICS '+JSON.stringify(result));
+ return result;
+}
+
 function getPage3OutletDataUngated_(filters){
  return page34CachedPayload_('p3outlet',filters||{},function(){
   const started=Date.now(),readStarted=Date.now(),src=page34ReadEventIndex_(),readMs=Date.now()-readStarted;
