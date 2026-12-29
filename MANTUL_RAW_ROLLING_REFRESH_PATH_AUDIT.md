@@ -126,3 +126,17 @@ P4 — Regression and production verification:
 **Important limitation:** this source change assumes the existing three published derived sheets are already built and usable. If one is missing or its tail layout is inconsistent, the rolling function will stop with an error rather than silently launching a full historical rebuild. This is intentional: a daily Refresh click must not unexpectedly start a 130k-row rebuild.
 
 **Verification:** GitHub accepted the `Code.gs` update and returned commit `4d09c21c488a8cd86df8ada27fdcc9b3cacb4878`. The commit workflow lookup returned no workflow runs, so Actions/clasp synchronization and Web App deployment are NOT yet verified. No production spreadsheet data or Apps Script runtime was changed by this source commit.
+
+
+## 9. Sync + Page 2 / Page 3 source-read verification — 2026-12-29
+
+**GitHub Actions / clasp synchronization evidence:**
+- Commit `4d09c21c488a8cd86df8ada27fdcc9b3cacb4878`: workflow run #1817 completed with conclusion `success`. The `Validate Apps Script syntax`, `Validate embedded browser JavaScript`, `Test three-page architecture contract`, and `Push source to Apps Script` steps all completed successfully.
+- Journal commit `9970c4faf9b36aed9e3d9f638fc7f1c50438b59f`: workflow run #1818 completed with conclusion `success`; the same validation and clasp-push steps completed successfully.
+
+**Read-path source inspection:**
+- Page 2 resolves `P2_OUTLET_FACT` only when its COMPLETE/source-row metadata and expected headers match the current `P2_EVENT_INDEX`; otherwise it reads the ready `P2_EVENT_INDEX`. The row projection includes customer code (RAW/index column N), and the P2 fact adapter preserves customer code and salesman/team fields.
+- Page 3 resolves `P34_EVENT_FACT` only when its COMPLETE/source-row metadata and expected headers match the current index; otherwise it falls back to the ready `P2_EVENT_INDEX`. The fact projection includes customer code (D), salesman (M), team (N), value/carton, and source-row count. The Page 3 read diagnostic remains available as `testPage3ReadProjectionDiagnostics()`.
+- The three-page architecture contract passed in both Actions runs. The two Pages are therefore source-wired and the latest code is synchronized to the Apps Script project.
+
+**Boundary of evidence:** these runs validate source syntax/contracts and complete `clasp push`; they do not execute the read functions against the live production spreadsheet and do not create a new Web App deployment. Live Page 2/Page 3 payload diagnostics and the deployed Web App version remain to be confirmed in Apps Script / the deployed URL. No production sheet data was modified by this verification.
