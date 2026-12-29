@@ -34,6 +34,12 @@ assert((page3.match(/\{start:0,end:3,values:fact\.getRange\(2,1,n,4\)\.getValues
 assert((page3.match(/\{start:4,end:12,values:fact\.getRange\(2,5,n,9\)\.getValues\(\)\}/g)||[]).length===2, 'P34 fact readers must include SALESMAN column M in both cached and fallback paths');
 assert(rolling.includes('function refreshMantulRollingTwoMonth()'), 'Rolling two-month refresh must remain');
 assert(rolling.includes('P34_EVENT_FACT'), 'Rolling refresh must continue updating the shared Page 3 fact');
+assert(code.includes("const expectedLeaseId = '5770282e-b3f8-4c7b-994b-3acbbc45457f'"), 'Recovery must pin the only audited stale lease');
+assert(code.includes("MANTUL_BOOTSTRAP_RECOVERY_LEASE_NOT_PROVEN_STALE"), 'Recovery must reject a recent/nonmatching lease');
+assert(code.includes("publishedStatusesChanged:false"), 'Recovery must not mark incomplete published facts COMPLETE');
+assert(code.includes("p1FactModified:false"), 'Recovery must preserve P1_FACT');
+assert(!code.includes('function jalankanRecoveryBootstrapMantul('), 'Untracked legacy recovery wrapper must not be reintroduced');
+
 for (const file of ['Page4.html','Page4Scripts.html','Page4Service.gs','Page4StockService.gs','Page4EpmPriceService.gs','scripts/test-page4-stock-value.js','DriveSourceImporter.gs','DriveSourceImporterLedger.gs','DriveSourceImporterRuntime.gs','DriveSourceImporterSales.gs','DriveSourceImporterStock.gs','scripts/test-drive-source-importer.js']) {
   assert(!fs.existsSync(file), file + ' must be deleted');
 }

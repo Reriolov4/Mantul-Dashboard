@@ -140,3 +140,13 @@ P4 — Regression and production verification:
 - The three-page architecture contract passed in both Actions runs. The two Pages are therefore source-wired and the latest code is synchronized to the Apps Script project.
 
 **Boundary of evidence:** these runs validate source syntax/contracts and complete `clasp push`; they do not execute the read functions against the live production spreadsheet and do not create a new Web App deployment. Live Page 2/Page 3 payload diagnostics and the deployed Web App version remain to be confirmed in Apps Script / the deployed URL. No production sheet data was modified by this verification.
+
+
+## 10. Exact orphan Bootstrap / timed-out rolling lease recovery — 2026-12-29
+
+**Source correction:**
+- The live Apps Script execution log referenced `jalankanRecoveryBootstrapMantul`, but that wrapper is absent from the controlled GitHub branch. The controlled source retains one explicit recovery entry point, `recoverMantulOrphanBootstrapCheckpoint(confirmation)`; the untracked wrapper is not reintroduced.
+- The former recovery function could not handle the audited production state: it required zero leases and COMPLETE published statuses, while the read-only snapshot showed one timed-out rolling-refresh lease, an INDEX_VERIFY checkpoint at offset 35000 / sourceRows 137383, and all three published statuses BUILDING.
+- The recovery guard is now pinned to the exact lease ID and timestamp in the 29 Dec 2026 12:29 WIB read-only snapshot. It requires that sole lease, its exact kind and timestamp, age over 30 minutes, no import sessions, gate phase OPEN, no Bootstrap trigger, no staging sheets, the exact checkpoint/session, BUILDING statuses, and matching 137383 source-row metadata. Any deviation fails closed.
+- On success it deletes only that exact stale lease plus the orphan Bootstrap checkpoint/session/error properties. It does not edit RAW_DATA_SALES, P1_FACT, any published sheet rows, sheet structure, gate phase, or mark the three published statuses COMPLETE. The operator then uses the existing **Refresh 2 Month** workflow to republish from RAW.
+- No production spreadsheet state is changed by this source commit. The GitHub Actions workflow performs syntax/architecture checks and `clasp push --force`; it synchronizes source only and does not execute recovery or deploy a new Web App version.

@@ -697,10 +697,14 @@ function mantulBootstrapPublish_(ss, stage, targetName, prefix, properties) {
 }
 
 /**
- * Controlled abandonment of a provably incomplete orphan Bootstrap checkpoint.
- * This does NOT rebuild or modify RAW_DATA_SALES, INDEX, or FACT data.
- * It is intentionally narrow: only the observed INDEX_VERIFY/missing-stage
- * condition may be cleared, and only when no maintenance lease or trigger exists.
+ * Narrow recovery for the exact orphan Bootstrap + timed-out rolling lease
+ * observed on 2026-12-29. It removes control records only; it never edits
+ * RAW_DATA_SALES, P1_FACT, INDEX/FACT rows, sheet structure, or gate phase.
+ *
+ * The lease identity and timestamp are pinned to the read-only recovery
+ * snapshot. A different/additional lease, recent lease, trigger, or staging
+ * sheet blocks recovery. Run the normal "Refresh 2 Month" only after this
+ * function reports success.
  */
 function recoverMantulOrphanBootstrapCheckpoint(confirmation) {
   if (confirmation !== 'ABANDON_INCOMPLETE_BOOTSTRAP_KEEP_PUBLISHED_DATA') {
@@ -716,42 +720,93 @@ function recoverMantulOrphanBootstrapCheckpoint(confirmation) {
     let state, session;
     try { state = JSON.parse(rawState); session = JSON.parse(rawSession); }
     catch (err) { throw new Error('MANTUL_BOOTSTRAP_RECOVERY_RECORD_CORRUPT'); }
+
+    const ss = getDatabase_();
     if (!state || state.phase !== 'INDEX_VERIFY' || Number(state.offset) !== 35000 ||
-        Number(state.sourceRows) !== 137383 || state.sourceId !== getDatabase_().getId()) {
+        Number(state.sourceRows) !== 137383 || state.sourceId !== ss.getId()) {
       throw new Error('MANTUL_BOOTSTRAP_RECOVERY_CHECKPOINT_NOT_MATCHING_AUDITED_CASE');
     }
     if (!session || session.type !== 'BUILD' || session.status !== 'ACTIVE' ||
         session.kind !== 'BOOTSTRAP' || !session.token) {
       throw new Error('MANTUL_BOOTSTRAP_RECOVERY_BUILD_SESSION_INVALID');
     }
-    if (mantulGateLeaseKeys_(props).length !== 0) {
-      throw new Error('MANTUL_BOOTSTRAP_RECOVERY_ACTIVE_LEASE_EXISTS');
+
+    // Only the single lease recorded by the 12:29 WIB read-only snapshot is
+    // eligible. Apps Script executions have a six-minute runtime ceiling;
+    // the observed lease is over two hours old, far beyond that ceiling.
+    const expectedLeaseId = '5770282e-b3f8-4c7b-994b-3acbbc45457f';
+    const expectedStartedAt = 1798512544843;
+    const leaseKeys = mantulGateLeaseKeys_(props);
+    if (leaseKeys.length !== 1 || leaseKeys[0] !== MANTUL_GATE_LEASE_PREFIX_ + expectedLeaseId) {
+      throw new Error('MANTUL_BOOTSTRAP_RECOVERY_LEASE_SET_NOT_MATCHING_AUDIT');
+    }
+    const rawLease = props.getProperty(leaseKeys[0]);
+    let lease;
+    try { lease = JSON.parse(rawLease); }
+    catch (err) { throw new Error('MANTUL_BOOTSTRAP_RECOVERY_LEASE_CORRUPT'); }
+    if (!lease || lease.id !== expectedLeaseId ||
+        lease.kind !== 'REFRESH_ROLLING_TWO_MONTH' ||
+        Number(lease.startedAt) !== expectedStartedAt ||
+        Date.now() - Number(lease.startedAt) < 30 * 60 * 1000) {
+      throw new Error('MANTUL_BOOTSTRAP_RECOVERY_LEASE_NOT_PROVEN_STALE');
+    }
+    if (mantulGateImportSessionCount_(props) !== 0) {
+      throw new Error('MANTUL_BOOTSTRAP_RECOVERY_IMPORT_SESSION_EXISTS');
+    }
+    const gate = mantulGateStatus_();
+    if (!gate || gate.phase !== 'OPEN') {
+      throw new Error('MANTUL_BOOTSTRAP_RECOVERY_GATE_PHASE_CHANGED');
     }
     const triggers = ScriptApp.getProjectTriggers().filter(
       t => t.getHandlerFunction() === MANTUL_BOOTSTRAP_TRIGGER_);
     if (triggers.length !== 0) throw new Error('MANTUL_BOOTSTRAP_RECOVERY_TRIGGER_EXISTS');
-    const ss = getDatabase_();
+
     const stageNames = [MANTUL_BOOTSTRAP_INDEX_STAGE_, MANTUL_BOOTSTRAP_P2_STAGE_,
       MANTUL_BOOTSTRAP_P2_PACK_, MANTUL_BOOTSTRAP_P34_STAGE_, MANTUL_BOOTSTRAP_P34_PACK_];
     const present = stageNames.filter(name => !!ss.getSheetByName(name));
     if (present.length) throw new Error('MANTUL_BOOTSTRAP_RECOVERY_STAGING_EXISTS:' + present.join(','));
-    const publishedStatuses = ['MANTUL_READ_INDEX_STATUS','PAGE2_FACT_STATUS','PAGE34_FACT_STATUS'];
-    if (publishedStatuses.some(key => props.getProperty(key) !== 'COMPLETE')) {
-      throw new Error('MANTUL_BOOTSTRAP_RECOVERY_PUBLISHED_DATA_NOT_COMPLETE');
-    }
-    if (Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_ROWS')) !== Number(state.sourceRows) ||
-        Number(props.getProperty('PAGE2_FACT_SOURCE_ROWS')) !== Number(state.sourceRows) ||
-        Number(props.getProperty('PAGE34_FACT_SOURCE_ROWS')) !== Number(state.sourceRows)) {
-      throw new Error('MANTUL_BOOTSTRAP_RECOVERY_PUBLISHED_SOURCE_ROW_COUNT_MISMATCH');
-    }
-    // Clear only the orphan control records. Published data and its metadata are untouched.
+
+    const expectedStatus = {
+      MANTUL_READ_INDEX_STATUS:'BUILDING',
+      PAGE2_FACT_STATUS:'BUILDING',
+      PAGE34_FACT_STATUS:'BUILDING'
+    };
+    Object.keys(expectedStatus).forEach(key => {
+      if (props.getProperty(key) !== expectedStatus[key]) {
+        throw new Error('MANTUL_BOOTSTRAP_RECOVERY_STATUS_CHANGED:' + key);
+      }
+    });
+    const sourceRowKeys = [
+      'MANTUL_READ_INDEX_SOURCE_ROWS','PAGE2_FACT_SOURCE_ROWS','PAGE34_FACT_SOURCE_ROWS'
+    ];
+    sourceRowKeys.forEach(key => {
+      if (Number(props.getProperty(key)) !== Number(state.sourceRows)) {
+        throw new Error('MANTUL_BOOTSTRAP_RECOVERY_SOURCE_ROWS_CHANGED:' + key);
+      }
+    });
+
+    // Remove only the exact stale lease and the orphan Bootstrap control
+    // records. Do not mark published data COMPLETE; Refresh 2 Month does that.
+    props.deleteProperty(leaseKeys[0]);
     props.deleteProperty(MANTUL_BOOTSTRAP_STATE_KEY_);
     props.deleteProperty(mantulGateBuildSessionKey_());
     props.deleteProperty('MANTUL_BOOTSTRAP_ERROR');
-    const result = {ok:true, action:'ABANDON_ORPHAN_BOOTSTRAP_CHECKPOINT',
-      checkpointRemoved:true, buildSessionRemoved:true, triggersRemoved:0,
-      stagingSheetsRemoved:0, publishedDataModified:false, rawDataModified:false,
-      phaseBefore:state.phase, offsetBefore:state.offset, sourceRows:state.sourceRows};
+
+    const result = {
+      ok:true,
+      action:'CLEAR_EXACT_STALE_ROLLING_LEASE_AND_ORPHAN_BOOTSTRAP_CONTROLS',
+      staleLeaseRemoved:expectedLeaseId,
+      checkpointRemoved:true,
+      buildSessionRemoved:true,
+      triggersRemoved:0,
+      stagingSheetsRemoved:0,
+      gatePhasePreserved:gate.phase,
+      publishedDataModified:false,
+      publishedStatusesChanged:false,
+      rawDataModified:false,
+      p1FactModified:false,
+      sourceRows:state.sourceRows
+    };
     Logger.log('MANTUL ORPHAN BOOTSTRAP RECOVERY: ' + JSON.stringify(result));
     return result;
   } finally {
