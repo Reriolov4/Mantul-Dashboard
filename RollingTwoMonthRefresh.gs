@@ -25,7 +25,7 @@ function mantulRollingClose_(a, b) {
 }
 
 function mantulRollingSourceTail_(raw) {
-  const last = source.lastRow;
+  const last = mantulRawLastDataRow_(raw);
   if (last < 2) throw new Error('ROLLING_RAW_TOO_SHORT');
   const pairs = raw.getRange(2, 1, last - 1, 2).getValues();
   const periodAt = i => mantulRollingPeriod_(pairs[i][0], pairs[i][1]);
