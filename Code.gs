@@ -701,6 +701,60 @@ function mantulBootstrapPublish_(ss, stage, targetName, prefix, properties) {
   }
 }
 
+/**
+ * Controlled abandonment of a provably incomplete orphan Bootstrap checkpoint.
+ * This does NOT rebuild or modify RAW_DATA_SALES, INDEX, or FACT data.
+ * It is intentionally narrow: only the observed INDEX_VERIFY/missing-stage
+ * condition may be cleared, and only when no maintenance lease or trigger exists.
+ */
+function recoverMantulOrphanBootstrapCheckpoint(confirmation) {
+  if (confirmation !== 'ABANDON_INCOMPLETE_BOOTSTRAP_KEEP_PUBLISHED_DATA') {
+    throw new Error('MANTUL_BOOTSTRAP_RECOVERY_CONFIRMATION_REQUIRED');
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const rawState = props.getProperty(MANTUL_BOOTSTRAP_STATE_KEY_);
+    const rawSession = props.getProperty(mantulGateBuildSessionKey_());
+    if (!rawState || !rawSession) throw new Error('MANTUL_BOOTSTRAP_RECOVERY_STATE_OR_SESSION_MISSING');
+    let state, session;
+    try { state = JSON.parse(rawState); session = JSON.parse(rawSession); }
+    catch (err) { throw new Error('MANTUL_BOOTSTRAP_RECOVERY_RECORD_CORRUPT'); }
+    if (!state || state.phase !== 'INDEX_VERIFY' || Number(state.offset) !== 35000 ||
+        Number(state.sourceRows) !== 137383 || state.sourceId !== getDatabase_().getId()) {
+      throw new Error('MANTUL_BOOTSTRAP_RECOVERY_CHECKPOINT_NOT_MATCHING_AUDITED_CASE');
+    }
+    if (!session || session.type !== 'BUILD' || session.status !== 'ACTIVE' ||
+        session.kind !== 'BOOTSTRAP' || !session.token) {
+      throw new Error('MANTUL_BOOTSTRAP_RECOVERY_BUILD_SESSION_INVALID');
+    }
+    if (mantulGateLeaseKeys_(props).length !== 0) {
+      throw new Error('MANTUL_BOOTSTRAP_RECOVERY_ACTIVE_LEASE_EXISTS');
+    }
+    const triggers = ScriptApp.getProjectTriggers().filter(
+      t => t.getHandlerFunction() === MANTUL_BOOTSTRAP_TRIGGER_);
+    if (triggers.length !== 0) throw new Error('MANTUL_BOOTSTRAP_RECOVERY_TRIGGER_EXISTS');
+    const ss = getDatabase_();
+    const stageNames = [MANTUL_BOOTSTRAP_INDEX_STAGE_, MANTUL_BOOTSTRAP_P2_STAGE_,
+      MANTUL_BOOTSTRAP_P2_PACK_, MANTUL_BOOTSTRAP_P34_STAGE_, MANTUL_BOOTSTRAP_P34_PACK_];
+    const present = stageNames.filter(name => !!ss.getSheetByName(name));
+    if (present.length) throw new Error('MANTUL_BOOTSTRAP_RECOVERY_STAGING_EXISTS:' + present.join(','));
+    // Clear only the orphan control records. Published data and its metadata are untouched.
+    props.deleteProperty(MANTUL_BOOTSTRAP_STATE_KEY_);
+    props.deleteProperty(mantulGateBuildSessionKey_());
+    props.deleteProperty('MANTUL_BOOTSTRAP_ERROR');
+    const result = {ok:true, action:'ABANDON_ORPHAN_BOOTSTRAP_CHECKPOINT',
+      checkpointRemoved:true, buildSessionRemoved:true, triggersRemoved:0,
+      stagingSheetsRemoved:0, publishedDataModified:false, rawDataModified:false,
+      phaseBefore:state.phase, offsetBefore:state.offset, sourceRows:state.sourceRows};
+    Logger.log('MANTUL ORPHAN BOOTSTRAP RECOVERY: ' + JSON.stringify(result));
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function mantulBootstrapCheckpointExists_() {
   return !!PropertiesService.getScriptProperties().getProperty(MANTUL_BOOTSTRAP_STATE_KEY_);
 }
