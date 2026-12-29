@@ -147,7 +147,7 @@ function page2Read_(sheet, startRow, requestedRows) {
     {start:0,end:2,values:sh.getRange(firstRow,1,rowCount,3).getValues()},
     {start:5,end:6,values:sh.getRange(firstRow,6,rowCount,2).getValues()},
     {start:8,end:10,values:sh.getRange(firstRow,9,rowCount,3).getValues()},
-    {start:12,end:12,values:sh.getRange(firstRow,13,rowCount,1).getValues()},
+    {start:12,end:13,values:sh.getRange(firstRow,13,rowCount,2).getValues()},
     {start:14,end:21,values:sh.getRange(firstRow,15,rowCount,8).getValues()}
   ];
   const readers={};
