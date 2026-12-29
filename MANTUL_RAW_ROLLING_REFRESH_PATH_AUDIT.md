@@ -2,7 +2,7 @@
 
 Date: 2026-12-29
 Branch: `perf/page2-single-pass`
-Scope: Diagnose timeout during daily replacement of the latest two months in `RAW_DATA_SALES`. Read-only source inspection only; no runtime code or production spreadsheet was changed for this audit.
+Scope: Diagnose and simplify the daily refresh path for replacement of the latest two months in `RAW_DATA_SALES`. Source audit plus one focused dispatcher change; no production spreadsheet data was changed.
 
 ## 1. User-facing upload route currently in source
 
@@ -25,15 +25,15 @@ Implication: this browser route is a one-month P1+RAW importer, not a RAW-only r
 `refreshMantulDashboard()`
 → `mantulGateRunWithLease_('REFRESH_DASHBOARD', ...)`
 → `refreshMantulDashboardCore_()`
-→ `mantulV2ValidateLiveDatabase_()`
-→ dispatch condition:
-`if (mantulBootstrapLoad_() || !mantulHasMonthlyRefreshBase_())`
-  - true: `mantulStartOrResumeBootstrap_()` → `mantulRefreshContinueBootstrap_()` → `mantulContinueDashboardBuildCore_()`
-  - false: `mantulRollingRefreshCore_()`
+→ `mantulHasMonthlyRefreshBase_()`
+  - base missing: `mantulStartOrResumeBootstrap_()` → `mantulRefreshContinueBootstrap_()` → `mantulContinueDashboardBuildCore_()`
+  - base ready: `mantulRollingRefreshCore_()`
+
+**Applied in commit `31b80a1aec1dcd7784c2b8b8f04708f394acc8d7`:** removed the automatic full RAW/P1 database validation call from the daily refresh dispatcher and stopped treating any leftover Bootstrap checkpoint as an unconditional reason to start/resume a full rebuild. A ready published base now goes to rolling refresh. `mantulV2ValidateLiveDatabase_()` remains available as a manual diagnostic through `validateMantulDashboardSources()`; it is no longer on the routine refresh path.
 
 ### High-priority routing defect
 
-The dispatch treats *any* bootstrap checkpoint as a reason to enter the resumable full bootstrap path, even if the published read index and both facts are already COMPLETE and valid. The checkpoint's phase, source identity/revision, and whether it is an orphan/stale checkpoint are not checked in this branch before routing.
+The previous dispatch treated *any* bootstrap checkpoint as a reason to enter the resumable full bootstrap path, even if the published read index and both facts were already COMPLETE. That routing defect has been addressed by preferring the rolling path whenever the published base is ready. Bootstrap remains the initial/recovery path when the required base is missing.
 
 This is consistent with the prior recorded production timeout:
 `mantulBootstrapNewSheet_ → mantulBootstrapFactInit_ → mantulBootstrapP34Step_ → mantulContinueDashboardBuildCore_`
@@ -62,7 +62,7 @@ P1_FACT is not written by this rolling function.
 
 ## 4. Confirmed performance hotspots in rolling code
 
-- `refreshMantulDashboardCore_()` first calls `mantulV2ValidateLiveDatabase_()`, which scans the entire RAW YEAR column using `mantulRawLastDataRow_()`.
+- Resolved: `refreshMantulDashboardCore_()` no longer calls `mantulV2ValidateLiveDatabase_()` on every daily refresh. The manual diagnostic remains callable when explicitly needed.
 - `mantulRollingSourceTail_()` calls `mantulRawLastDataRow_()` again and reads the full RAW A:B range to discover the final periods.
 - After writing, the Script Properties object calls `mantulRawLastDataRow_(raw)` repeatedly for source row count and last row, causing repeated full YEAR-column reads.
 - `mantulRollingFindTail_()` reads A:B from every row of each of the three derived sheets to locate the two target periods. This repeats a full scan for P2_EVENT_INDEX, P2_OUTLET_FACT, and P34_EVENT_FACT.
@@ -107,7 +107,7 @@ P4 — Regression and production verification:
 
 ## 7. Safety / evidence boundaries
 
-- This audit only read source code in GitHub.
-- No spreadsheet rows, formulas, Script Properties, caches, triggers, or deployments were changed.
-- No code repair was committed as part of this audit.
+- Source code was inspected in GitHub. One focused change was committed to `Code.gs` as `31b80a1aec1dcd7784c2b8b8f04708f394acc8d7`.
+- No spreadsheet rows, formulas, Script Properties, caches, triggers, or deployments were changed by this source edit.
+- The dispatcher change is committed but must still pass the repository's workflow/syntax checks and be synchronized to Apps Script before production use.
 - The current morning timeout's exact stack trace is still needed to prove which route failed; the historical P34 bootstrap timeout is strong corroborating evidence, not a substitute for the latest log.
