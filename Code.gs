@@ -98,13 +98,8 @@ function refreshMantulDashboardCore_(admittedLease) {
   const oldP2=props.getProperty('PAGE2_RAW_UPDATED')||'';
   const started=Date.now();
   try {
-    // Daily refresh is a rolling update, not a full database audit.
-    // A leftover bootstrap checkpoint must not divert a ready dashboard
-    // into a 130k-row rebuild. Bootstrap is reserved for a missing base.
-    if(!mantulHasMonthlyRefreshBase_()){
-      mantulStartOrResumeBootstrap_(false,admittedLease);
-      return mantulRefreshContinueBootstrap_();
-    }
+    // Personal dashboard daily path: RAW -> latest two months -> dashboard.
+    // Never launch the historical Bootstrap rebuild from the Refresh button.
     const rolling=mantulRollingRefreshCore_(admittedLease);
     const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'dd MMM yyyy HH:mm');
     props.setProperties({SALES_LAST_UPDATED:stamp,PAGE2_RAW_UPDATED:stamp});
