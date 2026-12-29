@@ -33,3 +33,13 @@ Branch: `perf/page2-single-pass`
 ## Verification status
 
 GitHub Actions was observed queued for the regression-test commit. The final matcher-correction commit was made afterward; check the latest run for that commit before treating validation and `clasp push` as complete. A successful source push is not the same as a new Web App deployment.
+
+
+## Follow-up performance optimization — 2026-12-29
+
+- Page 3 filter metadata is now cached independently by the validated P34 read-model version. New filter combinations no longer rebuild identical years/month/date/PIC/brand/subbrand/category options from all FACT rows.
+- Customer names are removed from the initial Page 3 metadata payload and fetched only when the Customer filter is opened. The complete customer filter remains available.
+- Page 3 filtered-response cache TTL increased from 90 to 900 seconds. Cache keys remain tied to the source version, so a new FACT build produces a new namespace.
+- Added `warmMantulPage23Caches()` to prebuild Page 2 and Page 3 source JSON caches and initial dashboard payloads under Maintenance Gate read leases. It writes cache files/properties only; no spreadsheet rows, formulas, triggers, P1_FACT, RAW_DATA_SALES, or rolling-refresh logic are changed.
+- Page 1, sales calculations, and FACT projections remain unchanged.
+- After source sync and Web App deployment, run the warm-up once to remove the cold-cache penalty, then compare server and browser response times.

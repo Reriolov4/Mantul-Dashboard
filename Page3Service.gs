@@ -151,19 +151,42 @@ function page34Entity_(row,mode){
  return PAGE34_ENTITIES_.includes(sooKey)?sooKey:'';
 }
 function page3BuildMeta_(rows){
- const years=new Set(),subbrands=new Set(),monthsByYear={},pics=new Set(),brands=new Set(),categories=new Set(),customers=new Set(),dateKeys=new Set();let soo=0,soModeRows=0,sourceRows=0;
+ const years=new Set(),subbrands=new Set(),monthsByYear={},pics=new Set(),brands=new Set(),categories=new Set(),dateKeys=new Set();let soo=0,soModeRows=0,sourceRows=0;
  (rows||[]).forEach(r=>{
   const type=page2Key_(r[11]),sourceCount=Number(r[18])||1;sourceRows+=sourceCount;
   if(type!=='SOO')return;
   soo+=sourceCount;
   const team=page2Key_(r[13]);if(/MOTORIS|CANVASER/.test(team))soModeRows+=sourceCount;
   const y=String(Number(r[0])||r[0]||'').trim(),m=page2Month_(r[1]),sb=page2Text_(r[8]);
-  if(y)years.add(y);if(sb)subbrands.add(sb);if(page2Text_(r[6]))pics.add(page2Text_(r[6]));if(page2Text_(r[7]))brands.add(page2Text_(r[7]));if(page2Text_(r[9]))categories.add(page2Text_(r[9]));if(page2Text_(r[4]))customers.add(page2Text_(r[4]));
+  if(y)years.add(y);if(sb)subbrands.add(sb);if(page2Text_(r[6]))pics.add(page2Text_(r[6]));if(page2Text_(r[7]))brands.add(page2Text_(r[7]));if(page2Text_(r[9]))categories.add(page2Text_(r[9]));
   const dateKey=page2Date_(y,m,r[2]);if(dateKey)dateKeys.add(dateKey);if(y&&m){if(!monthsByYear[y])monthsByYear[y]=new Set();monthsByYear[y].add(m);}
  });
  const sort=a=>Array.from(a).sort((x,y)=>x.localeCompare(y,'id'));
  return {years:Array.from(years).sort((a,b)=>Number(a)-Number(b)),monthsByYear:Object.fromEntries(Object.keys(monthsByYear).map(y=>[y,PAGE3_MONTHS_.filter(m=>monthsByYear[y].has(m))])),
-  subdists:PAGE34_ENTITIES_.slice(),subbrands:sort(subbrands),pics:sort(pics),brands:sort(brands),categories:sort(categories),customers:sort(customers),dateKeys:Array.from(dateKeys).sort(),sourceRows:sourceRows,sooRows:soo,soModeRows:soModeRows};
+  subdists:PAGE34_ENTITIES_.slice(),subbrands:sort(subbrands),pics:sort(pics),brands:sort(brands),categories:sort(categories),dateKeys:Array.from(dateKeys).sort(),sourceRows:sourceRows,sooRows:soo,soModeRows:soModeRows};
+}
+/**
+ * Cache Page 3 shared filter metadata by the validated P34 source version.
+ * A new filter combination should not rebuild identical option lists/date keys.
+ */
+function page3CachedStatic_(name,builder,ttlSeconds){
+ const version=page34ReadModelCacheVersion_(),key=page2CacheKey_('p3static_'+name,'v1',version),cache=CacheService.getScriptCache();
+ const cached=cache.get(key)||page2CacheGetChunked_(cache,key);
+ if(cached){try{return JSON.parse(cached);}catch(err){cache.remove(key);cache.remove(key+'_manifest');}}
+ const value=builder();
+ try{page2CachePutChunked_(cache,key,JSON.stringify(value),ttlSeconds||1800);}catch(err){/* Cache hanya optimasi. */}
+ return value;
+}
+function page3CachedMeta_(rows){return page3CachedStatic_('meta',function(){return page3BuildMeta_(rows);},1800);}
+function page3CustomerOptionsUngated_(){
+ return page3CachedStatic_('customers',function(){
+  const src=page34ReadEventIndex_(),customers=new Set();
+  (src.rows||[]).forEach(r=>{if(page2Key_(r[11])==='SOO'){const name=page2Text_(r[4]);if(name)customers.add(name);}});
+  return Array.from(customers).sort((a,b)=>a.localeCompare(b,'id'));
+ },1800);
+}
+function getPage3CustomerOptions(){
+ return mantulGateRunRead_('PAGE3_INITIAL',function(){return page3CustomerOptionsUngated_();});
 }
 function page3BuildData_(rows,filters,meta){
  filters=filters||{};const mode=page34Mode_(filters.mode),year=Number(filters.year)||Number((meta.years||[]).slice(-1)[0])||new Date().getFullYear();
@@ -203,7 +226,7 @@ function page3BuildData_(rows,filters,meta){
 function getPage3InitialPayloadUngated_(mode){
  return page34CachedPayload_('p3initial',{mode:page34Mode_(mode)},function(){
   const started=Date.now(),readStarted=Date.now(),src=page34ReadEventIndex_(),readMs=Date.now()-readStarted;
-  const metaStarted=Date.now(),meta=page3BuildMeta_(src.rows),metaMs=Date.now()-metaStarted;
+  const metaStarted=Date.now(),meta=page3CachedMeta_(src.rows),metaMs=Date.now()-metaStarted;
   const selectedMode=page34Mode_(mode),year=meta.years.includes('2026')?'2026':meta.years[meta.years.length-1],months=meta.monthsByYear[year]||[];
   const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,{mode:selectedMode,year:year,months:months,page:1,pageSize:25,metric:'value'},meta),aggregateMs=Date.now()-aggregateStarted;
   return {meta:meta,data:data,diagnostics:{source:src.sheet.getName(),sourceRows:src.rows.length,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started}};
@@ -232,7 +255,7 @@ function testPage3ReadProjectionDiagnostics() {
 function getPage3OutletDataUngated_(filters){
  return page34CachedPayload_('p3outlet',filters||{},function(){
   const started=Date.now(),readStarted=Date.now(),src=page34ReadEventIndex_(),readMs=Date.now()-readStarted;
-  const metaStarted=Date.now(),meta=page3BuildMeta_(src.rows),metaMs=Date.now()-metaStarted;
+  const metaStarted=Date.now(),meta=page3CachedMeta_(src.rows),metaMs=Date.now()-metaStarted;
   const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,filters,meta),aggregateMs=Date.now()-aggregateStarted;
   data.diagnostics={source:src.sheet.getName(),sourceRows:src.rows.length,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started};return data;
  },90);
@@ -245,4 +268,19 @@ function getPage3InitialPayload(mode) {
 
 function getPage3OutletData(arg) {
   return mantulGateRunRead_('PAGE3_OUTLET',function(){ return getPage3OutletDataUngated_(arg); });
+}
+
+
+/**
+ * One-time post-refresh warm-up for Page 2 and Page 3 read caches.
+ * It writes cache files/properties only; no spreadsheet data or formulas.
+ */
+function warmMantulPage23Caches(){
+ const started=Date.now();
+ const p2=mantulGateRunRead_('PAGE2_INITIAL',function(){return getPage2InitialPayloadUngated_();});
+ const p3=mantulGateRunRead_('PAGE3_INITIAL',function(){return getPage3InitialPayloadUngated_('SOO');});
+ const customers=mantulGateRunRead_('PAGE3_INITIAL',function(){return page3CustomerOptionsUngated_();});
+ const result={ok:true,readOnlyData:true,cacheWrites:true,page2:{source:p2.diagnostics&&p2.diagnostics.source,sourceRows:p2.diagnostics&&p2.diagnostics.sourceRows,cacheHit:p2.diagnostics&&p2.diagnostics.cacheHit,totalMs:p2.diagnostics&&p2.diagnostics.totalMs},page3:{source:p3.diagnostics&&p3.diagnostics.source,sourceRows:p3.diagnostics&&p3.diagnostics.sourceRows,cacheHit:p3.diagnostics&&p3.diagnostics.cacheHit,totalMs:p3.diagnostics&&p3.diagnostics.totalMs},customerOptions:customers.length,elapsedMs:Date.now()-started};
+ Logger.log('MANTUL PAGE 2-3 CACHE WARM-UP '+JSON.stringify(result));
+ return result;
 }

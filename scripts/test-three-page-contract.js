@@ -29,6 +29,12 @@ assert(!/PAGE4_|READ_PAGE4_/.test(gate), 'Maintenance gate must not expose Page 
 assert(page2.includes('P34_EVENT_FACT'), 'Page 2 carton trend still depends on P34_EVENT_FACT');
 assert(page3.includes('P34_EVENT_FACT'), 'Page 3 must retain its shared event fact');
 assert(page3.includes('function testPage3ReadProjectionDiagnostics()'), 'Page 3 read projection diagnostics must remain available');
+assert(page3.includes('function page3CachedStatic_('), 'Page 3 shared metadata/options must be cached by source version');
+assert(page3.includes('function getPage3CustomerOptions()'), 'Page 3 customer options must load on demand');
+assert(page3.includes('function warmMantulPage23Caches()'), 'Page 2/3 caches must have a guarded warm-up');
+assert(page3.includes('},900);'), 'Page 3 filtered payload cache must persist longer than a short interaction window');
+assert(page3Scripts.includes('function p3EnsureCustomerOptions_()'), 'Page 3 customer checklist must be lazy-loaded');
+assert(page3Scripts.includes("f?.id==='p3CustomersFilter'"), 'Page 3 customer checklist must load only when opened');
 assert(page2.includes('{start:12,end:13,values:sh.getRange(firstRow,13,rowCount,2).getValues()}'), 'Page 2 raw/index projection must include CUSTOMER CODE column N');
 assert((page3.match(/\{start:0,end:3,values:fact\.getRange\(2,1,n,4\)\.getValues\(\)\}/g)||[]).length===2, 'P34 fact readers must include CUSTOMER CODE column D in both cached and fallback paths');
 assert((page3.match(/\{start:4,end:12,values:fact\.getRange\(2,5,n,9\)\.getValues\(\)\}/g)||[]).length===2, 'P34 fact readers must include SALESMAN column M in both cached and fallback paths');
