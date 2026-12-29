@@ -258,7 +258,7 @@ function getPage3OutletDataUngated_(filters){
   const metaStarted=Date.now(),meta=page3CachedMeta_(src.rows),metaMs=Date.now()-metaStarted;
   const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,filters,meta),aggregateMs=Date.now()-aggregateStarted;
   data.diagnostics={source:src.sheet.getName(),sourceRows:src.rows.length,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started};return data;
- },90);
+ },900);
 }
 
 /* Maintenance Gate wrappers: admission is checked before source resolution or cache access. */

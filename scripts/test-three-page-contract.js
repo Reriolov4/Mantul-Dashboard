@@ -33,7 +33,7 @@ assert(page3.includes('function testPage3ReadProjectionDiagnostics()'), 'Page 3 
 assert(page3.includes('function page3CachedStatic_('), 'Page 3 shared metadata/options must be cached by source version');
 assert(page3.includes('function getPage3CustomerOptions()'), 'Page 3 customer options must load on demand');
 assert(page3.includes('function warmMantulPage23Caches()'), 'Page 2/3 caches must have a guarded warm-up');
-assert(page3.includes('},900);'), 'Page 3 filtered payload cache must persist longer than a short interaction window');
+assert(page3.includes(' },900);'), 'Page 3 filtered payload cache must persist longer than a short interaction window');
 assert(page3Scripts.includes('function p3EnsureCustomerOptions_()'), 'Page 3 customer checklist must be lazy-loaded');
 assert(page3Scripts.includes("f?.id==='p3CustomersFilter'"), 'Page 3 customer checklist must load only when opened');
 assert(page2.includes('{start:12,end:13,values:sh.getRange(firstRow,13,rowCount,2).getValues()}'), 'Page 2 raw/index projection must include CUSTOMER CODE column N');
