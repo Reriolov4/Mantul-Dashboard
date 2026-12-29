@@ -98,18 +98,18 @@ function refreshMantulDashboardCore_(admittedLease) {
   const oldP2=props.getProperty('PAGE2_RAW_UPDATED')||'';
   const started=Date.now();
   try {
-    const validation=mantulV2ValidateLiveDatabase_();
-    // First-time or explicitly interrupted bootstrap remains on the established
-    // resumable bootstrap path. Existing complete derived sheets use rolling RAW.
-    if(mantulBootstrapLoad_()||!mantulHasMonthlyRefreshBase_()){
+    // Daily refresh is a rolling update, not a full database audit.
+    // A leftover bootstrap checkpoint must not divert a ready dashboard
+    // into a 130k-row rebuild. Bootstrap is reserved for a missing base.
+    if(!mantulHasMonthlyRefreshBase_()){
       mantulStartOrResumeBootstrap_(false,admittedLease);
-      return Object.assign({validation:validation},mantulRefreshContinueBootstrap_());
+      return mantulRefreshContinueBootstrap_();
     }
     const rolling=mantulRollingRefreshCore_(admittedLease);
     const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'dd MMM yyyy HH:mm');
     props.setProperties({SALES_LAST_UPDATED:stamp,PAGE2_RAW_UPDATED:stamp});
     props.deleteProperty('MANTUL_V2_DATA_STALE');
-    const result=Object.assign({validation:validation,updatedAt:stamp,elapsedMs:Date.now()-started},rolling);
+    const result=Object.assign({updatedAt:stamp,elapsedMs:Date.now()-started},rolling);
     Logger.log('MANTUL ROLLING REFRESH COMPLETE: '+JSON.stringify(result));
     return result;
   } catch(err) {
