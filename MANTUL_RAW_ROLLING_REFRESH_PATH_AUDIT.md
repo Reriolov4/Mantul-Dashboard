@@ -2,7 +2,7 @@
 
 Date: 2026-12-29
 Branch: `perf/page2-single-pass`
-Scope: Diagnose and simplify the daily refresh path for replacement of the latest two months in `RAW_DATA_SALES`. Source audit plus one focused dispatcher change; no production spreadsheet data was changed.
+Scope: Diagnose and simplify the daily refresh path for replacement of the latest two months in `RAW_DATA_SALES`. Source audit plus focused refresh-path simplification; no production spreadsheet data was changed.
 
 ## 1. User-facing upload route currently in source
 
@@ -29,7 +29,7 @@ Implication: this browser route is a one-month P1+RAW importer, not a RAW-only r
   - base missing: `mantulStartOrResumeBootstrap_()` → `mantulRefreshContinueBootstrap_()` → `mantulContinueDashboardBuildCore_()`
   - base ready: `mantulRollingRefreshCore_()`
 
-**Applied in commit `31b80a1aec1dcd7784c2b8b8f04708f394acc8d7`:** removed the automatic full RAW/P1 database validation call from the daily refresh dispatcher and stopped treating any leftover Bootstrap checkpoint as an unconditional reason to start/resume a full rebuild. A ready published base now goes to rolling refresh. `mantulV2ValidateLiveDatabase_()` remains available as a manual diagnostic through `validateMantulDashboardSources()`; it is no longer on the routine refresh path.
+**Applied:** commit `31b80a1aec1dcd7784c2b8b8f04708f394acc8d7` removed the automatic full RAW/P1 database validation call from the daily refresh dispatcher and stopped treating any leftover Bootstrap checkpoint as an unconditional reason to start/resume a full rebuild. A ready published base now goes to rolling refresh. `mantulV2ValidateLiveDatabase_()` remains available as a manual diagnostic through `validateMantulDashboardSources()`; it is no longer on the routine refresh path.
 
 ### High-priority routing defect
 
@@ -69,7 +69,7 @@ P1_FACT is not written by this rolling function.
 - `cacheDashboardData_()` is called synchronously after writes and readback verification. Its implementation must be traced before deciding whether it causes a large full-data read or additional expensive cache warming. Because it is inside the transaction try/catch, a cache-warm timeout can trigger rollback even after the facts themselves have been written and verified.
 - Lock acquisition and initial database/sheet lookup occur before the rolling function's main try/finally. Move all post-lock operations under the protected try/finally in the eventual repair.
 
-These repeated scans are avoidable: compute RAW last row once, reuse it; use trusted tail metadata where valid or bounded reverse scans for fact tails; and separate fact publication from non-critical dashboard cache warming.
+**Applied in `RollingTwoMonthRefresh.gs` commits `1db1418374fe8d4c9878d428b78cb57331542d78` and `5c8ceb0205acc0be43a2e6c392db4caaff01d5d2`:** the three derived-sheet period lookups now walk backward from the last row in 4,000-row blocks and read only the latest target tail instead of reading every historical A:B row. The RAW last-row boundary is computed once by `mantulRollingSourceTail_()` and reused for all metadata writes; five repeated full YEAR-column scans were removed. The synchronous cache call only invalidates Page 1 cache keys (it does not rebuild dashboard data), so it remains a small cache invalidation step.
 
 ## 5. Page 2 / Page 3 are separate read paths
 
@@ -107,7 +107,7 @@ P4 — Regression and production verification:
 
 ## 7. Safety / evidence boundaries
 
-- Source code was inspected in GitHub. One focused change was committed to `Code.gs` as `31b80a1aec1dcd7784c2b8b8f04708f394acc8d7`.
-- No spreadsheet rows, formulas, Script Properties, caches, triggers, or deployments were changed by this source edit.
-- The dispatcher change is committed but must still pass the repository's workflow/syntax checks and be synchronized to Apps Script before production use.
+- Source code was inspected in GitHub. Changes are committed to `Code.gs` (`31b80a1aec1dcd7784c2b8b8f04708f394acc8d7`) and `RollingTwoMonthRefresh.gs` (`1db1418374fe8d4c9878d428b78cb57331542d78`, followed by boundary correction `5c8ceb0205acc0be43a2e6c392db4caaff01d5d2`).
+- No spreadsheet rows, formulas, Script Properties, caches, triggers, or deployments were changed by these source edits.
+- The Actions run for the latest code commit is queued at the time of this journal update. Do not use production refresh until the run passes and clasp push is confirmed. Web App deployment remains a separate step.
 - The current morning timeout's exact stack trace is still needed to prove which route failed; the historical P34 bootstrap timeout is strong corroborating evidence, not a substitute for the latest log.
