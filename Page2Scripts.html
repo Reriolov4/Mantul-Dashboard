@@ -197,13 +197,19 @@ function p2SetSummaryGrowth(id,value){const el=p2$(id);if(!el)return;el.textCont
 function page2RenderChartInsights(){
  const d=p2Data,k=d.kpi,metric=p2MetricValue,order=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
  const lastIndex=order.indexOf(k.mtdMonth),ytdMonths=lastIndex>=0?order.slice(0,lastIndex+1):[];
- // Insight bulanan: ACT MTD total, AVG YTD/L3M rata-rata per bulan.
- const getMonth=m=>d.monthly.find(x=>x.month===m)||{},sum=(months,key)=>months.reduce((t,m)=>t+(Number(getMonth(m)[key])||0),0);
- const current=lastIndex>=0?Number(getMonth(k.mtdMonth)[metric])||0:0,previous=lastIndex>0?Number(getMonth(order[lastIndex-1])[metric])||0:0;
+ // Insight bulanan memakai basis yang sama dengan grafik RAC.
+ // dotValue/dotValueLy sudah dihitung pada agregasi transaksi satu-pass
+ // dan sudah mengikuti filter Subdist, sehingga ALL maupun satu Subdist konsisten.
+ const getMonth=m=>d.monthly.find(x=>x.month===m)||{};
  const lyKey=metric==='value'?'valueLy':metric==='ao'?'aoLy':'ecLy';
- const ytdCY=Number((k.trendYtdCY||{})[metric])||0,ytdLY=Number((k.trendYtdLY||{})[metric])||0;
+ const racAdjust=p2RacMode==='off'&&metric==='value';
+ const monthMetric=(month,key,dotKey)=>{const item=getMonth(month);return (Number(item[key])||0)-(racAdjust?(Number(item[dotKey])||0):0);};
+ const sum=(months,key,dotKey)=>months.reduce((total,m)=>total+monthMetric(m,key,dotKey),0);
+ const current=lastIndex>=0?monthMetric(k.mtdMonth,metric,'dotValue'):0;
+ const previous=lastIndex>0?monthMetric(order[lastIndex-1],lyKey,'dotValueLy'):0;
+ const ytdCY=sum(ytdMonths,metric,'dotValue'),ytdLY=sum(ytdMonths,lyKey,'dotValueLy');
  const avgYtd=ytdMonths.length?ytdCY/ytdMonths.length:0,l3mMonths=lastIndex>0?order.slice(Math.max(0,lastIndex-3),lastIndex):[];
- const l3mTotal=sum(l3mMonths,metric),avgL3m=l3mMonths.length?l3mTotal/l3mMonths.length:0;
+ const l3mTotal=sum(l3mMonths,metric,'dotValue'),avgL3m=l3mMonths.length?l3mTotal/l3mMonths.length:0;
  const growth=(now,base)=>base?(now/base-1)*100:(now?null:0);
  const monthlyValues={actMtd:p2SummaryMetric(current,metric),avgYtd:p2SummaryMetric(avgYtd,metric),avgL3m:p2SummaryMetric(avgL3m,metric),growthLm:growth(current,previous),growthL3m:growth(current,avgL3m),growthYtd:growth(ytdCY,ytdLY)};
  ['p2Monthly'].forEach(prefix=>{p2$(prefix+'ActMtd').textContent=monthlyValues.actMtd;p2$(prefix+'AvgYtd').textContent=monthlyValues.avgYtd;p2$(prefix+'AvgL3m').textContent=monthlyValues.avgL3m;p2SetSummaryGrowth(prefix+'GrowthLm',monthlyValues.growthLm);p2SetSummaryGrowth(prefix+'GrowthL3m',monthlyValues.growthL3m);p2SetSummaryGrowth(prefix+'GrowthYtd',monthlyValues.growthYtd);});
