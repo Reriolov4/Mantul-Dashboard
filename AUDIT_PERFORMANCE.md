@@ -164,3 +164,10 @@ Catatan: ZIP ini berisi source yang diperbarui, bukan hasil deploy ke project Ap
 - Pengujian setelah deploy gzip masih melaporkan storageFormat PLAIN karena pointer cache Drive yang ada menunjuk ke file JSON lama. Mengubah jalur penulisan saja tidak otomatis mengonversi file cache yang sudah tersimpan.
 - Jalur fallback kini memigrasikan file PLAIN ke blob gzip setelah JSON berhasil dibaca dan diparse. File gzip dibuat terlebih dahulu, pointer Script Properties dan format diperbarui, lalu file lama dipindahkan ke trash. Jika migrasi gagal, data yang sudah berhasil dibaca tetap dikembalikan dan file lama dipertahankan.
 - Pada log berikutnya, bukti migrasi adalah migration:MIGRATED_TO_GZIP; pembacaan berikutnya seharusnya menunjukkan storageFormat:GZIP. Tidak perlu refresh/rebuild data.
+
+
+## 2026-12-30 — Reuse spreadsheet handle during cache revision lookup
+- `getDatabaseRevision_(spreadsheet)` now accepts an already-resolved Spreadsheet object and reuses its ID for the legacy Drive modified-time fallback; it no longer calls `getDatabase_()` when the caller already has the spreadsheet open.
+- Page 2 passes `sh.getParent()` from its existing source sheet; Page 3 passes `context.ss`; the Page 1 dashboard path also passes its already-open `ss` (without changing Page 1 data logic or `P1_FACT`).
+- This removes avoidable duplicate `SpreadsheetApp.openById()` calls on the legacy revision fallback. When `MANTUL_RAW_REVISION` is present, the controlled revision path is unchanged.
+- No sheets, indexes, data, filters, or refresh routines were changed. Runtime improvement is not yet claimed; combined deployment/runtime validation remains pending.
