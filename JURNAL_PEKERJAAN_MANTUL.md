@@ -3067,3 +3067,12 @@ After reviewing the 11:59–12:01 runtime logs, confirmed that P2_OUTLET_FACT an
 ## 2026-12-30 — Optimasi metadata index Page 2/3
 
 Log Versi 345 menunjukkan lonjakan Page 2 karena `indexMetadataMs` sampai 6.718 ms pada kondisi `revisionFastPath:true`. Perubahan berikut dilakukan: `mantulGetReadyReadIndex_` melewati RPC `getLastRow/getLastColumn` jika revision index dan RAW cocok; Page 2 menggunakan metadata row hasil publish untuk validasi source/fact dan cache version; Page 3 menggunakan metadata Script Properties untuk readiness fact dan versi cache. Jalur tanpa revision terkontrol tetap memakai validasi struktur lama. Tidak ada sheet/index baru, tidak ada refresh/rebuild, dan P1_FACT tidak disentuh. Runtime validation pending.
+
+
+## 2026-12-30 — Perbaikan scroll dropdown Bulan Page 2
+
+- Dropdown Bulan Page 2 diubah agar daftar bulan dan baris aksi Semua / Reset / YTD / Terapkan berada dalam satu area scroll.
+- Nested scrolling pada checklist bulan dinonaktifkan; container menu menjadi satu-satunya area scroll. Aturan berlaku pada tampilan Page 2 dan saat kontrol dipindahkan ke shared filter drawer.
+- Perubahan hanya CSS terlingkup pada #p2MonthFilter. Logika pilihan bulan, nilai filter, data, agregasi, sheet/index, Page 1, dan P1_FACT tidak diubah.
+- Commit source: 4f5b5867389a2cc772703b903685c47cda96d3e6. Commit audit performa: 22e62a10014f87924aa6f339f30f0365bf737046.
+- Menunggu workflow test dan clasp push; verifikasi visual browser belum dilakukan.
