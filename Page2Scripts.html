@@ -1,5 +1,6 @@
 <script>
 let p2Data=null,p2Meta=null,p2Charts={},p2RequestSeq=0,p2MetricValue='ao',p2RenderErrors=[],p2InitStarted=false,p2NeedsRender=false;
+let p2RacMode='on';
 let p2SubdistActive='SEMUA',p2SubdistOptions=[];
 let p2CustomerTrendCartonLoaded=false,p2CustomerTrendCartonLoading=false,p2CustomerTrendCartonRequest=0;
 const p2$=id=>document.getElementById(id);
@@ -218,8 +219,9 @@ function page2RenderChartInsights(){
 }
 function p2SafeRender_(label,render){try{render();return true;}catch(err){console.error('Page 2 '+label+' gagal dirender:',err);p2RenderErrors.push(label+': '+(err.message||String(err)));const status=p2$('p2Status');if(status)status.textContent='Data KPI dan tabel tetap dimuat; '+label+' gagal: '+(err.message||String(err));return false;}}
 function page2DrawCharts(){p2RenderErrors=[];const d=p2Data,metric=p2MetricValue,monthly=d.monthly.filter(x=>(d.kpi.trendMonths||d.kpi.months||[]).includes(x.month)),lyKey=metric==='value'?'valueLy':metric==='ao'?'aoLy':'ecLy';
- const monthlyValues=[...monthly.map(x=>Number(x[lyKey])||0),...monthly.map(x=>Number(x[metric])||0)],monthlyMax=Math.max(0,...monthlyValues);
- p2SafeRender_('grafik bulanan',()=>p2Chart('p2MonthlyChart','bar',{labels:monthly.map(x=>x.month),datasets:[{label:String(d.kpi.ly),data:monthly.map(x=>x[lyKey]),backgroundColor:'#a5afbd',borderRadius:5},{label:String(d.kpi.year),data:monthly.map(x=>x[metric]),backgroundColor:'#2563eb',borderRadius:5}]},{layout:{padding:{top:22}},scales:{y:{beginAtZero:true,suggestedMax:monthlyMax*1.16,grid:{display:false,drawBorder:false},ticks:{font:{size:9}}}},plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:9}}},p2ValueLabels:{enabled:true}}}));
+ const racAdjust=p2RacMode==='off'&&metric==='value',monthlyLy=monthly.map(x=>Math.max(0,(Number(x[lyKey])||0)-(racAdjust?(Number(x.dotValueLy)||0):0))),monthlyCy=monthly.map(x=>Math.max(0,(Number(x[metric])||0)-(racAdjust?(Number(x.dotValue)||0):0)));
+ const monthlyValues=[...monthlyLy,...monthlyCy],monthlyMax=Math.max(0,...monthlyValues);
+ p2SafeRender_('grafik bulanan',()=>p2Chart('p2MonthlyChart','bar',{labels:monthly.map(x=>x.month),datasets:[{label:String(d.kpi.ly),data:monthlyLy,backgroundColor:'#a5afbd',borderRadius:5},{label:String(d.kpi.year),data:monthlyCy,backgroundColor:'#2563eb',borderRadius:5}]},{layout:{padding:{top:22}},scales:{y:{beginAtZero:true,suggestedMax:monthlyMax*1.16,grid:{display:false,drawBorder:false},ticks:{font:{size:9}}}},plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:9}}},p2ValueLabels:{enabled:true}}}));
  const daily=d.daily||[];
  p2SafeRender_('grafik harian',()=>p2Chart('p2DailyChart','line',{labels:daily.map(x=>x.day),datasets:[{label:String(d.kpi.ly)+' • LY',data:daily.map(x=>Number(x[lyKey])||0),tension:.25,fill:false,borderColor:'#a5afbd',backgroundColor:'#a5afbd',pointRadius:2},{label:String(d.kpi.year)+' • CY',data:daily.map(x=>Number(x[metric])||0),tension:.25,fill:false,borderColor:'#2563eb',backgroundColor:'#2563eb',pointRadius:2}]},{plugins:{p2ValueLabels:{enabled:true}},scales:{x:{grid:{display:false},ticks:{font:{size:9},autoSkip:false,callback:(v,i)=>String(i+1).padStart(2,'0')}},y:{beginAtZero:true,grid:{display:false},ticks:{font:{size:9}}}}}));
  p2SafeRender_('label insight',page2RenderChartInsights);p2SafeRender_('donut Subdist',()=>p2RenderDonut('subdist','p2SubdistChart','p2SubdistLegend'));p2SafeRender_('donut Team',()=>p2RenderDonut('team','p2TeamChart','p2TeamLegend'));p2SafeRender_('donut Subbrand',()=>p2RenderDonut('subbrand','p2SubbrandChart','p2SubbrandLegend'));
@@ -333,7 +335,9 @@ document.addEventListener('click',e=>{
 
 
 function page2SetMetric(metric){p2MetricValue=metric;document.querySelectorAll('#p2MetricSwitch button').forEach(b=>{const active=b.dataset.metric===metric;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});if(p2Data)page2DrawCharts();}
+function page2SetRacMode(mode){p2RacMode=mode==='off'?'off':'on';document.querySelectorAll('#p2RacSwitch button[data-rac]').forEach(b=>{const active=b.dataset.rac===p2RacMode;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});if(p2Data)page2DrawCharts();}
 document.addEventListener('click',e=>{const metricButton=e.target.closest('#p2MetricSwitch button[data-metric]');if(metricButton)page2SetMetric(metricButton.dataset.metric);});
+document.addEventListener('click',e=>{const racButton=e.target.closest('#p2RacSwitch button[data-rac]');if(racButton)page2SetRacMode(racButton.dataset.rac);});
 
 
 function mantulShowPage_(pageId){
