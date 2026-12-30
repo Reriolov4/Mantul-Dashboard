@@ -3096,3 +3096,12 @@ Akar masalah: panel filter Page 2 dipindahkan oleh `activeFilter()` ke `#mantulF
 - Scope CSS-only; tidak menyentuh logika filter, query, data, sheet/index, refresh/rebuild, layout/formula Page 1, atau P1_FACT.
 - Source commit: af5db4767a8196c32872bfb98e55037003aab8a0; audit commit: dc20474b20ab2aea7f1e406b16f71752ad4d2d88.
 - Menunggu hasil workflow GitHub Actions dan uji visual Web App. Belum menyatakan hasil browser tervalidasi.
+
+
+## 2026-12-30 — Perbaikan double scroll filter Page 3
+
+- Menindaklanjuti screenshot filter Page 3: menu Subbrand/filter biasa memiliki scrollbar pada wadah menu dan scrollbar kedua pada daftar pilihan.
+- Ditemukan aturan overflow di Page3.html dimuat setelah Styles.html sehingga override one-scroll sebelumnya kalah oleh CSS Page3 dengan selector setara.
+- Mengubah menu filter drawer Page 3 menjadi non-scroll (overflow hidden); hanya checklist opsi yang scroll vertikal. Search dan tombol aksi tetap diam. Customer tetap menggunakan checklist scroll khususnya.
+- Source commit: c35bbafe0c2e415232e2405fb7e9a34fb2c34d1a; audit commit: d7486ad8e7091dd60d177aca7308e2774bb40ddb.
+- Tidak mengubah filter logic, JS, data, sheet/index, refresh/rebuild, Page 1 formulas/design, atau P1_FACT. Workflow dan uji visual Web App menunggu.
