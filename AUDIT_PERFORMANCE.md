@@ -149,3 +149,12 @@ Catatan: ZIP ini berisi source yang diperbarui, bukan hasil deploy ke project Ap
 - Perubahan ini menyiapkan satu konteks source tervalidasi (spreadsheet, index, fact) per request, lalu menggunakan kembali konteks tersebut untuk menghitung versi cache dan membaca data. Tujuannya menghapus resolusi source ganda dan menjaga versi cache serta data yang dibaca berasal dari resolusi yang sama.
 - Tidak mengubah sumber, filter, metrik, output, sheet, index, P1_FACT, atau proses refresh. Tidak ada refresh/rebuild yang dijalankan.
 - Ini optimasi resolusi source; tidak menghilangkan bottleneck transfer Drive 6,5 detik. Percepatan keseluruhan harus dibuktikan dengan log runtime setelah sinkronisasi dan deployment.
+
+## Optimasi L2 Drive cache — kompresi gzip (30 Desember 2026)
+
+- Log runtime 11:37–11:38 WIB: P2_OUTLET_FACT fallback Drive membutuhkan 957 ms untuk membaca 15.219.147 karakter; P34_EVENT_FACT_V2 membutuhkan 15.495 ms untuk membaca 25.563.615 karakter. JSON parse masing-masing 213 ms dan 553 ms.
+- L1 ScriptCache tetap tidak dapat menampung payload penuh (23 dan 29 chunks; batas 12). Batas L1 tidak dinaikkan karena ukuran payload berisiko melampaui kapasitas praktis ScriptCache.
+- L2 Drive kini ditulis sebagai blob gzip, bukan file JSON teks 15–25 MB. Pembacaan mengenali format GZIP dan melakukan ungzip sebelum JSON.parse. File lama tanpa penanda format tetap dibaca sebagai PLAIN untuk kompatibilitas migrasi.
+- Saat menyimpan versi baru, file gzip dibuat terlebih dahulu, pointer Script Properties diperbarui setelah file berhasil dibuat, lalu file cache lama dicoba dipindahkan ke trash. Ini menghindari menghapus cache lama sebelum cache baru tersedia.
+- Perubahan hanya menyentuh mekanisme cache teknis. Tidak mengubah data, filter, kalkulasi, schema, sheet, index, P1_FACT, atau proses refresh.
+- Belum ada klaim peningkatan runtime sampai workflow sinkronisasi berhasil dan log cold read berikutnya membuktikan storageFormat GZIP, ukuran driveBytes, serta driveReadMs/decodeMs.
