@@ -102,3 +102,12 @@ Catatan: ZIP ini berisi source yang diperbarui, bukan hasil deploy ke project Ap
 - Log Drive memisahkan durasi baca file dan JSON parse serta mencatat hasil percobaan menulis ulang L1.
 - `Page3Service.gs` memberi label caller `PAGE3_EVENT_INDEX` dan mencatat cache hit/miss, lookup, build, write, serta jumlah opsi customer tanpa mencetak nama customer.
 - Perubahan ini hanya diagnostik; belum membuktikan penyebab sampai log Apps Script setelah sinkronisasi/deploy dikirim dan dianalisis.
+
+
+### Tahap 3: batch cache I/O dan pembuktian cache filter — 30 Desember 2026
+
+- Cache payload ber-chunk pada Page 2/Page 3 kini ditulis melalui satu operasi `putAll()` dan dibaca melalui satu operasi `getAll()`, bukan panggilan cache berulang per chunk.
+- Page 3 mencatat cache hit/miss, durasi pembentukan versi sumber, durasi lookup, ukuran payload, dan durasi total. Ini membedakan biaya pemeriksaan versi sumber dari biaya membaca payload.
+- Tujuan tahap ini adalah mengurangi overhead cache multi-chunk serta membuktikan apakah perubahan SUB_DIST memakai payload cache yang tepat.
+- Tidak mengubah rumus, filter, bentuk data bisnis, isi spreadsheet, P1_FACT, atau proses refresh.
+- Validasi runtime Apps Script/Web App masih diperlukan setelah sinkronisasi dan deployment; belum ada klaim target waktu tercapai.
