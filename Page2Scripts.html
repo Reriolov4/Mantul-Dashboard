@@ -346,7 +346,7 @@ document.addEventListener('click',e=>{
 
 
 function page2SetMetric(metric){p2MetricValue=metric;document.querySelectorAll('#p2MetricSwitch button').forEach(b=>{const active=b.dataset.metric===metric;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});if(p2Data)page2DrawCharts();}
-function page2SetRacMode(mode){p2RacMode=mode==='off'?'off':'on';document.querySelectorAll('#p2RacSwitch button[data-rac]').forEach(b=>{const active=b.dataset.rac===p2RacMode;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});if(p2Data)page2DrawCharts();}
+function page2SetRacMode(mode){p2RacMode=mode==='off'?'off':'on';document.querySelectorAll('#p2RacSwitch button[data-rac]').forEach(b=>{const active=b.dataset.rac===p2RacMode;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});if(p2Data){page2DrawCharts();p2RenderCustomerTrend();}}
 document.addEventListener('click',e=>{const metricButton=e.target.closest('#p2MetricSwitch button[data-metric]');if(metricButton)page2SetMetric(metricButton.dataset.metric);});
 document.addEventListener('click',e=>{const racButton=e.target.closest('#p2RacSwitch button[data-rac]');if(racButton)page2SetRacMode(racButton.dataset.rac);});
 
