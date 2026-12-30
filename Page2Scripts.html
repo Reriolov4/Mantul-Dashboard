@@ -219,7 +219,7 @@ function page2RenderChartInsights(){
 }
 function p2SafeRender_(label,render){try{render();return true;}catch(err){console.error('Page 2 '+label+' gagal dirender:',err);p2RenderErrors.push(label+': '+(err.message||String(err)));const status=p2$('p2Status');if(status)status.textContent='Data KPI dan tabel tetap dimuat; '+label+' gagal: '+(err.message||String(err));return false;}}
 function page2DrawCharts(){p2RenderErrors=[];const d=p2Data,metric=p2MetricValue,monthly=d.monthly.filter(x=>(d.kpi.trendMonths||d.kpi.months||[]).includes(x.month)),lyKey=metric==='value'?'valueLy':metric==='ao'?'aoLy':'ecLy';
- const racAdjust=p2RacMode==='off'&&metric==='value',monthlyLy=monthly.map(x=>Math.max(0,(Number(x[lyKey])||0)-(racAdjust?(Number(x.dotValueLy)||0):0))),monthlyCy=monthly.map(x=>Math.max(0,(Number(x[metric])||0)-(racAdjust?(Number(x.dotValue)||0):0)));
+ const racAdjust=p2RacMode==='off'&&metric==='value',monthlyLy=monthly.map(x=>(Number(x[lyKey])||0)-(racAdjust?(Number(x.dotValueLy)||0):0)),monthlyCy=monthly.map(x=>(Number(x[metric])||0)-(racAdjust?(Number(x.dotValue)||0):0));
  const monthlyValues=[...monthlyLy,...monthlyCy],monthlyMax=Math.max(0,...monthlyValues);
  p2SafeRender_('grafik bulanan',()=>p2Chart('p2MonthlyChart','bar',{labels:monthly.map(x=>x.month),datasets:[{label:String(d.kpi.ly),data:monthlyLy,backgroundColor:'#a5afbd',borderRadius:5},{label:String(d.kpi.year),data:monthlyCy,backgroundColor:'#2563eb',borderRadius:5}]},{layout:{padding:{top:22}},scales:{y:{beginAtZero:true,suggestedMax:monthlyMax*1.16,grid:{display:false,drawBorder:false},ticks:{font:{size:9}}}},plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:9}}},p2ValueLabels:{enabled:true}}}));
  const daily=d.daily||[];
