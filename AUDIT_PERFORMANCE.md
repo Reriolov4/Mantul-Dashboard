@@ -111,3 +111,13 @@ Catatan: ZIP ini berisi source yang diperbarui, bukan hasil deploy ke project Ap
 - Tujuan tahap ini adalah mengurangi overhead cache multi-chunk serta membuktikan apakah perubahan SUB_DIST memakai payload cache yang tepat.
 - Tidak mengubah rumus, filter, bentuk data bisnis, isi spreadsheet, P1_FACT, atau proses refresh.
 - Validasi runtime Apps Script/Web App masih diperlukan setelah sinkronisasi dan deployment; belum ada klaim target waktu tercapai.
+
+
+### Keputusan optimasi tanpa index/partisi baru — 30 Desember 2026
+
+- Keputusan: tidak membuat index, partisi, sheet, atau struktur read-model baru untuk mempercepat Page 2/3. Tetap gunakan `P2_EVENT_INDEX`, `P2_OUTLET_FACT`, dan `P34_EVENT_FACT` yang sudah ada.
+- Batas keselamatan: optimasi hanya pada cara kode membaca, memproses, dan menyajikan data yang ada. Tidak mengubah `RAW_DATA_SALES`, `P1_FACT`, definisi metrik, atau proses refresh/rebuild.
+- Page 2: `page2ReadFiltered_()` saat ini meneruskan ke `page2Read_()` dan membaca seluruh `P2_OUTLET_FACT` pada cache miss. Filter kemudian diterapkan di `page2BuildDashboardData_()`. Ini adalah pemindaian penuh yang harus dioptimalkan tanpa mengubah hasil filter.
+- Page 3: `page34ReadEventIndex_()` membaca dataset `P34_EVENT_FACT` penuh melalui cache JSON/Drive atau pembacaan sheet ketika payload filter belum tersedia. Cache payload per kombinasi filter tetap dipakai; tidak boleh dibuat struktur data permanen baru sebagai jalan pintas.
+- Pengukuran terakhir menunjukkan Page 2 filter SUB_DIST: read 2.813 ms, agregasi 672 ms, total server 4.935 ms; Page 3 filter SUB_DIST: read 7.156 ms, metadata 1.734 ms, agregasi 553 ms, total server 9.444 ms. Waktu UI masing-masing 7,9 detik dan 14,0 detik. Perbedaan waktu server/UI perlu tetap dipisahkan dalam audit berikutnya.
+- Belum ada perubahan kode optimasi lanjutan atau klaim peningkatan performa dari keputusan ini. Perubahan berikutnya wajib mempertahankan angka dan filter, disertai perbandingan hasil sebelum/sesudah serta pengujian runtime Web App. Tidak menjalankan refresh data untuk pekerjaan optimasi.
