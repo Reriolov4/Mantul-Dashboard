@@ -121,3 +121,12 @@ Catatan: ZIP ini berisi source yang diperbarui, bukan hasil deploy ke project Ap
 - Page 3: `page34ReadEventIndex_()` membaca dataset `P34_EVENT_FACT` penuh melalui cache JSON/Drive atau pembacaan sheet ketika payload filter belum tersedia. Cache payload per kombinasi filter tetap dipakai; tidak boleh dibuat struktur data permanen baru sebagai jalan pintas.
 - Pengukuran terakhir menunjukkan Page 2 filter SUB_DIST: read 2.813 ms, agregasi 672 ms, total server 4.935 ms; Page 3 filter SUB_DIST: read 7.156 ms, metadata 1.734 ms, agregasi 553 ms, total server 9.444 ms. Waktu UI masing-masing 7,9 detik dan 14,0 detik. Perbedaan waktu server/UI perlu tetap dipisahkan dalam audit berikutnya.
 - Belum ada perubahan kode optimasi lanjutan atau klaim peningkatan performa dari keputusan ini. Perubahan berikutnya wajib mempertahankan angka dan filter, disertai perbandingan hasil sebelum/sesudah serta pengujian runtime Web App. Tidak menjalankan refresh data untuk pekerjaan optimasi.
+
+
+## Optimasi Page 3 — reuse source version pada filter (30 Desember 2026)
+
+- Commit: `5fffb576d3d53e5e2d40b9b078edec184fde4d92`.
+- Pada cache miss Page 3, `page34CachedPayload_` sudah menghitung versi sumber untuk membentuk cache key. Sebelumnya `page3CachedMeta_` memanggil `page34ReadModelCacheVersion_` lagi, sehingga resolusi database/index/fact dan digest versi dilakukan dua kali dalam satu request.
+- Builder sekarang menerima source version yang sama dan meneruskannya ke `page3CachedMeta_` / `page3CachedStatic_`. Ini menghindari resolusi versi kedua tanpa mengubah filter, sumber data, isi agregasi, atau schema cache.
+- Tidak menambah index, partisi, sheet, atau read model. Tidak menjalankan refresh dan tidak menyentuh P1_FACT.
+- Verifikasi performa runtime belum tersedia; bandingkan log Page 3 berikutnya terutama `metaMs` dan `totalMs`. Targetnya menghilangkan overhead resolusi versi berulang, bukan menganggap angka turun sebelum diuji.
