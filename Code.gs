@@ -387,18 +387,21 @@ function mantulGetReadyReadIndex_(trace,database) {
   if (!raw || !index) return null;
   const rawRevision = mantulGetRawRevision_();
   const indexRevision = props.getProperty('MANTUL_READ_INDEX_SOURCE_REVISION') || '';
-  // A known revision mismatch means the index is stale; never bless it via row-count checks.
+  // A known revision match is the authoritative fast path: the index was
+  // published and fingerprinted by the controlled refresh. Avoid expensive
+  // Spreadsheet metadata RPCs (getLastRow/getLastColumn) on every dashboard read.
   if (rawRevision && indexRevision && rawRevision !== indexRevision) return null;
-  const tMeta = Date.now();
   const expectedLastRow = Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW'));
+  if (rawRevision && indexRevision && rawRevision === indexRevision) {
+    if (!Number.isFinite(expectedLastRow) || expectedLastRow < 2) return null;
+    if (trace) { trace.indexMetadataMs = 0; trace.revisionFastPath = true; trace.rawBoundaryMs = 0; }
+    return index;
+  }
+  const tMeta = Date.now();
   const indexLastRow = index.getLastRow();
   const indexLastColumn = index.getLastColumn();
   if (trace) trace.indexMetadataMs = Date.now() - tMeta;
   if (indexLastRow !== expectedLastRow || indexLastColumn !== RAW_SALES_COLUMN_COUNT) return null;
-  if (rawRevision && indexRevision && rawRevision === indexRevision) {
-    if (trace) { trace.revisionFastPath = true; trace.rawBoundaryMs = 0; }
-    return index;
-  }
   const rawTrace = trace ? {} : null;
   const t3 = Date.now();
   const rawLastRow = mantulRawLastDataRow_(raw, rawTrace);
