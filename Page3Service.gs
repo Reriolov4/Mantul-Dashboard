@@ -126,21 +126,23 @@ function page34ReadModelCacheVersion_() {
   return Utilities.base64EncodeWebSafe(digest).replace(/=+$/g,'');
 }
 function page34CachedPayload_(prefix,payload,builder,ttlSeconds) {
-  const started=Date.now(),version=page34ReadModelCacheVersion_();
+  const started=Date.now(),versionStarted=Date.now(),version=page34ReadModelCacheVersion_(),versionMs=Date.now()-versionStarted;
   const key=page2CacheKey_('p34_'+prefix,JSON.stringify(payload||{}),version),cache=CacheService.getScriptCache();
-  const lookupStarted=Date.now(),cached=cache.get(key)||page2CacheGetChunked_(cache,key),cacheLookupMs=Date.now()-lookupStarted;
+  const lookupStarted=Date.now(),direct=cache.get(key),cached=direct||page2CacheGetChunked_(cache,key),cacheLookupMs=Date.now()-lookupStarted;
   if(cached){try{
     const result=JSON.parse(cached),diagnostics=result.diagnostics||{};
-    diagnostics.cacheHit=true;diagnostics.cacheLookupMs=cacheLookupMs;diagnostics.totalMs=Date.now()-started;
+    diagnostics.cacheHit=true;diagnostics.cacheLookupMs=cacheLookupMs;diagnostics.cacheVersionMs=versionMs;diagnostics.totalMs=Date.now()-started;
     result.diagnostics=diagnostics;
     ['dataSO','dataSOO'].forEach(k=>{if(result[k]&&result[k].diagnostics){
-      result[k].diagnostics=Object.assign({},result[k].diagnostics,{cacheHit:true,cacheLookupMs:cacheLookupMs,totalMs:Date.now()-started});
+      result[k].diagnostics=Object.assign({},result[k].diagnostics,{cacheHit:true,cacheLookupMs:cacheLookupMs,cacheVersionMs:versionMs,totalMs:Date.now()-started});
     }});
+    Logger.log('MANTUL PAGE3 PAYLOAD CACHE '+JSON.stringify({prefix:prefix,cacheHit:true,cacheLookupMs:cacheLookupMs,cacheVersionMs:versionMs,payloadBytes:cached.length,totalMs:Date.now()-started}));
     return result;
   }catch(err){cache.remove(key);cache.remove(key+'_manifest');}}
+  Logger.log('MANTUL PAGE3 PAYLOAD CACHE '+JSON.stringify({prefix:prefix,cacheHit:false,cacheLookupMs:cacheLookupMs,cacheVersionMs:versionMs,totalMsBeforeBuild:Date.now()-started}));
   const result=builder(),diagnostics=result.diagnostics||{};
-  diagnostics.cacheHit=false;diagnostics.cacheLookupMs=cacheLookupMs;result.diagnostics=diagnostics;
-  try{page2CachePutChunked_(cache,key,JSON.stringify(result),ttlSeconds||120);}catch(err){/* Cache hanya optimasi. */}
+  diagnostics.cacheHit=false;diagnostics.cacheLookupMs=cacheLookupMs;diagnostics.cacheVersionMs=versionMs;result.diagnostics=diagnostics;
+  try{page2CachePutChunked_(cache,key,JSON.stringify(result),ttlSeconds||120);}catch(err){Logger.log('MANTUL PAGE3 PAYLOAD CACHE WRITE ERROR '+String(err&&err.message||err).slice(0,160));}
   return result;
 }
 
