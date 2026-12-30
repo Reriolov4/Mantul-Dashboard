@@ -229,3 +229,13 @@ Page 2/3 runtime logs showed `mantulGetReadyReadIndex_` spending up to 6.7 secon
 - Format ringkas ini hanya dipakai pada grafik tren Page 1; formatter KPI, tabel, tooltip, nilai sumber, agregasi, target, dan perhitungan tidak diubah.
 - Perubahan hanya JavaScript presentasi chart di Scripts.html. Tidak mengubah sheet/data, refresh/rebuild, Page 1 formulas, atau P1_FACT.
 - Source commit: ece822686b78d908c88d57e0c4dc20f30b52d9ad. Menunggu workflow validasi/sinkronisasi dan uji visual.
+
+
+## 2026-12-30 — RAC ON/OFF untuk grafik bulanan Page 2
+
+- Menambahkan kontrol RAC ON/OFF di header grafik TREND BULANAN Page 2 dengan pola segmented toggle.
+- RAC ON (default): nilai bulanan tetap normal seperti perilaku sebelumnya.
+- RAC OFF: pada seri VALUE grafik bulanan saja, kurangi nilai Subbrand DOT dari GMP LSE, GMP LGS, dan DB MBO. Daftar Subbrand DOT: KALPANAX CREAM; KOMIX ADULT; KOMIX KID; MEXTRIL; MIXAGRIP FLU; MIXAGRIP FLU BATUK; NEO ENTROSTOP; PROCOLD FLU BATUK; PROCOLD FLU; PROMAG FORTE; PROMAG SUSPENSION SACHET; PROMAG SUSPENSION BOTOL; PROMAG TABLET; PUYER 16; WAISAN; WOODS SYRUP.
+- Nilai DOT CY dan LY diakumulasikan dalam lintasan agregasi bulanan yang sama dengan nilai bulanan normal. Toggle hanya mengganti seri chart di browser; tidak ada pembacaan server ulang, sheet/index/read model baru, atau refresh data.
+- Filter yang sudah ada tetap menjadi filter awal; pengurangan hanya pada tiga Subdist yang disebutkan dan hanya seri VALUE. AO/EC serta grafik/insight lain tidak diubah.
+- File: Page2Service.gs, Page2Scripts.html, Page2.html. Tidak menyentuh Page 1, Page 3, atau P1_FACT. Source commits: a4cbf744, 634f32d8, f29c5ada, 71ade67c. Menunggu workflow validasi/sinkronisasi dan uji visual.
