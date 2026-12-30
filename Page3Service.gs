@@ -140,7 +140,7 @@ function page34CachedPayload_(prefix,payload,builder,ttlSeconds) {
     return result;
   }catch(err){cache.remove(key);cache.remove(key+'_manifest');}}
   Logger.log('MANTUL PAGE3 PAYLOAD CACHE '+JSON.stringify({prefix:prefix,cacheHit:false,cacheLookupMs:cacheLookupMs,cacheVersionMs:versionMs,totalMsBeforeBuild:Date.now()-started}));
-  const result=builder(),diagnostics=result.diagnostics||{};
+  const result=builder(version),diagnostics=result.diagnostics||{};
   diagnostics.cacheHit=false;diagnostics.cacheLookupMs=cacheLookupMs;diagnostics.cacheVersionMs=versionMs;result.diagnostics=diagnostics;
   try{page2CachePutChunked_(cache,key,JSON.stringify(result),ttlSeconds||120);}catch(err){Logger.log('MANTUL PAGE3 PAYLOAD CACHE WRITE ERROR '+String(err&&err.message||err).slice(0,160));}
   return result;
@@ -171,8 +171,8 @@ function page3BuildMeta_(rows){
  * Cache Page 3 shared filter metadata by the validated P34 source version.
  * A new filter combination should not rebuild identical option lists/date keys.
  */
-function page3CachedStatic_(name,builder,ttlSeconds){
- const started=Date.now(),version=page34ReadModelCacheVersion_(),key=page2CacheKey_('p3static_'+name,'v1',version),cache=CacheService.getScriptCache();
+function page3CachedStatic_(name,builder,ttlSeconds,sourceVersion){
+ const started=Date.now(),version=sourceVersion||page34ReadModelCacheVersion_(),key=page2CacheKey_('p3static_'+name,'v1',version),cache=CacheService.getScriptCache();
  const lookupStarted=Date.now(),cached=cache.get(key)||page2CacheGetChunked_(cache,key),lookupMs=Date.now()-lookupStarted;
  if(cached){try{
   const value=JSON.parse(cached);
@@ -185,7 +185,7 @@ function page3CachedStatic_(name,builder,ttlSeconds){
  Logger.log('MANTUL PAGE3 STATIC CACHE '+JSON.stringify({name:name,cacheHit:false,lookupMs:lookupMs,buildMs:buildMs,writeOk:writeOk,writeError:writeError,itemCount:Array.isArray(value)?value.length:null,totalMs:Date.now()-started}));
  return value;
 }
-function page3CachedMeta_(rows){return page3CachedStatic_('meta',function(){return page3BuildMeta_(rows);},1800);}
+function page3CachedMeta_(rows,sourceVersion){return page3CachedStatic_('meta',function(){return page3BuildMeta_(rows);},1800,sourceVersion);}
 function page3CustomerOptionsUngated_(){
  return page3CachedStatic_('customers',function(){
   const src=page34ReadEventIndex_(),customers=new Set();
@@ -232,9 +232,9 @@ function page3BuildData_(rows,filters,meta){
  return {mode:mode,modeSalesType:mode==='SOO'?'SOO':'Semua',label:'SUBDIST',year:year,months:months,metric:metric,rows:displayRows.slice(0,25),totalRows:displayRows.length,page:1,pageSize:25,totals:totals,monthTotals:monthTotals,summary:summary,matchedSourceRows:matchedSourceRows,noTrxOnly:!!filters.noTrxOnly,noTrxMonth:calendarMonth,source:'P34_EVENT_FACT'};
 }
 function getPage3InitialPayloadUngated_(mode){
- return page34CachedPayload_('p3initial',{mode:page34Mode_(mode)},function(){
+ return page34CachedPayload_('p3initial',{mode:page34Mode_(mode)},function(sourceVersion){
   const started=Date.now(),readStarted=Date.now(),src=page34ReadEventIndex_(),readMs=Date.now()-readStarted;
-  const metaStarted=Date.now(),meta=page3CachedMeta_(src.rows),metaMs=Date.now()-metaStarted;
+  const metaStarted=Date.now(),meta=page3CachedMeta_(src.rows,sourceVersion),metaMs=Date.now()-metaStarted;
   const selectedMode=page34Mode_(mode),year=meta.years.includes('2026')?'2026':meta.years[meta.years.length-1],months=meta.monthsByYear[year]||[];
   const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,{mode:selectedMode,year:year,months:months,page:1,pageSize:25,metric:'value'},meta),aggregateMs=Date.now()-aggregateStarted;
   return {meta:meta,data:data,diagnostics:{source:src.sheet.getName(),sourceRows:src.rows.length,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started}};
@@ -261,9 +261,9 @@ function testPage3ReadProjectionDiagnostics() {
 }
 
 function getPage3OutletDataUngated_(filters){
- return page34CachedPayload_('p3outlet',filters||{},function(){
+ return page34CachedPayload_('p3outlet',filters||{},function(sourceVersion){
   const started=Date.now(),readStarted=Date.now(),src=page34ReadEventIndex_(),readMs=Date.now()-readStarted;
-  const metaStarted=Date.now(),meta=page3CachedMeta_(src.rows),metaMs=Date.now()-metaStarted;
+  const metaStarted=Date.now(),meta=page3CachedMeta_(src.rows,sourceVersion),metaMs=Date.now()-metaStarted;
   const aggregateStarted=Date.now(),data=page3BuildData_(src.rows,filters,meta),aggregateMs=Date.now()-aggregateStarted;
   data.diagnostics={source:src.sheet.getName(),sourceRows:src.rows.length,readMs:readMs,metaMs:metaMs,aggregateMs:aggregateMs,totalMs:Date.now()-started};return data;
  },900);
