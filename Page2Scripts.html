@@ -206,7 +206,7 @@ function page2RenderChartInsights(){
  const monthMetric=(month,key,dotKey)=>{const item=getMonth(month);return (Number(item[key])||0)-(racAdjust?(Number(item[dotKey])||0):0);};
  const sum=(months,key,dotKey)=>months.reduce((total,m)=>total+monthMetric(m,key,dotKey),0);
  const current=lastIndex>=0?monthMetric(k.mtdMonth,metric,'dotValue'):0;
- const previous=lastIndex>0?monthMetric(order[lastIndex-1],lyKey,'dotValueLy'):0;
+ const previous=lastIndex>0?monthMetric(order[lastIndex-1],metric,'dotValue'):0;
  const ytdCY=sum(ytdMonths,metric,'dotValue'),ytdLY=sum(ytdMonths,lyKey,'dotValueLy');
  const avgYtd=ytdMonths.length?ytdCY/ytdMonths.length:0,l3mMonths=lastIndex>0?order.slice(Math.max(0,lastIndex-3),lastIndex):[];
  const l3mTotal=sum(l3mMonths,metric,'dotValue'),avgL3m=l3mMonths.length?l3mTotal/l3mMonths.length:0;
