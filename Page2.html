@@ -16,6 +16,13 @@
 #page2View .p2-menu-actions button{border:1px solid #dbe3ee;background:#f8fafc;color:#1d4ed8;border-radius:7px;padding:6px 8px;font-size:10px;font-weight:700;cursor:pointer}
 #page2View .p2-menu-actions .p2-apply-menu{background:#2563eb;color:#fff;border-color:#2563eb;width:100%}
 #page2View .p2-checklist{display:grid;grid-template-columns:1fr;gap:5px;max-height:230px;overflow:auto;overscroll-behavior:contain}
+
+/* Month menu: keep the action buttons and month rows in one scroll flow.
+   The whole dropdown scrolls; the checklist itself must not become a nested scroller. */
+#page2View #p2MonthFilter>.p2-menu,
+#mantulFilterDrawer #p2MonthFilter>.p2-menu{overflow-y:auto!important;overscroll-behavior:contain!important}
+#page2View #p2MonthFilter>.p2-menu>.p2-checklist,
+#mantulFilterDrawer #p2MonthFilter>.p2-menu>.p2-checklist{max-height:none!important;overflow:visible!important;overscroll-behavior:auto!important}
 #page2View .p2-checkitem{display:flex;align-items:center;gap:7px;min-width:0;margin:0;padding:7px 6px;border:1px solid #e5eaf1;border-radius:7px;color:#334155;font-size:11px;cursor:pointer}
 #page2View .p2-checkitem input{accent-color:#2563eb;margin:0;flex:0 0 auto}
 #page2View .p2-checkitem span{overflow-wrap:anywhere}
