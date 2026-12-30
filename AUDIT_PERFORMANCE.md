@@ -171,3 +171,7 @@ Catatan: ZIP ini berisi source yang diperbarui, bukan hasil deploy ke project Ap
 - Page 2 passes `sh.getParent()` from its existing source sheet; Page 3 passes `context.ss`; the Page 1 dashboard path also passes its already-open `ss` (without changing Page 1 data logic or `P1_FACT`).
 - This removes avoidable duplicate `SpreadsheetApp.openById()` calls on the legacy revision fallback. When `MANTUL_RAW_REVISION` is present, the controlled revision path is unchanged.
 - No sheets, indexes, data, filters, or refresh routines were changed. Runtime improvement is not yet claimed; combined deployment/runtime validation remains pending.
+
+## 2026-12-30 — Skip impossible oversized ScriptCache L1 writes
+
+Runtime diagnostics showed P2_OUTLET_FACT (15.2M JSON chars) and P34_EVENT_FACT_V2 (25.56M JSON chars) exceed the configured ScriptCache L1 capacity (12 chunks / 900k encoded chars). The previous path still gzipped and Base64-encoded these payloads before rejecting them, costing roughly 1.6–2.3 seconds on observed reads. `MantulFastRead.gs` now skips L1 compression immediately for these two known oversized payloads when JSON exceeds 10M chars. Durable GZIP Drive fallback and all read-model data remain unchanged. Runtime impact is pending validation; no sheet, index, RAW data, or P1_FACT changes.
