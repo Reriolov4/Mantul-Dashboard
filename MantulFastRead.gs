@@ -118,7 +118,21 @@ function mantulFastReadJson_(cacheKey, expectedSignature, builderFn, caller) {
         const write = mantulFastCacheWrite_(cacheKey, expectedSignature, text);
         const parseStarted = Date.now();
         const parsed = JSON.parse(text);
-        Logger.log('MANTUL FAST READ ' + JSON.stringify({cacheKey:cacheKey,caller:caller,layer:'DRIVE_FALLBACK',storageFormat:storageFormat,cacheHit:true,l1Reason:l1.reason,driveReadMs:driveReadMs,decodeMs:decodeMs,parseMs:Date.now()-parseStarted,driveBytes:blob.getBytes().length,l1Write:write,driveJsonChars:text.length,elapsedMs:Date.now()-started}));
+        let migration = 'NOT_NEEDED';
+        if (storageFormat !== 'GZIP') {
+          try {
+            const gzipName = 'mantul_fast_cache_' + cacheKey + '.json.gz';
+            const gzipBlob = Utilities.gzip(Utilities.newBlob(text, 'application/json')).setName(gzipName);
+            const gzipFile = DriveApp.createFile(gzipBlob);
+            props.setProperty('MANTUL_FAST_FILE_' + cacheKey, gzipFile.getId());
+            props.setProperty('MANTUL_FAST_FORMAT_' + cacheKey, 'GZIP');
+            try { file.setTrashed(true); } catch (cleanupError) {}
+            migration = 'MIGRATED_TO_GZIP';
+          } catch (migrationError) {
+            migration = 'FAILED:' + String(migrationError && migrationError.message || migrationError);
+          }
+        }
+        Logger.log('MANTUL FAST READ ' + JSON.stringify({cacheKey:cacheKey,caller:caller,layer:'DRIVE_FALLBACK',storageFormat:storageFormat,migration:migration,cacheHit:true,l1Reason:l1.reason,driveReadMs:driveReadMs,decodeMs:decodeMs,parseMs:Date.now()-parseStarted,driveBytes:blob.getBytes().length,l1Write:write,driveJsonChars:text.length,elapsedMs:Date.now()-started}));
         return parsed;
       }
     } catch (e) {
