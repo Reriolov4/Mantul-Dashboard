@@ -35,9 +35,9 @@
 #p3View .p3-menu-actions button:focus-visible,#mantulFilterDrawer .p3-menu-actions button:focus-visible{outline:2px solid #10a37f!important;outline-offset:2px!important}
 #mantulFilterDrawer .p3-filter{position:relative!important;min-width:0!important;z-index:1!important}
 #mantulFilterDrawer .p3-filter.open{z-index:100!important}
-#mantulFilterDrawer .p3-menu{display:none!important;position:relative!important;top:auto!important;left:auto!important;width:100%!important;max-width:100%!important;max-height:min(42vh,320px)!important;margin-top:7px!important;padding:9px!important;overflow:auto!important;border:1px solid var(--mc-line)!important;border-radius:11px!important;background:#fff!important;box-shadow:0 5px 18px #0000000d!important}
+#mantulFilterDrawer .p3-menu{display:none!important;position:relative!important;top:auto!important;left:auto!important;width:100%!important;max-width:100%!important;max-height:min(42vh,320px)!important;margin-top:7px!important;padding:9px!important;overflow:hidden!important;overscroll-behavior:contain!important;border:1px solid var(--mc-line)!important;border-radius:11px!important;background:#fff!important;box-shadow:0 5px 18px #0000000d!important}
 #mantulFilterDrawer .p3-filter.open>.p3-menu{display:block!important}
-#mantulFilterDrawer .p3-checklist{max-height:220px!important;overflow:auto!important;overscroll-behavior:contain!important}
+#mantulFilterDrawer .p3-checklist{display:grid!important;max-height:230px!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;min-height:0!important}
 #p3View .p3-search,#mantulFilterDrawer .p3-search{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;height:33px!important;box-sizing:border-box!important;margin:0 0 8px!important;padding:0 9px!important;border:1px solid #dbe3ee!important;border-radius:8px!important;background:#fff!important;font:inherit!important;font-size:11px!important}
 
 #p3View .p3-filter-card{grid-template-columns:repeat(4,minmax(0,1fr))}
