@@ -179,3 +179,11 @@ Runtime diagnostics showed P2_OUTLET_FACT (15.2M JSON chars) and P34_EVENT_FACT_
 ## 2026-12-30 — Avoid repeated sheet-dimension RPCs on trusted revision path
 
 Page 2/3 runtime logs showed `mantulGetReadyReadIndex_` spending up to 6.7 seconds in `getLastRow()`/`getLastColumn()` despite a matching controlled source revision. The trusted matching-revision path now returns before those dimension RPCs. Page 2 source validation/cache version and Page 3 fact readiness/cache version use published row/column metadata from Script Properties on the controlled path. Legacy/uncontrolled revision checks retain the slower structural validation path. This preserves the existing sheets and data model; runtime validation is pending.
+
+
+## 2026-12-30 — Page 2 month dropdown scroll behavior
+
+- Scoped the change to the Page 2 month filter (#p2MonthFilter) in both the page and shared filter-drawer contexts.
+- The month checklist no longer owns a nested scroll area. The dropdown container is the single scroll container, so the Semua / Reset / YTD / Terapkan action row scrolls together with the month rows instead of remaining visually detached.
+- No month-selection logic, filter payload, aggregation, source data, sheet/index, or Page 1/P1_FACT behavior changed.
+- Runtime/browser verification pending after Apps Script source sync.
