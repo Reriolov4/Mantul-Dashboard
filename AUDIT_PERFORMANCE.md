@@ -158,3 +158,9 @@ Catatan: ZIP ini berisi source yang diperbarui, bukan hasil deploy ke project Ap
 - Saat menyimpan versi baru, file gzip dibuat terlebih dahulu, pointer Script Properties diperbarui setelah file berhasil dibuat, lalu file cache lama dicoba dipindahkan ke trash. Ini menghindari menghapus cache lama sebelum cache baru tersedia.
 - Perubahan hanya menyentuh mekanisme cache teknis. Tidak mengubah data, filter, kalkulasi, schema, sheet, index, P1_FACT, atau proses refresh.
 - Belum ada klaim peningkatan runtime sampai workflow sinkronisasi berhasil dan log cold read berikutnya membuktikan storageFormat GZIP, ukuran driveBytes, serta driveReadMs/decodeMs.
+
+## Migrasi cache Drive lama saat dibaca (30 Desember 2026)
+
+- Pengujian setelah deploy gzip masih melaporkan storageFormat PLAIN karena pointer cache Drive yang ada menunjuk ke file JSON lama. Mengubah jalur penulisan saja tidak otomatis mengonversi file cache yang sudah tersimpan.
+- Jalur fallback kini memigrasikan file PLAIN ke blob gzip setelah JSON berhasil dibaca dan diparse. File gzip dibuat terlebih dahulu, pointer Script Properties dan format diperbarui, lalu file lama dipindahkan ke trash. Jika migrasi gagal, data yang sudah berhasil dibaca tetap dikembalikan dan file lama dipertahankan.
+- Pada log berikutnya, bukti migrasi adalah migration:MIGRATED_TO_GZIP; pembacaan berikutnya seharusnya menunjukkan storageFormat:GZIP. Tidak perlu refresh/rebuild data.
