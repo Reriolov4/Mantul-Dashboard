@@ -959,6 +959,44 @@ main.wrap .kpis .kvalue.ach-blue, main.wrap .sbu-stats .sbu-stat b.ach-blue, mai
  outline:2px solid #10a37f!important;outline-offset:1px!important;
 }#mantulFilterDrawer .month-checks, #mantulFilterDrawer .p2-checklist, #mantulFilterDrawer .p3-checklist{
  gap:6px!important;min-width:0!important;
+}/* Page 2 shared drawer: keep menu controls fixed and scroll only the option list.
+   The filters are moved out of #page2View when the drawer opens, so page-scoped
+   selectors cannot control their overflow in this context. */
+#mantulFilterDrawer .p2-menu{
+ max-height:390px!important;
+ overflow:hidden!important;
+ overscroll-behavior:contain!important;
+}
+#mantulFilterDrawer .p2-checklist{
+ display:grid!important;
+ max-height:230px!important;
+ overflow-y:auto!important;
+ overflow-x:hidden!important;
+ overscroll-behavior:contain!important;
+ min-height:0!important;
+}
+#mantulFilterDrawer .p2-customer-menu{
+ max-height:430px!important;
+ overflow:hidden!important;
+}
+#mantulFilterDrawer .p2-customer-list{
+ display:grid!important;
+ max-height:250px!important;
+ overflow-y:auto!important;
+ overflow-x:hidden!important;
+ overscroll-behavior:contain!important;
+ min-height:0!important;
+}
+#mantulFilterDrawer #p2SubdistFilter .p2-menu{
+ max-height:400px!important;
+ overflow:hidden!important;
+}
+#mantulFilterDrawer #p2Subdists{
+ max-height:300px!important;
+ overflow-y:auto!important;
+ overflow-x:hidden!important;
+ overscroll-behavior:contain!important;
+ min-height:0!important;
 }#mantulFilterShade{
  position:fixed!important;inset:0!important;
  background:rgba(17,24,39,.42)!important;
