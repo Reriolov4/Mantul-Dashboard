@@ -203,3 +203,12 @@ Page 2/3 runtime logs showed `mantulGetReadyReadIndex_` spending up to 6.7 secon
 - Ukuran maksimum mengikuti pola Page 2 yang sudah dipakai pada tampilan halaman (menu reguler 390px, Customer 430px, Subdist 400px; daftar opsi masing-masing 230px, 250px, dan 300px).
 - Hanya CSS Page 2 pada konteks drawer yang berubah. Tidak mengubah Page 1, Page 3, JavaScript, logika filter, data, sheet/index, refresh/rebuild, atau P1_FACT.
 - Menunggu workflow test/source push dan uji visual Web App; belum mengklaim hasil browser.
+
+
+## 2026-12-30 — Penyelarasan one-scroll filter Page 1 dan Page 3
+
+- Menyamakan perilaku filter drawer Page 1 dan Page 3 dengan kontrak scroll Page 2 yang sudah diperbaiki: menu induk tidak menjadi scroll container; hanya daftar opsi yang memiliki scroll vertikal.
+- Page 1: `.month-menu` dikunci overflow hidden dan `.month-checks` menjadi area scroll. Tombol aksi dan pencarian tetap berada di luar daftar opsi.
+- Page 3: `.p3-menu` dikunci overflow hidden dan `.p3-checklist` menjadi area scroll. Customer mendapat batas tinggi daftar tersendiri agar menu tetap terkendali.
+- Perubahan hanya CSS pada shared drawer. Tidak mengubah Page 1 layout/formula, Page 2, Page 3 filter values, JavaScript, sumber data, agregasi, sheet/index, refresh/rebuild, maupun P1_FACT.
+- Source commit: af5db4767a8196c32872bfb98e55037003aab8a0. Verifikasi CSS statis selesai; uji visual Web App/browser tetap diperlukan setelah workflow sinkronisasi sukses.
