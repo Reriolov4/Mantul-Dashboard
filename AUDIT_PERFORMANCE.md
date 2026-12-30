@@ -130,3 +130,12 @@ Catatan: ZIP ini berisi source yang diperbarui, bukan hasil deploy ke project Ap
 - Builder sekarang menerima source version yang sama dan meneruskannya ke `page3CachedMeta_` / `page3CachedStatic_`. Ini menghindari resolusi versi kedua tanpa mengubah filter, sumber data, isi agregasi, atau schema cache.
 - Tidak menambah index, partisi, sheet, atau read model. Tidak menjalankan refresh dan tidak menyentuh P1_FACT.
 - Verifikasi performa runtime belum tersedia; bandingkan log Page 3 berikutnya terutama `metaMs` dan `totalMs`. Targetnya menghilangkan overhead resolusi versi berulang, bukan menganggap angka turun sebelum diuji.
+
+
+## Koreksi status sumber Page 2 dan hasil audit loading (30 Desember 2026)
+
+- `Page2Scripts.html`: status saat Apply sebelumnya menyebut `RAW_DATA_SALES`, padahal endpoint filter membaca `P2_OUTLET_FACT`. Label diperbaiki menjadi `P2_OUTLET_FACT` agar indikator UI tidak menyesatkan.
+- Temuan pembacaan: Page 2 initial memakai `page2Read_(P2_OUTLET_FACT)`; filter cache miss memakai `page2ReadFiltered_`, yang saat ini membaca seluruh `P2_OUTLET_FACT` lalu agregator menerapkan filter. Tidak ada pembacaan RAW langsung pada Apply Page 2.
+- Page 3 initial dan filter memakai `page34ReadEventIndex_`; cache miss mengambil seluruh payload `P34_EVENT_FACT` melalui `mantulFastReadJson_`. Cache ScriptCache L1 tidak dapat menampung payload penuh yang sebelumnya terukur membutuhkan sekitar 2.28 MB Base64, sehingga cold read memakai fallback Drive JSON.
+- Optimasi source-version reuse di Page 3 menghilangkan resolusi versi berulang pada request cache miss, tetapi tidak menghilangkan full read payload. Karena itu belum boleh diklaim sebagai penyelesaian jeda cold Page 3.
+- Tidak ada index/partisi/sheet baru, tidak ada refresh, dan P1_FACT tidak disentuh. Kecepatan runtime perlu diukur setelah deploy; GitHub commit saja bukan bukti percepatan Apps Script.
