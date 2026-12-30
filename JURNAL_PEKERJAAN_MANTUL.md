@@ -3086,3 +3086,13 @@ Pemeriksaan CSS dan markup seluruh filter Page 2 menunjukkan override khusus Bul
 ## 2026-12-30 — Perbaikan scroll dropdown Page 2 di shared filter drawer
 
 Akar masalah: panel filter Page 2 dipindahkan oleh `activeFilter()` ke `#mantulFilterDrawer`, sehingga selector `#page2View .p2-menu` yang mengatur scroll menu tidak lagi berlaku. Aturan umum drawer kemudian membuat menu dan daftar opsi dapat sama-sama menggulir. Ditambahkan CSS khusus drawer agar menu utama tidak menggulir, sementara checklist opsi menjadi satu-satunya scroll area; aturan terpisah juga diterapkan pada Customer Pareto dan Subdist. Tombol aksi serta kolom pencarian tetap terlihat. Page 1 dan Page 3 tidak diubah; tidak ada perubahan JS/data/sheet/read model/refresh dan P1_FACT tetap tidak disentuh. Menunggu sinkronisasi serta uji visual Web App.
+
+
+## 2026-12-30 — Uji penyelarasan scroll filter Page 1/2/3
+
+- Menindaklanjuti persetujuan uji penyamaan perilaku filter lintas halaman.
+- Menambahkan aturan drawer khusus Page 1 dan Page 3 agar menu induk tidak ikut scroll dan hanya checklist opsi yang bergulir, mengikuti pola Page 2.
+- Tombol aksi dan pencarian tetap di luar area scroll opsi; batas tinggi daftar Customer dijaga terpisah.
+- Scope CSS-only; tidak menyentuh logika filter, query, data, sheet/index, refresh/rebuild, layout/formula Page 1, atau P1_FACT.
+- Source commit: af5db4767a8196c32872bfb98e55037003aab8a0; audit commit: dc20474b20ab2aea7f1e406b16f71752ad4d2d88.
+- Menunggu hasil workflow GitHub Actions dan uji visual Web App. Belum menyatakan hasil browser tervalidasi.
