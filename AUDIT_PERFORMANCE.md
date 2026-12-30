@@ -257,3 +257,10 @@ Page 2/3 runtime logs showed `mantulGetReadyReadIndex_` spending up to 6.7 secon
 - TREND CUSTOMER BULANAN VALUE kini memiliki agregat DOT per customer/bulan, total RAC, basis LY, dan daftar Top 400 RAC yang disortir berdasarkan nilai setelah pengurangan. RAC OFF mengubah tabel, peringkat, CTR, total, insight, dan grafik customer. CARTON tidak berubah.
 - RAC ON tetap menggunakan agregat normal. Toggle RAC tidak meminta data ulang ke server. Tidak ada sheet/index/read model baru atau refresh data.
 - Scope tidak mengubah daily insight, KPI global, donut, Page 1, Page 3, atau P1_FACT. Sinkronisasi GitHub Actions dan verifikasi runtime/browser masih menunggu hasil workflow.
+
+
+## 2026-12-30 — Page 2 initial matrix metric
+- Page 2 `MATRIX GRAFIK DAN TABEL` now defaults to VALUE on initial load; AO and EC remain available as selectable metrics.
+- The Customer Trend graph/table continues to default to VALUE.
+- UI-only default selection change; no backend, RAW_DATA_SALES, sheet, index, or rebuild changes.
+- Deployment workflow and runtime verification must pass before declaring active in Web App.
