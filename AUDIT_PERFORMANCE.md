@@ -187,3 +187,10 @@ Page 2/3 runtime logs showed `mantulGetReadyReadIndex_` spending up to 6.7 secon
 - The month checklist no longer owns a nested scroll area. The dropdown container is the single scroll container, so the Semua / Reset / YTD / Terapkan action row scrolls together with the month rows instead of remaining visually detached.
 - No month-selection logic, filter payload, aggregation, source data, sheet/index, or Page 1/P1_FACT behavior changed.
 - Runtime/browser verification pending after Apps Script source sync.
+
+## 2026-12-30 — Penyelarasan scroll seluruh dropdown filter Page 2 dengan Page 3
+
+- Pemeriksaan seluruh kontrol menemukan override khusus Bulan yang mematikan scroll mandiri checklist dan membuat seluruh menu menjadi satu area scroll.
+- Override khusus Bulan tersebut dihapus. Semua filter kustom Page 2 kembali memakai pola seperti Page 3: action row dan kolom pencarian berada di luar area scroll checklist; daftar opsi memiliki scroll mandiri.
+- Berlaku untuk Bulan, Tanggal, PIC, Brand, Subbrand, Category, serta Customer (Pareto), termasuk saat kontrol berada di shared filter drawer. Dropdown Tahun Analisis native tidak diubah.
+- Tidak ada perubahan JavaScript, logika filter, data, sheet, read model, atau P1_FACT. Verifikasi visual Web App masih menunggu sinkronisasi dan pengujian.
