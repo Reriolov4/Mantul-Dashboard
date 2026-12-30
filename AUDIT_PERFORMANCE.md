@@ -175,3 +175,7 @@ Catatan: ZIP ini berisi source yang diperbarui, bukan hasil deploy ke project Ap
 ## 2026-12-30 — Skip impossible oversized ScriptCache L1 writes
 
 Runtime diagnostics showed P2_OUTLET_FACT (15.2M JSON chars) and P34_EVENT_FACT_V2 (25.56M JSON chars) exceed the configured ScriptCache L1 capacity (12 chunks / 900k encoded chars). The previous path still gzipped and Base64-encoded these payloads before rejecting them, costing roughly 1.6–2.3 seconds on observed reads. `MantulFastRead.gs` now skips L1 compression immediately for these two known oversized payloads when JSON exceeds 10M chars. Durable GZIP Drive fallback and all read-model data remain unchanged. Runtime impact is pending validation; no sheet, index, RAW data, or P1_FACT changes.
+
+## 2026-12-30 — Avoid repeated sheet-dimension RPCs on trusted revision path
+
+Page 2/3 runtime logs showed `mantulGetReadyReadIndex_` spending up to 6.7 seconds in `getLastRow()`/`getLastColumn()` despite a matching controlled source revision. The trusted matching-revision path now returns before those dimension RPCs. Page 2 source validation/cache version and Page 3 fact readiness/cache version use published row/column metadata from Script Properties on the controlled path. Legacy/uncontrolled revision checks retain the slower structural validation path. This preserves the existing sheets and data model; runtime validation is pending.
