@@ -212,3 +212,12 @@ Page 2/3 runtime logs showed `mantulGetReadyReadIndex_` spending up to 6.7 secon
 - Page 3: `.p3-menu` dikunci overflow hidden dan `.p3-checklist` menjadi area scroll. Customer mendapat batas tinggi daftar tersendiri agar menu tetap terkendali.
 - Perubahan hanya CSS pada shared drawer. Tidak mengubah Page 1 layout/formula, Page 2, Page 3 filter values, JavaScript, sumber data, agregasi, sheet/index, refresh/rebuild, maupun P1_FACT.
 - Source commit: af5db4767a8196c32872bfb98e55037003aab8a0. Verifikasi CSS statis selesai; uji visual Web App/browser tetap diperlukan setelah workflow sinkronisasi sukses.
+
+
+## 2026-12-30 — Fix nested scrolling pada filter Page 3 di shared drawer
+
+- Uji screenshot menunjukkan filter Subbrand dan filter opsi biasa di Page 3 menampilkan dua scrollbar: .p3-menu dan .p3-checklist sama-sama scrollable.
+- Akar masalah: aturan drawer .p3-menu dan .p3-checklist berada di Page3.html, yang dimuat setelah Styles.html; karena selector memiliki spesifisitas setara, aturan Page3 menimpa override yang sebelumnya ditambahkan di Styles.
+- Perbaikan dilakukan langsung pada aturan Page3 yang dimuat belakangan: .p3-menu sekarang overflow:hidden, sedangkan .p3-checklist menjadi satu-satunya area scroll vertikal (230px). Pencarian dan tombol aksi tetap di luar daftar opsi.
+- Customer tetap mempertahankan daftar scroll khususnya; menu induk tetap non-scroll. Tidak mengubah logika filter, JavaScript, data, sheet/index, refresh/rebuild, desain/formula Page 1, atau P1_FACT.
+- Source commit: c35bbafe0c2e415232e2405fb7e9a34fb2c34d1a. Menunggu workflow validasi/sinkronisasi dan uji visual Web App; belum mengklaim hasil browser.
