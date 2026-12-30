@@ -248,3 +248,12 @@ Page 2/3 runtime logs showed `mantulGetReadyReadIndex_` spending up to 6.7 secon
 - AO/EC dan insight harian tidak diubah. Tidak mengubah Page 1, Page 3, maupun `P1_FACT`.
 - Validasi statis: pemeriksaan jalur RAC ON/OFF, pengurangan CY/LY, serta rumus LM/L3M/YTD; validasi browser dan sinkronisasi tetap mengikuti hasil GitHub Actions.
 - Verifikasi angka runtime dan tampilan produksi tetap perlu dilakukan setelah workflow berhasil.
+
+
+## 2026-12-30 — Perluasan RAC ke AO/EC dan TREND CUSTOMER BULANAN
+
+- Agregasi bulanan satu-pass kini menyimpan himpunan AO dan EC non-DOT per bulan untuk CY dan LY. Saat RAC OFF, grafik bulanan dan insight AO/EC memakai himpunan outlet/transaksi yang masih memiliki setidaknya satu baris non-DOT; outlet yang juga membeli produk non-DOT tetap dihitung.
+- VALUE tetap dikurangi nilai baris DOT sesuai daftar Subbrand dan tiga Subdist yang disepakati. AO/EC tidak dikurangi berdasarkan jumlah baris DOT; keduanya dihitung ulang dari identitas outlet dan event non-DOT.
+- TREND CUSTOMER BULANAN VALUE kini memiliki agregat DOT per customer/bulan, total RAC, basis LY, dan daftar Top 400 RAC yang disortir berdasarkan nilai setelah pengurangan. RAC OFF mengubah tabel, peringkat, CTR, total, insight, dan grafik customer. CARTON tidak berubah.
+- RAC ON tetap menggunakan agregat normal. Toggle RAC tidak meminta data ulang ke server. Tidak ada sheet/index/read model baru atau refresh data.
+- Scope tidak mengubah daily insight, KPI global, donut, Page 1, Page 3, atau P1_FACT. Sinkronisasi GitHub Actions dan verifikasi runtime/browser masih menunggu hasil workflow.
