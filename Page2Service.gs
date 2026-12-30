@@ -324,7 +324,7 @@ function page2BuildDashboardData_(filters, sourceRows) {
   const monthly = PAGE2_MONTHS_.map(month => ({month:month,ao:0,aoLy:0,ec:0,ecLy:0,value:0,valueLy:0,dotValue:0,dotValueLy:0}));
   const dotSubbrands = new Set(['KALPANAX CREAM','KOMIX ADULT','KOMIX KID','MEXTRIL','MIXAGRIP FLU','MIXAGRIP FLU BATUK','NEO ENTROSTOP','PROCOLD FLU BATUK','PROCOLD FLU','PROMAG FORTE','PROMAG SUSPENSION SACHET','PROMAG SUSPENSION BOTOL','PROMAG TABLET','PUYER 16','WAISAN','WOODS SYRUP'].map(page2Key_));
   const dotSubdists = new Set(['GMP LSE','GMP LGS','DB MBO']);
-  const monthlySets = PAGE2_MONTHS_.map(() => ({cyAO:new Set(),lyAO:new Set(),cyEC:new Set(),lyEC:new Set(),cyAONonDot:new Set(),lyAONonDot:new Set(),cyECNonDot:new Set(),lyECNonDot:new Set()}));
+  const monthlySets = PAGE2_MONTHS_.map(() => ({cyAO:new Set(),lyAO:new Set(),cyEC:new Set(),lyEC:new Set()}));
   const dailyMap = {cy:{},ly:{}};
   const orderedSelected = periodMonths.slice().sort((a,b) => PAGE2_MONTHS_.indexOf(a)-PAGE2_MONTHS_.indexOf(b));
   let mtdMonth = selectedMonths.length && orderedSelected.length ? orderedSelected[orderedSelected.length - 1] : null;
@@ -373,7 +373,6 @@ function page2BuildDashboardData_(filters, sourceRows) {
     const isCY = y === year;
     const monthIndex = PAGE2_MONTHS_.indexOf(month);
     const value = Number(r[14]) || 0;
-    const isDotRow = dotSubdists.has(page2Key_(r[8])) && dotSubbrands.has(page2Key_(r[3]));
 
     // Normalisasi identitas dan tanggal cukup sekali per transaksi.
     // Sebelumnya page2Day_, page2Date_, outlet(), dan customer() dipanggil
@@ -393,15 +392,11 @@ function page2BuildDashboardData_(filters, sourceRows) {
     // Agregasi bulanan untuk insight YTD/L3M membaca seluruh bulan Jan–Des.
     if (monthIndex >= 0 && customerName && dayKey) {
       monthly[monthIndex][isCY ? 'value' : 'valueLy'] += value;
-      if (isDotRow) monthly[monthIndex][isCY ? 'dotValue' : 'dotValueLy'] += value;
+      if (dotSubdists.has(page2Key_(r[8])) && dotSubbrands.has(page2Key_(r[3]))) monthly[monthIndex][isCY ? 'dotValue' : 'dotValueLy'] += value;
       const ms = monthlySets[monthIndex];
       if (outletKey) {
         (isCY ? ms.cyAO : ms.lyAO).add(outletKey);
         if (ecKey) (isCY ? ms.cyEC : ms.lyEC).add(ecKey);
-        if (!isDotRow) {
-          (isCY ? ms.cyAONonDot : ms.lyAONonDot).add(outletKey);
-          if (ecKey) (isCY ? ms.cyECNonDot : ms.lyECNonDot).add(ecKey);
-        }
       }
     }
 
@@ -461,10 +456,6 @@ function page2BuildDashboardData_(filters, sourceRows) {
     monthly[index].aoLy = sets.lyAO.size;
     monthly[index].ec = sets.cyEC.size;
     monthly[index].ecLy = sets.lyEC.size;
-    monthly[index].aoRac = sets.cyAONonDot.size;
-    monthly[index].aoLyRac = sets.lyAONonDot.size;
-    monthly[index].ecRac = sets.cyECNonDot.size;
-    monthly[index].ecLyRac = sets.lyECNonDot.size;
   });
 
   const groupResult = (dimension, currentBucket, previousBucket) => {
@@ -600,14 +591,12 @@ function page2BuildDashboardData_(filters, sourceRows) {
     allCustomerNames.add(name);
     if(selectedCustomers.size&&!selectedCustomers.has(page2Key_(name)))return;
     const key=page2ExactCompositeKey_([subdist,code]);let item=customerMap.get(key);
-    if(!item){item={name:(latestCustomerNames.get(key)||{}).name||name,subdist:subdist,monthly:{},lyMonthly:{},value:0,lyValue:0,dotValue:0,dotLyValue:0};customerMap.set(key,item);}
+    if(!item){item={name:(latestCustomerNames.get(key)||{}).name||name,subdist:subdist,monthly:{},lyMonthly:{},value:0,lyValue:0};customerMap.set(key,item);}
     const bucket=rowYear===year?item.monthly:item.lyMonthly;
-    if(!bucket[month])bucket[month]={value:0,dotValue:0};
-    const customerValue=Number(r[14])||0,isDotCustomerRow=dotSubdists.has(page2Key_(r[8]))&&dotSubbrands.has(page2Key_(r[3]));
-    bucket[month].value+=customerValue;
-    if(isDotCustomerRow)bucket[month].dotValue+=customerValue;
-    if(rowYear===year&&trendMonthSet.has(month)){item.value+=customerValue;if(isDotCustomerRow)item.dotValue+=customerValue;}
-    if(rowYear===year-1&&trendMonthSet.has(month)){item.lyValue+=customerValue;if(isDotCustomerRow)item.dotLyValue+=customerValue;}
+    if(!bucket[month])bucket[month]={value:0};
+    bucket[month].value+=Number(r[14])||0;
+    if(rowYear===year&&trendMonthSet.has(month))item.value+=Number(r[14])||0;
+    if(rowYear===year-1&&trendMonthSet.has(month))item.lyValue+=Number(r[14])||0;
   });
   const trendLast=trendMonths[trendMonths.length-1]||'',trendIndex=PAGE2_MONTHS_.indexOf(trendLast);
   const priorMonth=trendIndex>=0?PAGE2_MONTHS_[(trendIndex+11)%12]:'';
@@ -622,15 +611,13 @@ function page2BuildDashboardData_(filters, sourceRows) {
     r.grwL3m=prior3Avg?(current-prior3Avg)/Math.abs(prior3Avg)*100:null;
     r.grwYtd=r.lyValue?(r.value-r.lyValue)/Math.abs(r.lyValue)*100:null;
   });
-  const customerTotals={value:customerRows.reduce((a,r)=>a+r.value,0),lyValue:customerRows.reduce((a,r)=>a+r.lyValue,0),racValue:customerRows.reduce((a,r)=>a+(r.value-r.dotValue),0),racLyValue:customerRows.reduce((a,r)=>a+(r.lyValue-r.dotLyValue),0)};
-  const customerMonthlyTotals={},customerLyMonthlyTotals={};trendMonths.forEach(m=>{customerMonthlyTotals[m]={value:0,racValue:0};});PAGE2_MONTHS_.forEach(m=>{customerLyMonthlyTotals[m]={value:0,racValue:0};});
-  customerRows.forEach(r=>{trendMonths.forEach(m=>{customerMonthlyTotals[m].value+=Number(r.monthly[m]?.value)||0;customerMonthlyTotals[m].racValue+=(Number(r.monthly[m]?.value)||0)-(Number(r.monthly[m]?.dotValue)||0);});PAGE2_MONTHS_.forEach(m=>{customerLyMonthlyTotals[m].value+=Number(r.lyMonthly[m]?.value)||0;customerLyMonthlyTotals[m].racValue+=(Number(r.lyMonthly[m]?.value)||0)-(Number(r.lyMonthly[m]?.dotValue)||0);});});
+  const customerTotals={value:customerRows.reduce((a,r)=>a+r.value,0),lyValue:customerRows.reduce((a,r)=>a+r.lyValue,0)};
+  const customerMonthlyTotals={},customerLyMonthlyTotals={};trendMonths.forEach(m=>{customerMonthlyTotals[m]={value:0};});PAGE2_MONTHS_.forEach(m=>{customerLyMonthlyTotals[m]={value:0};});
+  customerRows.forEach(r=>{trendMonths.forEach(m=>{customerMonthlyTotals[m].value+=Number(r.monthly[m]?.value)||0;});PAGE2_MONTHS_.forEach(m=>{customerLyMonthlyTotals[m].value+=Number(r.lyMonthly[m]?.value)||0;});});
   const topValueRows=customerRows.slice().sort((a,b)=>b.value-a.value || a.name.localeCompare(b.name,'id')).slice(0,400);
-  const topValueRacRows=customerRows.slice().sort((a,b)=>(b.value-b.dotValue)-(a.value-a.dotValue)||a.name.localeCompare(b.name,'id')).slice(0,400);
   const customerTrend={months:trendMonths,totalRows:customerRows.length,totals:customerTotals,monthlyTotals:customerMonthlyTotals,lyMonthlyTotals:customerLyMonthlyTotals,
     customers:Array.from(allCustomerNames).sort((a,b)=>a.localeCompare(b,'id')),
-    topValue:topValueRows.map(r=>({...r,ctr:customerTotals.value?r.value/customerTotals.value*100:0})),
-    topValueRac:topValueRacRows.map(r=>({...r,racValue:r.value-r.dotValue,racLyValue:r.lyValue-r.dotLyValue,ctr:customerTotals.racValue?(r.value-r.dotValue)/customerTotals.racValue*100:0})),cartonReady:false};
+    topValue:topValueRows.map(r=>({...r,ctr:customerTotals.value?r.value/customerTotals.value*100:0})),cartonReady:false};
 
   return {
     kpi:{
