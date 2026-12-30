@@ -12,55 +12,89 @@ function mantulFastCacheKey_(cacheKey, expectedSignature) {
 }
 
 function mantulFastCacheRead_(cacheKey, expectedSignature) {
+  const started = Date.now();
+  const result = {hit:false, reason:'L1_MISS_UNKNOWN', manifestMs:0, chunksMs:0, decodeMs:0, chunkCount:0};
   try {
     const cache = CacheService.getScriptCache();
     const base = mantulFastCacheKey_(cacheKey, expectedSignature);
+    let t = Date.now();
     const manifest = cache.get(base + '_N');
+    result.manifestMs = Date.now() - t;
+    if (manifest == null) { result.reason = 'L1_MISS_NO_MANIFEST'; result.elapsedMs = Date.now()-started; return result; }
     const count = Number(manifest);
-    if (!count || count > 12) return null;
+    result.chunkCount = count;
+    if (!Number.isInteger(count) || count < 1 || count > 12) { result.reason = 'L1_MISS_INVALID_COUNT'; result.elapsedMs = Date.now()-started; return result; }
     const keys = [];
     for (let i = 0; i < count; i++) keys.push(base + '_' + i);
+    t = Date.now();
     const parts = cache.getAll(keys);
+    result.chunksMs = Date.now() - t;
+    if (keys.some(k => parts[k] == null)) { result.reason = 'L1_MISS_MISSING_CHUNK'; result.missingChunks = keys.filter(k => parts[k] == null).length; result.elapsedMs = Date.now()-started; return result; }
     const encoded = keys.map(k => parts[k]).join('');
-    if (!encoded || keys.some(k => parts[k] == null)) return null;
+    result.encodedChars = encoded.length;
+    t = Date.now();
     const bytes = Utilities.base64Decode(encoded);
-    return Utilities.ungzip(Utilities.newBlob(bytes, 'application/gzip')).getDataAsString('UTF-8');
+    const json = Utilities.ungzip(Utilities.newBlob(bytes, 'application/gzip')).getDataAsString('UTF-8');
+    result.decodeMs = Date.now() - t;
+    result.hit = true; result.reason = 'L1_HIT'; result.jsonChars = json.length; result.elapsedMs = Date.now()-started;
+    return Object.assign(result, {json:json});
   } catch (e) {
-    return null;
+    result.reason = 'L1_MISS_DECODE_ERROR';
+    result.error = String(e && e.message || e).slice(0,180);
+    result.elapsedMs = Date.now()-started;
+    return result;
   }
 }
 
 function mantulFastCacheWrite_(cacheKey, expectedSignature, json) {
+  const started = Date.now();
+  const result = {ok:false, reason:'L1_WRITE_UNKNOWN'};
   try {
+    result.jsonChars = json.length;
     const blob = Utilities.gzip(Utilities.newBlob(json, 'application/json'));
-    const encoded = Utilities.base64Encode(blob.getBytes());
+    const bytes = blob.getBytes();
+    const encoded = Utilities.base64Encode(bytes);
     const chunkSize = 80000;
     const count = Math.ceil(encoded.length / chunkSize);
-    // Stay below the ScriptCache per-script quota; Drive remains the fallback.
-    if (!count || count > 12 || encoded.length > 900000) return false;
+    result.gzipBytes = bytes.length;
+    result.encodedChars = encoded.length;
+    result.chunkCount = count;
+    if (!count || count > 12 || encoded.length > 900000) {
+      result.reason = 'L1_WRITE_SKIPPED_TOO_LARGE';
+      result.elapsedMs = Date.now()-started;
+      return result;
+    }
     const cache = CacheService.getScriptCache();
     const base = mantulFastCacheKey_(cacheKey, expectedSignature);
     const values = {};
     for (let i = 0; i < count; i++) values[base + '_' + i] = encoded.slice(i * chunkSize, (i + 1) * chunkSize);
     values[base + '_N'] = String(count);
     cache.putAll(values, 600);
-    return true;
+    result.ok = true; result.reason = 'L1_WRITE_OK'; result.elapsedMs = Date.now()-started;
+    return result;
   } catch (e) {
-    return false;
+    result.reason = 'L1_WRITE_EXCEPTION';
+    result.error = String(e && e.message || e).slice(0,180);
+    result.elapsedMs = Date.now()-started;
+    return result;
   }
 }
 
-function mantulFastReadJson_(cacheKey, expectedSignature, builderFn) {
+function mantulFastReadJson_(cacheKey, expectedSignature, builderFn, caller) {
   const started = Date.now();
-  const fastCached = mantulFastCacheRead_(cacheKey, expectedSignature);
-  if (fastCached) {
+  caller = caller || 'UNSPECIFIED';
+  const l1 = mantulFastCacheRead_(cacheKey, expectedSignature);
+  if (l1.hit) {
+    const parseStarted = Date.now();
     try {
-      const parsed = JSON.parse(fastCached);
-      Logger.log('MANTUL FAST READ ' + JSON.stringify({cacheKey:cacheKey,layer:'SCRIPT_CACHE_GZIP',cacheHit:true,elapsedMs:Date.now()-started}));
+      const parsed = JSON.parse(l1.json);
+      Logger.log('MANTUL FAST READ ' + JSON.stringify({cacheKey:cacheKey,caller:caller,layer:'SCRIPT_CACHE_GZIP',cacheHit:true,l1Reason:l1.reason,chunkCount:l1.chunkCount,encodedChars:l1.encodedChars,jsonChars:l1.jsonChars,manifestMs:l1.manifestMs,chunksMs:l1.chunksMs,decodeMs:l1.decodeMs,parseMs:Date.now()-parseStarted,elapsedMs:Date.now()-started}));
       return parsed;
     } catch (e) {
-      // Invalid or partial cache is ignored; continue to durable fallback.
+      Logger.log('MANTUL FAST READ ' + JSON.stringify({cacheKey:cacheKey,caller:caller,layer:'SCRIPT_CACHE_GZIP',cacheHit:false,l1Reason:'L1_MISS_JSON_PARSE_ERROR',error:String(e && e.message || e).slice(0,180)}));
     }
+  } else {
+    Logger.log('MANTUL FAST READ L1 DIAGNOSTIC ' + JSON.stringify(Object.assign({cacheKey:cacheKey,caller:caller},l1)));
   }
 
   const props = PropertiesService.getScriptProperties();
@@ -68,43 +102,47 @@ function mantulFastReadJson_(cacheKey, expectedSignature, builderFn) {
   const sigPropKey = 'MANTUL_FAST_SIG_' + cacheKey;
   const existingFileId = props.getProperty(filePropKey);
   const existingSig = props.getProperty(sigPropKey);
-
   if (existingFileId && existingSig === expectedSignature) {
     try {
+      const driveStarted = Date.now();
       const file = DriveApp.getFileById(existingFileId);
       const text = file.getBlob().getDataAsString('UTF-8');
+      const driveReadMs = Date.now()-driveStarted;
       if (text) {
-        mantulFastCacheWrite_(cacheKey, expectedSignature, text);
-        Logger.log('MANTUL FAST READ ' + JSON.stringify({cacheKey:cacheKey,layer:'DRIVE_FALLBACK',cacheHit:true,elapsedMs:Date.now()-started}));
-        return JSON.parse(text);
+        const write = mantulFastCacheWrite_(cacheKey, expectedSignature, text);
+        const parseStarted = Date.now();
+        const parsed = JSON.parse(text);
+        Logger.log('MANTUL FAST READ ' + JSON.stringify({cacheKey:cacheKey,caller:caller,layer:'DRIVE_FALLBACK',cacheHit:true,l1Reason:l1.reason,driveReadMs:driveReadMs,parseMs:Date.now()-parseStarted,l1Write:write,driveJsonChars:text.length,elapsedMs:Date.now()-started}));
+        return parsed;
       }
     } catch (e) {
-      // Fall through to rebuild from the validated spreadsheet source.
+      Logger.log('MANTUL FAST READ DRIVE ERROR ' + JSON.stringify({cacheKey:cacheKey,caller:caller,error:String(e && e.message || e).slice(0,180),elapsedMs:Date.now()-started}));
     }
+  } else {
+    Logger.log('MANTUL FAST READ DRIVE SKIP ' + JSON.stringify({cacheKey:cacheKey,caller:caller,filePresent:!!existingFileId,signatureMatch:existingSig===expectedSignature}));
   }
 
+  const buildStarted = Date.now();
   const data = builderFn();
+  const buildMs = Date.now()-buildStarted;
+  let persist = {ok:false,reason:'PERSIST_NOT_ATTEMPTED'};
   try {
     const json = JSON.stringify(data);
     const fileName = 'mantul_fast_cache_' + cacheKey + '.json';
     let file = null;
     if (existingFileId) {
-      try {
-        file = DriveApp.getFileById(existingFileId);
-        file.setContent(json);
-      } catch (e) {
-        file = null;
-      }
+      try { file = DriveApp.getFileById(existingFileId); file.setContent(json); } catch (e) { file = null; }
     }
     if (!file) {
       file = DriveApp.createFile(fileName, json, MimeType.PLAIN_TEXT);
       props.setProperty(filePropKey, file.getId());
     }
     props.setProperty(sigPropKey, expectedSignature);
-    mantulFastCacheWrite_(cacheKey, expectedSignature, json);
+    persist = mantulFastCacheWrite_(cacheKey, expectedSignature, json);
+    Logger.log('MANTUL FAST READ PERSIST ' + JSON.stringify({cacheKey:cacheKey,caller:caller,jsonChars:json.length,l1Write:persist}));
   } catch (e) {
-    // Non-fatal: still return built data.
+    Logger.log('MANTUL FAST READ PERSIST ERROR ' + JSON.stringify({cacheKey:cacheKey,caller:caller,error:String(e && e.message || e).slice(0,180)}));
   }
-  Logger.log('MANTUL FAST READ ' + JSON.stringify({cacheKey:cacheKey,layer:'SHEETS_REBUILD',cacheHit:false,elapsedMs:Date.now()-started}));
+  Logger.log('MANTUL FAST READ ' + JSON.stringify({cacheKey:cacheKey,caller:caller,layer:'SHEETS_REBUILD',cacheHit:false,l1Reason:l1.reason,buildMs:buildMs,elapsedMs:Date.now()-started}));
   return data;
 }
