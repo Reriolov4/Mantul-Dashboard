@@ -58,15 +58,17 @@ function getOrCreateSheet_(name) {
  * Fingerprint perubahan file Spreadsheet. Berbeda dari getLastRow(), nilai ini
  * ikut berubah saat user paste/replace isi sheet dengan jumlah baris yang sama.
  */
-function getDatabaseRevision_() {
+function getDatabaseRevision_(spreadsheet) {
   // Controlled import timestamps cover DATA/P1 updates; RAW revision covers
   // same-row-count replacements that Drive metadata alone cannot identify safely.
   const rawRevision = PropertiesService.getScriptProperties().getProperty('MANTUL_RAW_REVISION') || '';
   const updatedAt = getLastUpdated_() || '';
   if (rawRevision) return 'controlled:' + updatedAt + ':raw:' + rawRevision;
-  // One-time legacy fallback until the first verified read-index migration seeds revision 1.
+  // Reuse the caller's already-open spreadsheet on the legacy metadata fallback.
+  // This avoids a second SpreadsheetApp.openById() within the same request.
   try {
-    return String(DriveApp.getFileById(getDatabase_().getId()).getLastUpdated().getTime());
+    const ss = spreadsheet || getDatabase_();
+    return String(DriveApp.getFileById(ss.getId()).getLastUpdated().getTime());
   } catch (err) {
     return String(updatedAt || 'revision-unavailable');
   }
@@ -86,7 +88,7 @@ function getDashboardData() {
   // Source fingerprint prevents stale Page 1 cache after append-only updates.
   const lastRow = sheet.getLastRow();
   const lastColumn = sheet.getLastColumn();
-  const signature = [ss.getId(), getDatabaseRevision_(), sheet.getParent().getId(), sheet.getSheetId(), lastRow, lastColumn, getLastUpdated_(), sheet.getName() === P1_FACT_SHEET_NAME ? 'P1_FACT' : 'DATA_SALES'].join('|');
+  const signature = [ss.getId(), getDatabaseRevision_(ss), sheet.getParent().getId(), sheet.getSheetId(), lastRow, lastColumn, getLastUpdated_(), sheet.getName() === P1_FACT_SHEET_NAME ? 'P1_FACT' : 'DATA_SALES'].join('|');
   const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, signature, Utilities.Charset.UTF_8);
   const cacheKey = 'dashboard_rows_v6_' + Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '');
   const cache = CacheService.getScriptCache();
