@@ -3124,3 +3124,11 @@ Menambahkan segmented toggle RAC ON/RAC OFF di header TREND BULANAN. RAC ON memp
 - Perubahan hanya di browser renderer; tidak ada server request baru saat tombol RAC ditekan, tidak ada sheet/index baru, dan tidak ada rebuild data.
 - AO/EC, insight harian, Customer Trend, Page 1, Page 3, dan P1_FACT tidak diubah.
 - Menunggu hasil validasi workflow dan pengujian angka pada Web App.
+
+
+## 30 Desember 2026 — RAC Page 2 diperluas ke AO/EC dan Customer Trend
+
+- Menambahkan agregat AO/EC non-DOT pada lintasan bulanan satu-pass, CY dan LY. RAC OFF menghitung outlet dan event yang masih memiliki transaksi non-DOT, bukan mengurangi jumlah baris DOT secara aritmetis.
+- Memperluas RAC VALUE ke TREND CUSTOMER BULANAN: nilai DOT per customer/bulan, total dan LY RAC, Top 400 setelah penyesuaian, CTR, rata-rata, growth, tabel, dan grafik. RAC ON tetap normal; CARTON tidak terpengaruh.
+- Toggle tetap client-side setelah payload awal. Tidak ada request server tambahan saat mengganti RAC, sheet/index/read model baru, atau rebuild.
+- Daily insight, KPI global, donut, Page 1, Page 3, dan P1_FACT tidak disentuh. Menunggu workflow source sync dan uji angka pada Web App.
