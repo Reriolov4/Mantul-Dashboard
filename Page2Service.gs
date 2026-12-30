@@ -321,7 +321,9 @@ function page2BuildDashboardData_(filters, sourceRows) {
 
   const makeBucket = () => ({ao:new Set(),ec:new Set(),groups:{subdist:{},account:{},category:{},subbrand:{},sbu:{},team:{}}});
   const CY = makeBucket(), LY = makeBucket(), CHART_CY = makeBucket(), CHART_LY = makeBucket();
-  const monthly = PAGE2_MONTHS_.map(month => ({month:month,ao:0,aoLy:0,ec:0,ecLy:0,value:0,valueLy:0}));
+  const monthly = PAGE2_MONTHS_.map(month => ({month:month,ao:0,aoLy:0,ec:0,ecLy:0,value:0,valueLy:0,dotValue:0,dotValueLy:0}));
+  const dotSubbrands = new Set(['KALPANAX CREAM','KOMIX ADULT','KOMIX KID','MEXTRIL','MIXAGRIP FLU','MIXAGRIP FLU BATUK','NEO ENTROSTOP','PROCOLD FLU BATUK','PROCOLD FLU','PROMAG FORTE','PROMAG SUSPENSION SACHET','PROMAG SUSPENSION BOTOL','PROMAG TABLET','PUYER 16','WAISAN','WOODS SYRUP'].map(page2Key_));
+  const dotSubdists = new Set(['GMP LSE','GMP LGS','DB MBO']);
   const monthlySets = PAGE2_MONTHS_.map(() => ({cyAO:new Set(),lyAO:new Set(),cyEC:new Set(),lyEC:new Set()}));
   const dailyMap = {cy:{},ly:{}};
   const orderedSelected = periodMonths.slice().sort((a,b) => PAGE2_MONTHS_.indexOf(a)-PAGE2_MONTHS_.indexOf(b));
@@ -390,6 +392,7 @@ function page2BuildDashboardData_(filters, sourceRows) {
     // Agregasi bulanan untuk insight YTD/L3M membaca seluruh bulan Jan–Des.
     if (monthIndex >= 0 && customerName && dayKey) {
       monthly[monthIndex][isCY ? 'value' : 'valueLy'] += value;
+      if (dotSubdists.has(page2Key_(r[8])) && dotSubbrands.has(page2Key_(r[3]))) monthly[monthIndex][isCY ? 'dotValue' : 'dotValueLy'] += value;
       const ms = monthlySets[monthIndex];
       if (outletKey) {
         (isCY ? ms.cyAO : ms.lyAO).add(outletKey);
