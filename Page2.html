@@ -85,6 +85,9 @@
 #page2View .p2-switch{display:flex;gap:3px;background:#f0f4f9;border-radius:20px;padding:3px}
 #page2View .p2-switch button{border:0;background:transparent;color:#53657c;border-radius:18px;padding:5px 10px;font-size:9px;font-weight:800}
 #page2View .p2-switch button.active{background:#2563eb;color:#fff}
+#page2View .p2-rac-switch{flex:0 0 auto;min-width:116px;height:32px;background:#f0f4f9;border-radius:20px;padding:3px;gap:3px}
+#page2View .p2-rac-switch button{height:26px;padding:4px 9px;font-size:9px;border-radius:16px}
+#page2View .p2-rac-switch button.active{background:#fff;color:#14845d;box-shadow:0 1px 3px #0f513230}
 #page2View .p2-donuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
 #page2View .p2-donut-layout{display:grid;grid-template-columns:minmax(135px,1fr) minmax(150px,1.1fr);gap:10px;align-items:center;min-height:245px}
 #page2View .p2-donutbox{height:225px;min-width:0;position:relative}
@@ -250,7 +253,7 @@
  </div>
  <div class="p2-section-title"><h2>MATRIX GRAFIK DAN TABEL</h2><p>Tren kinerja berdasarkan periode terpilih.</p></div>
  <div class="p2-panel-grid">
-  <article class="p2-card"><div class="p2-chart-head"><div><h2>TREND BULANAN</h2><p>Perbandingan tahun berjalan dan tahun lalu.</p></div></div><div class="p2-chartbox"><canvas id="p2MonthlyChart"></canvas></div><div class="p2-insight-grid" id="p2MonthlyInsights"><div class="p2-insight"><small>ACT MTD</small><b id="p2MonthlyActMtd">—</b></div><div class="p2-insight"><small>AVG YTD</small><b id="p2MonthlyAvgYtd">—</b></div><div class="p2-insight"><small>AVG L3M</small><b id="p2MonthlyAvgL3m">—</b></div><div class="p2-insight"><small>GRW LM</small><b id="p2MonthlyGrowthLm">—</b></div><div class="p2-insight"><small>GRW L3M</small><b id="p2MonthlyGrowthL3m">—</b></div><div class="p2-insight"><small>GRW YTD</small><b id="p2MonthlyGrowthYtd">—</b></div></div></article>
+  <article class="p2-card"><div class="p2-chart-head"><div><h2>TREND BULANAN</h2><p>Perbandingan tahun berjalan dan tahun lalu.</p></div><div class="p2-switch p2-rac-switch" id="p2RacSwitch" role="group" aria-label="Pengaturan RAC grafik bulanan"><button type="button" class="active" data-rac="on" aria-pressed="true">RAC ON</button><button type="button" data-rac="off" aria-pressed="false">RAC OFF</button></div></div><div class="p2-chartbox"><canvas id="p2MonthlyChart"></canvas></div><div class="p2-insight-grid" id="p2MonthlyInsights"><div class="p2-insight"><small>ACT MTD</small><b id="p2MonthlyActMtd">—</b></div><div class="p2-insight"><small>AVG YTD</small><b id="p2MonthlyAvgYtd">—</b></div><div class="p2-insight"><small>AVG L3M</small><b id="p2MonthlyAvgL3m">—</b></div><div class="p2-insight"><small>GRW LM</small><b id="p2MonthlyGrowthLm">—</b></div><div class="p2-insight"><small>GRW L3M</small><b id="p2MonthlyGrowthL3m">—</b></div><div class="p2-insight"><small>GRW YTD</small><b id="p2MonthlyGrowthYtd">—</b></div></div></article>
   <article class="p2-card"><div class="p2-chart-head"><div><h2>TREND HARIAN</h2><p>Pergerakan berdasarkan tanggal dalam bulan.</p></div></div><div class="p2-chartbox"><canvas id="p2DailyChart"></canvas></div><div class="p2-insight-grid" id="p2DailyInsights"><div class="p2-insight"><small>ACT MTD</small><b id="p2DailyActMtd">—</b></div><div class="p2-insight"><small>AVG YTD</small><b id="p2DailyAvgYtd">—</b></div><div class="p2-insight"><small>AVG L3M</small><b id="p2DailyAvgL3m">—</b></div><div class="p2-insight"><small>GRW LM</small><b id="p2DailyGrowthLm">—</b></div><div class="p2-insight"><small>GRW L3M</small><b id="p2DailyGrowthL3m">—</b></div><div class="p2-insight"><small>GRW YTD</small><b id="p2DailyGrowthYtd">—</b></div></div></article>
  </div>
 
