@@ -750,10 +750,12 @@ function page2CachePutChunked_(cache, key, value, ttlSeconds) {
   const count = Math.ceil(value.length / chunkSize);
   // Batasi jumlah item agar cache tetap ringan; bila terlalu besar, cache dilewati.
   if (!count || count > 20) return false;
+  const entries = {};
   for (let i = 0; i < count; i++) {
-    cache.put(key + '_' + i, value.slice(i * chunkSize, (i + 1) * chunkSize), ttlSeconds);
+    entries[key + '_' + i] = value.slice(i * chunkSize, (i + 1) * chunkSize);
   }
-  cache.put(key + '_manifest', String(count), ttlSeconds);
+  entries[key + '_manifest'] = String(count);
+  cache.putAll(entries, ttlSeconds);
   return true;
 }
 
@@ -761,10 +763,13 @@ function page2CacheGetChunked_(cache, key) {
   const manifest = cache.get(key + '_manifest');
   if (!manifest) return null;
   const count = Number(manifest);
-  if (!count || count > 20) return null;
+  if (!Number.isInteger(count) || count < 1 || count > 20) return null;
+  const keys = [];
+  for (let i = 0; i < count; i++) keys.push(key + '_' + i);
+  const entries = cache.getAll(keys);
   const parts = [];
   for (let i = 0; i < count; i++) {
-    const part = cache.get(key + '_' + i);
+    const part = entries[keys[i]];
     if (part == null) return null;
     parts.push(part);
   }
