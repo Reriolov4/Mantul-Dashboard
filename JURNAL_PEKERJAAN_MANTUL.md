@@ -3115,3 +3115,12 @@ Menindaklanjuti screenshot grafik Omset 2025 vs 2026 vs Target 2026, label data 
 ## 2026-12-30 — Implementasi RAC ON/OFF grafik bulanan Page 2
 
 Menambahkan segmented toggle RAC ON/RAC OFF di header TREND BULANAN. RAC ON mempertahankan nilai lama. RAC OFF mengurangi nilai penjualan dari 16 Subbrand DOT yang ditentukan berdasarkan Subbrand, hanya untuk GMP LSE, GMP LGS, dan DB MBO. Nilai DOT tahun berjalan dan tahun lalu dihitung saat agregasi bulanan dalam pass yang sama; toggle sisi browser sehingga tidak memanggil ulang server dan tidak menambah sheet/index. Hanya grafik bulanan pada metrik VALUE yang berubah; AO/EC dan komponen lain tetap sama. Tidak menyentuh P1_FACT, Page 1, Page 3. Source commits: a4cbf744, 634f32d8, f29c5ada, 71ade67c.
+
+
+## 30 Desember 2026 — RAC menyelaraskan insight VALUE bulanan Page 2
+- Mengubah insight bulanan agar ACT MTD, AVG YTD, AVG L3M, Growth LM, Growth L3M, dan Growth YTD mengikuti mode RAC pada grafik bulanan.
+- RAC OFF mengurangi DOT dari Subdist yang sedang terpilih; filter ALL tetap mengurangi tiga Subdist sasaran karena nilai DOT dihitung di agregasi yang sama. RAC ON tidak mengurangi DOT.
+- Growth LM membandingkan bulan berjalan CY dengan bulan CY sebelumnya setelah penyesuaian. Growth YTD membandingkan YTD CY dengan YTD LY setelah masing-masing penyesuaian.
+- Perubahan hanya di browser renderer; tidak ada server request baru saat tombol RAC ditekan, tidak ada sheet/index baru, dan tidak ada rebuild data.
+- AO/EC, insight harian, Customer Trend, Page 1, Page 3, dan P1_FACT tidak diubah.
+- Menunggu hasil validasi workflow dan pengujian angka pada Web App.
