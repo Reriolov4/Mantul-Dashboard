@@ -31,12 +31,13 @@ function page2Source_(trace) {
     trace.indexResolveMs = Date.now() - t2;
     trace.indexDetails = indexTrace;
   }
-  const sourceRows = raw ? raw.getLastRow() - 1 : 0;
-  const factReady = fact && fact.getLastRow() > 1 &&
+  const sourceRows = raw
+    ? Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW') || 0) - 1 : 0;
+  const factWritten = Number(props.getProperty('PAGE2_FACT_WRITTEN') || 0);
+  const factReady = fact && factWritten > 0 &&
     props.getProperty('PAGE2_FACT_STATUS') === 'COMPLETE' &&
     props.getProperty('PAGE2_FACT_SOURCE_ID') === ss.getId() &&
-    Number(props.getProperty('PAGE2_FACT_SOURCE_ROWS')) === sourceRows &&
-    Number(props.getProperty('PAGE2_FACT_WRITTEN')) === fact.getLastRow() - 1;
+    Number(props.getProperty('PAGE2_FACT_SOURCE_ROWS')) === sourceRows;
   if (factReady) {
     const actual = fact.getRange(1,1,1,PAGE2_FACT_HEADERS_.length).getDisplayValues()[0].map(page2HeaderKey_);
     const expected = PAGE2_FACT_HEADERS_.map(page2HeaderKey_);
@@ -648,7 +649,9 @@ function page2SourceVersion_(sheet) {
   const spreadsheetId = String(props.getProperty('SPREADSHEET_ID') || DEFAULT_SPREADSHEET_ID || '').trim();
   return [
     'page2-index-v1',
-    spreadsheetId, getDatabaseRevision_(sh.getParent()), sh.getParent().getId(), sh.getSheetId(), sh.getLastRow(), sh.getLastColumn(),
+    spreadsheetId, getDatabaseRevision_(sh.getParent()), sh.getParent().getId(), sh.getSheetId(),
+    sh.getName() === PAGE2_FACT_SHEET_ ? Number(props.getProperty('PAGE2_FACT_WRITTEN') || 0) + 1 : Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW') || sh.getLastRow()),
+    sh.getName() === PAGE2_FACT_SHEET_ ? PAGE2_FACT_HEADERS_.length : RAW_SALES_COLUMN_COUNT,
     props.getProperty('PAGE2_RAW_UPDATED') || 'manual'
   ].join('|');
 }
