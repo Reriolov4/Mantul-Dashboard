@@ -3076,3 +3076,8 @@ Log Versi 345 menunjukkan lonjakan Page 2 karena `indexMetadataMs` sampai 6.718 
 - Perubahan hanya CSS terlingkup pada #p2MonthFilter. Logika pilihan bulan, nilai filter, data, agregasi, sheet/index, Page 1, dan P1_FACT tidak diubah.
 - Commit source: 4f5b5867389a2cc772703b903685c47cda96d3e6. Commit audit performa: 22e62a10014f87924aa6f339f30f0365bf737046.
 - Menunggu workflow test dan clasp push; verifikasi visual browser belum dilakukan.
+
+
+## 2026-12-30 — Koreksi scroll seluruh dropdown filter Page 2
+
+Pemeriksaan CSS dan markup seluruh filter Page 2 menunjukkan override khusus Bulan sebelumnya membuat action row ikut tergulung. Pengguna menegaskan semua filter Page 2 harus berperilaku seperti Page 3. Override tersebut dihapus sehingga checklist opsi kembali menjadi area scroll mandiri, sementara tombol Semua/Reset/YTD/Terapkan dan kolom pencarian berada di luar scroll checklist. Pola berlaku untuk Bulan, Tanggal, PIC, Brand, Subbrand, Category, dan Customer Pareto, termasuk saat filter berada di shared drawer. Tahun Analisis (native select) tidak disentuh. Tidak ada perubahan JS, data, sheet/read model, refresh/rebuild, maupun P1_FACT. Verifikasi visual Web App menunggu sinkronisasi dan uji browser.
