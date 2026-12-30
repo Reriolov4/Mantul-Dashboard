@@ -3110,3 +3110,8 @@ Akar masalah: panel filter Page 2 dipindahkan oleh `activeFilter()` ke `#mantulF
 ## 2026-12-30 — Hilangkan sufiks M pada label grafik Page 1
 
 Menindaklanjuti screenshot grafik Omset 2025 vs 2026 vs Target 2026, label data dan sumbu Y terlalu panjang karena sufiks M/jt dan terlihat bertabrakan. Formatter khusus grafik kini mengubah angka ke skala juta rupiah tanpa sufiks, sehingga label lebih ringkas. Hanya presentasi chart yang berubah; formatter KPI/tabel, data, target, kalkulasi, sheet, dan P1_FACT tidak disentuh. Source commit: ece822686b78d908c88d57e0c4dc20f30b52d9ad; audit commit: 5ef8d2f57890a410ab82c5ffadaa1b0949366701. Workflow dan uji visual menunggu.
+
+
+## 2026-12-30 — Implementasi RAC ON/OFF grafik bulanan Page 2
+
+Menambahkan segmented toggle RAC ON/RAC OFF di header TREND BULANAN. RAC ON mempertahankan nilai lama. RAC OFF mengurangi nilai penjualan dari 16 Subbrand DOT yang ditentukan berdasarkan Subbrand, hanya untuk GMP LSE, GMP LGS, dan DB MBO. Nilai DOT tahun berjalan dan tahun lalu dihitung saat agregasi bulanan dalam pass yang sama; toggle sisi browser sehingga tidak memanggil ulang server dan tidak menambah sheet/index. Hanya grafik bulanan pada metrik VALUE yang berubah; AO/EC dan komponen lain tetap sama. Tidak menyentuh P1_FACT, Page 1, Page 3. Source commits: a4cbf744, 634f32d8, f29c5ada, 71ade67c.
