@@ -89,7 +89,7 @@ function page34ReadEventIndex_(){
        out[i]=r;
       }
       return out;
-     })
+     },'PAGE3_EVENT_INDEX')
     :(function(){
       const n=fact.getLastRow()-1,blocks=[
        {start:0,end:3,values:fact.getRange(2,1,n,4).getValues()},
@@ -170,11 +170,17 @@ function page3BuildMeta_(rows){
  * A new filter combination should not rebuild identical option lists/date keys.
  */
 function page3CachedStatic_(name,builder,ttlSeconds){
- const version=page34ReadModelCacheVersion_(),key=page2CacheKey_('p3static_'+name,'v1',version),cache=CacheService.getScriptCache();
- const cached=cache.get(key)||page2CacheGetChunked_(cache,key);
- if(cached){try{return JSON.parse(cached);}catch(err){cache.remove(key);cache.remove(key+'_manifest');}}
- const value=builder();
- try{page2CachePutChunked_(cache,key,JSON.stringify(value),ttlSeconds||1800);}catch(err){/* Cache hanya optimasi. */}
+ const started=Date.now(),version=page34ReadModelCacheVersion_(),key=page2CacheKey_('p3static_'+name,'v1',version),cache=CacheService.getScriptCache();
+ const lookupStarted=Date.now(),cached=cache.get(key)||page2CacheGetChunked_(cache,key),lookupMs=Date.now()-lookupStarted;
+ if(cached){try{
+  const value=JSON.parse(cached);
+  Logger.log('MANTUL PAGE3 STATIC CACHE '+JSON.stringify({name:name,cacheHit:true,lookupMs:lookupMs,totalMs:Date.now()-started,itemCount:Array.isArray(value)?value.length:null}));
+  return value;
+ }catch(err){cache.remove(key);cache.remove(key+'_manifest');}}
+ const buildStarted=Date.now(),value=builder(),buildMs=Date.now()-buildStarted;
+ let writeOk=false,writeError='';
+ try{page2CachePutChunked_(cache,key,JSON.stringify(value),ttlSeconds||1800);writeOk=true;}catch(err){writeError=String(err&&err.message||err).slice(0,160);}
+ Logger.log('MANTUL PAGE3 STATIC CACHE '+JSON.stringify({name:name,cacheHit:false,lookupMs:lookupMs,buildMs:buildMs,writeOk:writeOk,writeError:writeError,itemCount:Array.isArray(value)?value.length:null,totalMs:Date.now()-started}));
  return value;
 }
 function page3CachedMeta_(rows){return page3CachedStatic_('meta',function(){return page3BuildMeta_(rows);},1800);}
