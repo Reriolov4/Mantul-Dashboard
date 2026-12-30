@@ -3081,3 +3081,8 @@ Log Versi 345 menunjukkan lonjakan Page 2 karena `indexMetadataMs` sampai 6.718 
 ## 2026-12-30 — Koreksi scroll seluruh dropdown filter Page 2
 
 Pemeriksaan CSS dan markup seluruh filter Page 2 menunjukkan override khusus Bulan sebelumnya membuat action row ikut tergulung. Pengguna menegaskan semua filter Page 2 harus berperilaku seperti Page 3. Override tersebut dihapus sehingga checklist opsi kembali menjadi area scroll mandiri, sementara tombol Semua/Reset/YTD/Terapkan dan kolom pencarian berada di luar scroll checklist. Pola berlaku untuk Bulan, Tanggal, PIC, Brand, Subbrand, Category, dan Customer Pareto, termasuk saat filter berada di shared drawer. Tahun Analisis (native select) tidak disentuh. Tidak ada perubahan JS, data, sheet/read model, refresh/rebuild, maupun P1_FACT. Verifikasi visual Web App menunggu sinkronisasi dan uji browser.
+
+
+## 2026-12-30 — Perbaikan scroll dropdown Page 2 di shared filter drawer
+
+Akar masalah: panel filter Page 2 dipindahkan oleh `activeFilter()` ke `#mantulFilterDrawer`, sehingga selector `#page2View .p2-menu` yang mengatur scroll menu tidak lagi berlaku. Aturan umum drawer kemudian membuat menu dan daftar opsi dapat sama-sama menggulir. Ditambahkan CSS khusus drawer agar menu utama tidak menggulir, sementara checklist opsi menjadi satu-satunya scroll area; aturan terpisah juga diterapkan pada Customer Pareto dan Subdist. Tombol aksi serta kolom pencarian tetap terlihat. Page 1 dan Page 3 tidak diubah; tidak ada perubahan JS/data/sheet/read model/refresh dan P1_FACT tetap tidak disentuh. Menunggu sinkronisasi serta uji visual Web App.
