@@ -124,7 +124,7 @@ function page34ReadModelCacheVersion_(resolved) {
     index.getSheetId(),index.getLastRow(),index.getLastColumn(),props.getProperty('MANTUL_READ_INDEX_STATUS')||'',
     props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW')||'',props.getProperty('PAGE34_FACT_STATUS')||'',
     props.getProperty('PAGE34_FACT_SOURCE_ROWS')||'',props.getProperty('PAGE34_FACT_WRITTEN')||'',
-    props.getProperty('PAGE2_RAW_UPDATED')||'',getDatabaseRevision_()];
+    props.getProperty('PAGE2_RAW_UPDATED')||'',getDatabaseRevision_(ss)];
 
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,parts.join('|'),Utilities.Charset.UTF_8);
   return Utilities.base64EncodeWebSafe(digest).replace(/=+$/g,'');
