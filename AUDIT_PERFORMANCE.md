@@ -74,3 +74,22 @@ Tidak ada file source yang dihapus karena semua file tersebut dipanggil atau dib
 6. Periksa khusus CTR matrix Category, Brand, Subbrand, Subdist, dan baris B7/SAKA.
 
 Catatan: ZIP ini berisi source yang diperbarui, bukan hasil deploy ke project Apps Script. Saya tidak melakukan perubahan langsung ke project Google Apps Script atau spreadsheet.
+
+## Optimasi baca Page 2/3 — 30 Desember 2026
+
+### Perubahan tahap 1: compressed ScriptCache L1
+
+- MantulFastRead.gs kini memakai dua lapis cache untuk read model FACT:
+  1. L1 ScriptCache: JSON dikompresi dengan gzip, dipecah menjadi chunk, dan dibaca sekaligus dengan getAll().
+  2. L2 Drive JSON: tetap dipertahankan sebagai fallback tahan-eviction.
+  3. Spreadsheet FACT: tetap menjadi sumber rebuild ketika signature berubah atau cache Drive tidak tersedia.
+- Cache L1 memakai key yang mencakup cacheKey dan expectedSignature; data versi lama tidak dianggap valid untuk signature baru.
+- Cache L1 bersifat best-effort. Jika payload terlalu besar, kuota penuh, atau chunk ter-evict, sistem otomatis lanjut ke Drive/FACT. Cache tidak menjadi sumber kebenaran.
+- Tidak mengubah kalkulasi, filter, bentuk output, isi spreadsheet, P1_FACT, maupun proses rolling refresh.
+
+### Verifikasi dan batasan
+
+- Commit source: ce6890137ff5ddad3112d9a3655412a9bbd32090 pada branch perf/page2-single-pass.
+- Belum dinyatakan lebih cepat sampai pengujian Apps Script aktual selesai.
+- Setelah source tersinkron dan Web App diperbarui, jalankan warm-up cache, lalu bandingkan log MANTUL FAST READ dan diagnostics Page 2/3 pada cold run dan warm run.
+- Tolok ukur utama: readMs, totalMs, sourceResolveMs, cacheHit, dan waktu interaksi filter. Pastikan hasil angka dashboard tetap sama.
