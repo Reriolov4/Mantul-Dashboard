@@ -3063,3 +3063,7 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 ## 2026-12-30 — Skip oversized fact payload L1 compression
 
 After reviewing the 11:59–12:01 runtime logs, confirmed that P2_OUTLET_FACT and P34_EVENT_FACT_V2 are too large for the current ScriptCache L1 limit. Updated `MantulFastRead.gs` to bypass gzip/Base64 L1-write work for these two known oversized payloads (>10M JSON chars), while retaining the durable GZIP Drive cache read path. This is code-only; no refresh/rebuild, no new sheet/index, and P1_FACT is untouched. Commit: `9f97e98a091e839f88ed67ce80ff5dc4c9cbb2ef`. Runtime validation remains pending.
+
+## 2026-12-30 — Optimasi metadata index Page 2/3
+
+Log Versi 345 menunjukkan lonjakan Page 2 karena `indexMetadataMs` sampai 6.718 ms pada kondisi `revisionFastPath:true`. Perubahan berikut dilakukan: `mantulGetReadyReadIndex_` melewati RPC `getLastRow/getLastColumn` jika revision index dan RAW cocok; Page 2 menggunakan metadata row hasil publish untuk validasi source/fact dan cache version; Page 3 menggunakan metadata Script Properties untuk readiness fact dan versi cache. Jalur tanpa revision terkontrol tetap memakai validasi struktur lama. Tidak ada sheet/index baru, tidak ada refresh/rebuild, dan P1_FACT tidak disentuh. Runtime validation pending.
