@@ -51,6 +51,13 @@ function mantulFastCacheWrite_(cacheKey, expectedSignature, json) {
   const result = {ok:false, reason:'L1_WRITE_UNKNOWN'};
   try {
     result.jsonChars = json.length;
+    // These two durable fact payloads are far beyond the ScriptCache L1 budget.
+    // Avoid spending time gzip/Base64-encoding them on every Drive fallback.
+    if ((cacheKey === 'P2_OUTLET_FACT' || cacheKey === 'P34_EVENT_FACT_V2') && json.length > 10000000) {
+      result.reason = 'L1_WRITE_SKIPPED_KNOWN_OVERSIZE';
+      result.elapsedMs = Date.now()-started;
+      return result;
+    }
     const blob = Utilities.gzip(Utilities.newBlob(json, 'application/json'));
     const bytes = blob.getBytes();
     const encoded = Utilities.base64Encode(bytes);
