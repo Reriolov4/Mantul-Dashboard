@@ -3132,3 +3132,10 @@ Menambahkan segmented toggle RAC ON/RAC OFF di header TREND BULANAN. RAC ON memp
 - Memperluas RAC VALUE ke TREND CUSTOMER BULANAN: nilai DOT per customer/bulan, total dan LY RAC, Top 400 setelah penyesuaian, CTR, rata-rata, growth, tabel, dan grafik. RAC ON tetap normal; CARTON tidak terpengaruh.
 - Toggle tetap client-side setelah payload awal. Tidak ada request server tambahan saat mengganti RAC, sheet/index/read model baru, atau rebuild.
 - Daily insight, KPI global, donut, Page 1, Page 3, dan P1_FACT tidak disentuh. Menunggu workflow source sync dan uji angka pada Web App.
+
+
+## 2026-12-30 — Page 2 initial matrix metric
+- Page 2 `MATRIX GRAFIK DAN TABEL` now defaults to VALUE on initial load; AO and EC remain available as selectable metrics.
+- The Customer Trend graph/table continues to default to VALUE.
+- UI-only default selection change; no backend, RAW_DATA_SALES, sheet, index, or rebuild changes.
+- Deployment workflow and runtime verification must pass before declaring active in Web App.
