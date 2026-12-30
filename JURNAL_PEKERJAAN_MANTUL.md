@@ -3051,3 +3051,11 @@ Kirim kedua log. Jangan jalankan runtime backup reader, restore preflight terhad
 - Hasil publish dicetak eksplisit ke Logger dan console agar mudah dibaca di Execution log.
 - Regression assertion memastikan entrypoint tersedia. Source commit `2446625b5510b3a11a226a5c1fe28e0c706a9c0d`; test commit `971696ddca781d232619a117d290b44569711481`.
 - Menunggu GitHub Actions test dan exact step `Push source to Apps Script`. Belum ada publish runtime atau perubahan RAW/P1/INDEX/FACT.
+
+
+## 2026-12-30 — Cache revision lookup optimization
+- Updated `getDatabaseRevision_()` to accept an optional already-open Spreadsheet handle. Legacy Drive metadata fallback now reuses that handle instead of reopening the spreadsheet.
+- Wired Page 2 (`page2SourceVersion_`), Page 3 (`page34ReadModelCacheVersion_`), and existing Page 1 revision caller to pass their resolved spreadsheet.
+- Purpose: reduce redundant database open calls on cold cache/version checks while preserving revision semantics and existing read models.
+- Scope guard: no new index/sheet, no RAW refresh, no P1_FACT writes, and no filter behavior changes.
+- Validation status: source edits committed; workflow and combined runtime validation pending.
