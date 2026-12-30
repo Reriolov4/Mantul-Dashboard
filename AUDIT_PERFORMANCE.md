@@ -239,3 +239,12 @@ Page 2/3 runtime logs showed `mantulGetReadyReadIndex_` spending up to 6.7 secon
 - Nilai DOT CY dan LY diakumulasikan dalam lintasan agregasi bulanan yang sama dengan nilai bulanan normal. Toggle hanya mengganti seri chart di browser; tidak ada pembacaan server ulang, sheet/index/read model baru, atau refresh data.
 - Filter yang sudah ada tetap menjadi filter awal; pengurangan hanya pada tiga Subdist yang disebutkan dan hanya seri VALUE. AO/EC serta grafik/insight lain tidak diubah.
 - File: Page2Service.gs, Page2Scripts.html, Page2.html. Tidak menyentuh Page 1, Page 3, atau P1_FACT. Source commits: a4cbf744, 634f32d8, f29c5ada, 71ade67c. Menunggu workflow validasi/sinkronisasi dan uji visual.
+
+
+## 2026-12-30 — Penyelarasan perhitungan insight VALUE dengan RAC Page 2
+- `Page2Scripts.html` memperbarui `page2RenderChartInsights()` agar ACT MTD, AVG YTD, AVG L3M, Growth LM, Growth L3M, dan Growth YTD memakai nilai yang sama dengan grafik bulanan saat RAC OFF.
+- RAC OFF mengurangi `dotValue` untuk bulan berjalan dan pembanding LM, serta `dotValueLy` untuk basis LY pada perhitungan Growth YTD. RAC ON mempertahankan nilai normal.
+- `dotValue` dan `dotValueLy` sudah disediakan oleh agregasi bulanan satu-pass di `Page2Service.gs`; karena agregasi menghormati filter Subdist, perilaku berlaku konsisten pada ALL maupun pilihan GMP LSE/GMP LGS/DB MBO. Tidak ada pembacaan tambahan, sheet, index, atau read model baru.
+- AO/EC dan insight harian tidak diubah. Tidak mengubah Page 1, Page 3, maupun `P1_FACT`.
+- Validasi statis: pemeriksaan jalur RAC ON/OFF, pengurangan CY/LY, serta rumus LM/L3M/YTD; validasi browser dan sinkronisasi tetap mengikuti hasil GitHub Actions.
+- Verifikasi angka runtime dan tampilan produksi tetap perlu dilakukan setelah workflow berhasil.
