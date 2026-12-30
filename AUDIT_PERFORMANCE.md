@@ -221,3 +221,11 @@ Page 2/3 runtime logs showed `mantulGetReadyReadIndex_` spending up to 6.7 secon
 - Perbaikan dilakukan langsung pada aturan Page3 yang dimuat belakangan: .p3-menu sekarang overflow:hidden, sedangkan .p3-checklist menjadi satu-satunya area scroll vertikal (230px). Pencarian dan tombol aksi tetap di luar daftar opsi.
 - Customer tetap mempertahankan daftar scroll khususnya; menu induk tetap non-scroll. Tidak mengubah logika filter, JavaScript, data, sheet/index, refresh/rebuild, desain/formula Page 1, atau P1_FACT.
 - Source commit: c35bbafe0c2e415232e2405fb7e9a34fb2c34d1a. Menunggu workflow validasi/sinkronisasi dan uji visual Web App; belum mengklaim hasil browser.
+
+
+## 2026-12-30 — Ringkas label grafik tren Page 1 tanpa sufiks M
+
+- Label nilai di atas batang dan label sumbu Y pada grafik Omset 2025 vs 2026 vs Target 2026 kini ditampilkan sebagai angka dalam skala juta rupiah tanpa sufiks M/jt (contoh 2.098, 2.464, 500). Ini mengurangi panjang teks agar label tidak saling bertabrakan.
+- Format ringkas ini hanya dipakai pada grafik tren Page 1; formatter KPI, tabel, tooltip, nilai sumber, agregasi, target, dan perhitungan tidak diubah.
+- Perubahan hanya JavaScript presentasi chart di Scripts.html. Tidak mengubah sheet/data, refresh/rebuild, Page 1 formulas, atau P1_FACT.
+- Source commit: ece822686b78d908c88d57e0c4dc20f30b52d9ad. Menunggu workflow validasi/sinkronisasi dan uji visual.
