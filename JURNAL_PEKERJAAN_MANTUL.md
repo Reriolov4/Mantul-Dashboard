@@ -3105,3 +3105,8 @@ Akar masalah: panel filter Page 2 dipindahkan oleh `activeFilter()` ke `#mantulF
 - Mengubah menu filter drawer Page 3 menjadi non-scroll (overflow hidden); hanya checklist opsi yang scroll vertikal. Search dan tombol aksi tetap diam. Customer tetap menggunakan checklist scroll khususnya.
 - Source commit: c35bbafe0c2e415232e2405fb7e9a34fb2c34d1a; audit commit: d7486ad8e7091dd60d177aca7308e2774bb40ddb.
 - Tidak mengubah filter logic, JS, data, sheet/index, refresh/rebuild, Page 1 formulas/design, atau P1_FACT. Workflow dan uji visual Web App menunggu.
+
+
+## 2026-12-30 — Hilangkan sufiks M pada label grafik Page 1
+
+Menindaklanjuti screenshot grafik Omset 2025 vs 2026 vs Target 2026, label data dan sumbu Y terlalu panjang karena sufiks M/jt dan terlihat bertabrakan. Formatter khusus grafik kini mengubah angka ke skala juta rupiah tanpa sufiks, sehingga label lebih ringkas. Hanya presentasi chart yang berubah; formatter KPI/tabel, data, target, kalkulasi, sheet, dan P1_FACT tidak disentuh. Source commit: ece822686b78d908c88d57e0c4dc20f30b52d9ad; audit commit: 5ef8d2f57890a410ab82c5ffadaa1b0949366701. Workflow dan uji visual menunggu.
