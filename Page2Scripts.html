@@ -202,14 +202,15 @@ function page2RenderChartInsights(){
  // dan sudah mengikuti filter Subdist, sehingga ALL maupun satu Subdist konsisten.
  const getMonth=m=>d.monthly.find(x=>x.month===m)||{};
  const lyKey=metric==='value'?'valueLy':metric==='ao'?'aoLy':'ecLy';
- const racAdjust=p2RacMode==='off'&&metric==='value';
- const monthMetric=(month,key,dotKey)=>{const item=getMonth(month);return (Number(item[key])||0)-(racAdjust?(Number(item[dotKey])||0):0);};
- const sum=(months,key,dotKey)=>months.reduce((total,m)=>total+monthMetric(m,key,dotKey),0);
- const current=lastIndex>=0?monthMetric(k.mtdMonth,metric,'dotValue'):0;
- const previous=lastIndex>0?monthMetric(order[lastIndex-1],metric,'dotValue'):0;
- const ytdCY=sum(ytdMonths,metric,'dotValue'),ytdLY=sum(ytdMonths,lyKey,'dotValueLy');
+ const racAdjust=p2RacMode==='off';
+ const racKey=metric==='ao'?'aoRac':metric==='ec'?'ecRac':'dotValue',racLyKey=metric==='ao'?'aoLyRac':metric==='ec'?'ecLyRac':'dotValueLy';
+ const monthMetric=(month,key,dotKey,racField)=>{const item=getMonth(month);return racAdjust?(metric==='value'?(Number(item[key])||0)-(Number(item[dotKey])||0):(Number(item[racField])||0)):(Number(item[key])||0);};
+ const sum=(months,key,dotKey,racField)=>months.reduce((total,m)=>total+monthMetric(m,key,dotKey,racField),0);
+ const current=lastIndex>=0?monthMetric(k.mtdMonth,metric,'dotValue',racKey):0;
+ const previous=lastIndex>0?monthMetric(order[lastIndex-1],metric,'dotValue',racKey):0;
+ const ytdCY=sum(ytdMonths,metric,'dotValue',racKey),ytdLY=sum(ytdMonths,lyKey,racLyKey,racLyKey);
  const avgYtd=ytdMonths.length?ytdCY/ytdMonths.length:0,l3mMonths=lastIndex>0?order.slice(Math.max(0,lastIndex-3),lastIndex):[];
- const l3mTotal=sum(l3mMonths,metric,'dotValue'),avgL3m=l3mMonths.length?l3mTotal/l3mMonths.length:0;
+ const l3mTotal=sum(l3mMonths,metric,'dotValue',racKey),avgL3m=l3mMonths.length?l3mTotal/l3mMonths.length:0;
  const growth=(now,base)=>base?(now/base-1)*100:(now?null:0);
  const monthlyValues={actMtd:p2SummaryMetric(current,metric),avgYtd:p2SummaryMetric(avgYtd,metric),avgL3m:p2SummaryMetric(avgL3m,metric),growthLm:growth(current,previous),growthL3m:growth(current,avgL3m),growthYtd:growth(ytdCY,ytdLY)};
  ['p2Monthly'].forEach(prefix=>{p2$(prefix+'ActMtd').textContent=monthlyValues.actMtd;p2$(prefix+'AvgYtd').textContent=monthlyValues.avgYtd;p2$(prefix+'AvgL3m').textContent=monthlyValues.avgL3m;p2SetSummaryGrowth(prefix+'GrowthLm',monthlyValues.growthLm);p2SetSummaryGrowth(prefix+'GrowthL3m',monthlyValues.growthL3m);p2SetSummaryGrowth(prefix+'GrowthYtd',monthlyValues.growthYtd);});
@@ -225,7 +226,8 @@ function page2RenderChartInsights(){
 }
 function p2SafeRender_(label,render){try{render();return true;}catch(err){console.error('Page 2 '+label+' gagal dirender:',err);p2RenderErrors.push(label+': '+(err.message||String(err)));const status=p2$('p2Status');if(status)status.textContent='Data KPI dan tabel tetap dimuat; '+label+' gagal: '+(err.message||String(err));return false;}}
 function page2DrawCharts(){p2RenderErrors=[];const d=p2Data,metric=p2MetricValue,monthly=d.monthly.filter(x=>(d.kpi.trendMonths||d.kpi.months||[]).includes(x.month)),lyKey=metric==='value'?'valueLy':metric==='ao'?'aoLy':'ecLy';
- const racAdjust=p2RacMode==='off'&&metric==='value',monthlyLy=monthly.map(x=>(Number(x[lyKey])||0)-(racAdjust?(Number(x.dotValueLy)||0):0)),monthlyCy=monthly.map(x=>(Number(x[metric])||0)-(racAdjust?(Number(x.dotValue)||0):0));
+ const racAdjust=p2RacMode==='off',racKey=metric==='ao'?'aoRac':metric==='ec'?'ecRac':'dotValue',racLyKey=metric==='ao'?'aoLyRac':metric==='ec'?'ecLyRac':'dotValueLy';
+ const monthlyLy=monthly.map(x=>racAdjust?(metric==='value'?(Number(x[lyKey])||0)-(Number(x[racLyKey])||0):(Number(x[racLyKey])||0)):(Number(x[lyKey])||0)),monthlyCy=monthly.map(x=>racAdjust?(metric==='value'?(Number(x[metric])||0)-(Number(x[racKey])||0):(Number(x[racKey])||0)):(Number(x[metric])||0));
  const monthlyValues=[...monthlyLy,...monthlyCy],monthlyMax=Math.max(0,...monthlyValues);
  p2SafeRender_('grafik bulanan',()=>p2Chart('p2MonthlyChart','bar',{labels:monthly.map(x=>x.month),datasets:[{label:String(d.kpi.ly),data:monthlyLy,backgroundColor:'#a5afbd',borderRadius:5},{label:String(d.kpi.year),data:monthlyCy,backgroundColor:'#2563eb',borderRadius:5}]},{layout:{padding:{top:22}},scales:{y:{beginAtZero:true,suggestedMax:monthlyMax*1.16,grid:{display:false,drawBorder:false},ticks:{font:{size:9}}}},plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:9}}},p2ValueLabels:{enabled:true}}}));
  const daily=d.daily||[];
@@ -245,13 +247,15 @@ function p2RenderCustomerTrend(){
   const body=table.querySelector('tbody');if(body)body.innerHTML='<tr><td colspan="'+((trend.months||[]).length+4)+'">Menghitung karton dari P34_EVENT_FACT...</td></tr>';
   p2LoadCustomerTrendCarton();return;
  }
- const allRows=(metric==='carton'?(trend.topCarton||[]):(trend.topValue||[])).slice(0,P2_CUSTOMER_PAGE_SIZE*P2_CUSTOMER_MAX_PAGES),months=trend.months||[];
+ const racCustomer=p2RacMode==='off'&&metric==='value';
+ const sourceRows=metric==='carton'?(trend.topCarton||[]):(racCustomer?(trend.topValueRac||[]):(trend.topValue||[]));
+ const allRows=sourceRows.slice(0,P2_CUSTOMER_PAGE_SIZE*P2_CUSTOMER_MAX_PAGES).map(r=>racCustomer?({...r,value:Number(r.racValue)||0,lyValue:Number(r.racLyValue)||0,monthly:Object.fromEntries(Object.entries(r.monthly||{}).map(([m,v])=>[m,{value:(Number(v.value)||0)-(Number(v.dotValue)||0)}])),lyMonthly:Object.fromEntries(Object.entries(r.lyMonthly||{}).map(([m,v])=>[m,{value:(Number(v.value)||0)-(Number(v.dotValue)||0)}]))}):r),months=trend.months||[];
  const pageCount=Math.max(1,Math.min(P2_CUSTOMER_MAX_PAGES,Math.ceil(allRows.length/P2_CUSTOMER_PAGE_SIZE)));
  p2CustomerTrendPage=Math.max(1,Math.min(pageCount,Number(p2CustomerTrendPage)||1));
  const pageStart=(p2CustomerTrendPage-1)*P2_CUSTOMER_PAGE_SIZE,rows=allRows.slice(pageStart,pageStart+P2_CUSTOMER_PAGE_SIZE);
  const customerBox=p2$('p2Customers');if(customerBox&&Array.isArray(trend.customers)){const count=customerBox.querySelectorAll('input[type="checkbox"]').length;p2Fill('p2Customers',trend.customers,count===0);p2UpdateTriggers();p2ApplyFilterSearch_(p2$('p2CustomerFilter')?.querySelector('[data-p2-search]'));}
- const fmt=v=>metric==='value'?Number(v||0).toLocaleString('id-ID',{maximumFractionDigits:2}):p2Fmt(v),totals=metric==='carton'?trend.cartonTotals:trend.totals;
- const monthlyTotals=metric==='carton'?trend.cartonMonthlyTotals:trend.monthlyTotals;
+ const fmt=v=>metric==='value'?Number(v||0).toLocaleString('id-ID',{maximumFractionDigits:2}):p2Fmt(v),totals=metric==='carton'?trend.cartonTotals:(racCustomer?{value:trend.totals?.racValue||0,lyValue:trend.totals?.racLyValue||0}:trend.totals);
+ const monthlyTotals=metric==='carton'?trend.cartonMonthlyTotals:(racCustomer?Object.fromEntries(Object.entries(trend.monthlyTotals||{}).map(([m,v])=>[m,{value:Number(v.racValue)||0}])):trend.monthlyTotals);
  const total=Number(totals?.[metric])||0;
  const lastMonth=months[months.length-1]||'',lastIndex=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(lastMonth),priorMonth=lastIndex>=0?['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][(lastIndex+11)%12]:'';
  const prior3=lastIndex>=0?[1,2,3].map(n=>['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][(lastIndex-n+12)%12]):[];
