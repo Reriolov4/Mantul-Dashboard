@@ -59,10 +59,11 @@ const PAGE34_FACT_HEADERS_=[
 ];
 function page34FactReady_(ss,index){
  const props=PropertiesService.getScriptProperties(),fact=ss.getSheetByName(PAGE34_FACT_SHEET_);
- if(!fact||fact.getLastRow()<2||props.getProperty('PAGE34_FACT_STATUS')!=='COMPLETE'||
+ const indexRows=Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW')||0)-1;
+ const factWritten=Number(props.getProperty('PAGE34_FACT_WRITTEN')||0);
+ if(!fact||factWritten<1||props.getProperty('PAGE34_FACT_STATUS')!=='COMPLETE'||
   props.getProperty('PAGE34_FACT_SOURCE_ID')!==ss.getId()||
-  Number(props.getProperty('PAGE34_FACT_SOURCE_ROWS'))!==index.getLastRow()-1||
-  Number(props.getProperty('PAGE34_FACT_WRITTEN'))!==fact.getLastRow()-1)return null;
+  Number(props.getProperty('PAGE34_FACT_SOURCE_ROWS'))!==indexRows)return null;
  const actual=fact.getRange(1,1,1,PAGE34_FACT_HEADERS_.length).getDisplayValues()[0].map(page2HeaderKey_);
  if(!PAGE34_FACT_HEADERS_.every((v,i)=>actual[i]===page2HeaderKey_(v)))return null;
  return fact;
@@ -120,8 +121,10 @@ function page34ReadEventIndex_(resolved){
 function page34ReadModelCacheVersion_(resolved) {
   const context=resolved||page34ResolveReadSource_();
   const ss=context.ss,index=context.index,fact=context.fact,source=fact||index,props=PropertiesService.getScriptProperties();
-  const parts=['p34-read-cache-v1',ss.getId(),source.getName(),source.getSheetId(),source.getLastRow(),source.getLastColumn(),
-    index.getSheetId(),index.getLastRow(),index.getLastColumn(),props.getProperty('MANTUL_READ_INDEX_STATUS')||'',
+  const sourceRows=fact?Number(props.getProperty('PAGE34_FACT_WRITTEN')||0)+1:Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW')||0);
+  const sourceCols=fact?PAGE34_FACT_HEADERS_.length:RAW_SALES_COLUMN_COUNT;
+  const parts=['p34-read-cache-v1',ss.getId(),source.getName(),source.getSheetId(),sourceRows,sourceCols,
+    index.getSheetId(),Number(props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW')||0),RAW_SALES_COLUMN_COUNT,props.getProperty('MANTUL_READ_INDEX_STATUS')||'',
     props.getProperty('MANTUL_READ_INDEX_SOURCE_LASTROW')||'',props.getProperty('PAGE34_FACT_STATUS')||'',
     props.getProperty('PAGE34_FACT_SOURCE_ROWS')||'',props.getProperty('PAGE34_FACT_WRITTEN')||'',
     props.getProperty('PAGE2_RAW_UPDATED')||'',getDatabaseRevision_(ss)];
