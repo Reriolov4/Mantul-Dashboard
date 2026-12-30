@@ -139,3 +139,13 @@ Catatan: ZIP ini berisi source yang diperbarui, bukan hasil deploy ke project Ap
 - Page 3 initial dan filter memakai `page34ReadEventIndex_`; cache miss mengambil seluruh payload `P34_EVENT_FACT` melalui `mantulFastReadJson_`. Cache ScriptCache L1 tidak dapat menampung payload penuh yang sebelumnya terukur membutuhkan sekitar 2.28 MB Base64, sehingga cold read memakai fallback Drive JSON.
 - Optimasi source-version reuse di Page 3 menghilangkan resolusi versi berulang pada request cache miss, tetapi tidak menghilangkan full read payload. Karena itu belum boleh diklaim sebagai penyelesaian jeda cold Page 3.
 - Tidak ada index/partisi/sheet baru, tidak ada refresh, dan P1_FACT tidak disentuh. Kecepatan runtime perlu diukur setelah deploy; GitHub commit saja bukan bukti percepatan Apps Script.
+
+
+## Optimasi Page 3 — reuse resolved source pada satu request (30 Desember 2026)
+
+- Bukti runtime 11:17–11:18 WIB: pembacaan `P34_EVENT_FACT_V2` selalu L1 miss karena payload 25.563.615 karakter membutuhkan 29 chunk; L1 menolak payload di atas 12 chunk.
+- Fallback Drive membutuhkan 6.516–6.570 ms, JSON.parse 285–629 ms, dan keseluruhan fast read 8.345–9.330 ms. Penulisan ulang L1 juga ditolak karena ukuran.
+- Cache-version resolution Page 3 sendiri membutuhkan 1.748–2.362 ms. Sebelumnya Page 3 melakukan resolusi database/index/fact untuk membentuk versi cache, lalu mengulang resolusi yang sama ketika builder membaca data pada cache miss.
+- Perubahan ini menyiapkan satu konteks source tervalidasi (spreadsheet, index, fact) per request, lalu menggunakan kembali konteks tersebut untuk menghitung versi cache dan membaca data. Tujuannya menghapus resolusi source ganda dan menjaga versi cache serta data yang dibaca berasal dari resolusi yang sama.
+- Tidak mengubah sumber, filter, metrik, output, sheet, index, P1_FACT, atau proses refresh. Tidak ada refresh/rebuild yang dijalankan.
+- Ini optimasi resolusi source; tidak menghilangkan bottleneck transfer Drive 6,5 detik. Percepatan keseluruhan harus dibuktikan dengan log runtime setelah sinkronisasi dan deployment.
