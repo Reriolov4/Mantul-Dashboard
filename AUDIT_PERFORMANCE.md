@@ -194,3 +194,12 @@ Page 2/3 runtime logs showed `mantulGetReadyReadIndex_` spending up to 6.7 secon
 - Override khusus Bulan tersebut dihapus. Semua filter kustom Page 2 kembali memakai pola seperti Page 3: action row dan kolom pencarian berada di luar area scroll checklist; daftar opsi memiliki scroll mandiri.
 - Berlaku untuk Bulan, Tanggal, PIC, Brand, Subbrand, Category, serta Customer (Pareto), termasuk saat kontrol berada di shared filter drawer. Dropdown Tahun Analisis native tidak diubah.
 - Tidak ada perubahan JavaScript, logika filter, data, sheet, read model, atau P1_FACT. Verifikasi visual Web App masih menunggu sinkronisasi dan pengujian.
+
+
+## 2026-12-30 — Koreksi scroll filter Page 2 saat berada di shared drawer
+
+- Akar masalah terkonfirmasi: ketika tombol Filter dibuka, `activeFilter()` memindahkan panel filter ke `#mantulFilterDrawer`. Selector Page 2 yang sebelumnya hanya diawali `#page2View` tidak lagi cocok setelah pemindahan. Akibatnya aturan drawer umum membiarkan menu Page 2 menjadi scroll container tambahan.
+- Ditambahkan aturan khusus konteks drawer: `.p2-menu` dan `.p2-customer-menu` menjadi wadah non-scroll (`overflow:hidden`), sedangkan `.p2-checklist`, `.p2-customer-list`, dan daftar Subdist menjadi satu-satunya area scroll opsi. Baris aksi dan pencarian tetap di luar daftar yang bergulir.
+- Ukuran maksimum mengikuti pola Page 2 yang sudah dipakai pada tampilan halaman (menu reguler 390px, Customer 430px, Subdist 400px; daftar opsi masing-masing 230px, 250px, dan 300px).
+- Hanya CSS Page 2 pada konteks drawer yang berubah. Tidak mengubah Page 1, Page 3, JavaScript, logika filter, data, sheet/index, refresh/rebuild, atau P1_FACT.
+- Menunggu workflow test/source push dan uji visual Web App; belum mengklaim hasil browser.
