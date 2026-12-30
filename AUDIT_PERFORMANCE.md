@@ -93,3 +93,12 @@ Catatan: ZIP ini berisi source yang diperbarui, bukan hasil deploy ke project Ap
 - Belum dinyatakan lebih cepat sampai pengujian Apps Script aktual selesai.
 - Setelah source tersinkron dan Web App diperbarui, jalankan warm-up cache, lalu bandingkan log MANTUL FAST READ dan diagnostics Page 2/3 pada cold run dan warm run.
 - Tolok ukur utama: readMs, totalMs, sourceResolveMs, cacheHit, dan waktu interaksi filter. Pastikan hasil angka dashboard tetap sama.
+
+
+### Tahap 2: instrumentasi akar masalah ScriptCache — 30 Desember 2026
+
+- `MantulFastRead.gs` mencatat alasan L1 miss secara eksplisit: manifest tidak ada, jumlah chunk tidak valid, chunk hilang, atau kegagalan decode.
+- Log write memuat ukuran JSON, ukuran gzip, panjang Base64, jumlah chunk, durasi, dan alasan penolakan/exception.
+- Log Drive memisahkan durasi baca file dan JSON parse serta mencatat hasil percobaan menulis ulang L1.
+- `Page3Service.gs` memberi label caller `PAGE3_EVENT_INDEX` dan mencatat cache hit/miss, lookup, build, write, serta jumlah opsi customer tanpa mencetak nama customer.
+- Perubahan ini hanya diagnostik; belum membuktikan penyebab sampai log Apps Script setelah sinkronisasi/deploy dikirim dan dianalisis.
