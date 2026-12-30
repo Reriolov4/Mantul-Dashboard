@@ -249,7 +249,8 @@ function p2RenderCustomerTrend(){
  }
  const racCustomer=p2RacMode==='off'&&metric==='value';
  const sourceRows=metric==='carton'?(trend.topCarton||[]):(racCustomer?(trend.topValueRac||[]):(trend.topValue||[]));
- const allRows=sourceRows.slice(0,P2_CUSTOMER_PAGE_SIZE*P2_CUSTOMER_MAX_PAGES).map(r=>racCustomer?({...r,value:Number(r.racValue)||0,lyValue:Number(r.racLyValue)||0,monthly:Object.fromEntries(Object.entries(r.monthly||{}).map(([m,v])=>[m,{value:(Number(v.value)||0)-(Number(v.dotValue)||0)}])),lyMonthly:Object.fromEntries(Object.entries(r.lyMonthly||{}).map(([m,v])=>[m,{value:(Number(v.value)||0)-(Number(v.dotValue)||0)}]))}):r),months=trend.months||[];
+ const months=trend.months||[];
+ const allRows=sourceRows.slice(0,P2_CUSTOMER_PAGE_SIZE*P2_CUSTOMER_MAX_PAGES).map(r=>{if(!racCustomer)return r;const monthly=Object.fromEntries(Object.entries(r.monthly||{}).map(([m,v])=>[m,{value:(Number(v.value)||0)-(Number(v.dotValue)||0)}])),lyMonthly=Object.fromEntries(Object.entries(r.lyMonthly||{}).map(([m,v])=>[m,{value:(Number(v.value)||0)-(Number(v.dotValue)||0)}]));const value=Number(r.racValue)||0,lyValue=Number(r.racLyValue)||0,last=months[months.length-1]||'',idx=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(last),prior=idx>=0?['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][(idx+11)%12]:'',prior3=idx>=0?[1,2,3].map(n=>['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][(idx-n+12)%12]):[],priorValue=m=>['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(m)>idx?Number(lyMonthly[m]?.value)||0:Number(monthly[m]?.value)||0,cur=Number(monthly[last]?.value)||0,prev=priorValue(prior),avg3=prior3.reduce((a,m)=>a+priorValue(m),0)/3,base=lyValue;return {...r,value,lyValue,monthly,lyMonthly,avgYtd:months.length?value/months.length:0,avgL3m:avg3,grwLm:prev?(cur-prev)/Math.abs(prev)*100:null,grwL3m:avg3?(cur-avg3)/Math.abs(avg3)*100:null,grwYtd:base?(value-base)/Math.abs(base)*100:null,ctr:trend.totals?.racValue?(value/trend.totals.racValue*100):0};});
  const pageCount=Math.max(1,Math.min(P2_CUSTOMER_MAX_PAGES,Math.ceil(allRows.length/P2_CUSTOMER_PAGE_SIZE)));
  p2CustomerTrendPage=Math.max(1,Math.min(pageCount,Number(p2CustomerTrendPage)||1));
  const pageStart=(p2CustomerTrendPage-1)*P2_CUSTOMER_PAGE_SIZE,rows=allRows.slice(pageStart,pageStart+P2_CUSTOMER_PAGE_SIZE);
@@ -259,7 +260,7 @@ function p2RenderCustomerTrend(){
  const total=Number(totals?.[metric])||0;
  const lastMonth=months[months.length-1]||'',lastIndex=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(lastMonth),priorMonth=lastIndex>=0?['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][(lastIndex+11)%12]:'';
  const prior3=lastIndex>=0?[1,2,3].map(n=>['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][(lastIndex-n+12)%12]):[];
- const lyMonthlyTotals=metric==='carton'?trend.cartonLyMonthlyTotals:trend.lyMonthlyTotals;
+ const lyMonthlyTotals=metric==='carton'?trend.cartonLyMonthlyTotals:(racCustomer?Object.fromEntries(Object.entries(trend.lyMonthlyTotals||{}).map(([m,v])=>[m,{value:Number(v.racValue)||0}])):trend.lyMonthlyTotals);
  const priorMetric=m=>['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(m)>lastIndex?Number(lyMonthlyTotals?.[m]?.[metric])||0:Number(monthlyTotals?.[m]?.[metric])||0;
  const curMonthTotal=Number(monthlyTotals?.[lastMonth]?.[metric])||0,prevMonthTotal=priorMetric(priorMonth),prior3Avg=prior3.reduce((a,m)=>a+priorMetric(m),0)/3;
  const totalGrwLm=prevMonthTotal?(curMonthTotal-prevMonthTotal)/Math.abs(prevMonthTotal)*100:null,totalGrwL3m=prior3Avg?(curMonthTotal-prior3Avg)/Math.abs(prior3Avg)*100:null;
