@@ -1,7 +1,7 @@
 /**
  * Fast-read Drive JSON cache for large fact tables (P34_EVENT_FACT, P2_OUTLET_FACT).
  * L1: compressed ScriptCache chunks for low-latency repeated reads.
- * L2: Drive JSON file for durable fallback when ScriptCache evicts or payload is too large.
+ * L2: gzip-compressed Drive blob for durable fallback; legacy plain JSON remains readable.
  * Spreadsheet reads remain the rebuild fallback. Cache is never authoritative.
  */
 
@@ -106,13 +106,19 @@ function mantulFastReadJson_(cacheKey, expectedSignature, builderFn, caller) {
     try {
       const driveStarted = Date.now();
       const file = DriveApp.getFileById(existingFileId);
-      const text = file.getBlob().getDataAsString('UTF-8');
-      const driveReadMs = Date.now()-driveStarted;
+      const blob = file.getBlob();
+      const storageFormat = props.getProperty('MANTUL_FAST_FORMAT_' + cacheKey) || 'PLAIN';
+      const decodeStarted = Date.now();
+      const text = storageFormat === 'GZIP'
+        ? Utilities.ungzip(blob).getDataAsString('UTF-8')
+        : blob.getDataAsString('UTF-8');
+      const decodeMs = Date.now()-decodeStarted;
+      const driveReadMs = decodeStarted-driveStarted;
       if (text) {
         const write = mantulFastCacheWrite_(cacheKey, expectedSignature, text);
         const parseStarted = Date.now();
         const parsed = JSON.parse(text);
-        Logger.log('MANTUL FAST READ ' + JSON.stringify({cacheKey:cacheKey,caller:caller,layer:'DRIVE_FALLBACK',cacheHit:true,l1Reason:l1.reason,driveReadMs:driveReadMs,parseMs:Date.now()-parseStarted,l1Write:write,driveJsonChars:text.length,elapsedMs:Date.now()-started}));
+        Logger.log('MANTUL FAST READ ' + JSON.stringify({cacheKey:cacheKey,caller:caller,layer:'DRIVE_FALLBACK',storageFormat:storageFormat,cacheHit:true,l1Reason:l1.reason,driveReadMs:driveReadMs,decodeMs:decodeMs,parseMs:Date.now()-parseStarted,driveBytes:blob.getBytes().length,l1Write:write,driveJsonChars:text.length,elapsedMs:Date.now()-started}));
         return parsed;
       }
     } catch (e) {
@@ -128,18 +134,20 @@ function mantulFastReadJson_(cacheKey, expectedSignature, builderFn, caller) {
   let persist = {ok:false,reason:'PERSIST_NOT_ATTEMPTED'};
   try {
     const json = JSON.stringify(data);
-    const fileName = 'mantul_fast_cache_' + cacheKey + '.json';
-    let file = null;
-    if (existingFileId) {
-      try { file = DriveApp.getFileById(existingFileId); file.setContent(json); } catch (e) { file = null; }
-    }
-    if (!file) {
-      file = DriveApp.createFile(fileName, json, MimeType.PLAIN_TEXT);
-      props.setProperty(filePropKey, file.getId());
-    }
+    const fileName = 'mantul_fast_cache_' + cacheKey + '.json.gz';
+    const gzipBlob = Utilities.gzip(Utilities.newBlob(json, 'application/json')).setName(fileName);
+    const oldFileId = existingFileId;
+    // Write a new compressed file first, then switch the pointer; the previous
+    // cache remains readable if creation fails before the property update.
+    const file = DriveApp.createFile(gzipBlob);
+    props.setProperty(filePropKey, file.getId());
+    props.setProperty('MANTUL_FAST_FORMAT_' + cacheKey, 'GZIP');
     props.setProperty(sigPropKey, expectedSignature);
+    if (oldFileId && oldFileId !== file.getId()) {
+      try { DriveApp.getFileById(oldFileId).setTrashed(true); } catch (cleanupError) {}
+    }
     persist = mantulFastCacheWrite_(cacheKey, expectedSignature, json);
-    Logger.log('MANTUL FAST READ PERSIST ' + JSON.stringify({cacheKey:cacheKey,caller:caller,jsonChars:json.length,l1Write:persist}));
+    Logger.log('MANTUL FAST READ PERSIST ' + JSON.stringify({cacheKey:cacheKey,caller:caller,jsonChars:json.length,gzipBytes:gzipBlob.getBytes().length,storageFormat:'GZIP',l1Write:persist}));
   } catch (e) {
     Logger.log('MANTUL FAST READ PERSIST ERROR ' + JSON.stringify({cacheKey:cacheKey,caller:caller,error:String(e && e.message || e).slice(0,180)}));
   }
