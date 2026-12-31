@@ -25,8 +25,10 @@ function mantulReadOnlyApiResponse_(e) {
     })).setMimeType(ContentService.MimeType.JSON);
   }
   try {
-    var payload = String((e && e.parameter && e.parameter.api) || '').toLowerCase() === 'analysis'
-      ? buildMantulReadOnlyAnalysis_() : buildMantulReadOnlySummary_();
+    var apiMode = String((e && e.parameter && e.parameter.api) || '').toLowerCase();
+    var payload = apiMode === 'analysis' ? buildMantulReadOnlyAnalysis_()
+      : apiMode === 'detail' ? buildMantulReadOnlyDetail_(e)
+      : buildMantulReadOnlySummary_();
     return ContentService.createTextOutput(JSON.stringify(payload))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
@@ -325,4 +327,87 @@ function buildMantulReadOnlyAnalysis_() {
       note:'Page 1 remains sourced from P1_FACT. Page 2 and Page 3 are independently sourced from their active FACT sheets; differences are exposed, not silently reconciled.'
     }
   };
+}
+
+
+/**
+ * DETAIL READ-ONLY API.
+ * ?api=detail&key=...&target=geubrina|restu|all&year=2026&salesType=SOO
+ * Reads RAW_DATA_SALES A:Y only. Returns filtered transaction rows plus
+ * positive/negative/net aggregates. No sheet, cache, property or trigger writes.
+ */
+function buildMantulReadOnlyDetail_(e) {
+  var ss = getDatabase_();
+  var sh = ss.getSheetByName('RAW_DATA_SALES');
+  if (!sh || sh.getLastRow() < 2) throw new Error('RAW_DATA_SALES kosong atau tidak ditemukan.');
+  var params = (e && e.parameter) || {};
+  var target = String(params.target || 'all').trim().toLowerCase();
+  if (['all','geubrina','restu'].indexOf(target) < 0) throw new Error('target harus all, geubrina, atau restu.');
+  var yearFilter = String(params.year || '2026').trim();
+  var salesFilter = String(params.salesType || '').trim().toUpperCase();
+  if (salesFilter && ['SO','SOO'].indexOf(salesFilter) < 0) throw new Error('salesType harus SO atau SOO.');
+  var limit = Math.max(1, Math.min(500, Number(params.limit) || 200));
+  var offset = Math.max(0, Number(params.offset) || 0);
+  var last = sh.getLastRow();
+  var width = Math.max(25, sh.getLastColumn());
+  var headers = sh.getRange(1,1,1,25).getDisplayValues()[0].map(function(x){return String(x).trim().toUpperCase();});
+  var required = ['YEAR','MONTH','DD','KODE ITEM','NAMA ITEM','SUBDIST','CUSTOMER_CODE','CUSTOMER_NAME','VAL','QTY','SALES_TYPE','SUB_DIST','PIC','TEAM','SALESMAN'];
+  required.forEach(function(h){if(headers.indexOf(h)<0)throw new Error('RAW_DATA_SALES missing column '+h);});
+  var ix = {};
+  headers.forEach(function(h,i){ix[h]=i;});
+  function norm(v){return String(v == null ? '' : v).trim().toUpperCase().replace(/\\s+/g,' ');}
+  function isTarget(r) {
+    var pic=norm(r[ix.PIC]), customer=norm(r[ix.CUSTOMER_NAME]);
+    var g=pic.indexOf('GEUBRINA RIZKI')>=0 || customer.indexOf('GEUBRINA RIZKI')>=0;
+    var rest=customer.indexOf('RESTU INDO MEDICA')>=0 || pic.indexOf('RESTU INDO MEDICA')>=0;
+    return target==='geubrina' ? g : target==='restu' ? rest : (g||rest);
+  }
+  function num(v){var n=Number(v);return Number.isFinite(n)?n:0;}
+  function key(v){return String(v == null ? '' : v).trim() || '(Kosong)';}
+  var summary={matchedRows:0,totalValue:0,positiveRows:0,positiveValue:0,negativeRows:0,negativeValue:0,zeroRows:0,bySalesType:{},bySubdist:{},byMonth:{}};
+  var page=[], matchedBefore=0;
+  var batch=4000;
+  for(var start=2;start<=last;start+=batch){
+    var count=Math.min(batch,last-start+1);
+    var values=sh.getRange(start,1,count,25).getValues();
+    values.forEach(function(r,j){
+      if(!isTarget(r))return;
+      var y=String(r[ix.YEAR] == null ? '' : r[ix.YEAR]).trim();
+      if(yearFilter && y!==yearFilter)return;
+      var st=key(r[ix.SALES_TYPE]).toUpperCase();
+      if(salesFilter && st!==salesFilter)return;
+      var val=num(r[ix.VAL]), sub=key(r[ix.SUB_DIST] || r[ix.SUBDIST]);
+      var month=String(r[ix.MONTH] == null ? '' : r[ix.MONTH]).trim();
+      var monthNum=Number(month);
+      if(monthNum>=1&&monthNum<=12)month=('0'+monthNum).slice(-2);
+      var period=y+'-'+month;
+      summary.matchedRows++;
+      summary.totalValue+=val;
+      if(val>0){summary.positiveRows++;summary.positiveValue+=val;}
+      else if(val<0){summary.negativeRows++;summary.negativeValue+=val;}
+      else summary.zeroRows++;
+      function add(map,k){if(!map[k])map[k]={rows:0,value:0,positiveRows:0,positiveValue:0,negativeRows:0,negativeValue:0};var x=map[k];x.rows++;x.value+=val;if(val>0){x.positiveRows++;x.positiveValue+=val;}else if(val<0){x.negativeRows++;x.negativeValue+=val;}}
+      add(summary.bySalesType,st);add(summary.bySubdist,sub);add(summary.byMonth,period);
+      if(matchedBefore>=offset && page.length<limit){
+        var date=y+'-'+month+'-'+('0'+String(r[ix.DD]||'').trim()).slice(-2);
+        page.push({sourceRow:start+j,date:date,year:y,month:month,day:String(r[ix.DD]||''),
+          salesType:st,subdist:sub,pic:key(r[ix.PIC]),team:key(r[ix.TEAM]),salesman:key(r[ix.SALESMAN]),
+          customerCode:key(r[ix.CUSTOMER_CODE]),customerName:key(r[ix.CUSTOMER_NAME]),
+          itemCode:key(r[ix['KODE ITEM']]),itemName:key(r[ix['NAMA ITEM']]),
+          value:val,qty:num(r[ix.QTY])});
+      }
+      matchedBefore++;
+    });
+  }
+  function roundMap(map){Object.keys(map).forEach(function(k){map[k].value=Math.round(map[k].value*100)/100;map[k].positiveValue=Math.round(map[k].positiveValue*100)/100;map[k].negativeValue=Math.round(map[k].negativeValue*100)/100;});}
+  roundMap(summary.bySalesType);roundMap(summary.bySubdist);roundMap(summary.byMonth);
+  summary.totalValue=Math.round(summary.totalValue*100)/100;
+  summary.positiveValue=Math.round(summary.positiveValue*100)/100;
+  summary.negativeValue=Math.round(summary.negativeValue*100)/100;
+  return {ok:true,readOnly:true,source:'RAW_DATA_SALES',target:target,year:yearFilter||'ALL',
+    salesType:salesFilter||'ALL',generatedAt:new Date().toISOString(),summary:summary,
+    pagination:{offset:offset,limit:limit,returned:page.length,totalMatched:summary.matchedRows,
+      hasMore:offset+page.length<summary.matchedRows},
+    transactions:page,
+    note:'Filtered read-only transaction detail. No source sheets or dashboard data were changed.'};
 }
