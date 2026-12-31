@@ -61,33 +61,6 @@ function mantulP1FactTestReadManual_(sheet, startRow, rowCount) {
   return manual;
 }
 
-function mantulP1FactTestApplyManual_(rows, manual) {
-  const seen = new Set();
-  rows.forEach(row => {
-    const key = mantulP1FactTestKey_(row), saved = manual.get(key);
-    if (saved) {
-      row[12] = saved.target;
-      row[13] = saved.be;
-      seen.add(key);
-    }
-  });
-  // Keep manually maintained planning rows even if a refreshed RAW period no
-  // longer contains that exact dimension. Their actual VAL becomes zero.
-  manual.forEach((saved,key) => {
-    if (seen.has(key)) return;
-    const old = key;
-    // The original dimension tuple is retained in the map key's companion row.
-    if (saved.row) {
-      const carried = saved.row.slice();
-      carried[10] = 0;
-      carried[12] = saved.target;
-      carried[13] = saved.be;
-      rows.push(carried);
-    }
-  });
-  return rows;
-}
-
 function mantulP1FactTestRefresh_() {
   const started = Date.now();
   const lock = LockService.getScriptLock();
@@ -160,6 +133,7 @@ function mantulP1FactTestRefresh_() {
         output.push(carried);
       }
     });
+    output.sort((a,b)=>mantulRollingPeriod_(a[0],a[1]).localeCompare(mantulRollingPeriod_(b[0],b[1])));
     const actualValue=output.reduce((sum,row)=>sum+(Number(row[10])||0),0);
     if(!mantulRollingClose_(built.metrics.value,actualValue))
       throw new Error('P1_TEST_ROLLING_VALUE_RECONCILIATION_FAILED');
