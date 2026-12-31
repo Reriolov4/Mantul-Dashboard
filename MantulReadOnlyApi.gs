@@ -57,7 +57,7 @@ function buildMantulReadOnlySummary_() {
     var ix1 = {year:0,month:1,subdist:2,subbrand:3,brand:4,category:5,sbu:6,pic:7,
       pfMonthly:8,pfQuarterly:9,value:10,salesType:11,target:12,be:13};
     var total = {rows:v1.length,value:0,target:0,be:0};
-    var byMonth={}, byBrand={}, bySubdist={}, bySbu={}, bySalesType={};
+    var byMonth={}, byBrand={}, bySubdist={}, bySbu={}, bySalesType={}, bySalesTypeSubdist={};
     function addP1(map,key,row) {
       key = String(key || 'UNKNOWN').trim() || 'UNKNOWN';
       if (!map[key]) map[key] = {rows:0,value:0,target:0,be:0};
@@ -75,9 +75,11 @@ function buildMantulReadOnlySummary_() {
       addP1(bySubdist, r[ix1.subdist], r);
       addP1(bySbu, r[ix1.sbu], r);
       addP1(bySalesType, r[ix1.salesType], r);
+      addP1(bySalesTypeSubdist, String(r[ix1.salesType] || 'UNKNOWN').trim() + ' :: ' + String(r[ix1.subdist] || 'UNKNOWN').trim(), r);
     });
     result.pages.page1 = {source:'P1_FACT',rows:v1.length,total:total,
-      byMonth:byMonth,byBrand:byBrand,bySubdist:bySubdist,bySbu:bySbu,bySalesType:bySalesType};
+      byMonth:byMonth,byBrand:byBrand,bySubdist:bySubdist,bySbu:bySbu,bySalesType:bySalesType,
+      bySalesTypeSubdist:bySalesTypeSubdist};
   } else {
     result.pages.page1 = {available:false,reason:'P1_FACT_EMPTY_OR_MISSING'};
   }
@@ -245,7 +247,7 @@ function buildMantulReadOnlyAnalysis_() {
       value:ix(valueHeader,true),carton:cartonHeader ? ix(cartonHeader,true) : -1,
       source:sourceHeader ? ix(sourceHeader,true) : -1};
     dimensions.forEach(function(d){c[d]=ix(d,false);});
-    var maps = {byDate:{},byMonth:{},dimensions:{}};
+    var maps = {byDate:{},byMonth:{},dimensions:{},bySalesTypeSubdist:{}};
     dimensions.forEach(function(d){maps.dimensions[d]={};});
     var latestDate = '', physicalRows = sh.getLastRow() - 1, sourceRows = 0, totalValue = 0, totalCarton = 0;
     var batch = 2500;
@@ -265,14 +267,18 @@ function buildMantulReadOnlyAnalysis_() {
         dimensions.forEach(function(d) {
           if (c[d] >= 0) add_(maps.dimensions[d],r[c[d]],r,c.value,c.carton,c.source);
         });
+        if (c['SALES TYPE'] >= 0 && c['SUBDIST'] >= 0) {
+          var crossKey = String(r[c['SALES TYPE']] || 'UNKNOWN').trim() + ' :: ' + String(r[c['SUBDIST']] || 'UNKNOWN').trim();
+          add_(maps.bySalesTypeSubdist,crossKey,r,c.value,c.carton,c.source);
+        }
       });
     }
-    finish_(maps.byDate); finish_(maps.byMonth);
+    finish_(maps.byDate); finish_(maps.byMonth); finish_(maps.bySalesTypeSubdist);
     dimensions.forEach(function(d){finish_(maps.dimensions[d]);});
     return {available:true,source:sheetName,physicalRows:physicalRows,sourceRows:sourceRows,
       latestTransactionDate:latestDate,totalValue:Math.round(totalValue*100)/100,
       totalCarton:Math.round(totalCarton*1000)/1000,byDate:maps.byDate,byMonth:maps.byMonth,
-      dimensions:maps.dimensions};
+      dimensions:maps.dimensions,bySalesTypeSubdist:maps.bySalesTypeSubdist};
   }
 
   var page2 = readFact_('P2_OUTLET_FACT',
