@@ -355,7 +355,7 @@ function buildMantulReadOnlyDetail_(e) {
   required.forEach(function(h){if(headers.indexOf(h)<0)throw new Error('RAW_DATA_SALES missing column '+h);});
   var ix = {};
   headers.forEach(function(h,i){ix[h]=i;});
-  function norm(v){return String(v == null ? '' : v).trim().toUpperCase().replace(/\\s+/g,' ');}
+  function norm(v){return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g,' ');}
   function isTarget(r) {
     var pic=norm(r[ix.PIC]), customer=norm(r[ix.CUSTOMER_NAME]);
     var g=pic.indexOf('GEUBRINA RIZKI')>=0 || customer.indexOf('GEUBRINA RIZKI')>=0;
