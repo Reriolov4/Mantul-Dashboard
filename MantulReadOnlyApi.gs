@@ -110,20 +110,64 @@ function buildMantulReadOnlySummary_() {
   var p3 = ss.getSheetByName('P34_EVENT_FACT');
   if (p3 && p3.getLastRow() > 1) {
     var h3=p3.getRange(1,1,1,p3.getLastColumn()).getDisplayValues()[0].map(page2HeaderKey_);
-    var c3={year:h3.indexOf('YEAR'),month:h3.indexOf('MONTH'),subdist:h3.indexOf('SUBDIST'),
-      brand:h3.indexOf('BRAND'),salesType:h3.indexOf('SALES TYPE'),team:h3.indexOf('TEAM'),
-      value:h3.indexOf('VAL'),carton:h3.indexOf('CARTON'),rows:h3.indexOf('SOURCE ROWS')};
+    var c3={year:h3.indexOf('YEAR'),month:h3.indexOf('MONTH'),day:h3.indexOf('DD'),
+      customer:h3.indexOf('CUSTOMER CODE'),subdist:h3.indexOf('SUBDIST'),brand:h3.indexOf('BRAND'),
+      subbrand:h3.indexOf('SUBBRAND'),category:h3.indexOf('CATEGORY'),salesType:h3.indexOf('SALES TYPE'),
+      team:h3.indexOf('TEAM'),salesman:h3.indexOf('SALESMAN'),value:h3.indexOf('VAL'),
+      carton:h3.indexOf('CARTON'),rows:h3.indexOf('SOURCE ROWS')};
     Object.keys(c3).forEach(function(k){if(c3[k]<0)throw new Error('P34_EVENT_FACT missing column '+k);});
     var v3=p3.getRange(2,1,p3.getLastRow()-1,p3.getLastColumn()).getValues();
-    var byType3={},bySubdist3={},byBrand3={},byTeam3={},total3={rows:v3.length,value:0,carton:0,sourceRows:0};
-    function add3(map,key,r){key=String(key||'UNKNOWN');if(!map[key])map[key]={rows:0,value:0,carton:0,sourceRows:0};
-      map[key].rows++;map[key].value+=Number(r[c3.value])||0;map[key].carton+=Number(r[c3.carton])||0;
-      map[key].sourceRows+=Number(r[c3.rows])||0;}
-    v3.forEach(function(r){total3.value+=Number(r[c3.value])||0;total3.carton+=Number(r[c3.carton])||0;
-      total3.sourceRows+=Number(r[c3.rows])||0;add3(byType3,r[c3.salesType],r);add3(bySubdist3,r[c3.subdist],r);
-      add3(byBrand3,r[c3.brand],r);add3(byTeam3,r[c3.team],r);});
+    var byType3={},bySubdist3={},byBrand3={},byTeam3={},byCategory3={},bySubbrand3={},
+      byCategorySubbrand3={},monthlyCategory3={},monthlySubbrand3={},subbrandSubdist3={},
+      subbrandTeam3={},total3={rows:v3.length,value:0,carton:0,sourceRows:0};
+    function add3(map,key,r){
+      key=String(key||'UNKNOWN').trim()||'UNKNOWN';
+      if(!map[key])map[key]={rows:0,value:0,carton:0,sourceRows:0};
+      map[key].rows++;map[key].value+=Number(r[c3.value])||0;
+      map[key].carton+=Number(r[c3.carton])||0;map[key].sourceRows+=Number(r[c3.rows])||0;
+    }
+    function addDim3(map,key,r){
+      key=String(key||'UNKNOWN').trim()||'UNKNOWN';
+      if(!map[key])map[key]={rows:0,value:0,carton:0,sourceRows:0,aoKeys:{},ecKeys:{}};
+      var x=map[key],val=Number(r[c3.value])||0,cart=Number(r[c3.carton])||0;
+      x.rows++;x.value+=val;x.carton+=cart;x.sourceRows+=Number(r[c3.rows])||0;
+      var code=String(r[c3.customer]||'').trim().toUpperCase();
+      var sub=String(r[c3.subdist]||'').trim().toUpperCase();
+      var yr=String(r[c3.year]||''),mo=String(r[c3.month]||''),day=String(r[c3.day]||'');
+      if(code&&code!=='0'&&code!=='OTHERSB'&&code!=='#VALUE!'){
+        x.aoKeys[sub+'|'+code+'|'+yr]=true;
+        x.ecKeys[sub+'|'+code+'|'+yr+'|'+mo+'|'+day]=true;
+      }
+    }
+    v3.forEach(function(r){
+      total3.value+=Number(r[c3.value])||0;total3.carton+=Number(r[c3.carton])||0;
+      total3.sourceRows+=Number(r[c3.rows])||0;
+      add3(byType3,r[c3.salesType],r);add3(bySubdist3,r[c3.subdist],r);
+      add3(byBrand3,r[c3.brand],r);add3(byTeam3,r[c3.team],r);
+      var cat=String(r[c3.category]||'UNKNOWN').trim()||'UNKNOWN';
+      var sb=String(r[c3.subbrand]||'UNKNOWN').trim()||'UNKNOWN';
+      var period=String(r[c3.year])+'-'+('0'+String(r[c3.month])).slice(-2);
+      addDim3(byCategory3,cat,r);addDim3(bySubbrand3,sb,r);
+      addDim3(byCategorySubbrand3,cat+' :: '+sb,r);
+      addDim3(monthlyCategory3,period+' :: '+cat,r);
+      addDim3(monthlySubbrand3,period+' :: '+sb,r);
+      addDim3(subbrandSubdist3,sb+' :: '+String(r[c3.subdist]||'UNKNOWN'),r);
+      addDim3(subbrandTeam3,sb+' :: '+String(r[c3.team]||'UNKNOWN'),r);
+    });
+    function finalizeDim3(map){
+      Object.keys(map).forEach(function(k){
+        map[k].ao=Object.keys(map[k].aoKeys).length;
+        map[k].ec=Object.keys(map[k].ecKeys).length;
+        delete map[k].aoKeys;delete map[k].ecKeys;
+      });
+      return map;
+    }
     result.pages.page3={source:'P34_EVENT_FACT',rows:v3.length,total:total3,
-      bySalesType:byType3,bySubdist:bySubdist3,byBrand:byBrand3,byTeam:byTeam3};
+      bySalesType:byType3,bySubdist:bySubdist3,byBrand:byBrand3,byTeam:byTeam3,
+      byCategory:finalizeDim3(byCategory3),bySubbrand:finalizeDim3(bySubbrand3),
+      byCategorySubbrand:finalizeDim3(byCategorySubbrand3),
+      monthlyByCategory:finalizeDim3(monthlyCategory3),monthlyBySubbrand:finalizeDim3(monthlySubbrand3),
+      bySubbrandSubdist:finalizeDim3(subbrandSubdist3),bySubbrandTeam:finalizeDim3(subbrandTeam3)};
   } else result.pages.page3={available:false,reason:'P34_EVENT_FACT_EMPTY_OR_MISSING'};
 
   result.refresh={salesLastUpdated:p.getProperty('SALES_LAST_UPDATED')||'',
