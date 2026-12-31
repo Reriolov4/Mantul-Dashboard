@@ -151,8 +151,8 @@ function buildMantulReadOnlySummary_() {
       addDim3(byCategorySubbrand3,cat+' :: '+sb,r);
       addDim3(monthlyCategory3,period+' :: '+cat,r);
       addDim3(monthlySubbrand3,period+' :: '+sb,r);
-      addDim3(subbrandSubdist3,sb+' :: '+String(r[c3.subdist]||'UNKNOWN'),r);
-      addDim3(subbrandTeam3,sb+' :: '+String(r[c3.team]||'UNKNOWN'),r);
+      add3(subbrandSubdist3,sb+' :: '+String(r[c3.subdist]||'UNKNOWN'),r);
+      add3(subbrandTeam3,sb+' :: '+String(r[c3.team]||'UNKNOWN'),r);
     });
     function finalizeDim3(map){
       Object.keys(map).forEach(function(k){
@@ -167,7 +167,7 @@ function buildMantulReadOnlySummary_() {
       byCategory:finalizeDim3(byCategory3),bySubbrand:finalizeDim3(bySubbrand3),
       byCategorySubbrand:finalizeDim3(byCategorySubbrand3),
       monthlyByCategory:finalizeDim3(monthlyCategory3),monthlyBySubbrand:finalizeDim3(monthlySubbrand3),
-      bySubbrandSubdist:finalizeDim3(subbrandSubdist3),bySubbrandTeam:finalizeDim3(subbrandTeam3)};
+      bySubbrandSubdist:subbrandSubdist3,bySubbrandTeam:subbrandTeam3};
   } else result.pages.page3={available:false,reason:'P34_EVENT_FACT_EMPTY_OR_MISSING'};
 
   result.refresh={salesLastUpdated:p.getProperty('SALES_LAST_UPDATED')||'',
