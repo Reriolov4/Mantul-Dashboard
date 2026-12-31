@@ -1,5 +1,5 @@
 function doGet(e) {
-  if (e && e.parameter && String(e.parameter.api || '') === 'summary') {
+  if (e && e.parameter && ['summary','analysis'].indexOf(String(e.parameter.api || '').toLowerCase()) >= 0) {
     return mantulReadOnlyApiResponse_(e);
   }
   return HtmlService.createTemplateFromFile('Index')
