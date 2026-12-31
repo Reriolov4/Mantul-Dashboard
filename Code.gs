@@ -101,10 +101,19 @@ function refreshMantulDashboardCore_(admittedLease) {
     // Personal dashboard daily path: RAW -> latest two months -> dashboard.
     // Never launch the historical Bootstrap rebuild from the Refresh button.
     const rolling=mantulRollingRefreshCore_(admittedLease);
+    // P1_FACT_TEST is an isolated RAW-derived test model. A failure here is
+    // reported independently and never rolls back or blocks the P2/P34 refresh.
+    let p1FactTest;
+    try {
+      p1FactTest=mantulP1FactTestRefresh_();
+    } catch (p1TestError) {
+      p1FactTest={ok:false,status:'FAILED',error:String(p1TestError&&p1TestError.message||p1TestError)};
+      Logger.log('P1_FACT_TEST REFRESH FAILED: '+JSON.stringify(p1FactTest));
+    }
     const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'dd MMM yyyy HH:mm');
     props.setProperties({SALES_LAST_UPDATED:stamp,PAGE2_RAW_UPDATED:stamp});
     props.deleteProperty('MANTUL_V2_DATA_STALE');
-    const result=Object.assign({updatedAt:stamp,elapsedMs:Date.now()-started},rolling);
+    const result=Object.assign({},rolling,{updatedAt:stamp,elapsedMs:Date.now()-started,p1FactTest:p1FactTest});
     Logger.log('MANTUL ROLLING REFRESH COMPLETE: '+JSON.stringify(result));
     return result;
   } catch(err) {
