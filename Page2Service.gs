@@ -340,6 +340,9 @@ function page2BuildDashboardData_(filters, sourceRows) {
     mtdMonth = latestIndex >= 0 ? PAGE2_MONTHS_[latestIndex] : null;
   }
   const mtd = {cyAO:new Set(),lyAO:new Set(),cyEC:new Set(),lyEC:new Set()};
+  // Total VALUE sumber untuk bulan donut, dihitung dari baris transaksi sebelum pemecahan dimensi.
+  // Ini menjaga angka tengah identik meski ada label Subbrand kosong atau bucket negatif.
+  let chartValue = 0, chartValueLy = 0;
   const mtdIndex = mtdMonth ? PAGE2_MONTHS_.indexOf(mtdMonth) : -1;
   // Trend Sales selalu kumulatif Januari sampai bulan terakhir yang dipilih.
   // Contoh NOV => JAN-NOV; YTD OCT => JAN-OCT (NOV-DES tidak ditampilkan).
@@ -430,6 +433,7 @@ function page2BuildDashboardData_(filters, sourceRows) {
     // Donut composition hanya untuk bulan terakhir yang dipilih (bulan berjalan pada filter).
     // KPI utama dan tabel tetap mengikuti seluruh bulan yang dipilih.
     if (month === mtdMonth) {
+      if (isCY) chartValue += value; else chartValueLy += value;
       const chartBucket = isCY ? CHART_CY : CHART_LY;
       addGroup(chartBucket, 'subdist', page2Text_(r[8]), outletKey, ecKey, value);
       addGroup(chartBucket, 'account', page2Text_(r[10]), outletKey, ecKey, value);
@@ -625,7 +629,7 @@ function page2BuildDashboardData_(filters, sourceRows) {
       ao:ao,aoLy:aoLy,aoGrowth:page2Growth_(ao,aoLy),
       ec:ec,ecLy:ecLy,ecGrowth:page2Growth_(ec,ecLy),
       aoMTD:aoMTD,aoMTDLY:aoMTDLY,ecMTD:ecMTD,ecMTDLY:ecMTDLY,
-      mtdMonth:mtdMonth,rows:matchedRowCount,
+      mtdMonth:mtdMonth,rows:matchedRowCount,chartValue:chartValue,chartValueLy:chartValueLy,
       trendYtdCY:{ao:trendCY.ao.size,ec:trendCY.ec.size,value:trendCY.value},
       trendYtdLY:{ao:trendLY.ao.size,ec:trendLY.ec.size,value:trendLY.value},
       dailyCYMTD:dailyCYMTD,dailyLYMTD:dailyLYMTD,dailyInsight:dailyInsight
