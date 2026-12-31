@@ -174,3 +174,8 @@ function mantulP1FactTestRefresh_() {
     lock.releaseLock();
   }
 }
+
+/** Manual entry point for the first safe P1_FACT_TEST build. */
+function buildP1FactTestFromRaw() {
+  return mantulP1FactTestRefresh_();
+}
