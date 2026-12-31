@@ -25,7 +25,8 @@ function mantulReadOnlyApiResponse_(e) {
     })).setMimeType(ContentService.MimeType.JSON);
   }
   try {
-    var payload = buildMantulReadOnlySummary_();
+    var payload = String((e && e.parameter && e.parameter.api) || '').toLowerCase() === 'analysis'
+      ? buildMantulReadOnlyAnalysis_() : buildMantulReadOnlySummary_();
     return ContentService.createTextOutput(JSON.stringify(payload))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
@@ -191,4 +192,131 @@ function showMantulReadOnlyApiKeyOnce() {
   }
   Logger.log('MANTUL READ-ONLY API KEY: ' + key);
   return { ok: true, configured: true, message: 'API key ditampilkan di Execution log.' };
+}
+
+
+/**
+ * EXTENDED READ-ONLY ANALYSIS API.
+ * ?api=analysis&key=<API_KEY>
+ * Aggregates all three active pages by time and dashboard dimensions.
+ * Never returns raw rows, customer names, customer codes, or transaction records.
+ */
+function buildMantulReadOnlyAnalysis_() {
+  var base = buildMantulReadOnlySummary_();
+  var ss = getDatabase_();
+  var props = PropertiesService.getScriptProperties();
+
+  function monthKey_(value) {
+    var m = typeof page2Month_ === 'function' ? page2Month_(value) : String(value || '').trim().toUpperCase().slice(0,3);
+    var ix = PAGE2_MONTHS_.indexOf(m);
+    return ix >= 0 ? ('0' + (ix + 1)).slice(-2) : '';
+  }
+  function dateKey_(year, month, day) {
+    var mm = monthKey_(month), dd = Number(day);
+    if (!Number(year) || !mm || !Number.isFinite(dd) || dd < 1 || dd > 31) return '';
+    return String(Number(year)) + '-' + mm + '-' + ('0' + dd).slice(-2);
+  }
+  function blank_() { return {rows:0,sourceRows:0,value:0,carton:0}; }
+  function add_(map, key, row, valueIx, cartonIx, sourceIx) {
+    key = String(key || 'UNKNOWN').trim() || 'UNKNOWN';
+    if (!map[key]) map[key] = blank_();
+    map[key].rows++;
+    map[key].value += Number(row[valueIx]) || 0;
+    if (cartonIx >= 0) map[key].carton += Number(row[cartonIx]) || 0;
+    map[key].sourceRows += sourceIx >= 0 ? (Number(row[sourceIx]) || 0) : 1;
+  }
+  function finish_(map) {
+    Object.keys(map).forEach(function(k) {
+      map[k].value = Math.round(map[k].value * 100) / 100;
+      map[k].carton = Math.round(map[k].carton * 1000) / 1000;
+    });
+    return map;
+  }
+  function readFact_(sheetName, dimensions, valueHeader, cartonHeader, sourceHeader) {
+    var sh = ss.getSheetByName(sheetName);
+    if (!sh || sh.getLastRow() < 2) return {available:false, reason:'FACT_EMPTY_OR_MISSING'};
+    var headers = sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(page2HeaderKey_);
+    function ix(name, required) {
+      var n = headers.indexOf(page2HeaderKey_(name));
+      if (n < 0 && required) throw new Error(sheetName + ' missing column ' + name);
+      return n;
+    }
+    var c = {year:ix('YEAR',true),month:ix('MONTH',true),day:ix('DD',true),
+      value:ix(valueHeader,true),carton:cartonHeader ? ix(cartonHeader,true) : -1,
+      source:sourceHeader ? ix(sourceHeader,true) : -1};
+    dimensions.forEach(function(d){c[d]=ix(d,false);});
+    var maps = {byDate:{},byMonth:{},dimensions:{}};
+    dimensions.forEach(function(d){maps.dimensions[d]={};});
+    var latestDate = '', physicalRows = sh.getLastRow() - 1, sourceRows = 0, totalValue = 0, totalCarton = 0;
+    var batch = 2500;
+    for (var start=2; start<=sh.getLastRow(); start+=batch) {
+      var count = Math.min(batch,sh.getLastRow()-start+1);
+      var rows = sh.getRange(start,1,count,sh.getLastColumn()).getValues();
+      rows.forEach(function(r) {
+        var date = dateKey_(r[c.year],r[c.month],r[c.day]);
+        if (date) {
+          if (date > latestDate) latestDate = date;
+          add_(maps.byDate,date,r,c.value,c.carton,c.source);
+          add_(maps.byMonth,date.slice(0,7),r,c.value,c.carton,c.source);
+        }
+        totalValue += Number(r[c.value]) || 0;
+        if (c.carton >= 0) totalCarton += Number(r[c.carton]) || 0;
+        sourceRows += c.source >= 0 ? (Number(r[c.source]) || 0) : 1;
+        dimensions.forEach(function(d) {
+          if (c[d] >= 0) add_(maps.dimensions[d],r[c[d]],r,c.value,c.carton,c.source);
+        });
+      });
+    }
+    finish_(maps.byDate); finish_(maps.byMonth);
+    dimensions.forEach(function(d){finish_(maps.dimensions[d]);});
+    return {available:true,source:sheetName,physicalRows:physicalRows,sourceRows:sourceRows,
+      latestTransactionDate:latestDate,totalValue:Math.round(totalValue*100)/100,
+      totalCarton:Math.round(totalCarton*1000)/1000,byDate:maps.byDate,byMonth:maps.byMonth,
+      dimensions:maps.dimensions};
+  }
+
+  var page2 = readFact_('P2_OUTLET_FACT',
+    ['SALES TYPE','SUBDIST','TEAM','SALESMAN','BRAND','SUB BRAND','CATEGORY','SBU'],
+    'VAL',null,'SOURCE ROWS');
+  var page3 = readFact_('P34_EVENT_FACT',
+    ['SALES TYPE','SUBDIST','TEAM','SALESMAN','BRAND','SUBBRAND','CATEGORY','SBU'],
+    'VAL','CARTON','SOURCE ROWS');
+
+  var raw = ss.getSheetByName('RAW_DATA_SALES');
+  var index = ss.getSheetByName('P2_EVENT_INDEX');
+  var p2 = ss.getSheetByName('P2_OUTLET_FACT');
+  var p34 = ss.getSheetByName('P34_EVENT_FACT');
+  var latestDates = [page2.latestTransactionDate || '',page3.latestTransactionDate || ''].filter(Boolean).sort();
+  var latestDate = latestDates.length ? latestDates[latestDates.length-1] : '';
+  var latestPeriod = latestDate ? latestDate.slice(0,7) : '';
+  var coverage = {
+    latestTransactionDate:latestDate,
+    latestPeriod:latestPeriod,
+    rawDataSalesRows:raw ? Math.max(0,raw.getLastRow()-1) : null,
+    p2EventIndexRows:index ? Math.max(0,index.getLastRow()-1) : null,
+    p2OutletFactPhysicalRows:p2 ? Math.max(0,p2.getLastRow()-1) : null,
+    p2OutletFactSourceRows:page2.sourceRows || 0,
+    p34EventFactPhysicalRows:p34 ? Math.max(0,p34.getLastRow()-1) : null,
+    p34EventFactSourceRows:page3.sourceRows || 0,
+    readIndexStatus:props.getProperty('MANTUL_READ_INDEX_STATUS') || '',
+    page2FactStatus:props.getProperty('PAGE2_FACT_STATUS') || '',
+    page34FactStatus:props.getProperty('PAGE34_FACT_STATUS') || '',
+    salesLastUpdated:props.getProperty('SALES_LAST_UPDATED') || '',
+    page2RawUpdated:props.getProperty('PAGE2_RAW_UPDATED') || ''
+  };
+  return {
+    ok:true,readOnly:true,generatedAt:new Date().toISOString(),
+    note:'Aggregate-only analysis snapshot. No refresh, source mutation, or customer-level data is returned.',
+    coverage:coverage,
+    pages:{
+      page1:base.pages.page1,
+      page2:page2,
+      page3:page3
+    },
+    consistency:{
+      page2VsPage3ValueDelta:Math.round(((page2.totalValue||0)-(page3.totalValue||0))*100)/100,
+      page2VsPage3LatestDateMatch:(page2.latestTransactionDate||'')===(page3.latestTransactionDate||''),
+      note:'Page 1 remains sourced from P1_FACT. Page 2 and Page 3 are independently sourced from their active FACT sheets; differences are exposed, not silently reconciled.'
+    }
+  };
 }
