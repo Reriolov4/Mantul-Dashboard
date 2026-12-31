@@ -718,7 +718,7 @@ function getPage2DashboardDataUngated_(filters) {
   const version = page2SourceVersion_(sh);
   const sourceVersionMs = Date.now() - sourceVersionStarted;
   const cacheKeyStarted = Date.now();
-  const key = page2CacheKey_('p2data_schema4', JSON.stringify(safeFilters), version);
+  const key = page2CacheKey_('p2data_schema5', JSON.stringify(safeFilters), version);
   const cacheKeyMs = Date.now() - cacheKeyStarted;
   const cache = CacheService.getScriptCache();
   const cacheLookupStarted = Date.now();
@@ -796,8 +796,8 @@ function getPage2InitialPayloadUngated_() {
   const version = page2SourceVersion_(sh);
   const sourceVersionMs = Date.now() - sourceVersionStarted;
   const cacheKeyStarted = Date.now();
-  const metaKey = page2CacheKey_('p2meta_schema4', 'initial', version);
-  const dataKey = page2CacheKey_('p2initial_schema4', 'initial', version);
+  const metaKey = page2CacheKey_('p2meta_schema5', 'initial', version);
+  const dataKey = page2CacheKey_('p2initial_schema5', 'initial', version);
   const cacheKeyMs = Date.now() - cacheKeyStarted;
   const cache = CacheService.getScriptCache();
   const cacheLookupStarted = Date.now();
